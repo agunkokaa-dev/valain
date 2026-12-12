@@ -1,0 +1,57 @@
+# DECISIONS
+
+One entry per decision, newest at the bottom. Numbers never change.
+Status: `Proposed` (an agent or the human suggests it) → `Accepted` (the human agrees) → `Superseded by D-xxx`.
+Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
+
+**Template**
+
+```
+## D-000: Title
+- Status: Proposed | Accepted | Superseded by D-xxx
+- Date: YYYY-MM-DD
+- Task: <task ID, if any>
+- Context: why a decision is needed
+- Options: A … / B … (with pros and cons)
+- Decision: what we chose
+- Consequences: what this makes easier or harder
+```
+
+---
+
+## D-001: Plan B: an integrity layer on top of Freqtrade
+- Status: Accepted
+- Date: 2026-12-11
+- Context: Layers 4–5 alone already exist as free open source. No product proves a strategy was researched honestly (trial count, locked holdout); existing verifiers only cover live results.
+- Decision: Build L1 data guard, L2 DSL, L3 cost overlay and L5 audit ourselves, and reuse Freqtrade for backtesting, hyperopt, bias checks and dry-run/live.
+- Consequences: Fast start and an existing community (about 50k GitHub stars). We depend on Freqtrade's release cycle and licence.
+
+## D-002: Talk to Freqtrade as a separate program; never fork it
+- Status: Accepted
+- Date: 2026-12-11
+- Decision: Core calls Freqtrade via CLI or REST through the engine adapter. The Freqtrade version is pinned. General bug fixes go upstream as pull requests.
+- Consequences: Clean licence boundary and easy upgrades. The engine can be swapped later (L.5).
+
+## D-003: Perpetual futures, isolated margin for v0.1
+- Status: Proposed
+- Date: 2026-12-12
+- Context: Freqtrade does not fully simulate cross-margin effects in backtests.
+- Decision: v0.1 supports USDT-margined perpetual futures with isolated margin only.
+- Consequences: Simpler, more honest cost model. Cross margin is out of scope for now.
+
+## D-004: Licence
+- Status: Proposed (open, task P0.2)
+- Date: 2026-12-11
+- Options: A) GPL-3.0 for the whole app. B) Another licence, with Freqtrade called only as a separate program (CLI/REST).
+- Decision: pending, the human decides.
+
+## D-005: Verdict thresholds (DSR, PBO, cost-fragile, walk-forward windows)
+- Status: Proposed (open, tasks P6.4 and P7.4)
+- Date: 2026-12-12
+- Decision: pending, the human decides before P7.4. Once accepted, thresholds change only through a new entry (Rule I7).
+
+## D-006: Data sources and licensing
+- Status: Accepted
+- Date: 2026-12-11
+- Context: Binance Vision data became non-commercial (CC BY-NC-SA 4.0) on 26 Aug 2026.
+- Decision: Users download data with Freqtrade on their own machine for personal use. Binance Vision archives are used only for our personal audit (P1.3). Hosted certification will use licensed data (e.g. Tardis.dev, see V.6).

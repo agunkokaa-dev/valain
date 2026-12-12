@@ -1,0 +1,129 @@
+# TASKS
+
+Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 Dec 2026; weeks are estimates.
+
+**Status:** `To do` · `In progress` · `Blocked` · `Done` · `Ongoing` · `After go`
+**To claim:** set Status to `In progress`, write your name in Owner, commit to `main`, then branch `task/<ID>-<slug>`.
+**Next task:** the first `To do` whose Depends on are all `Done`.
+
+---
+
+## Phase 0: Setup
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P0.1 | Create the repo: Python package skeleton, tests folder, Makefile, CI on every push | To do | | 1 | — | CI runs green on an empty test | — | Records the package tool in DECISIONS |
+| P0.2 | Decide the licence (GPL-3.0 for the whole app, or call Freqtrade only via CLI/REST) and write the decision down | To do | | 1 | — | LICENSE file + D-004 accepted | — | Human decides |
+| P0.3 | Install Freqtrade in Docker, pin the exact version, add a smoke test that runs a sample backtest | To do | | 1 | P0.1 | `make ft-smoke` passes in CI on the pinned version | L4 | |
+| P0.4 | Set up folders: raw data, snapshots, holdout (outside Freqtrade's data folder), registry, reports; .gitignore | To do | | 1 | P0.1 | Layout matches CLAUDE.md §5 | — | |
+
+## Phase 1: Data audit
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P1.1 | Pick 3–5 perps, including one that was later delisted | To do | | 1 | — | List of pairs with listing and delisting dates in `docs/spec/data-guard.md` | L1 | Human approves the list |
+| P1.2 | Download them with `freqtrade download-data`: candles, funding rate, mark price | To do | | 2 | P0.3, P1.1 | Files on disk for the full date range | L1 | |
+| P1.3 | Download the same pairs from the Binance Vision archives | To do | | 2 | P1.1 | Files on disk | L1 | Personal use only (Rule D5) |
+| P1.4 | Audit script: compare both sources candle by candle; report gaps, mismatches, missing delisted data | To do | | 2 | P1.2, P1.3 | Audit report for each pair in `reports/` | L1 | Build order step 1 |
+| P1.5 | Test how Freqtrade handles funding-interval changes (8h → 4h → 1h) | To do | | 2 | P1.2 | Note: handled correctly, wrongly, or needs a workaround | L1, L3 | |
+
+## Phase 2: L1 data guard
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P2.1 | Quality checks: gaps, duplicates, zero-volume and outlier candles | To do | | 3 | P1.4 | Check fails loudly on a deliberately corrupted file | L1 | Build order step 2 |
+| P2.2 | Add delisted coins so the universe has no survivorship bias | To do | | 3 | P1.4 | Universe file lists active and delisted pairs with dates | L1 | |
+| P2.3 | Build the real funding-events table (time, rate, interval) | To do | | 3 | P1.5 | Spot checks match exchange history | L1 | |
+| P2.4 | Dataset hash: one content hash per snapshot | To do | | 4 | P2.1 | Same data → same hash; one changed candle → new hash | L1, L5 | |
+| P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | To do | | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Human sets the split date. Encryption later (L.1) |
+| P2.6 | Freeze the snapshot and hand it to Freqtrade via `--datadir` | To do | | 4 | P2.4, P2.5 | Backtests read only the frozen snapshot | L1 | |
+| P2.7 | Early open-source release of the data guard: README plus one command | To do | | 4 | P2.6 | Public repo is live | — | Starts the clock for V.5 |
+
+## Phase 3: Core + Freqtrade
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P3.1 | Engine adapter interface: `run(strategy, config, timerange)` returns trades and metrics | To do | | 5 | P0.3 | Interface + a fake engine used in tests | L4 | Rule F4 |
+| P3.2 | Freqtrade adapter: call backtesting via CLI with `--datadir`, `--timerange`, `--export trades`; parse the output | To do | | 5 | P3.1, P2.6 | A hand-written strategy returns parsed trades | L4 | Build order step 3 |
+| P3.3 | Trial registry: append-only, hash-chained log of strategy, config, data hash and result | To do | | 5 | P2.4 | Editing any line breaks the chain check | L5 | Format frozen once Done |
+| P3.4 | End-to-end test: hand-written strategy → backtest → registry entry | To do | | 6 | P3.2, P3.3 | Test passes in CI | L4, L5 | |
+
+## Phase 4: DSL compiler (L2)
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P4.1 | Write the DSL spec: types, allowed indicators, causal-only rules, `??` for tunable parameters | To do | | 6 | — | `docs/spec/dsl.md` with 5 example strategies | L2 | Build order step 4. Human reviews |
+| P4.2 | Parser and type checker that reject anything looking ahead | To do | | 7 | P4.1 | Look-ahead examples fail with a clear error | L2 | |
+| P4.3 | Code generator: DSL → Freqtrade strategy class; each `??` becomes a hyperopt parameter | To do | | 7 | P4.2 | Generated strategy backtests the same as its hand-written twin | L2 | Output to `build/strategies/` |
+| P4.4 | Log every hyperopt epoch as a trial in the registry | To do | | 8 | P4.3, P3.3 | Trial count = epochs run | L2, L5 | |
+
+## Phase 5: Bias gates
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P5.1 | Run `lookahead-analysis` and `recursive-analysis` on every compiled strategy; block on failure | To do | | 8 | P4.3 | A deliberately biased strategy is blocked | L4 | Build order step 5 |
+| P5.2 | Re-run every backtest at 2× fees and store both results | To do | | 8 | P3.2 | Both results in the registry | L3, L4 | |
+
+## Phase 6: Cost overlay (L3)
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P6.1 | Square-root market-impact model per pair (volume, volatility) | To do | | 9 | P3.2 | Impact added to every exported trade | L3 | Build order step 6 |
+| P6.2 | Apply real funding events from the L1 table to open positions | To do | | 9 | P2.3, P3.2 | Funding P&L matches a hand calculation | L3 | |
+| P6.3 | Mark-price liquidation check plus liquidation fees | To do | | 10 | P3.2 | A known liquidation case is reproduced | L3 | Freqtrade omits liquidation fees |
+| P6.4 | Flag trades whose outcome would change; set the cost-fragile threshold that counts as FAIL | To do | | 10 | P6.1, P6.2, P6.3 | Report lists flagged trades and a fragility score | L3 | Human sets the threshold (Rule I6) |
+| P6.5 | Cost-adjusted equity curve | To do | | 10 | P6.4 | Curve feeds the verdict | L3 | |
+
+## Phase 7: Walk-forward + verdict
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P7.1 | Walk-forward slicer using `--timerange` (train and test windows) | To do | | 11 | P3.2 | Windows cover the period with no leakage | L4 | Build order step 7 |
+| P7.2 | Deflated Sharpe Ratio using the trial count from the registry | To do | | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | |
+| P7.3 | PBO via combinatorially symmetric cross-validation | To do | | 11 | P7.1 | Matches a reference on a toy example | L4 | |
+| P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | To do | | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005 |
+
+## Phase 8: MCP server
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P8.1 | MCP server with tools: list data, compile DSL, backtest, hyperopt, get verdict | To do | | 12 | P7.4 | Every tool works from a test client | — | Build order step 8 |
+| P8.2 | Make MCP the only way in; log every call as a trial | To do | | 12 | P8.1, P3.3 | No backtest runs without a registry entry | L5 | |
+| P8.3 | Drive the full pipeline from Claude Code and from Cursor | To do | | 13 | P8.2 | An agent takes one idea all the way to a verdict | — | |
+
+## Phase 9: Release
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | To do | | 13 | P8.3 | Tagged release on GitHub | — | No profit claims (Rule S3) |
+| P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
+
+## V: Validation (human-owned)
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Notes |
+|---|---|---|---|---|---|---|---|
+| V.1 | Interview script + list of 30 candidates (signal sellers, copy-trade leaders, prop-firm applicants) | To do | | 1 | — | Script and list ready | Agents may draft |
+| V.2 | Run 15–20 interviews | To do | | 8 | V.1 | Pass: ≥ 5 would pay US$50+/month | Kill criterion 1 |
+| V.3 | Landing page with a waitlist | To do | | 2 | — | Page live, counting sign-ups | |
+| V.4 | Hit the waitlist target | To do | | 8 | V.3 | Pass: 150 sign-ups within 6 weeks of launch | Kill criterion 2 |
+| V.5 | Open-source traction | To do | | 13 | P2.7 | Pass: 300 stars or 30 weekly active installs | Kill criterion 3 |
+| V.6 | Price quote for licensed perp data (e.g. Tardis.dev); check hosted certification stays profitable | To do | | 6 | — | Short unit-economics note | |
+| V.7 | Legal check on OJK rules before charging Indonesian users | To do | | 10 | — | Written answer | |
+| V.8 | Go/no-go review | To do | | 13 | V.2, V.4, V.5 | Fewer than 2 of V.2, V.4, V.5 pass → stop the commercial track | Decision goes in DECISIONS |
+
+## G: Guardrails (ongoing)
+
+| ID | Task | Status | Owner | Depends on | Notes |
+|---|---|---|---|---|---|
+| G.1 | Upgrade Freqtrade only after integration tests pass on the new version | Ongoing | | P3.4 | Rule F3 |
+| G.2 | Send general Freqtrade bug fixes upstream as pull requests | Ongoing | | — | Rule F1 |
+
+## L: Later (only after "go" in V.8)
+
+| ID | Task | Status | Owner | Depends on | Layer | Notes |
+|---|---|---|---|---|---|---|
+| L.1 | Holdout vault: encrypt the holdout, open it once on `--go` | After go | | P2.5, V.8 | L5 | |
+| L.2 | Forward-test registry: register a test before it starts | After go | | P3.3, V.8 | L5 | |
+| L.3 | Certificate and public verification page | After go | | P7.4, V.8 | L5 | |
+| L.4 | Hosted certification on licensed data | After go | | V.6, V.8 | — | Revenue track |
+| L.5 | Own vectorised engine for CPCV, if Freqtrade is too slow | After go | | P3.1 | L4 | Plugs into the engine adapter |
