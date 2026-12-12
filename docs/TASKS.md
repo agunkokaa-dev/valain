@@ -12,10 +12,10 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P0.1 | Create the repo: Python package skeleton, tests folder, Makefile, CI on every push | To do | | 1 | — | CI runs green on an empty test | — | Records the package tool in DECISIONS |
-| P0.2 | Decide the licence (GPL-3.0 for the whole app, or call Freqtrade only via CLI/REST) and write the decision down | To do | | 1 | — | LICENSE file + D-004 accepted | — | Human decides |
-| P0.3 | Install Freqtrade in Docker, pin the exact version, add a smoke test that runs a sample backtest | To do | | 1 | P0.1 | `make ft-smoke` passes in CI on the pinned version | L4 | |
-| P0.4 | Set up folders: raw data, snapshots, holdout (outside Freqtrade's data folder), registry, reports; .gitignore | To do | | 1 | P0.1 | Layout matches CLAUDE.md §5 | — | |
+| P0.1 | Create the repo: Python package skeleton, tests folder, Makefile, CI on every push | In progress | Claude Code 2026-12-12 | 1 | — | CI runs green on an empty test | — | Records the package tool in DECISIONS |
+| P0.2 | Decide the licence (GPL-3.0 for the whole app, or call Freqtrade only via CLI/REST) and write the decision down | In progress | Claude Code 2026-12-12 | 1 | — | LICENSE file + D-004 accepted | — | Human decides |
+| P0.3 | Install Freqtrade in Docker, pin the exact version, add a smoke test that runs a sample backtest | In progress | Claude Code 2026-12-12 | 1 | P0.1 | `make ft-smoke` passes in CI on the pinned version | L4 | |
+| P0.4 | Set up folders: raw data, snapshots, holdout (outside Freqtrade's data folder), registry, reports; .gitignore | In progress | Claude Code 2026-12-12 | 1 | P0.1 | Layout matches CLAUDE.md §5 | — | |
 
 ## Phase 1: Data audit
 
