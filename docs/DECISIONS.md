@@ -57,3 +57,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Date: 2026-12-11
 - Context: Binance Vision data became non-commercial (CC BY-NC-SA 4.0) on 26 Aug 2026.
 - Decision: Users download data with Freqtrade on their own machine for personal use. Binance Vision archives are used only for our personal audit (P1.3). Hosted certification will use licensed data (e.g. Tardis.dev, see V.6).
+
+## D-007: Package tool and dev tools
+- Status: Proposed (human picked uv in the Claude Code session, 2026-12-12)
+- Date: 2026-12-12
+- Task: P0.1
+- Context: CLAUDE.md §10 asks P0.1 to choose the package tool. Python must match the pinned Freqtrade image's minor version.
+- Options: A) uv: fast, lockfile (`uv.lock`), installs Python itself. B) pip + venv: nothing new to install, no lockfile.
+- Decision: A, uv. Python 3.14 (`.python-version`), because the pinned image `freqtradeorg/freqtrade:2026.11` is built on `python:3.14.10-slim-trixie`. Build backend: hatchling. Dev-only dependencies: pytest, ruff, mypy (versions locked in `uv.lock`). No runtime dependencies yet.
+- Consequences: `make setup` = `uv sync --locked`. Contributors need uv (`pip install uv` works). On machines without `make`, run the commands in the Makefile by hand (`UV="python -m uv"` if uv isn't on PATH).

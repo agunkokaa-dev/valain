@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-12: P0.1: Repo skeleton (Claude Code)
+- Did: git repo (docs moved from `project-docs/` to the root), `pyproject.toml` (package `valain`, uv, Python 3.14), `uv.lock`, `Makefile` (setup, check, test), `.github/workflows/ci.yml` (make check on every push and PR), `.gitattributes` (LF), `.gitignore`, `tests/unit/test_package.py`.
+- Proof: locally `ruff check`, `ruff format --check`, `mypy` (strict) and `pytest` are all green (1 passed). Not yet shown: CI green, because the repo has no GitHub remote yet.
+- Status: In progress: waiting for the human to push to GitHub so CI runs
+- Decisions: D-007 proposed (uv, Python 3.14)
+- Next: P0.4
+
 ## 2026-12-12: P0.2: Licence (Claude Code)
 - Did: Added `LICENSE` (GPL-3.0 text from gnu.org). D-004 set to Accepted (GPL-3.0-only). Updated Rule F2 wording in CLAUDE.md.
 - Proof: `LICENSE` exists; D-004 Accepted, as chosen by the human in this session.
