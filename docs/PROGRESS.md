@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-12: P0.1 + P0.3 closed; repo on GitHub (Claude Code)
+- Did: Installed Docker Desktop and GitHub CLI. Fast-forwarded `main` to the P0 branches. D-004, D-007, D-008 accepted by the human. Created the public repo https://github.com/agunkokaa-dev/valain and pushed `main`. Fixed CI: `astral-sh/setup-uv@v10` does not exist upstream, so it is pinned to `v10.4.2`.
+- Proof: locally (no `make` on Windows, Makefile commands run by hand): ruff, mypy and pytest green; Docker `freqtrade 2026.11` smoke backtest exit 0, 106 trades. CI run 48938129127 (commit bdc0b6a): `check` success, `ft-smoke` success with freqtrade 2026.11 and the same 106 trades, so Gate.io is reachable from GitHub runners.
+- Binance reachability from the developer's machine: `fapi.binance.com` (futures), `data.binance.vision` and `data-api.binance.vision` answer; `api.binance.com` (spot) times out. Matters for P1.2 (futures download) and P1.3.
+- Note for Windows: in Git Bash set `MSYS_NO_PATHCONV=1` before `docker compose run`, otherwise `/ft/...` container paths are rewritten.
+- Status: Done (Phase 0 complete)
+- Decisions: D-004, D-007, D-008 accepted
+- Next: P1.1 (pick 3-5 perps incl. one delisted; human approves), V.1 (interview script).
+
 ## 2026-12-12: P0.3: Freqtrade in Docker, pinned, smoke test (Claude Code)
 - Did: `freqtrade/docker-compose.yml` (2026.11 pinned by tag + digest; read-only mounts of freqtrade/config, build, data/snapshots, tests/fixtures; data/raw and data/holdout never mounted), `freqtrade/config/smoke.json`, `tests/fixtures/strategies/SmokeStrategy.py` (hand-written, test only), `tests/fixtures/make_ohlcv.py` (synthetic, seeded OHLCV), make targets `ft-smoke` and `test-integration`, a CI job `ft-smoke`. Also fixed a non-UTF-8 `§` byte in the Makefile from P0.4.
 - Proof: this machine has no Docker or make, so the same backtest was run with `uv tool run --from freqtrade==2026.11 freqtrade backtesting --config freqtrade/config/smoke.json --strategy SmokeStrategy --strategy-path tests/fixtures/strategies --datadir build/smoke`: freqtrade 2026.11, exit 0, 106 trades. The Docker path (`make ft-smoke`) is not yet shown; it needs the first CI run.

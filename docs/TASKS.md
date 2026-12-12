@@ -12,9 +12,9 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P0.1 | Create the repo: Python package skeleton, tests folder, Makefile, CI on every push | In progress | Claude Code 2026-12-12 | 1 | — | CI runs green on an empty test | — | Package tool in D-007. Local checks green; waiting for the first CI run (needs a GitHub remote) |
+| P0.1 | Create the repo: Python package skeleton, tests folder, Makefile, CI on every push | Done | Claude Code 2026-12-12 | 1 | — | CI runs green on an empty test | — | Package tool in D-007. CI green: run 48938129127 |
 | P0.2 | Decide the licence (GPL-3.0 for the whole app, or call Freqtrade only via CLI/REST) and write the decision down | Done | Claude Code 2026-12-12 | 1 | — | LICENSE file + D-004 accepted | — | Human chose GPL-3.0 |
-| P0.3 | Install Freqtrade in Docker, pin the exact version, add a smoke test that runs a sample backtest | In progress | Claude Code 2026-12-12 | 1 | P0.1 | `make ft-smoke` passes in CI on the pinned version | L4 | Pinned 2026.11 (D-008). Backtest verified locally with freqtrade 2026.11 (no Docker here); waiting for the first CI run |
+| P0.3 | Install Freqtrade in Docker, pin the exact version, add a smoke test that runs a sample backtest | Done | Claude Code 2026-12-12 | 1 | P0.1 | `make ft-smoke` passes in CI on the pinned version | L4 | Pinned 2026.11 (D-008). CI ft-smoke green: run 48938129127, 106 trades |
 | P0.4 | Set up folders: raw data, snapshots, holdout (outside Freqtrade's data folder), registry, reports; .gitignore | Done | Claude Code 2026-12-12 | 1 | P0.1 | Layout matches CLAUDE.md §5 | — | Local folders made by `make setup`. `freqtrade/` comes with P0.3 |
 
 ## Phase 1: Data audit
