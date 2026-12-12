@@ -1,0 +1,17 @@
+{
+  "trading_mode": "spot",
+  "max_open_trades": 1,
+  "stake_currency": "USDT",
+  "stake_amount": 100,
+  "dry_run": true,
+  "dry_run_wallet": 1000,
+  "timeframe": "5m",
+  "dataformat_ohlcv": "json",
+  "exchange": {
+    "name": "gate",
+    "pair_whitelist": ["BTC/USDT"]
+  },
+  "pairlists": [{"method": "StaticPairList"}],
+  "entry_pricing": {"price_side": "same", "use_order_book": false, "price_last_balance": 0.0},
+  "exit_pricing": {"price_side": "same", "use_order_book": false}
+}

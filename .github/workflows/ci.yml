@@ -9,3 +9,12 @@ jobs:
       - uses: astral-sh/setup-uv@v10
       - run: make setup
       - run: make check
+
+  ft-smoke:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: make setup
+      - run: make ft-smoke

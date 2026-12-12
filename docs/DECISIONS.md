@@ -66,3 +66,13 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) uv: fast, lockfile (`uv.lock`), installs Python itself. B) pip + venv: nothing new to install, no lockfile.
 - Decision: A, uv. Python 3.14 (`.python-version`), because the pinned image `freqtradeorg/freqtrade:2026.11` is built on `python:3.14.10-slim-trixie`. Build backend: hatchling. Dev-only dependencies: pytest, ruff, mypy (versions locked in `uv.lock`). No runtime dependencies yet.
 - Consequences: `make setup` = `uv sync --locked`. Contributors need uv (`pip install uv` works). On machines without `make`, run the commands in the Makefile by hand (`UV="python -m uv"` if uv isn't on PATH).
+
+## D-008: Pinned Freqtrade version and smoke test setup
+- Status: Proposed
+- Date: 2026-12-12
+- Task: P0.3
+- Context: Rule F3 needs one pinned Freqtrade version, recorded here.
+- Decision: `freqtradeorg/freqtrade:2026.11`, pinned by tag **and** digest `sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837` (latest release on Docker Hub on 2026-12-12; image is built on Python 3.14.10). The smoke test (`make ft-smoke`) backtests a hand-written test strategy on **synthetic** OHLCV made by `tests/fixtures/make_ohlcv.py`, in spot mode, with exchange `gate`.
+- Why synthetic data: committed or CI-downloaded exchange data would conflict with Rule D5 and make CI depend on data downloads.
+- Why gate: Freqtrade must load the exchange's market list over the network even for a backtest. From the developer's machine (Indonesia) only Gate.io answered (Binance, Kraken, OKX, Bybit, Bitget timed out). GitHub runners are in the US, where Binance blocks API access.
+- Consequences: The smoke test still needs network access to api.gateio.ws. If Gate blocks GitHub runners, switch the smoke exchange (config only). Upgrades go through G.1.

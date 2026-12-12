@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-12: P0.3: Freqtrade in Docker, pinned, smoke test (Claude Code)
+- Did: `freqtrade/docker-compose.yml` (2026.11 pinned by tag + digest; read-only mounts of freqtrade/config, build, data/snapshots, tests/fixtures; data/raw and data/holdout never mounted), `freqtrade/config/smoke.json`, `tests/fixtures/strategies/SmokeStrategy.py` (hand-written, test only), `tests/fixtures/make_ohlcv.py` (synthetic, seeded OHLCV), make targets `ft-smoke` and `test-integration`, a CI job `ft-smoke`. Also fixed a non-UTF-8 `§` byte in the Makefile from P0.4.
+- Proof: this machine has no Docker or make, so the same backtest was run with `uv tool run --from freqtrade==2026.11 freqtrade backtesting --config freqtrade/config/smoke.json --strategy SmokeStrategy --strategy-path tests/fixtures/strategies --datadir build/smoke`: freqtrade 2026.11, exit 0, 106 trades. The Docker path (`make ft-smoke`) is not yet shown; it needs the first CI run.
+- Status: In progress: waiting for CI (needs a GitHub remote)
+- Decisions: D-008 proposed (pin 2026.11, synthetic smoke data, gate)
+- Next: push to GitHub; when CI is green, set P0.1 and P0.3 to Done. Then P1.1 (pick pairs, human approves).
+
 ## 2026-12-12: P0.4: Folder layout (Claude Code)
 - Did: `src/valain/` subpackages (data_guard, dsl, costs, engine, validation, registry, mcp_server), `docs/spec/`, `tests/integration/`, `tests/fixtures/`, `AGENTS.md` symlink to CLAUDE.md (git mode 120000; a plain text stub on Windows without symlink support). `.gitignore` now covers `/build/ /data/ /registry/ /reports/ .env config.private.json`. `make setup` creates build/strategies, data/{raw,snapshots,holdout}, registry/{main,dev}, reports. CLAUDE.md §5 now says `src/valain/`.
 - Proof: tree matches CLAUDE.md §5; `git status` shows the local folders as ignored; checks green. data/holdout is never mounted into Freqtrade (P0.3 compose mounts only data/snapshots).
