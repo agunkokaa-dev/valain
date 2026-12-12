@@ -6,3 +6,13 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 dist/
+
+# Secrets (Rule S2)
+.env
+config.private.json
+
+# Local state, never committed (CLAUDE.md §5)
+/build/
+/data/
+/registry/
+/reports/

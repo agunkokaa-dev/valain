@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-12: P0.4: Folder layout (Claude Code)
+- Did: `src/valain/` subpackages (data_guard, dsl, costs, engine, validation, registry, mcp_server), `docs/spec/`, `tests/integration/`, `tests/fixtures/`, `AGENTS.md` symlink to CLAUDE.md (git mode 120000; a plain text stub on Windows without symlink support). `.gitignore` now covers `/build/ /data/ /registry/ /reports/ .env config.private.json`. `make setup` creates build/strategies, data/{raw,snapshots,holdout}, registry/{main,dev}, reports. CLAUDE.md §5 now says `src/valain/`.
+- Proof: tree matches CLAUDE.md §5; `git status` shows the local folders as ignored; checks green. data/holdout is never mounted into Freqtrade (P0.3 compose mounts only data/snapshots).
+- Status: Done
+- Decisions: none
+- Next: P0.3
+
 ## 2026-12-12: P0.1: Repo skeleton (Claude Code)
 - Did: git repo (docs moved from `project-docs/` to the root), `pyproject.toml` (package `valain`, uv, Python 3.14), `uv.lock`, `Makefile` (setup, check, test), `.github/workflows/ci.yml` (make check on every push and PR), `.gitattributes` (LF), `.gitignore`, `tests/unit/test_package.py`.
 - Proof: locally `ruff check`, `ruff format --check`, `mypy` (strict) and `pytest` are all green (1 passed). Not yet shown: CI green, because the repo has no GitHub remote yet.

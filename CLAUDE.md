@@ -85,7 +85,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── PROGRESS.md           # session log, newest first
 │   ├── DECISIONS.md          # decision records (D-001, D-002, …)
 │   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, verdict-rule.md
-├── src/integrity_core/       # package name is a placeholder until P0.1
+├── src/valain/               # Python package (named in P0.1)
 │   ├── data_guard/           # L1
 │   ├── dsl/                  # L2: grammar, parser, type checker, codegen
 │   ├── costs/                # L3: impact, funding, liquidation, fragility
