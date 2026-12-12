@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-12: P0.2: Licence (Claude Code)
+- Did: Added `LICENSE` (GPL-3.0 text from gnu.org). D-004 set to Accepted (GPL-3.0-only). Updated Rule F2 wording in CLAUDE.md.
+- Proof: `LICENSE` exists; D-004 Accepted, as chosen by the human in this session.
+- Status: Done
+- Decisions: D-004 accepted
+- Next: P0.1
+
 ## 2026-12-12: Planning (human + Claude chat)
 - Did: Designed the architecture (whiteboard "Plan B: Integrity Layer on Freqtrade"), built the task tracker, researched Freqtrade user sentiment and futures support, wrote CLAUDE.md, TASKS.md, DECISIONS.md and this file.
 - Proof: n/a (planning only)

@@ -40,10 +40,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Simpler, more honest cost model. Cross margin is out of scope for now.
 
 ## D-004: Licence
-- Status: Proposed (open, task P0.2)
-- Date: 2026-12-11
-- Options: A) GPL-3.0 for the whole app. B) Another licence, with Freqtrade called only as a separate program (CLI/REST).
-- Decision: pending, the human decides.
+- Status: Accepted (human chose it in the Claude Code session, 2026-12-12)
+- Date: 2026-12-12
+- Task: P0.2
+- Options: A) GPL-3.0 for the whole app. B) Another licence (Apache-2.0, MIT), with Freqtrade called only as a separate program (CLI/REST).
+- Decision: A, GPL-3.0 (`GPL-3.0-only`, the same licence as Freqtrade). Full text in `LICENSE`.
+- Consequences: No licence conflict with Freqtrade, even if code is shared later. Hosted certification (L.4) is still allowed, because running a service is not distribution under GPL-3.0. Rule F2 (no `import freqtrade` in `src/`) is no longer needed for the licence, but stays in force for Rule F4 (swappable engine).
 
 ## D-005: Verdict thresholds (DSR, PBO, cost-fragile, walk-forward windows)
 - Status: Proposed (open, tasks P6.4 and P7.4)
