@@ -40,7 +40,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Simpler, more honest cost model. Cross margin is out of scope for now.
 
 ## D-004: Licence
-- Status: Accepted (human chose it in the Claude Code session, 2026-12-12)
+- Status: Accepted (human, 2026-12-12)
 - Date: 2026-12-12
 - Task: P0.2
 - Options: A) GPL-3.0 for the whole app. B) Another licence (Apache-2.0, MIT), with Freqtrade called only as a separate program (CLI/REST).
@@ -59,7 +59,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Decision: Users download data with Freqtrade on their own machine for personal use. Binance Vision archives are used only for our personal audit (P1.3). Hosted certification will use licensed data (e.g. Tardis.dev, see V.6).
 
 ## D-007: Package tool and dev tools
-- Status: Proposed (human picked uv in the Claude Code session, 2026-12-12)
+- Status: Accepted (human, 2026-12-12)
 - Date: 2026-12-12
 - Task: P0.1
 - Context: CLAUDE.md §10 asks P0.1 to choose the package tool. Python must match the pinned Freqtrade image's minor version.
@@ -68,11 +68,11 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: `make setup` = `uv sync --locked`. Contributors need uv (`pip install uv` works). On machines without `make`, run the commands in the Makefile by hand (`UV="python -m uv"` if uv isn't on PATH).
 
 ## D-008: Pinned Freqtrade version and smoke test setup
-- Status: Proposed
+- Status: Accepted (human, 2026-12-12)
 - Date: 2026-12-12
 - Task: P0.3
 - Context: Rule F3 needs one pinned Freqtrade version, recorded here.
 - Decision: `freqtradeorg/freqtrade:2026.11`, pinned by tag **and** digest `sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837` (latest release on Docker Hub on 2026-12-12; image is built on Python 3.14.10). The smoke test (`make ft-smoke`) backtests a hand-written test strategy on **synthetic** OHLCV made by `tests/fixtures/make_ohlcv.py`, in spot mode, with exchange `gate`.
 - Why synthetic data: committed or CI-downloaded exchange data would conflict with Rule D5 and make CI depend on data downloads.
 - Why gate: Freqtrade must load the exchange's market list over the network even for a backtest. From the developer's machine (Indonesia) only Gate.io answered (Binance, Kraken, OKX, Bybit, Bitget timed out). GitHub runners are in the US, where Binance blocks API access.
-- Consequences: The smoke test still needs network access to api.gateio.ws. If Gate blocks GitHub runners, switch the smoke exchange (config only). Upgrades go through G.1.
+- Consequences: The smoke test still needs network access to api.gateio.ws. If Gate blocks GitHub runners, switch the smoke exchange in `freqtrade/config/smoke.json` and note the change here (accepted in advance with this entry). Upgrades go through G.1.
