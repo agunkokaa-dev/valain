@@ -1,11 +1,20 @@
 # Pinned Freqtrade (Rule F3). Change only after integration tests pass on the new version (G.1)
 # and record it in docs/DECISIONS.md.
+x-freqtrade-image: &freqtrade-image freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
+
 services:
   freqtrade:
-    image: freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
+    image: *freqtrade-image
     # Read-only mounts only. data/raw and data/holdout are never mounted (Rules D1, D2).
     volumes:
       - ./config:/ft/config:ro
       - ../build:/ft/build:ro
       - ../data/snapshots:/ft/snapshots:ro
       - ../tests/fixtures:/ft/fixtures:ro
+
+  # For download-data only: the one service that writes data/raw, and it sees nothing else.
+  download:
+    image: *freqtrade-image
+    volumes:
+      - ./config:/ft/config:ro
+      - ../data/raw:/ft/raw
