@@ -21,7 +21,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P1.1 | Pick 3–5 perps, including one that was later delisted | To do | | 1 | — | List of pairs with listing and delisting dates in `docs/spec/data-guard.md` | L1 | Human approves the list |
+| P1.1 | Pick 3–5 perps, including one that was later delisted | In progress | Claude Code 2026-12-13 | 1 | — | List of pairs with listing and delisting dates in `docs/spec/data-guard.md` | L1 | Human approves the list |
 | P1.2 | Download them with `freqtrade download-data`: candles, funding rate, mark price | To do | | 2 | P0.3, P1.1 | Files on disk for the full date range | L1 | |
 | P1.3 | Download the same pairs from the Binance Vision archives | To do | | 2 | P1.1 | Files on disk | L1 | Personal use only (Rule D5) |
 | P1.4 | Audit script: compare both sources candle by candle; report gaps, mismatches, missing delisted data | To do | | 2 | P1.2, P1.3 | Audit report for each pair in `reports/` | L1 | Build order step 1 |
