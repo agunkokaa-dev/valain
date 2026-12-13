@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-13: P1.1: Pick the perps (Claude Code)
+- Did: Scanned all 935 USDT-M perps in the Binance Vision archive index (first/last 1d candle), then the exact dates and funding-interval history for 23 candidates. Wrote `docs/spec/data-guard.md` §1 (universe) and §2 (data problems found). Scan scripts were throwaway (scratchpad); the method is written in the spec so it can be repeated.
+- Proof: `docs/spec/data-guard.md` lists 5 pairs with listing and delisting dates; the human approved the list in the session.
+- Status: Done
+- Decisions: none
+- Findings for later tasks: ghost zero-volume candles and ghost funding events after delisting (P1.4, P2.1); missing funding rows on 2026-06-24 and a missing AERGO July 2026 funding file (P2.3); real interval changes on SOL (8h/4h/2h, Nov 2022) and AERGO (4h/2h, Apr 2025) for P1.5.
+- Blocker for P1.2: the ISP's DNS no longer resolves `fapi.binance.com` (NXDOMAIN), and `api.binance.com` times out; `freqtrade download-data` needs both. Human to choose a fix (e.g. a different DNS resolver or VPN) before P1.2.
+- Next: P1.3 (Binance Vision download; reachable now), or P1.2 once network access is solved.
+
 ## 2026-12-12: P0.1 + P0.3 closed; repo on GitHub (Claude Code)
 - Did: Installed Docker Desktop and GitHub CLI. Fast-forwarded `main` to the P0 branches. D-004, D-007, D-008 accepted by the human. Created the public repo https://github.com/agunkokaa-dev/valain and pushed `main`. Fixed CI: `astral-sh/setup-uv@v10` does not exist upstream, so it is pinned to `v10.4.2`.
 - Proof: locally (no `make` on Windows, Makefile commands run by hand): ruff, mypy and pytest green; Docker `freqtrade 2026.11` smoke backtest exit 0, 106 trades. CI run 48938129127 (commit bdc0b6a): `check` success, `ft-smoke` success with freqtrade 2026.11 and the same 106 trades, so Gate.io is reachable from GitHub runners.
