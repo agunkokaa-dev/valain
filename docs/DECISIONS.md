@@ -97,3 +97,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) polars: one wheel, no other dependencies, reads Feather and CSV, fast joins. B) pyarrow: the library Freqtrade itself uses for Feather, but lower-level, so more code for joins. C) No dependency: have Freqtrade convert to JSON and use the standard library; several GB on disk and about 1 GB of RAM for BTC 1m.
 - Decision: A, `polars>=2.2.0` (locked in `uv.lock`). Data guard code (L1) may use it; math in `validation/` and `costs/` stays in pure functions.
 - Consequences: polars 2.x changed some 1.x APIs (`read_ipc` has no `memory_map`, `read_csv` `new_columns` must name every column); code is written against 2.2. On Windows, converting tz-aware polars datetimes to Python objects needs `tzdata`, so the audit works with integer milliseconds instead.
+
+## D-011: Holdout split date
+- Status: Accepted (human, 2026-12-22)
+- Date: 2026-12-22
+- Task: P2.5
+- Context: The last stretch of data must be split off before any strategy research and opened once, at the end. The download covers BTC from 2019-09, SOL from 2020-09 and WIF from 2024-01, all to 2026-12-13.
+- Options: A) 2026-01-01: about 11 months of holdout, WIF keeps almost 2 years for research. B) Earlier: a stronger final test, but little WIF data left. C) Later: more research data, a weaker final test.
+- Decision: A, **2026-01-01 00:00 UTC**, for every pair. Rows at or after this time are holdout. Proposed by Claude Code; the human answered "continue the process, use the best way".
+- Consequences: The date is a constant in `data_guard/holdout.py`, not an option. Moving it once research has started would void every verdict, so it needs a new decision by the human. The L1 checks (P1.4, P2.1, P2.3) had already read 2026 data, for data quality only; no strategy was tested on it.

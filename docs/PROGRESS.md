@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P2.5: Holdout split (Claude Code)
+- Did: `src/valain/data_guard/holdout.py`: `split_folder()` cuts at 2026-01-01 00:00 UTC (a constant), `check_no_holdout()` refuses a data folder with any later row. `safe_files()` taken out of `dataset_hash.py` and shared. `tests/unit/test_holdout.py` (6 tests), D-011, data-guard.md §10.
+- Proof: `test_check_finds_a_single_leaked_row`; `test_freqtrade_never_mounts_the_holdout_or_raw_data` (a `--datadir` must be mounted, so this covers all of them). On Freqtrade's download, in a temporary folder: both halves add up to the original in all 15 files, the research half is clean, the unsplit folder is refused. `make check` green (40 tests).
+- Status: Done. `data/holdout` was not touched.
+- Decisions: D-011 accepted (split date)
+- Next: P2.6 (freeze the snapshot). It cuts the real holdout, so the human runs that command. Human: merge PRs #1 → #9 in order; D-009 (blocks P2.2).
+
 ## 2026-12-22: P2.4: Dataset hash (Claude Code)
 - Did: `src/valain/data_guard/dataset_hash.py` (stdlib only): SHA-256 over the canonical JSON of every file's SHA-256, scheme `valain-dataset-v1`. Refuses links, unreadable or empty folders and anything holding the holdout (Rule D2). `tests/unit/test_dataset_hash.py` (6 tests), data-guard.md §9.
 - Proof: `test_same_data_same_hash` (written twice, and copied) and `test_any_change_gives_a_new_hash` (one candle changed by the smallest possible step; file renamed; file added). `test_hash_follows_the_written_rule` checks a value built by hand. Freqtrade's download (15 files, 224 MB): about 1 s, same hash twice. `make check` green (34 tests).
