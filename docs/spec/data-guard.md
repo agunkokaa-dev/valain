@@ -91,3 +91,29 @@ Personal audit use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistri
 3. **Whole-day gaps remain** after the union: BTC mark price 2019-12-25 … 12-30, AERGO everything 2025-04-16 00:00 … 10:59 (the day its funding interval changed to 2h, §1). P1.4 checks whether the API has them.
 4. **Funding lags.** Funding exists only as monthly files, so it ends at the last full month (2026-11-30), while candles reach 2026-12-20. Recent funding must come from the API.
 5. **The archive starts later than the API for BTC.** Candles start 2019-12-31, funding 2020-01-01; the API has both from 2019-09. Funding counts match the API's (§3) once the different date ranges are allowed for (BTC: 7,954 − ≈338 before 2020 − ≈39 after 11-30 ≈ 7,578); P1.4 compares them event by event.
+
+## 5. Audit: Freqtrade download vs Vision archive (P1.4)
+
+- Command: `make audit`, which runs `python -m valain.data_guard.audit --freqtrade data/raw/binance/futures --vision data/raw/binance_vision --out reports/audit <symbols>`. One Markdown report per pair: `reports/audit/<SYMBOL>.md` (local only).
+- What it compares: candles 1m / 5m / 1h (open, high, low, close, volume), mark price 1h (open, high, low, close) and funding events (rate), matched on the open time (funding: `calc_time` rounded to the minute, as it has a few ms of jitter). Values are compared **exactly**: both sources come from the same exchange, so any difference is a real difference.
+- What it reports per dataset: rows in each source, rows in both, runs of rows only in one source, runs of rows whose values differ, gaps in both, the last candle with volume > 0 (where trading ends for a delisted pair), and timestamps where Vision's monthly and daily files disagree. A pair with no Freqtrade file is marked **no file** (the delisted-data gap of §3.1).
+- Vision's monthly and daily files are merged; **on a conflict the daily file wins**, because monthly files can hold flat zero-volume filler candles where the daily file and the API have real trades (BTC 1m 2023-11-10 15:06–16:45: 99 of 100 daily candles equal Freqtrade's, the monthly ones are flat).
+- It works one year at a time, so memory stays flat even for BTC 1m. Run on 2026-12-22: about 10 minutes for the 5 pairs.
+
+### Results (2026-12-22)
+
+| Pair | Candles | Mark price | Funding |
+|---|---|---|---|
+| BTC | 1m: 3,656,761 in both, **115 differ** in 11 runs; 5m: 29 differ; 1h: 8 differ. Only Freqtrade: 2019-09-08 → 2019-12-30 (archive starts later). Only Vision: after 2026-12-13 10:00 (Freqtrade download ends). Gap in both: 1m 2019-09-08 19:00 | identical where both exist; only Freqtrade has 2019-12-25 … 12-30 (§4.3) | identical; Freqtrade has 338 extra before 2020, 38 after 2026-11-30 |
+| SOL | 1m and 5m identical; **1h: 7 differ** | identical | identical; 38 extra in Freqtrade after 2026-11-30 |
+| WIF | 1m and 5m identical; **1h: 7 differ** | identical | identical; 75 extra in Freqtrade after 2026-11-30 |
+| SXP | Freqtrade: no file. Vision only; last volume 2025-12-05 09:00, ghost candles to 2026-06-01 | Vision only | Vision only, 5,890 events |
+| AERGO | Freqtrade: no file. Vision only; last volume 2026-07-23; gap 2025-04-16 00:00–10:59 | Vision only, same gap | Vision only, 4,002 events (no July 2026) |
+
+### Findings
+
+1. **The two sources agree almost everywhere.** Mark price and funding are identical wherever both exist; SOL and WIF 1m and 5m candles are identical over 3.3 M and 1.5 M candles.
+2. **1h candles differ at the same hours for every pair**: 2024-03-27 12:00, 2024-03-28 10:00–11:00 (BTC to 12:00), 2024-10-28 20:00–21:00, 2025-01-14 13:00 and 15:00. These are exchange-wide events, not one coin's problem. At 2024-10-28 20:00 both sources' 1m candles are flat with zero volume for the whole hour, yet Freqtrade's (the API's) 1h candle shows a full hour of trading (BTC volume 5,537), and Vision's 21:00 1h open is not its own first 1m open. So **1h candles are not always the aggregate of the 1m candles**, in either source. P2.1 must check that higher timeframes match the 1m aggregation, and the cost overlay must not mix timeframes blindly (`--timeframe-detail` 1m would see a flat hour where the 1h candle shows trading).
+3. **BTC 1m differs in 11 short runs** (2023-11-14 11:38–11:42, 2024-03-27 12:26–12:32, 2024-10-28 20:00–21:14, 2025-01-29 01:22–01:37, …). In some, one side is flat at one price with volume 0 while the other has trades (2023-11-14: Vision flat; see also the monthly filler above); in others both have trades with different values (2024-03-27). Without a third source we can't say which is right. P2.1 flags flat zero-volume runs inside otherwise active trading.
+4. **No unexplained missing data.** Every "only in one source" run is explained by the different date ranges (archive starts 2019-12-31 for BTC; Freqtrade download ends 2026-12-13; archive funding ends 2026-11-30), except the BTC mark-price days 2019-12-25 … 12-30, which only Freqtrade has. The one 1m candle missing in both (BTC 2019-09-08 19:00) and AERGO's 2025-04-16 gap are real gaps.
+5. **Delisted pairs exist only in the archive.** For SXP and AERGO the report can only describe the archive; nothing confirms it. D-009 is still open.

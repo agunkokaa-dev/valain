@@ -6,7 +6,9 @@ readme = "CLAUDE.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "polars>=2.2.0",
+]
 
 [build-system]
 requires = ["hatchling"]

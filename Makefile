@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download vision-download
+.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -41,3 +41,8 @@ ft-download:
 VISION_SYMBOLS = BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
 vision-download:
 	$(UV) run python -m valain.data_guard.vision --out data/raw/binance_vision $(VISION_SYMBOLS)
+
+# Compare both downloads row by row (P1.4); one report per pair in reports/audit/.
+audit:
+	$(UV) run python -m valain.data_guard.audit --freqtrade data/raw/binance/futures \
+		--vision data/raw/binance_vision --out reports/audit $(VISION_SYMBOLS)
