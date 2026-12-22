@@ -117,7 +117,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Any edit is detectable, but a cut-off end only by comparing with a head hash noted elsewhere, so every verdict must print the head.
 
 ## D-013: Market list for Binance backtests
-- Status: Proposed (open, decide before the first run on real data)
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P3.4
 - Context: Freqtrade fetches the exchange's market list (pairs, tick sizes, fees) at every start, also for a backtest. `fapi.binance.com` isn't reachable from the development machine. The live list also changes over time, so the same backtest could give a different result later, and it lacks delisted pairs.
@@ -126,5 +126,13 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   A) Save the market list once, record its hash with every run, and serve it to Freqtrade locally. Works offline and is reproducible. Someone must fetch the list once from a place where Binance's API is available to them. Delisted pairs also need a list entry and a leverage table.
   B) Always use Binance's live list. Nothing to build, but it doesn't work on this machine, isn't reproducible, and never includes delisted pairs.
   C) Use Gate's list for Binance data. Works today, but the fees, tick sizes and leverage limits are the wrong exchange's.
-- Proposed: A. Delisted pairs are then part of D-009: they need a data source, a market entry and a leverage table.
-- Decision: pending, the human decides.
+- Decision: A, built in P3.5. Delisted pairs are then part of D-009: they need a data source, a market entry and a leverage table.
+
+## D-014: Strategy language, version 1
+- Status: Accepted (human, 2026-12-23)
+- Date: 2026-12-23
+- Task: P4.1
+- Context: The AI agent may write only this language, and its grammar is frozen after P4.1 (CLAUDE.md §9).
+- Options: A) An own small text language with types. B) YAML or JSON: no parser needed, but formulas become deeply nested and hard to review. C) A subset of Python: familiar, but `??` isn't Python, and it invites real Python.
+- Decision: A (`docs/spec/dsl.md`). Main choices: 5m and 1h candles only; percentages are price moves, independent of leverage; leverage up to 10x; a stop is always required; no trailing stop, no position data and no dates; only named values are tunable, not the stop or take-profit.
+- Consequences: Names can be added later without breaking old hashes. Changing a meaning needs `dsl 2`.

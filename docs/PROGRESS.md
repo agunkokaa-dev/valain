@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P4.1: Strategy language spec (Claude Code)
+- Did: merged PR #14 at the human's request. Wrote `docs/spec/dsl.md`: data, functions, types, `??`, look-ahead rules, grammar and 5 example strategies. Added P3.5 for the saved market list (D-013).
+- Proof: a throwaway parser and type checker accepts all 5 examples and rejects 20 bad rules; it isn't committed, P4.2 builds the real one. Checked in the pinned Freqtrade on synthetic data: conflicting signals open nothing, a time exit closes after exactly the set time, a stop of 10% at 2x is a 5% price move, a 5m strategy sees only closed 1h candles and can read funding. From its source: warm-up is limited to 2,494 candles for Binance futures.
+- Status: Done. The human approved the language (D-014), so the grammar is frozen now.
+- Decisions: D-013 (Accepted), D-014 (Accepted)
+- Not proven yet: that the warm-up limit applies to 1h candles separately in a 5m strategy (check in P4.3).
+- Next: P4.2 (parser and type checker). Human: D-009; fetch Binance's market list once (P3.5); cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P3.4: Backtest to registry, end to end (Claude Code)
 - Did: `Engine.run()` takes the registry folder and logs every run itself: `main/` for snapshots in `data/snapshots/`, `dev/` for all others. Failed and interrupted runs are logged as failed.
 - Proof: `test_strategy_to_backtest_to_registry_entry` (integration): hand-written strategy, pinned Freqtrade, parsed trades, registry entry with a valid chain. Unit: `test_every_run_is_logged`, `test_real_snapshots_are_logged_in_main`. `make check` green (63 tests), all 3 integration tests pass.
