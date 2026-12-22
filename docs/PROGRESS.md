@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P1.5: Funding-interval changes in Freqtrade (Claude Code)
+- Did: read Freqtrade 2026.11's funding code (`combine_funding_and_mark`, `calculate_funding_fees`, `_run_funding_fees`, missing-candle fill-up). Wrote `tests/integration/test_funding_intervals.py` (synthetic BTC + ETH, one long through 8h → 4h → 1h → 8h funding, a missing mark candle, a late mark start), `tests/fixtures/strategies/FundingHoldStrategy.py`, `freqtrade/config/funding-test.json`. `make test-integration` now runs pytest on `tests/integration` after ft-smoke; CI job renamed `integration`. The `freqtrade` service got one writable mount, `build/results` → `/ft/results`, for exported backtest results. data-guard.md §6, CLAUDE.md §13.
+- Proof: `pytest tests/integration` passes on the pinned image: funding per unit = 6.3524 (BTC) and 6.1913 (ETH), equal to the hand calculation (6 events + 24 hourly events, both ends included, mark price, gap filled with the previous close, ETH's 2 events before its first mark candle lost). `make check` green.
+- Status: Done
+- Decisions: none
+- Findings: interval changes handled correctly (funding is charged per event row, no fixed schedule). Needs workarounds: events before the first mark candle are silently dropped (real case: BTC 2019-09-10 … 2019-12-23 in Freqtrade's download); a missing mark candle is filled with the previous close; `futures_funding_rate` charges the flat rate every hour (source only). Events at the exact open and close are both charged.
+- Next: P2.1 (quality checks, now with 1h-vs-1m and mark-gap checks). Human: merge PRs #1 → #5 in order, decide D-009 before P2.2.
+
 ## 2026-12-22: P1.4: Audit both sources (Claude Code)
 - Did: `src/valain/data_guard/audit.py` (compares Freqtrade's download with the Vision archive row by row: candles 1m/5m/1h, mark price 1h, funding; one year at a time), `tests/unit/test_audit.py` (5 tests, no network), `make audit`, data-guard.md §5, D-010 (polars). Added `polars>=2.2.0` (human approved).
 - Proof: `reports/audit/{BTCUSDT,SOLUSDT,WIFUSDT,SXPUSDT,AERGOUSDT}.md`, one per pair (local only). `make check` green (12 tests).

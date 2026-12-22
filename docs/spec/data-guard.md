@@ -117,3 +117,24 @@ Personal audit use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistri
 3. **BTC 1m differs in 11 short runs** (2023-11-14 11:38–11:42, 2024-03-27 12:26–12:32, 2024-10-28 20:00–21:14, 2025-01-29 01:22–01:37, …). In some, one side is flat at one price with volume 0 while the other has trades (2023-11-14: Vision flat; see also the monthly filler above); in others both have trades with different values (2024-03-27). Without a third source we can't say which is right. P2.1 flags flat zero-volume runs inside otherwise active trading.
 4. **No unexplained missing data.** Every "only in one source" run is explained by the different date ranges (archive starts 2019-12-31 for BTC; Freqtrade download ends 2026-12-13; archive funding ends 2026-11-30), except the BTC mark-price days 2019-12-25 … 12-30, which only Freqtrade has. The one 1m candle missing in both (BTC 2019-09-08 19:00) and AERGO's 2025-04-16 gap are real gaps.
 5. **Delisted pairs exist only in the archive.** For SXP and AERGO the report can only describe the archive; nothing confirms it. D-009 is still open.
+
+## 6. Funding in Freqtrade backtests (P1.5)
+
+How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its source (`Exchange.combine_funding_and_mark`, `Exchange.calculate_funding_fees`, `Backtesting._run_funding_fees`) and proven by `tests/integration/test_funding_intervals.py` (`make test-integration`). That test runs a backtest on synthetic data: one long held 2026-01-01 00:00 → 01-05 00:00 through funding every 8h, then 4h, then **1h**, then 8h again, each segment with a different rate, so the fee shows exactly which events were charged.
+
+**Mechanism.** On load, the funding events (stored at the 1h funding timeframe, times floored to the second) are inner-joined with the 1h mark-price candles on the hour. A trade pays, per unit held, the sum of `rate × mark open` over every joined row with `open_date ≤ time ≤ close_date`; longs pay positive rates, shorts receive them. There is no fixed schedule (no `funding_fee_times`), so the interval is whatever the event rows say.
+
+| Question | Answer | Verdict |
+|---|---|---|
+| Interval changes 8h → 4h → 1h → 8h | Every event row is charged, at any spacing (test: 2 + 6 + 24 + 2 events, exact). The real SOL Nov 2022 change (8h → 4h → 2h → 8h) is in Freqtrade's download as event rows (§3), so it is charged the same way. | **Correct** |
+| Which price | Mark price open at the event, not the last price. | **Correct** |
+| Event exactly at the open or the close | Both charged. A backtest fills at the candle open, so a trade opened on a funding hour pays that hour. Freqtrade's live code does the same on purpose: `funding_fee_cutoff` assumes Binance still charges positions opened up to 15 s after the hour. | Correct by Freqtrade's convention; the cost overlay (P6) must use the same rule |
+| Mark candle missing at an event (inside the data) | The gap is filled with the previous mark close (`ohlcv_fill_up_missing_data`; logged only if > 1 % is missing), so the event is charged at a stale mark price. | Acceptable; L1 must report mark gaps (§4.3) |
+| Events before the first mark candle | **Silently dropped** by the inner join. Real case: Freqtrade's BTC download has funding from 2019-09-10 but mark price only from 2019-12-23 (§3.3), so a BTC backtest before 2019-12-23 pays no funding at all, with no warning. | **Wrong → workaround** |
+| `futures_funding_rate` set in the config | (Source only, not tested.) Leading hours without funding rows get the flat rate at **every mark hour**, i.e. hourly, and with no funding data at all every hour is charged. | **Never set it** (Rule D4) |
+
+**Workarounds (inputs for P2.3, P2.6, P6.2).**
+1. A snapshot must only cover the time where both funding events and mark candles exist, or the L1 check must fail loudly on any funding event without a mark candle.
+2. Mark-price gaps are reported (P2.1), never silently left to Freqtrade's fill-up.
+3. Our cost overlay re-prices funding from the real funding-events table (P2.3), with the same both-ends-included rule, and compares it with Freqtrade's `funding_fees` per trade: a difference means a data problem.
+4. `futures_funding_rate` stays unset in every config; the engine adapter (P3.1) should reject a config that sets it.

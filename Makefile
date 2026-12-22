@@ -6,7 +6,7 @@ COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
 
 # Gitignored local folders (CLAUDE.md §5). data/holdout stays outside every --datadir (Rule D2).
-DIRS = build/strategies data/raw data/snapshots data/holdout registry/main registry/dev reports
+DIRS = build/strategies build/results data/raw data/snapshots data/holdout registry/main registry/dev reports
 
 setup:
 	$(UV) sync --locked
@@ -27,8 +27,9 @@ ft-smoke:
 	$(FT) backtesting --config /ft/config/smoke.json --strategy SmokeStrategy \
 		--strategy-path /ft/fixtures/strategies --datadir /ft/build/smoke
 
-# pytest integration tests join here from P3.2 on.
+# Integration tests run the pinned Freqtrade in Docker (P1.5 funding test, later P3.2).
 test-integration: ft-smoke
+	$(UV) run pytest tests/integration
 
 # Raw download for the data audit (P1.2). Writes data/raw only. Delisted pairs are skipped
 # silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it.

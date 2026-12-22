@@ -5,10 +5,12 @@ x-freqtrade-image: &freqtrade-image freqtradeorg/freqtrade:2026.11@sha256:a12ed0
 services:
   freqtrade:
     image: *freqtrade-image
-    # Read-only mounts only. data/raw and data/holdout are never mounted (Rules D1, D2).
+    # Read-only mounts, except build/results for exported backtest results.
+    # data/raw and data/holdout are never mounted (Rules D1, D2).
     volumes:
       - ./config:/ft/config:ro
       - ../build:/ft/build:ro
+      - ../build/results:/ft/results
       - ../data/snapshots:/ft/snapshots:ro
       - ../tests/fixtures:/ft/fixtures:ro
 
