@@ -1,0 +1,334 @@
+"""Code generator (P4.3): a parsed strategy becomes one Freqtrade strategy file. See README.md.
+
+The file stands alone: it holds the functions of dsl.md §4 (HELPERS) and one class. All values are
+float arrays in which NaN means "missing" and conditions are 1, 0 or NaN, so that the rules of
+dsl.md §5 hold everywhere.
+"""
+
+import math
+from decimal import Decimal
+from pathlib import Path
+
+from valain.dsl.parser import MAX_WARMUP, WINDOWS, DslError, Expr, Strategy
+
+FUNDING_HOURS = 8  # the longest time between two funding events
+CANDLES = ("open", "high", "low", "close", "volume")
+
+HELPERS = '''\
+def load(strategy, metadata, **kind):
+    frame = strategy.dp.get_pair_dataframe(metadata["pair"], "1h", **kind)
+    if frame.empty:
+        raise ValueError(f"no 1h data for {metadata['pair']} {kind}")
+    return frame
+
+
+OPERATORS = {"<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
+
+
+def compare(x, op, y):
+    return np.where(np.isnan(x) | np.isnan(y), np.nan, OPERATORS[op](x, y))
+
+
+def both(a, b):
+    return np.where(np.equal(a, 0) | np.equal(b, 0), 0.0, a * b)
+
+
+def either(a, b):
+    return np.where(np.equal(a, 1) | np.equal(b, 1), 1.0, a + b)
+
+
+def div(x, y):
+    return x / np.where(np.equal(y, 0), np.nan, y)
+
+
+def ago(x, n):
+    return Series(x).shift(n).to_numpy()
+
+
+def crosses_above(x, y):
+    return both(compare(x, ">", y), compare(ago(x, 1), "<=", ago(y, 1)))
+
+
+def crosses_below(x, y):
+    return crosses_above(y, x)
+
+
+def sma(x, n):
+    return Series(x).rolling(n).mean().to_numpy()
+
+
+def stdev(x, n):
+    return Series(x).rolling(n).std(ddof=0).to_numpy()
+
+
+def highest(x, n):
+    return Series(x).rolling(n).max().to_numpy()
+
+
+def lowest(x, n):
+    return Series(x).rolling(n).min().to_numpy()
+
+
+def smooth(x, a, warmup):
+    """Exponential average; missing until the last `warmup` values are all there."""
+    x = Series(x)
+    ready = x.notna().rolling(warmup).sum() == warmup
+    return x.ewm(alpha=a, adjust=False, ignore_na=True).mean().where(ready).to_numpy()
+
+
+def ema(x, n):
+    return smooth(x, 2 / (n + 1), 5 * n)
+
+
+def rsi(x, n):
+    change = x - ago(x, 1)  # the first candle has none, hence 10n - 1
+    rises = smooth(np.maximum(change, 0), 1 / n, 10 * n - 1)
+    falls = smooth(np.maximum(-change, 0), 1 / n, 10 * n - 1)
+    total = rises + falls
+    return np.where(total == 0, 50.0, 100 * div(rises, total))
+
+
+def atr(high, low, close, n):
+    before = ago(close, 1)
+    size = np.maximum(high - low, np.maximum(np.abs(high - before), np.abs(low - before)))
+    return smooth(size, 1 / n, 10 * n - 1)
+
+
+def held(x, known, closed, exact=True):
+    """For each candle, the last x known when it closed; exact=False: known before it closed."""
+    left = DataFrame({"t": closed.dt.as_unit("ms")})
+    right = DataFrame({"t": known.dt.as_unit("ms"), "x": x})
+    return merge_asof(left, right, on="t", allow_exact_matches=exact)["x"].to_numpy()
+
+
+def signal(rule, *unless):
+    """1 where the rule is true and none of the others is."""
+    on = np.equal(rule, 1)
+    for other in unless:
+        on = on & np.not_equal(other, 1)
+    return on.astype(int)
+'''
+
+LEVERAGE = """
+    def leverage(self, pair, max_leverage, **kwargs):
+        if max_leverage < {n}:  # Freqtrade would lower it, and the stop would move with it
+            print(f"ERROR: {{pair}} allows only {{max_leverage}}x leverage, not {n}x", flush=True)
+            raise SystemExit(1)  # any other exception would be logged and ignored
+        return {n}.0
+"""
+
+TAKE_PROFIT = """
+    use_custom_roi = True
+
+    def custom_roi(self, trade, **kwargs):
+        # The target is a price (dsl.md §1). Freqtrade counts funding as profit: cancel that out.
+        return {n} * ({share} + trade.funding_fees / trade.open_trade_value)
+"""
+
+# Freqtrade can reverse a position inside the candle that closed it, at that candle's open.
+REVERSAL = '''
+    def confirm_trade_entry(self, pair, rate, current_time, **kwargs):
+        """After a stop or take-profit inside this candle, its open is in the past (dsl.md §2)."""
+        closed = reversed(Trade.get_trades_proxy(is_open=False))  # the last one first
+        now = takewhile(lambda t: t.close_date_utc >= current_time, closed)
+        return all(t.pair != pair or isclose(t.close_rate, rate) for t in now)
+'''
+
+
+def class_name(s: Strategy) -> str:
+    """Also the file name. Holds a part of the DSL hash, so two strategies can't share a file."""
+    return f"{s.name}_{s.hash()[:12]}"
+
+
+def write(s: Strategy, folder: Path) -> Path:
+    """Write the generated file into folder (build/strategies) and return its path."""
+    path = folder / f"{class_name(s)}.py"
+    path.write_text(generate(s), encoding="utf-8", newline="\n")
+    return path
+
+
+def generate(s: Strategy) -> str:
+    code = _Code(s)
+    lets, params = [], []
+    for name, tree in s.lets:
+        if isinstance(tree, tuple) and tree[0] == "??":
+            low, high, default = map(str, tree[1:])
+            decimals = len(low.partition(".")[2])
+            kind, extra = ("DecimalParameter", f"decimals={decimals}, ") if decimals else (
+                "IntParameter", "")  # fmt: skip
+            params.append(
+                f'    p_{name} = {kind}({low}, {high}, default={default}, {extra}space="buy")'
+            )
+            lets.append(f"v_{name} = self.p_{name}.value")
+            code.clocks[name] = ""
+        elif _is_whole(tree):  # may be the n of a function, so it stays a whole number
+            lets.append(f"v_{name} = {_whole(tree)}")
+            code.clocks[name] = ""
+        else:
+            text, code.clocks[name] = code.value(tree)
+            lets.append(f"v_{name} = {text}")
+    rules = {rule: code.on_base(*code.value(tree)) for rule, tree in s.rules.items()}
+    signals = []
+    for side, other in (("long", "short"), ("short", "long")):
+        if side in rules:
+            unless = [_var(r) for r in (other, f"exit {side}") if r in rules]
+            signals.append(f'df["enter_{side}"] = signal({", ".join([_var(side), *unless])})')
+        if f"exit {side}" in rules:
+            signals.append(f'df["exit_{side}"] = signal({_var(f"exit {side}")})')
+
+    minutes = {"5m": 5, "1h": 60}[s.timeframe]
+    data = [f'{c} = df["{c}"].to_numpy(float)' for c in CANDLES]
+    data += [f'closed = df["date"] + Timedelta(minutes={minutes})']
+    data += ["hour = closed.dt.hour.to_numpy(float)"]
+    data += ["weekday = closed.dt.day_of_week.to_numpy(float)"]
+    if code.hourly:
+        data += ["df_1h = load(self, metadata)", 'closed_1h = df_1h["date"] + Timedelta(hours=1)']
+        data += [f'{c}_1h = df_1h["{c}"].to_numpy(float)' for c in CANDLES]
+    if code.funding:
+        data += ['events = load(self, metadata, candle_type="funding_rate")']
+        data += ['funding_rate = held(events["funding_rate"], events["date"], closed, exact=False)']
+
+    methods = LEVERAGE.format(n=s.leverage)
+    if s.take_profit is not None:
+        methods += TAKE_PROFIT.format(n=s.leverage, share=Decimal(s.take_profit) / 100)
+    if {"long", "short"} <= s.rules.keys():
+        methods += REVERSAL
+    body = [*data, *lets, *(f"{_var(r)} = {text}" for r, text in rules.items()), *signals]
+    return "\n".join(
+        [
+            "# Generated by valain/dsl/codegen.py. Never edit it (Rule I4).",
+            f"# Strategy: {s.name}",
+            f"# DSL hash: {s.hash()}",
+            "from itertools import takewhile",
+            "from math import isclose",
+            "",
+            "import numpy as np",
+            "from freqtrade.persistence import Trade",
+            "from freqtrade.strategy import DecimalParameter, IntParameter, IStrategy",
+            "from pandas import DataFrame, Series, Timedelta, merge_asof",
+            "",
+            HELPERS,
+            "",
+            f"class {class_name(s)}(IStrategy):",
+            "    INTERFACE_VERSION = 3",
+            f'    timeframe = "{s.timeframe}"',
+            f"    can_short = {'short' in s.rules}",
+            f"    stoploss = -{Decimal(s.stoploss) * s.leverage / 100}",  # of the stake
+            f"    minimal_roi = {'{}' if s.max_hold is None else {str(s.max_hold): -1}}",
+            f"    startup_candle_count = {_startup(s, code)}",
+            *params,
+            methods,
+            "    def populate_indicators(self, df, metadata):",
+            "        return df",
+            "",
+            "    def populate_entry_trend(self, df, metadata):",
+            "        # Not in populate_indicators: hyperopt runs that only once.",
+            *(f"        {line}" for line in body),
+            "        return df",
+            "",
+            "    def populate_exit_trend(self, df, metadata):",
+            "        return df",
+            "",
+        ]
+    )
+
+
+def _var(rule: str) -> str:
+    return rule.replace(" ", "_")
+
+
+def _is_whole(tree: Expr) -> bool:
+    return (
+        tree.isdigit()
+        if isinstance(tree, str)
+        else tree[0] == "-" and len(tree) == 2 and _is_whole(tree[1])
+    )
+
+
+def _startup(s: Strategy, code: _Code) -> int:
+    """Freqtrade loads this many candles before the start: of 5m, and as many of 1h."""
+    base, hourly = s.warmup[s.timeframe], s.warmup.get("1h", 0)
+    funding = FUNDING_HOURS if code.funding else 0
+    if s.timeframe == "1h":
+        needed = base + funding
+    else:
+        # The 1h values must already be there on the first 5m candle of the warm-up. The last
+        # closed 1h candle opened up to two hours before that candle closes.
+        slow = max(hourly + 2 if code.hourly else 0, funding)
+        needed = max(base, math.ceil(base / 12) + slow) if slow else base
+    if needed > MAX_WARMUP:
+        raise DslError(
+            f"needs {needed} candles of warm-up, with the 1h candles and funding rates under it; "
+            f"the limit is {MAX_WARMUP}"
+        )
+    return needed
+
+
+class _Code:
+    """Turns expressions into Python. A value lives on the candles of its clock (dsl.md §3)."""
+
+    def __init__(self, s: Strategy) -> None:
+        self.clocks: dict[str, str] = {}  # of the named values: "base", "1h", "" for a constant
+        self.hourly = self.funding = False
+
+    def on_base(self, text: str, clock: str) -> str:
+        return f"held({text}, closed_1h, closed)" if clock == "1h" else text
+
+    def value(self, tree: Expr) -> tuple[str, str]:
+        """The Python text of an expression, and its clock."""
+        if isinstance(tree, str):
+            if tree[0].isdigit():
+                return repr(float(tree)), ""
+            if tree in self.clocks:
+                return f"v_{tree}", self.clocks[tree]
+            self.funding |= tree == "funding_rate"
+            return tree, "base"
+        op, *args = tree
+        if op == "@1h":
+            self.hourly = True
+            if isinstance(args[0], str):
+                return f"{args[0]}_1h", "1h"
+            return f"atr(high_1h, low_1h, close_1h, {_whole(args[0][1])})", "1h"
+        if op == "atr":
+            return f"atr(high, low, close, {_whole(args[0])})", "base"
+        if op in WINDOWS:
+            x, clock = self.value(args[0])
+            return f"{op}({x if clock else _full(x)}, {_whole(args[1])})", clock or "base"
+
+        values = [self.value(a) for a in args]
+        clocks = {clock for _, clock in values}
+        clock = "base" if "base" in clocks else "1h" if "1h" in clocks else ""
+        if op in ("crosses_above", "crosses_below"):
+            if not clock:
+                return "0.0", ""  # constants never cross
+            rows = "df_1h" if clock == "1h" else "df"
+            values = [(x, c) if c else (_full(x, rows), clock) for x, c in values]
+        x, *rest = [self.on_base(*v) if clock == "base" else v[0] for v in values]
+        y = rest[0] if rest else ""
+        if op == "not":
+            text = f"(1 - {x})"
+        elif op == "-" and not rest:
+            text = f"(-{x})"
+        elif op in ("+", "-", "*"):
+            text = f"({x} {op} {y})"
+        elif op in ("<", "<=", ">", ">="):
+            text = f'compare({x}, "{op}", {y})'
+        else:
+            name = {
+                "/": "div", "and": "both", "or": "either",
+                "abs": "np.abs", "min": "np.minimum", "max": "np.maximum",
+            }.get(str(op), op)  # fmt: skip
+            text = f"{name}({', '.join([x, *rest])})"
+        return text, clock
+
+
+def _full(x: str, rows: str = "df") -> str:
+    """A constant as a column, for the functions that look back."""
+    return f"np.full(len({rows}), {x}, float)"
+
+
+def _whole(tree: Expr) -> str:
+    """The n of a function: a whole number, a name for one, or minus either."""
+    if isinstance(tree, str):
+        return tree if tree.isdigit() else f"v_{tree}"
+    return f"-{_whole(tree[1])}"

@@ -31,14 +31,15 @@ def aggregate(one: pl.DataFrame, step: int) -> pl.DataFrame:
     )
 
 
-def clean(folder: Path, pair: str, days: int, start: int = 0) -> Path:
-    """Consistent 1m/5m/1h candles, 1h mark price and 8h funding from start (ms) on."""
+def clean(folder: Path, pair: str, days: int, start: int = 0, sigma: float = 0.001) -> Path:
+    """Consistent 1m/5m/1h candles, 1h mark price, 8h funding; start in ms, sigma per minute."""
     folder.mkdir(parents=True, exist_ok=True)
     rng = random.Random(7)
     rows, price = [], 100.0
     for i in range(days * 1440):
-        o, c = price, price * math.exp(rng.gauss(0, 0.001))
-        hi, lo = max(o, c) * 1.0005, min(o, c) * 0.9995
+        # Rounded, because real prices are multiples of a tick size and Freqtrade relies on that.
+        o, c = price, round(price * math.exp(rng.gauss(0, sigma)), 3)
+        hi, lo = round(max(o, c) * 1.0005, 3), round(min(o, c) * 0.9995, 3)
         rows.append((start + i * M, o, hi, lo, c, float(rng.randint(1, 50))))
         price = c
     one = pl.DataFrame(
