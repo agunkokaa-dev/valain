@@ -150,7 +150,21 @@ PERCENT   = NUM "%"                   DURATION = [0-9]+ ( "m" | "h" | "d" )
 
 ## 9. DSL hash
 
-SHA-256 of the canonical JSON (rule in `registry.md` §2) of the parsed strategy, together with the scheme `valain-dsl-v1`. Spaces, comments and extra parentheses don't change it; any change of meaning, name or `??` range does. The exact JSON is fixed in P4.2, before the first strategy is logged.
+SHA-256 of the canonical JSON (rule in `registry.md` §2) of the parsed strategy. Spaces, comments and extra parentheses don't change it; any change of meaning, name or `??` range does.
+
+| Key | Value |
+|---|---|
+| `scheme` | `valain-dsl-v1` |
+| `strategy`, `timeframe` | As written |
+| `lets` | List of `[name, expression]`, in the order written |
+| `rules` | Object with `long`, `short`, `exit long`, `exit short`; only the rules present |
+| `stoploss`, `take_profit` | The number as written, as text without `%`; `null` if left out |
+| `max_hold` | Minutes; `null` if left out |
+| `leverage` | Whole number; 1 if left out |
+
+An **expression** is a text (a name, or a number as written) or a list `[operator or function, argument, …]`. `ema(close@1h, 50)` is `["ema", ["@1h", "close"], "50"]`; a minus sign is `["-", x]`; `a or b or c` is `["or", ["or", a, b], c]`; `??(5..20, default 9)` is `["??", "5", "20", "9"]`. Numbers keep their spelling, so `5` and `5.0` give different hashes.
+
+**Limits of the parser** (`src/valain/dsl/parser.py`): numbers have at most 15 digits, and an expression at most 100 levels. Among the functions, only `ago` also accepts a condition: `ago(close > open, 1)`.
 
 ## 10. More examples
 
