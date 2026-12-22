@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P2.4: Dataset hash (Claude Code)
+- Did: `src/valain/data_guard/dataset_hash.py` (stdlib only): SHA-256 over the canonical JSON of every file's SHA-256, scheme `valain-dataset-v1`. Refuses links, unreadable or empty folders and anything holding the holdout (Rule D2). `tests/unit/test_dataset_hash.py` (6 tests), data-guard.md §9.
+- Proof: `test_same_data_same_hash` (written twice, and copied) and `test_any_change_gives_a_new_hash` (one candle changed by the smallest possible step; file renamed; file added). `test_hash_follows_the_written_rule` checks a value built by hand. Freqtrade's download (15 files, 224 MB): about 1 s, same hash twice. `make check` green (34 tests).
+- Status: Done
+- Decisions: none new. CLAUDE.md §10 allows raw file bytes or canonical JSON; this uses the bytes for each file and canonical JSON for the list.
+- Findings: the hash covers bytes, not values, so a new polars or Freqtrade version may give the same candles a new hash. Equal hashes always mean equal data.
+- Next: P2.5 (holdout split) needs the human's split date. Human: merge PRs #1 → #8 in order; D-009 (blocks P2.2).
+
 ## 2026-12-22: P2.3: Funding-events table (Claude Code)
 - Did: `src/valain/data_guard/funding.py` (`events()`: time, rate, interval, missing events; drops ghosts; raises on an interval other than 1/2/4/8 h), `tests/unit/test_funding.py` (4 tests), `make funding`, data-guard.md §8.
 - Proof: one-off comparison of every event with Binance's archive. BTC, SOL, WIF: 20,744 events, 0 differ in time or rate. The interval equals Binance's own column except on 3 events of 30,636 (all 5 pairs), each the last event before an interval change (a difference of definition). `make check` green (28 tests).

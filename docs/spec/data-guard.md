@@ -204,3 +204,19 @@ Every event was compared with Binance's archive (personal audit), including its 
 | AERGO (logic only) | 4,002 | – | 2: 2025-04-16 16:00 (4h, 2h), 2025-04-25 12:00 (2h, 4h) | 1 |
 
 The 3 interval differences are one of definition: each is the last event before a change, which Binance already labels with the **new** interval. Our value is the time actually covered. No cost depends on it, because funding is charged per event (§6). Not compared: events after 2026-11-30 (archive funding ends there) and BTC before 2020. The live API answered HTTP 403 on 2026-12-22.
+
+## 9. Dataset hash (P2.4)
+
+One SHA-256 identifies a whole data folder. It names the snapshot folder (`data/snapshots/<hash>/`, P2.6) and goes into every trial and verdict (Rule I5). Code: `dataset_hash()` in `src/valain/data_guard/dataset_hash.py`.
+
+**The rule, `valain-dataset-v1`:**
+1. For every file under the folder, at any depth, take the SHA-256 of its raw bytes (lowercase hex).
+2. Build the JSON object `{"files": {"<path>": "<sha256>", …}, "scheme": "valain-dataset-v1"}`. Paths are relative to the folder and use `/`.
+3. Write it as canonical JSON: keys sorted, no spaces (`,` and `:` as separators), non-ASCII characters kept, UTF-8.
+4. The dataset hash is the SHA-256 of that text (lowercase hex).
+
+So one changed candle, a renamed, added or removed file, or a file in another folder gives a new hash. The folder's own name, location and file dates don't count. The hash is not stored inside the folder, because it would change it.
+
+- **It never changes silently.** A different rule needs a new scheme name. `test_hash_follows_the_written_rule` locks this one against a value built by hand.
+- **It fails** on an empty or missing folder, on a folder it can't read, on links and junctions (their target could change), and on any folder that is, or contains, `holdout` (Rule D2). The holdout check happens before anything inside it is listed.
+- **Limit:** it hashes bytes, not values. Writing the same candles again with the same library version gives the same hash (tested), but another polars or Freqtrade version may write the same values as different bytes, and so give a new hash. That errs on the safe side: equal hashes always mean equal data. To compare values, use the audit (§5).
