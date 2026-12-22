@@ -44,7 +44,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P3.1 | Engine adapter interface: `run(strategy, config, timerange)` returns trades and metrics | Done | Claude Code 2026-12-22 | 5 | P0.3 | Interface + a fake engine used in tests | L4 | Rule F4. `Engine.run()` in `engine/base.py` verifies the snapshot, pairs and time range for every engine |
-| P3.2 | Freqtrade adapter: call backtesting via CLI with `--datadir`, `--timerange`, `--export trades`; parse the output | In progress | Claude Code 2026-12-23 | 5 | P3.1, P2.6 | A hand-written strategy returns parsed trades | L4 | Build order step 3 |
+| P3.2 | Freqtrade adapter: call backtesting via CLI with `--datadir`, `--timerange`, `--export trades`; parse the output | Done | Claude Code 2026-12-23 | 5 | P3.1, P2.6 | A hand-written strategy returns parsed trades | L4 | Build order step 3. `engine/freqtrade_adapter.py`. Freqtrade needs the live market list: Binance blocked here, delisted pairs refused (engine/README.md) |
 | P3.3 | Trial registry: append-only, hash-chained log of strategy, config, data hash and result | To do | | 5 | P2.4 | Editing any line breaks the chain check | L5 | Format frozen once Done |
 | P3.4 | End-to-end test: hand-written strategy → backtest → registry entry | To do | | 6 | P3.2, P3.3 | Test passes in CI | L4, L5 | |
 

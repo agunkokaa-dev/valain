@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P3.2: Freqtrade adapter (Claude Code)
+- Did: `src/valain/engine/freqtrade_adapter.py`: `Freqtrade(exchange).run(...)` runs the pinned image via `docker compose run` and parses the exported trades. Test strategy `ShortHoldStrategy`, unit tests (3), integration test, `engine/README.md`.
+- Proof: `test_hand_written_strategy_returns_parsed_trades`: a 2x short on a synthetic snapshot matches the hand calculation (prices, funding received, profit after fees); the end of the time range is excluded. `make check` green (53 tests), all 3 integration tests pass.
+- Status: Done
+- Decisions: none
+- Findings: Freqtrade needs the exchange's live market list even for a backtest. (1) `fapi.binance.com` is blocked on this network, so real Binance runs won't work here yet. (2) It skips a pair the exchange doesn't list with only a warning (checked with a made-up pair on Gate; the adapter raises an error), so SXP and AERGO need more than data: part of D-009.
+- Next: P3.3 (trial registry), then P3.4. Human: cut the holdout (data-guard.md §11); merge PRs #1 → #12 in order; D-009.
+
 ## 2026-12-22: P3.1: Engine interface (Claude Code)
 - Did: `src/valain/engine/base.py`: `Engine.run(strategy, config, timerange) -> Result(engine, trades, metrics)`. `run()` is final and holds the shared rules; an engine implements only `_run()`. `src/valain/engine/README.md`, `tests/fixtures/fake_engine.py`, `tests/unit/test_engine.py` (5 tests).
 - Proof: `test_run_returns_trades_and_metrics` with the fake engine. `test_bad_input_never_reaches_the_engine`: a changed snapshot, a holdout or empty time range, an unknown pair and a missing strategy file are refused first. `test_impossible_trades_are_refused`. `make check` green (50 tests).
