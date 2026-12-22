@@ -88,3 +88,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   C) Leave delisted pairs out of the user path and flag every verdict "survivorship bias not controlled". Breaks Rule D4, and weakens the integrity claim.
 - Proposed: A for the free core (the user downloads with their own tool on their own machine), B for hosted certification (already planned in D-006 / V.6).
 - Decision: pending, the human decides.
+
+## D-010: polars as the first runtime dependency
+- Status: Accepted (human, 2026-12-22)
+- Date: 2026-12-22
+- Task: P1.4
+- Context: The audit must read Freqtrade's downloads, which are Arrow IPC (`.feather`) files the standard library can't read, and compare millions of rows (BTC 1m: 3.8 M) on a machine with less than 1 GB of RAM free.
+- Options: A) polars: one wheel, no other dependencies, reads Feather and CSV, fast joins. B) pyarrow: the library Freqtrade itself uses for Feather, but lower-level, so more code for joins. C) No dependency: have Freqtrade convert to JSON and use the standard library; several GB on disk and about 1 GB of RAM for BTC 1m.
+- Decision: A, `polars>=2.2.0` (locked in `uv.lock`). Data guard code (L1) may use it; math in `validation/` and `costs/` stays in pure functions.
+- Consequences: polars 2.x changed some 1.x APIs (`read_ipc` has no `memory_map`, `read_csv` `new_columns` must name every column); code is written against 2.2. On Windows, converting tz-aware polars datetimes to Python objects needs `tzdata`, so the audit works with integer milliseconds instead.

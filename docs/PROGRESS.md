@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P1.4: Audit both sources (Claude Code)
+- Did: `src/valain/data_guard/audit.py` (compares Freqtrade's download with the Vision archive row by row: candles 1m/5m/1h, mark price 1h, funding; one year at a time), `tests/unit/test_audit.py` (5 tests, no network), `make audit`, data-guard.md §5, D-010 (polars). Added `polars>=2.2.0` (human approved).
+- Proof: `reports/audit/{BTCUSDT,SOLUSDT,WIFUSDT,SXPUSDT,AERGOUSDT}.md`, one per pair (local only). `make check` green (12 tests).
+- Status: Done
+- Decisions: D-010 accepted (polars as the first runtime dependency)
+- Findings: mark price and funding identical wherever both exist; SOL and WIF 1m/5m identical. 1h candles differ at the same 5–6 hours for every pair (e.g. 2024-10-28 20:00: the 1m candles are flat with zero volume, yet the API's 1h candle shows trading), so 1h is not always the aggregate of 1m. BTC 1m differs in 11 short runs; Vision's monthly file has flat filler where daily and the API have trades (daily now wins a conflict). All "only in one source" rows are explained by date ranges except BTC mark price 2019-12-25…30 (Freqtrade only).
+- Next: P1.5 (funding-interval changes). P2.1 should check 1h vs aggregated 1m and flag flat zero-volume runs. Human: merge PRs #1 → #2 → #3 → #4, decide D-009 before P2.2.
+
 ## 2026-12-22: P1.3: Binance Vision download (Claude Code)
 - Did: `src/valain/data_guard/vision.py` (stdlib only: lists the S3 bucket, downloads monthly + daily zips, verifies each against its SHA-256 `.CHECKSUM`, atomic `.part` → rename, reruns skip matching files), `tests/unit/test_vision.py` (7 tests, no network), `make vision-download`, data-guard.md §4. Downloaded 1m/5m/1h candles, 1h mark price and monthly funding for all 5 pairs into `data/raw/binance_vision/` (36,182 zips, 1.3 GB).
 - Proof: every zip passed its checksum, no `.part` left, each symbol's final run exit 0 (`reports/p1.3-vision-20261222.log`). Coverage of the union of monthly + daily vs a gap-free grid: `reports/p1.3-coverage-20261222.txt`. BTC, SOL, WIF candles complete to 2026-12-20; SXP to its delisting (last volume 2025-12-05 09:00); AERGO to 2026-07-23 except 2025-04-16 00:00–10:59. `make check` green.
