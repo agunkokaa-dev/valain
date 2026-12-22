@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit
+.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit quality
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -39,11 +39,17 @@ ft-download:
 
 # Binance Vision archive for the personal audit only (P1.3, Rule D5): never ship or host it.
 # shortcut: pair list duplicated from freqtrade/config/binance-futures.json, until the universe file (P2.2).
-VISION_SYMBOLS = BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
+SYMBOLS = BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
 vision-download:
-	$(UV) run python -m valain.data_guard.vision --out data/raw/binance_vision $(VISION_SYMBOLS)
+	$(UV) run python -m valain.data_guard.vision --out data/raw/binance_vision $(SYMBOLS)
 
 # Compare both downloads row by row (P1.4); one report per pair in reports/audit/.
 audit:
 	$(UV) run python -m valain.data_guard.audit --freqtrade data/raw/binance/futures \
-		--vision data/raw/binance_vision --out reports/audit $(VISION_SYMBOLS)
+		--vision data/raw/binance_vision --out reports/audit $(SYMBOLS)
+
+# Quality checks on Freqtrade's download (P2.1); one report per pair in reports/quality/.
+# Exits non-zero on any ERROR (data-guard.md §7).
+quality:
+	$(UV) run python -m valain.data_guard.quality --data data/raw/binance/futures \
+		--out reports/quality $(SYMBOLS)

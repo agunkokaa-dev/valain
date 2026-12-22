@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P2.1: Quality checks (Claude Code)
+- Did: `src/valain/data_guard/quality.py`: checks Freqtrade-format candles, mark price and funding. ERROR (exit 1): missing file, non-finite or non-positive values, high/low inconsistency, off-grid, duplicate or unsorted timestamps, ghost zero-volume run of at least a day at the end, funding off the hour or outside the mark data. WARN: gaps, zero-volume runs, outlier moves, 5m/1h candles that differ from the 1m aggregate, funding in a mark gap or after the last trade, likely missing funding events. `tests/unit/test_quality.py` (12 tests), `make quality`, data-guard.md §7. Makefile `VISION_SYMBOLS` renamed `SYMBOLS` (shared by three targets).
+- Proof: `test_corrupted_file_fails` (7 corruptions, each an ERROR), `test_missing_file_and_funding_before_mark_fail`, `test_ghost_candles_after_delisting_fail`, `test_main_fails_loudly_and_writes_a_report` (exit 0 on clean data, 1 after one corrupted row). A clean synthetic dataset has no issues. `make check` green (24 tests). Real data: `reports/quality/*.md`, exit 1.
+- Status: Done
+- Decisions: none
+- Findings: BTC fails: 313 funding events 2019-09-10 … 2019-12-23 08:00 before the first mark candle, so its snapshot must start at 2019-12-23 11:00 or later. SOL and WIF pass with warnings. SXP and AERGO fail (no data). Exchange-wide zero-volume runs on 2025-08-29 06:19–06:36 and 2024-10-28 20:00–21:13. Outliers fall on known crash days. Corrected P1.4's note: Freqtrade's BTC 1m candles are *not* flat on 2024-10-28 20:00; SOL's and WIF's are.
+- Next: P2.2 needs D-009 first. P2.3 (funding-events table) and P2.4 (dataset hash) can start. Human: merge PRs #1 → #6 in order.
+
 ## 2026-12-22: P1.5: Funding-interval changes in Freqtrade (Claude Code)
 - Did: read Freqtrade 2026.11's funding code (`combine_funding_and_mark`, `calculate_funding_fees`, `_run_funding_fees`, missing-candle fill-up). Wrote `tests/integration/test_funding_intervals.py` (synthetic BTC + ETH, one long through 8h → 4h → 1h → 8h funding, a missing mark candle, a late mark start), `tests/fixtures/strategies/FundingHoldStrategy.py`, `freqtrade/config/funding-test.json`. `make test-integration` now runs pytest on `tests/integration` after ft-smoke; CI job renamed `integration`. The `freqtrade` service got one writable mount, `build/results` → `/ft/results`, for exported backtest results. data-guard.md §6, CLAUDE.md §13.
 - Proof: `pytest tests/integration` passes on the pinned image: funding per unit = 6.3524 (BTC) and 6.1913 (ETH), equal to the hand calculation (6 events + 24 hourly events, both ends included, mark price, gap filled with the previous close, ETH's 2 events before its first mark candle lost). `make check` green.

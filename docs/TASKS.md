@@ -31,7 +31,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P2.1 | Quality checks: gaps, duplicates, zero-volume and outlier candles | To do | | 3 | P1.4 | Check fails loudly on a deliberately corrupted file | L1 | Build order step 2 |
+| P2.1 | Quality checks: gaps, duplicates, zero-volume and outlier candles | Done | Claude Code 2026-12-22 | 3 | P1.4 | Check fails loudly on a deliberately corrupted file | L1 | Build order step 2. `make quality`; BTC fails until the snapshot starts at 2019-12-23 (funding before mark), SXP/AERGO fail (no data) |
 | P2.2 | Add delisted coins so the universe has no survivorship bias | To do | | 3 | P1.4 | Universe file lists active and delisted pairs with dates | L1 | Needs D-009 (delisted data source) decided first |
 | P2.3 | Build the real funding-events table (time, rate, interval) | To do | | 3 | P1.5 | Spot checks match exchange history | L1 | |
 | P2.4 | Dataset hash: one content hash per snapshot | To do | | 4 | P2.1 | Same data → same hash; one changed candle → new hash | L1, L5 | |

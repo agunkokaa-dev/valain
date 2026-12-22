@@ -113,7 +113,7 @@ Personal audit use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistri
 ### Findings
 
 1. **The two sources agree almost everywhere.** Mark price and funding are identical wherever both exist; SOL and WIF 1m and 5m candles are identical over 3.3 M and 1.5 M candles.
-2. **1h candles differ at the same hours for every pair**: 2024-03-27 12:00, 2024-03-28 10:00–11:00 (BTC to 12:00), 2024-10-28 20:00–21:00, 2025-01-14 13:00 and 15:00. These are exchange-wide events, not one coin's problem. At 2024-10-28 20:00 both sources' 1m candles are flat with zero volume for the whole hour, yet Freqtrade's (the API's) 1h candle shows a full hour of trading (BTC volume 5,537), and Vision's 21:00 1h open is not its own first 1m open. So **1h candles are not always the aggregate of the 1m candles**, in either source. P2.1 must check that higher timeframes match the 1m aggregation, and the cost overlay must not mix timeframes blindly (`--timeframe-detail` 1m would see a flat hour where the 1h candle shows trading).
+2. **1h candles differ at the same hours for every pair**: 2024-03-27 12:00, 2024-03-28 10:00–11:00 (BTC to 12:00), 2024-10-28 20:00–21:00, 2025-01-14 13:00 and 15:00. These are exchange-wide events, not one coin's problem. At 2024-10-28 20:00 the SOL and WIF 1m candles are flat with zero volume until 21:13 in both sources (BTC: only in Vision; Freqtrade's BTC 1m candles have trades, found by P2.1), yet Freqtrade's (the API's) 1h candle shows a full hour of trading (BTC volume 5,537), and Vision's 21:00 1h open is not its own first 1m open. So **1h candles are not always the aggregate of the 1m candles**, in either source. P2.1 must check that higher timeframes match the 1m aggregation, and the cost overlay must not mix timeframes blindly (`--timeframe-detail` 1m would see a flat hour where the 1h candle shows trading).
 3. **BTC 1m differs in 11 short runs** (2023-11-14 11:38–11:42, 2024-03-27 12:26–12:32, 2024-10-28 20:00–21:14, 2025-01-29 01:22–01:37, …). In some, one side is flat at one price with volume 0 while the other has trades (2023-11-14: Vision flat; see also the monthly filler above); in others both have trades with different values (2024-03-27). Without a third source we can't say which is right. P2.1 flags flat zero-volume runs inside otherwise active trading.
 4. **No unexplained missing data.** Every "only in one source" run is explained by the different date ranges (archive starts 2019-12-31 for BTC; Freqtrade download ends 2026-12-13; archive funding ends 2026-11-30), except the BTC mark-price days 2019-12-25 … 12-30, which only Freqtrade has. The one 1m candle missing in both (BTC 2019-09-08 19:00) and AERGO's 2025-04-16 gap are real gaps.
 5. **Delisted pairs exist only in the archive.** For SXP and AERGO the report can only describe the archive; nothing confirms it. D-009 is still open.
@@ -138,3 +138,38 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 2. Mark-price gaps are reported (P2.1), never silently left to Freqtrade's fill-up.
 3. Our cost overlay re-prices funding from the real funding-events table (P2.3), with the same both-ends-included rule, and compares it with Freqtrade's `funding_fees` per trade: a difference means a data problem.
 4. `futures_funding_rate` stays unset in every config; the engine adapter (P3.1) should reject a config that sets it.
+
+## 7. Quality checks (P2.1)
+
+- Command: `make quality`, which runs `python -m valain.data_guard.quality --data data/raw/binance/futures --out reports/quality <symbols>`. Input: Freqtrade's futures files (`<PAIR>-{1m,5m,1h}-futures`, `-1h-mark`, `-1h-funding_rate`, Feather). One Markdown report per pair in `reports/quality/` (local only). **Exit code 1 if any pair has an ERROR.**
+- **ERROR** means the data is corrupt, or Freqtrade would silently mishandle it. A snapshot (P2.6) must not be built from it. **WARN** means a market or exchange quirk that the snapshot must record but that doesn't block it.
+
+| Severity | Check | Applies to |
+|---|---|---|
+| ERROR | file missing or empty (a pair of the universe without data, Rule D4) | all |
+| ERROR | missing or non-finite value; price ≤ 0; negative volume | candles, mark (volume: candles) |
+| ERROR | high below max(open, close) or low above min(open, close) | candles, mark |
+| ERROR | timestamp off the candle grid; duplicate timestamp; not sorted | candles, mark, funding |
+| ERROR | zero-volume run of **a day or more up to the end of the data**: ghost candles after a delisting (§2.1) | candles |
+| ERROR | funding event not on a full hour (after Freqtrade's flooring to the second), or **outside the mark-price data**: Freqtrade drops both silently (§6) | funding |
+| WARN | gap (missing candles), listed as runs | candles, mark |
+| WARN | zero-volume candles (all other runs) | candles |
+| WARN | outlier move: `max(|log(close / previous close)|, log(high / low))` is more than **20×** the median of that move over the previous day **and** more than **0.03** | candles, mark |
+| WARN | 5m or 1h candle differs from the aggregate of its 1m candles (prices exact, volume to 1e-6 relative); only complete hours/5-minute blocks are compared (P1.4 finding 2) | candles 5m, 1h |
+| WARN | funding event in a mark-price gap (charged at the previous mark close, §6) | funding |
+| WARN | funding event after the last candle with volume > 0 (ghost funding, §2.7) | funding |
+| WARN | funding gap longer than both neighbouring gaps: a likely missing event (§2.3). A change of interval is a step, so it is not flagged | funding |
+
+- The structural ERROR checks run first. If one fails, the WARN checks of that file are skipped, because they assume clean, sorted data. The trailing zero-volume ERROR doesn't stop them.
+- The outlier and zero-volume thresholds are heuristics for WARN only. They don't feed a verdict, so changing them needs no DECISIONS entry. Verdict thresholds stay under Rule I7.
+
+### Results on Freqtrade's download (2026-12-22, 7 s)
+
+| Pair | Result | Notes |
+|---|---|---|
+| BTC | **FAIL** (1 error, 10 warnings) | ERROR: 313 funding events 2019-09-10 08:00 … 2019-12-23 08:00 lie before the first mark candle. WARN: 1m gap 2019-09-08 19:00; zero-volume runs (longest 171 min on 2019-09-09, the second day of trading); outliers on known crash days (2020-03-12, 2021-05-19, 2025-10-10, …); 1h/5m candles that differ from the 1m aggregate (19 / 30) |
+| SOL | PASS (8 warnings) | zero-volume run 2024-10-28 20:00–21:13; outliers; 1h/5m aggregate differences (19 / 38). The real interval changes of Nov 2022 are not flagged |
+| WIF | PASS (9 warnings) | same 2024-10-28 run; the missing funding event before 2026-06-24 08:00 is flagged |
+| SXP, AERGO | **FAIL** (5 errors) | no files (§3.1, D-009) |
+
+Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36 (BTC, SOL, WIF) and 2024-10-28 20:00–21:13 (SOL, WIF). A snapshot of BTC must start at 2019-12-23 11:00 or later (P2.6), or it fails.
