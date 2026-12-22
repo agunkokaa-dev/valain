@@ -76,3 +76,15 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Why synthetic data: committed or CI-downloaded exchange data would conflict with Rule D5 and make CI depend on data downloads.
 - Why gate: Freqtrade must load the exchange's market list over the network even for a backtest. From the developer's machine (Indonesia) only Gate.io answered (Binance, Kraken, OKX, Bybit, Bitget timed out). GitHub runners are in the US, where Binance blocks API access.
 - Consequences: The smoke test still needs network access to api.gateio.ws. If Gate blocks GitHub runners, switch the smoke exchange in `freqtrade/config/smoke.json` and note the change here (accepted in advance with this entry). Upgrades go through G.1.
+
+## D-009: Data source for delisted perps
+- Status: Proposed (open, decide before P2.2)
+- Date: 2026-12-13
+- Task: P1.2, P2.2
+- Context: Rule D4 says to keep delisted pairs in the universe. But Binance removes a delisted perp from its API (`exchangeInfo`, klines), so `freqtrade download-data` silently skips it (data-guard.md §3). The only free source left is the Binance Vision archive, licensed CC BY-NC-SA 4.0. Under D5 and D-006 we use it only for our own audit (P1.3).
+- Options:
+  A) The user's own machine fetches delisted-pair data from Binance Vision with our tool, for the user's personal, non-commercial use. We never host or ship it. Needs D5 reworded from "personal audit only (P1.3)" to "downloaded by each user for personal use, never redistributed". Free, works now; commercial users would breach the licence.
+  B) Licensed data (e.g. Tardis.dev) for delisted pairs, in the open-source core as well. Clean licence, but it costs money and needs every user to have an account.
+  C) Leave delisted pairs out of the user path and flag every verdict "survivorship bias not controlled". Breaks Rule D4, and weakens the integrity claim.
+- Proposed: A for the free core (the user downloads with their own tool on their own machine), B for hosted certification (already planned in D-006 / V.6).
+- Decision: pending, the human decides.

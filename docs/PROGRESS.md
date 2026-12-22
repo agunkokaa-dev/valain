@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-13: P1.2: Download with Freqtrade (Claude Code)
+- Did: `download` compose service (the only one that writes `data/raw`), `freqtrade/config/binance-futures.json` (5 pairs, futures, isolated), `make ft-download`. Downloaded 1m/5m/1h candles, 1h mark price and funding into `data/raw/binance/futures/` (224 MB, 41 min). Wrote data-guard.md §3, D-009 (Proposed), a Freqtrade fact in CLAUDE.md §13.
+- Proof: one-off coverage check in the Freqtrade container (first/last candle, rows vs gap-free grid, funding gaps). BTC, SOL, WIF cover listing → 2026-12-13; only 1 candle missing (BTC 1m 2019-09-08 19:00); funding gaps all 8h, 4h or 2h as expected. Log: `reports/p1.2-download-20261213.log`.
+- Status: Done (human agreed: delisted pairs are a documented gap, not a block)
+- Decisions: D-009 proposed (data source for delisted perps; decide before P2.2)
+- Findings: Freqtrade silently skips delisted pairs (exit 0); WIF's 2026-06-24 funding gap is real (also in the API); mark/funding start before the first trade for SOL, WIF; BTC mark price starts 2019-12-23; 110 transient fapi errors, all retried.
+- Next: P1.3 (Binance Vision download of the same 5 pairs, incl. SXP and AERGO), then P1.4 audit, P1.5 funding intervals.
+
 ## 2026-12-13: P1.1: Pick the perps (Claude Code)
 - Did: Scanned all 935 USDT-M perps in the Binance Vision archive index (first/last 1d candle), then the exact dates and funding-interval history for 23 candidates. Wrote `docs/spec/data-guard.md` §1 (universe) and §2 (data problems found). Scan scripts were throwaway (scratchpad); the method is written in the spec so it can be repeated.
 - Proof: `docs/spec/data-guard.md` lists 5 pairs with listing and delisting dates; the human approved the list in the session.

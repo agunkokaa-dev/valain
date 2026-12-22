@@ -22,7 +22,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P1.1 | Pick 3–5 perps, including one that was later delisted | Done | Claude Code 2026-12-13 | 1 | — | List of pairs with listing and delisting dates in `docs/spec/data-guard.md` | L1 | Human approved 2026-12-13: BTC, SOL, WIF, SXP (delisted 2025-12-05), AERGO (delisted 2026-07-23) |
-| P1.2 | Download them with `freqtrade download-data`: candles, funding rate, mark price | In progress | Claude Code 2026-12-13 | 2 | P0.3, P1.1 | Files on disk for the full date range | L1 | |
+| P1.2 | Download them with `freqtrade download-data`: candles, funding rate, mark price | Done | Claude Code 2026-12-13 | 2 | P0.3, P1.1 | Files on disk for the full date range | L1 | BTC, SOL, WIF complete. Freqtrade can't download delisted SXP, AERGO (exit 0, no files); source = D-009 |
 | P1.3 | Download the same pairs from the Binance Vision archives | In progress | Claude Code 2026-12-22 | 2 | P1.1 | Files on disk | L1 | Personal use only (Rule D5) |
 | P1.4 | Audit script: compare both sources candle by candle; report gaps, mismatches, missing delisted data | In progress | Claude Code 2026-12-22 | 2 | P1.2, P1.3 | Audit report for each pair in `reports/` | L1 | Build order step 1 |
 | P1.5 | Test how Freqtrade handles funding-interval changes (8h → 4h → 1h) | In progress | Claude Code 2026-12-22 | 2 | P1.2 | Note: handled correctly, wrongly, or needs a workaround | L1, L3 | |
@@ -32,7 +32,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P2.1 | Quality checks: gaps, duplicates, zero-volume and outlier candles | In progress | Claude Code 2026-12-22 | 3 | P1.4 | Check fails loudly on a deliberately corrupted file | L1 | Build order step 2 |
-| P2.2 | Add delisted coins so the universe has no survivorship bias | To do | | 3 | P1.4 | Universe file lists active and delisted pairs with dates | L1 | |
+| P2.2 | Add delisted coins so the universe has no survivorship bias | To do | | 3 | P1.4 | Universe file lists active and delisted pairs with dates | L1 | Needs D-009 (delisted data source) decided first |
 | P2.3 | Build the real funding-events table (time, rate, interval) | In progress | Claude Code 2026-12-22 | 3 | P1.5 | Spot checks match exchange history | L1 | |
 | P2.4 | Dataset hash: one content hash per snapshot | In progress | Claude Code 2026-12-22 | 4 | P2.1 | Same data → same hash; one changed candle → new hash | L1, L5 | |
 | P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | In progress | Claude Code 2026-12-22 | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Human sets the split date. Encryption later (L.1) |

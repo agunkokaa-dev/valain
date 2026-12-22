@@ -1,8 +1,9 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke
+.PHONY: setup check test test-integration ft-smoke ft-download
 
-FT = docker compose -f freqtrade/docker-compose.yml run --rm freqtrade
+COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
+FT = $(COMPOSE) freqtrade
 
 # Gitignored local folders (CLAUDE.md §5). data/holdout stays outside every --datadir (Rule D2).
 DIRS = build/strategies data/raw data/snapshots data/holdout registry/main registry/dev reports
@@ -28,3 +29,9 @@ ft-smoke:
 
 # pytest integration tests join here from P3.2 on.
 test-integration: ft-smoke
+
+# Raw download for the data audit (P1.2). Writes data/raw only. Delisted pairs are skipped
+# silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it.
+ft-download:
+	$(COMPOSE) download download-data --config /ft/config/binance-futures.json \
+		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
