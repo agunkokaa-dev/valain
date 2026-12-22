@@ -52,7 +52,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P4.1 | Write the DSL spec: types, allowed indicators, causal-only rules, `??` for tunable parameters | To do | | 6 | — | `docs/spec/dsl.md` with 5 example strategies | L2 | Build order step 4. Human reviews |
+| P4.1 | Write the DSL spec: types, allowed indicators, causal-only rules, `??` for tunable parameters | In progress | Claude Code 2026-12-23 | 6 | — | `docs/spec/dsl.md` with 5 example strategies | L2 | Build order step 4. Human reviews |
 | P4.2 | Parser and type checker that reject anything looking ahead | To do | | 7 | P4.1 | Look-ahead examples fail with a clear error | L2 | |
 | P4.3 | Code generator: DSL → Freqtrade strategy class; each `??` becomes a hyperopt parameter | To do | | 7 | P4.2 | Generated strategy backtests the same as its hand-written twin | L2 | Output to `build/strategies/` |
 | P4.4 | Log every hyperopt epoch as a trial in the registry | To do | | 8 | P4.3, P3.3 | Trial count = epochs run | L2, L5 | |
