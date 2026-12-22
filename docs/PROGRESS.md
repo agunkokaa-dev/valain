@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P3.1: Engine interface (Claude Code)
+- Did: `src/valain/engine/base.py`: `Engine.run(strategy, config, timerange) -> Result(engine, trades, metrics)`. `run()` is final and holds the shared rules; an engine implements only `_run()`. `src/valain/engine/README.md`, `tests/fixtures/fake_engine.py`, `tests/unit/test_engine.py` (5 tests).
+- Proof: `test_run_returns_trades_and_metrics` with the fake engine. `test_bad_input_never_reaches_the_engine`: a changed snapshot, a holdout or empty time range, an unknown pair and a missing strategy file are refused first. `test_impossible_trades_are_refused`. `make check` green (50 tests).
+- Status: Done
+- Decisions: none
+- Findings: nothing logs runs yet (Rule I1), so use synthetic snapshots only until P3.3 and P3.4.
+- Next: P3.2 (Freqtrade adapter), then P3.3 (registry). Human: cut the holdout (data-guard.md §11); merge PRs #1 → #11 in order; D-009.
+
 ## 2026-12-22: P2.6: Frozen snapshot (Claude Code)
 - Did: `src/valain/data_guard/snapshot.py`: `freeze()` (trim to the first mark candle, split, quality checks, hash, store with a record) and `verify_snapshot()`. `make snapshot`, data-guard.md §11. Tests: `tests/unit/test_snapshot.py` (5), `tests/integration/test_snapshot_backtest.py`. Shared test helpers moved to `tests/fixtures/futures_data.py` and `tests/integration/ft.py`.
 - Proof: `test_backtest_reads_only_the_frozen_snapshot`: on synthetic data running to 2026-01-05, the pinned Freqtrade's backtest ends at 2025-12-31 23:55 and leaves the snapshot unchanged. Real download frozen as `0446ba9e…` (BTC, SOL, WIF); a repeat gives the same hash; Freqtrade's `list-data` reads all 15 datasets, none after 2025-12-31 23:59. `make check` green (45 tests), both integration tests pass.
