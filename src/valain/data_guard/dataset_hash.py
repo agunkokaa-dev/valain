@@ -15,13 +15,13 @@ def _fail(error: OSError) -> None:
     raise error
 
 
-def file_hashes(root: Path) -> dict[str, str]:
-    """SHA-256 of each file's bytes, by its path relative to root (with forward slashes)."""
+def safe_files(root: Path) -> list[Path]:
+    """Every file under root. Refuses links, unreadable or empty folders and the holdout."""
     if not root.is_dir():
         raise ValueError(f"{root} is not a folder")
     if "holdout" in (part.lower() for part in root.resolve().parts):
         raise ValueError(f"{root}: refusing to read the holdout (Rule D2)")
-    files: dict[str, str] = {}
+    files: list[Path] = []
     for folder, dirs, names in root.walk(on_error=_fail):  # by default it skips unreadable folders
         if "holdout" in (d.lower() for d in dirs):  # checked before walk() descends into it
             raise ValueError(f"{folder}: contains the holdout, refusing to read it (Rule D2)")
@@ -29,14 +29,18 @@ def file_hashes(root: Path) -> dict[str, str]:
             path = folder / name
             if path.is_symlink() or path.is_junction():
                 raise ValueError(f"{path} is a link: its target could change or be the holdout")
-        for name in names:
-            path = folder / name
-            with path.open("rb") as f:
-                files[path.relative_to(root).as_posix()] = hashlib.file_digest(
-                    f, "sha256"
-                ).hexdigest()
+        files += [folder / name for name in names]
     if not files:
-        raise ValueError(f"{root} has no files to hash")
+        raise ValueError(f"{root} has no files")
+    return files
+
+
+def file_hashes(root: Path) -> dict[str, str]:
+    """SHA-256 of each file's bytes, by its path relative to root (with forward slashes)."""
+    files: dict[str, str] = {}
+    for path in safe_files(root):
+        with path.open("rb") as f:
+            files[path.relative_to(root).as_posix()] = hashlib.file_digest(f, "sha256").hexdigest()
     return files
 
 

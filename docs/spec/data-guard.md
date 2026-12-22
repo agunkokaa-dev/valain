@@ -220,3 +220,15 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
 - **It never changes silently.** A different rule needs a new scheme name. `test_hash_follows_the_written_rule` locks this one against a value built by hand.
 - **It fails** on an empty or missing folder, on a folder it can't read, on links and junctions (their target could change), and on any folder that is, or contains, `holdout` (Rule D2). The holdout check happens before anything inside it is listed.
 - **Limit:** it hashes bytes, not values. Writing the same candles again with the same library version gives the same hash (tested), but another polars or Freqtrade version may write the same values as different bytes, and so give a new hash. That errs on the safe side: equal hashes always mean equal data. To compare values, use the audit (§5).
+
+## 10. Holdout split (P2.5)
+
+- **Split date: 2026-01-01 00:00 UTC** (D-011), one date for every pair. A row whose time is before it is research data; a row at or after it is holdout. The last research candle is the one that opens just before midnight, and it closes at the split. The funding event at 00:00 is holdout.
+- Code: `src/valain/data_guard/holdout.py`. The date is a constant, so no command can move it.
+  - `split_folder(src, research, holdout)` cuts every file in two. Both target folders must be new, so a holdout is never overwritten. They get their final names only when everything is written; a crash leaves `*.part` folders.
+  - `check_no_holdout(datadir)` raises if any file has a row from the holdout period. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.
+- **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build, snapshots and fixtures. `test_freqtrade_never_mounts_the_holdout_or_raw_data` locks that list.
+- **The real holdout isn't cut yet.** It is cut once, from the same input as the frozen snapshot (P2.6). Rule D2 lets no code touch `data/holdout/` before the vault (L.1) exists, so the human runs that command.
+- **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy.
+
+Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all 15 files the two halves add up exactly to the original, the research half passes `check_no_holdout`, and the unsplit folder is refused. Research data left: BTC 3.3 M, SOL 2.8 M and WIF 1.0 M 1m candles.
