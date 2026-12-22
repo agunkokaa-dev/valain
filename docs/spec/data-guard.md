@@ -173,3 +173,34 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 | SXP, AERGO | **FAIL** (5 errors) | no files (§3.1, D-009) |
 
 Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36 (BTC, SOL, WIF) and 2024-10-28 20:00–21:13 (SOL, WIF). A snapshot of BTC must start at 2019-12-23 11:00 or later (P2.6), or it fails.
+
+## 8. Funding-events table (P2.3)
+
+- Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4).
+- Built only from Freqtrade's download, so it holds no archive data (Rule D5). The snapshot (P2.6) and the cost overlay (P6.2) use the same function, `events()`.
+
+| Column | Meaning |
+|---|---|
+| `time`, `utc` | event time, floored to the second (Unix ms, and ISO 8601) |
+| `rate` | funding rate as published; longs pay positive rates |
+| `interval_h` | hours since the previous event, i.e. the period the payment covers. First event: hours to the next one. After a missing event: the shorter of the two neighbouring gaps |
+| `missing_before` | events that should have come between the previous event and this one, else 0 |
+
+- **Missing event or interval change?** A gap longer than both neighbouring gaps is a missing event; a lasting step is an interval change. Limit: a missing event right next to an interval change, or at the very end of the data, can't be told apart from the change.
+- Missing events are **counted, never filled**: Binance skipped them (§3.2), so nothing was paid.
+- Events after the last candle with volume > 0 are ghosts and dropped (§2.2, §2.7).
+- An interval other than 1, 2, 4 or 8 h raises an error.
+
+### Check against exchange history (2026-12-22)
+
+Every event was compared with Binance's archive (personal audit), including its own `funding_interval_hours` column. BTC, SOL and WIF use our table, which comes from the API. SXP and AERGO have no Freqtrade data, so there only the interval logic was tested, on the archive's own rows.
+
+| Pair | Events compared | Time or rate differs | Interval differs | Missing events |
+|---|---|---|---|---|
+| BTC | 7,578 | 0 | 0 | 0 |
+| SOL | 6,883 | 0 | 1: 2022-11-10 04:00 (ours 4h, Binance 2h) | 0 |
+| WIF | 6,283 | 0 | 0 | 1, before 2026-06-24 08:00 |
+| SXP (logic only) | 5,890 | – | 0 | 0 |
+| AERGO (logic only) | 4,002 | – | 2: 2025-04-16 16:00 (4h, 2h), 2025-04-25 12:00 (2h, 4h) | 1 |
+
+The 3 interval differences are one of definition: each is the last event before a change, which Binance already labels with the **new** interval. Our value is the time actually covered. No cost depends on it, because funding is charged per event (§6). Not compared: events after 2026-11-30 (archive funding ends there) and BTC before 2020. The live API answered HTTP 403 on 2026-12-22.

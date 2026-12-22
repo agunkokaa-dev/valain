@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P2.3: Funding-events table (Claude Code)
+- Did: `src/valain/data_guard/funding.py` (`events()`: time, rate, interval, missing events; drops ghosts; raises on an interval other than 1/2/4/8 h), `tests/unit/test_funding.py` (4 tests), `make funding`, data-guard.md §8.
+- Proof: one-off comparison of every event with Binance's archive. BTC, SOL, WIF: 20,744 events, 0 differ in time or rate. The interval equals Binance's own column except on 3 events of 30,636 (all 5 pairs), each the last event before an interval change (a difference of definition). `make check` green (28 tests).
+- Status: Done
+- Decisions: none
+- Findings: SOL's history is 8h → 4h (3 events) → 2h (98) → 8h; BTC is always 8h; WIF always 4h with 1 missing event before 2026-06-24 08:00. SXP and AERGO have no table until D-009. Live API answered HTTP 403 today, so no live spot check.
+- Next: P2.4 (dataset hash). Human: merge PRs #1 → #7 in order; D-009 (blocks P2.2); split date for P2.5.
+
 ## 2026-12-22: P2.1: Quality checks (Claude Code)
 - Did: `src/valain/data_guard/quality.py`: checks Freqtrade-format candles, mark price and funding. ERROR (exit 1): missing file, non-finite or non-positive values, high/low inconsistency, off-grid, duplicate or unsorted timestamps, ghost zero-volume run of at least a day at the end, funding off the hour or outside the mark data. WARN: gaps, zero-volume runs, outlier moves, 5m/1h candles that differ from the 1m aggregate, funding in a mark gap or after the last trade, likely missing funding events. `tests/unit/test_quality.py` (12 tests), `make quality`, data-guard.md §7. Makefile `VISION_SYMBOLS` renamed `SYMBOLS` (shared by three targets).
 - Proof: `test_corrupted_file_fails` (7 corruptions, each an ERROR), `test_missing_file_and_funding_before_mark_fail`, `test_ghost_candles_after_delisting_fail`, `test_main_fails_loudly_and_writes_a_report` (exit 0 on clean data, 1 after one corrupted row). A clean synthetic dataset has no issues. `make check` green (24 tests). Real data: `reports/quality/*.md`, exit 1.
