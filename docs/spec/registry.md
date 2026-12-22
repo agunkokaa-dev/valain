@@ -5,6 +5,7 @@ Code: `src/valain/registry/trials.py`. Rules I1 and I2 in CLAUDE.md. **Frozen** 
 ## 1. Files
 
 - `registry/main/trials.jsonl`: runs on real snapshots. `registry/dev/trials.jsonl`: runs on synthetic data, which never feed a verdict.
+- `bias.jsonl` in the same folders: the bias checks of P5.1, in the same format with `kind` `bias-check`. They aren't trials, so they have their own file and never change the trial count. The `result` holds `engine`, `findings` (empty if the strategy passed) and `metrics`.
 - UTF-8, one entry per line, each line ending in `\n`. Lines are only ever added.
 
 ## 2. One line

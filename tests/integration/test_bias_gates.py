@@ -37,8 +37,8 @@ def compiled(example: str, snapshot: Path, folder: Path) -> tuple[Path, Config]:
     return codegen.write(s, folder), Config(snapshot, ("BTCUSDT",), s.timeframe, 1, 100.0, 1000.0)
 
 
-@pytest.mark.parametrize("example", ["trend_pullback", "ema_cross"])  # 5m with 1h, and 1h
-def test_a_compiled_strategy_passes(snapshot: Path, tmp_path: Path, example: str) -> None:
+@pytest.mark.parametrize("example", EXAMPLES)
+def test_every_example_of_the_spec_passes(snapshot: Path, tmp_path: Path, example: str) -> None:
     path, config = compiled(example, snapshot, tmp_path)
     assert Freqtrade("gate").check_bias(path, config, RANGE, tmp_path / "registry") == ()
     log = Registry(tmp_path / "registry" / "dev" / "bias.jsonl").verify()
