@@ -1,6 +1,6 @@
 # Trial registry (L5): format `valain-registry-v1`
 
-Code: `src/valain/registry/trials.py`. Rules I1 and I2 in CLAUDE.md. **Frozen once P3.3 is Done** (D-012): a different format needs a new scheme name and a human decision.
+Code: `src/valain/registry/trials.py`. Rules I1 and I2 in CLAUDE.md. **Frozen** (D-012): a different format needs a new scheme name and a human decision.
 
 ## 1. Files
 
