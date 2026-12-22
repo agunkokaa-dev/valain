@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit quality
+.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit quality funding
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -53,3 +53,8 @@ audit:
 quality:
 	$(UV) run python -m valain.data_guard.quality --data data/raw/binance/futures \
 		--out reports/quality $(SYMBOLS)
+
+# Real funding-events table per pair (P2.3): CSV and interval history in reports/funding/.
+funding:
+	$(UV) run python -m valain.data_guard.funding --data data/raw/binance/futures \
+		--out reports/funding $(SYMBOLS)
