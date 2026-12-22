@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P1.3: Binance Vision download (Claude Code)
+- Did: `src/valain/data_guard/vision.py` (stdlib only: lists the S3 bucket, downloads monthly + daily zips, verifies each against its SHA-256 `.CHECKSUM`, atomic `.part` → rename, reruns skip matching files), `tests/unit/test_vision.py` (7 tests, no network), `make vision-download`, data-guard.md §4. Downloaded 1m/5m/1h candles, 1h mark price and monthly funding for all 5 pairs into `data/raw/binance_vision/` (36,182 zips, 1.3 GB).
+- Proof: every zip passed its checksum, no `.part` left, each symbol's final run exit 0 (`reports/p1.3-vision-20261222.log`). Coverage of the union of monthly + daily vs a gap-free grid: `reports/p1.3-coverage-20261222.txt`. BTC, SOL, WIF candles complete to 2026-12-20; SXP to its delisting (last volume 2025-12-05 09:00); AERGO to 2026-07-23 except 2025-04-16 00:00–10:59. `make check` green.
+- Status: Done
+- Decisions: none (D-009 still open: who may use this data)
+- Findings: monthly files can be truncated (SOL 1m 2022-02 ends 02-25), so daily files are always fetched too; BTC mark price misses 2019-12-25…30; funding only monthly (ends 2026-11-30); archive BTC starts 2019-12-31. `fapi.binance.com` unreachable again on 2026-12-22; `data.binance.vision` fine. The download was killed twice by low system memory and resumed cleanly.
+- Next: P1.4 audit (compare both sources candle by candle and event by event), P1.5 funding intervals. Human: merge PRs #1 → #2 → #3, decide D-009 before P2.2.
+
 ## 2026-12-13: P1.2: Download with Freqtrade (Claude Code)
 - Did: `download` compose service (the only one that writes `data/raw`), `freqtrade/config/binance-futures.json` (5 pairs, futures, isolated), `make ft-download`. Downloaded 1m/5m/1h candles, 1h mark price and funding into `data/raw/binance/futures/` (224 MB, 41 min). Wrote data-guard.md §3, D-009 (Proposed), a Freqtrade fact in CLAUDE.md §13.
 - Proof: one-off coverage check in the Freqtrade container (first/last candle, rows vs gap-free grid, funding gaps). BTC, SOL, WIF cover listing → 2026-12-13; only 1 candle missing (BTC 1m 2019-09-08 19:00); funding gaps all 8h, 4h or 2h as expected. Log: `reports/p1.2-download-20261213.log`.
