@@ -106,3 +106,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) 2026-01-01: about 11 months of holdout, WIF keeps almost 2 years for research. B) Earlier: a stronger final test, but little WIF data left. C) Later: more research data, a weaker final test.
 - Decision: A, **2026-01-01 00:00 UTC**, for every pair. Rows at or after this time are holdout. Proposed by Claude Code; the human answered "continue the process, use the best way".
 - Consequences: The date is a constant in `data_guard/holdout.py`, not an option. Moving it once research has started would void every verdict, so it needs a new decision by the human. The L1 checks (P1.4, P2.1, P2.3) had already read 2026 data, for data quality only; no strategy was tested on it.
+
+## D-012: Trial registry format
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P3.3
+- Context: The format can't change after P3.3 without breaking old hashes (CLAUDE.md §9), and the trial count feeds the Deflated Sharpe Ratio.
+- Options: A) One JSON line per event, each holding the hash of the line before; a run is a `start` and a `finish` line. B) One line per finished run: simpler, but a crashed run leaves no trace, which breaks Rule I1. C) SQLite: faster, but harder to read and to verify by hand.
+- Decision: A is proposed (`docs/spec/registry.md`). The envelope is fixed; extra keys in `body` stay allowed, so P4.4 and P5.2 don't need a new format.
+- Consequences: Any edit is detectable, but a cut-off end only by comparing with a head hash noted elsewhere, so every verdict must print the head.
