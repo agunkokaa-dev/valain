@@ -129,10 +129,10 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Decision: A, built in P3.5. Delisted pairs are then part of D-009: they need a data source, a market entry and a leverage table.
 
 ## D-014: Strategy language, version 1
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P4.1
 - Context: The AI agent may write only this language, and its grammar is frozen after P4.1 (CLAUDE.md §9).
 - Options: A) An own small text language with types. B) YAML or JSON: no parser needed, but formulas become deeply nested and hard to review. C) A subset of Python: familiar, but `??` isn't Python, and it invites real Python.
-- Decision: A is proposed (`docs/spec/dsl.md`). Main choices: 5m and 1h candles only; percentages are price moves, independent of leverage; leverage up to 10x; a stop is always required; no trailing stop, no position data and no dates; only named values are tunable, not the stop or take-profit.
+- Decision: A (`docs/spec/dsl.md`). Main choices: 5m and 1h candles only; percentages are price moves, independent of leverage; leverage up to 10x; a stop is always required; no trailing stop, no position data and no dates; only named values are tunable, not the stop or take-profit.
 - Consequences: Names can be added later without breaking old hashes. Changing a meaning needs `dsl 2`.

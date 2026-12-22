@@ -1,6 +1,6 @@
 # Strategy language (L2): `dsl 1`
 
-A small text language for trading rules. The AI agent writes this, never Python; the compiler (P4.3) turns it into a Freqtrade strategy. **Frozen once P4.1 is Done** (D-014). The meaning of anything below may then never change. New names may be added, because that leaves existing strategies and their hashes alone.
+A small text language for trading rules. The AI agent writes this, never Python; the compiler (P4.3) turns it into a Freqtrade strategy. **Frozen since 2026-12-23** (D-014). The meaning of anything below may never change. New names may be added, because that leaves existing strategies and their hashes alone.
 
 The examples show the language. They are not trading advice, and nothing is claimed about their results.
 
