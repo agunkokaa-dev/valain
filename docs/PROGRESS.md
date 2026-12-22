@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-22: P2.6: Frozen snapshot (Claude Code)
+- Did: `src/valain/data_guard/snapshot.py`: `freeze()` (trim to the first mark candle, split, quality checks, hash, store with a record) and `verify_snapshot()`. `make snapshot`, data-guard.md §11. Tests: `tests/unit/test_snapshot.py` (5), `tests/integration/test_snapshot_backtest.py`. Shared test helpers moved to `tests/fixtures/futures_data.py` and `tests/integration/ft.py`.
+- Proof: `test_backtest_reads_only_the_frozen_snapshot`: on synthetic data running to 2026-01-05, the pinned Freqtrade's backtest ends at 2025-12-31 23:55 and leaves the snapshot unchanged. Real download frozen as `0446ba9e…` (BTC, SOL, WIF); a repeat gives the same hash; Freqtrade's `list-data` reads all 15 datasets, none after 2025-12-31 23:59. `make check` green (45 tests), both integration tests pass.
+- Status: Done. `data/holdout` was not touched.
+- Decisions: none
+- Findings: no backtest was run on the real snapshot, because Rule I1 needs the registry (P3.3) first. The snapshot has survivorship bias until D-009 is decided.
+- Next: P3.1 (engine adapter; must call `verify_snapshot()`) or P2.7 (public release, README). Human: cut the holdout (§11); merge PRs #1 → #10 in order; D-009.
+
 ## 2026-12-22: P2.5: Holdout split (Claude Code)
 - Did: `src/valain/data_guard/holdout.py`: `split_folder()` cuts at 2026-01-01 00:00 UTC (a constant), `check_no_holdout()` refuses a data folder with any later row. `safe_files()` taken out of `dataset_hash.py` and shared. `tests/unit/test_holdout.py` (6 tests), D-011, data-guard.md §10.
 - Proof: `test_check_finds_a_single_leaked_row`; `test_freqtrade_never_mounts_the_holdout_or_raw_data` (a `--datadir` must be mounted, so this covers all of them). On Freqtrade's download, in a temporary folder: both halves add up to the original in all 15 files, the research half is clean, the unsplit folder is refused. `make check` green (40 tests).

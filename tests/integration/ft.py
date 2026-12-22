@@ -1,0 +1,32 @@
+"""Run the pinned Freqtrade in Docker, for the integration tests."""
+
+import json
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def freqtrade(*args: str) -> None:
+    cmd = ["docker", "compose", "-f", "freqtrade/docker-compose.yml", "run", "--rm", "freqtrade"]
+    subprocess.run([*cmd, *args], cwd=ROOT, check=True)
+
+
+def backtest(name: str, strategy: str, datadir: str, *args: str) -> dict[str, Any]:
+    """Backtest with the futures test config; name is the results folder under build/results."""
+    results = ROOT / "build" / "results" / name
+    shutil.rmtree(results, ignore_errors=True)
+    results.mkdir(parents=True)
+    results.chmod(0o777)  # the container runs as uid 1000, CI's runner as another uid
+    freqtrade(
+        *("backtesting", "--config", "/ft/config/funding-test.json", "--strategy", strategy),
+        *("--strategy-path", "/ft/fixtures/strategies", "--datadir", datadir),
+        *("--backtest-directory", f"/ft/results/{name}", "--export", "trades", *args),
+    )
+    latest = json.loads((results / ".last_result.json").read_text())["latest_backtest"]
+    with zipfile.ZipFile(results / latest) as zf:
+        result = json.loads(zf.read(latest.removesuffix(".zip") + ".json"))
+    return dict(result["strategy"][strategy])

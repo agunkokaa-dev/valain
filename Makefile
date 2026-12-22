@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit quality funding
+.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit quality funding snapshot
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -58,3 +58,9 @@ quality:
 funding:
 	$(UV) run python -m valain.data_guard.funding --data data/raw/binance/futures \
 		--out reports/funding $(SYMBOLS)
+
+# Freeze the snapshot Freqtrade may read (P2.6). Without SXP and AERGO until D-009 is decided.
+# The human cuts the holdout once by adding "--cut-holdout data/holdout" (Rule D2, §11).
+snapshot:
+	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
+		--snapshots data/snapshots BTCUSDT SOLUSDT WIFUSDT

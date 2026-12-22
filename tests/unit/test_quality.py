@@ -1,63 +1,20 @@
-import math
-import random
 from collections.abc import Callable
 from pathlib import Path
 
+import futures_data
 import polars as pl
 import pytest
+from futures_data import H, M, read, write
 
 from valain.data_guard.quality import TRAILING, check_pair, main
 
-M, H = 60_000, 3_600_000
 DAYS = 3
 P = "XYZ_USDT_USDT"
 Frame = pl.DataFrame
 
 
-def write(path: Path, df: Frame) -> None:
-    df.with_columns(pl.col("date").cast(pl.Datetime("ms", "UTC"))).write_ipc(path)
-
-
-def read(path: Path) -> Frame:
-    return pl.read_ipc(path).with_columns(pl.col("date").cast(pl.Int64))
-
-
-def aggregate(one: Frame, step: int) -> Frame:
-    return (
-        one.group_by((pl.col("date") // step * step).alias("date"), maintain_order=True)
-        .agg(
-            pl.col("open").first(),
-            pl.col("high").max(),
-            pl.col("low").min(),
-            pl.col("close").last(),
-            pl.col("volume").sum(),
-        )
-        .sort("date")
-    )
-
-
 def clean(tmp: Path) -> Path:
-    """Three days of consistent 1m/5m/1h candles, 1h mark price and 8h funding."""
-    rng = random.Random(7)
-    rows, price = [], 100.0
-    for i in range(DAYS * 1440):
-        o, c = price, price * math.exp(rng.gauss(0, 0.001))
-        hi, lo = max(o, c) * 1.0005, min(o, c) * 0.9995
-        rows.append((i * M, o, hi, lo, c, float(rng.randint(1, 50))))
-        price = c
-    one = pl.DataFrame(
-        rows, schema=["date", "open", "high", "low", "close", "volume"], orient="row"
-    )
-    write(tmp / f"{P}-1m-futures.feather", one)
-    write(tmp / f"{P}-5m-futures.feather", aggregate(one, 5 * M))
-    hour = aggregate(one, H)
-    write(tmp / f"{P}-1h-futures.feather", hour)
-    write(tmp / f"{P}-1h-mark.feather", hour.with_columns(volume=pl.lit(0.0)))
-    funding = pl.DataFrame({"date": list(range(0, DAYS * 24 * H, 8 * H))}).with_columns(
-        funding_rate=pl.lit(0.0001)
-    )
-    write(tmp / f"{P}-1h-funding_rate.feather", funding)
-    return tmp
+    return futures_data.clean(tmp, P, DAYS)
 
 
 def corrupt(tmp: Path, kind: str, fn: Callable[[Frame], Frame]) -> None:

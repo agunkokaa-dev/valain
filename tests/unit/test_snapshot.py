@@ -1,0 +1,80 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import polars as pl
+import pytest
+from futures_data import H, clean, read, write
+
+from valain.data_guard.dataset_hash import dataset_hash
+from valain.data_guard.snapshot import freeze, main, verify_snapshot
+
+START = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp() * 1000)
+FIRST = START - 48 * H
+P = "XYZ_USDT_USDT"
+
+
+@pytest.fixture
+def raw(tmp_path: Path) -> Path:
+    """Three days up to 2026-01-02; the mark price starts 9 hours late, like BTC's."""
+    futures = clean(tmp_path / "raw" / "futures", P, days=3, start=FIRST)
+    mark = futures / f"{P}-1h-mark.feather"
+    write(mark, read(mark).filter(pl.col("date") >= FIRST + 9 * H))
+    return tmp_path / "raw"
+
+
+def test_freeze_trims_splits_and_names_the_folder_by_its_hash(tmp_path: Path, raw: Path) -> None:
+    snap = freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
+    assert snap.name == dataset_hash(snap)
+    verify_snapshot(snap)
+    for f in (snap / "futures").iterdir():
+        d = read(f)["date"]
+        assert d.min() == (FIRST + 16 * H if "funding" in f.name else FIRST + 9 * H), f.name
+        assert START - 8 * H <= d.max() < START, f.name  # type: ignore[operator]
+    doc = json.loads((tmp_path / "snapshots" / f"{snap.name}.json").read_text())
+    assert doc["pairs"] == {"XYZUSDT": "2025-12-30 09:00"}
+    assert doc["holdout_start"] == "2026-01-01 00:00"
+    # nothing else is left behind, and no holdout is written unless asked for
+    assert {p.name for p in tmp_path.iterdir()} == {"raw", "snapshots"}
+    assert len(list((tmp_path / "snapshots").iterdir())) == 2
+
+
+def test_holdout_cut_matches_the_hash_recorded_at_the_freeze(tmp_path: Path, raw: Path) -> None:
+    snap = freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
+    again = freeze(raw, ["XYZUSDT"], tmp_path / "snapshots", cut_holdout=tmp_path / "vault")
+    assert again == snap
+    doc = json.loads((tmp_path / "snapshots" / f"{snap.name}.json").read_text())
+    assert dataset_hash(tmp_path / "vault" / snap.name) == doc["holdout"]
+    with pytest.raises(FileExistsError):
+        freeze(raw, ["XYZUSDT"], tmp_path / "snapshots", cut_holdout=tmp_path / "vault")
+
+
+def test_raw_data_changed_after_the_freeze_is_refused(tmp_path: Path, raw: Path) -> None:
+    freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
+    path = raw / "futures" / f"{P}-1m-futures.feather"
+    write(path, read(path)[:-1])  # one candle fewer, in the holdout period
+    with pytest.raises(ValueError, match="different holdout period"):
+        freeze(raw, ["XYZUSDT"], tmp_path / "snapshots", cut_holdout=tmp_path / "vault")
+    assert not (tmp_path / "vault").exists()
+
+
+def test_changed_snapshot_is_detected(tmp_path: Path, raw: Path) -> None:
+    snap = freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
+    path = snap / "futures" / f"{P}-1h-mark.feather"
+    write(path, read(path)[:-1])
+    with pytest.raises(ValueError, match="changed after freezing"):
+        verify_snapshot(snap)
+
+
+def test_bad_or_missing_data_freezes_nothing(
+    tmp_path: Path, raw: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["--raw", str(raw), "--snapshots", str(tmp_path / "snapshots")]
+    assert main([*args, "XYZUSDT", "ABCUSDT"]) == 1
+    assert "ABCUSDT: no data" in capsys.readouterr().out
+    path = raw / "futures" / f"{P}-5m-futures.feather"
+    d = read(path)
+    write(path, pl.concat([d, d[200:201]]).sort("date"))
+    assert main([*args, "XYZUSDT"]) == 1
+    assert "XYZUSDT: candles 5m: duplicate timestamp" in capsys.readouterr().out
+    assert not (tmp_path / "snapshots").exists()
