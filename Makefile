@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download
+.PHONY: setup check test test-integration ft-smoke ft-download vision-download
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -35,3 +35,9 @@ test-integration: ft-smoke
 ft-download:
 	$(COMPOSE) download download-data --config /ft/config/binance-futures.json \
 		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
+
+# Binance Vision archive for the personal audit only (P1.3, Rule D5): never ship or host it.
+# shortcut: pair list duplicated from freqtrade/config/binance-futures.json, until the universe file (P2.2).
+VISION_SYMBOLS = BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
+vision-download:
+	$(UV) run python -m valain.data_guard.vision --out data/raw/binance_vision $(VISION_SYMBOLS)

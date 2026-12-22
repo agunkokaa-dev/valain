@@ -23,7 +23,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 |---|---|---|---|---|---|---|---|---|
 | P1.1 | Pick 3–5 perps, including one that was later delisted | Done | Claude Code 2026-12-13 | 1 | — | List of pairs with listing and delisting dates in `docs/spec/data-guard.md` | L1 | Human approved 2026-12-13: BTC, SOL, WIF, SXP (delisted 2025-12-05), AERGO (delisted 2026-07-23) |
 | P1.2 | Download them with `freqtrade download-data`: candles, funding rate, mark price | Done | Claude Code 2026-12-13 | 2 | P0.3, P1.1 | Files on disk for the full date range | L1 | BTC, SOL, WIF complete. Freqtrade can't download delisted SXP, AERGO (exit 0, no files); source = D-009 |
-| P1.3 | Download the same pairs from the Binance Vision archives | To do | | 2 | P1.1 | Files on disk | L1 | Personal use only (Rule D5) |
+| P1.3 | Download the same pairs from the Binance Vision archives | Done | Claude Code 2026-12-22 | 2 | P1.1 | Files on disk | L1 | Personal use only (Rule D5). All 5 pairs incl. delisted SXP, AERGO; SHA-256 verified; monthly + daily (monthly files can be truncated) |
 | P1.4 | Audit script: compare both sources candle by candle; report gaps, mismatches, missing delisted data | To do | | 2 | P1.2, P1.3 | Audit report for each pair in `reports/` | L1 | Build order step 1 |
 | P1.5 | Test how Freqtrade handles funding-interval changes (8h → 4h → 1h) | To do | | 2 | P1.2 | Note: handled correctly, wrongly, or needs a workaround | L1, L3 | |
 
