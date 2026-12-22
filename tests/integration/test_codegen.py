@@ -1,4 +1,4 @@
-"""P4.3: generated strategies do what dsl.md says, in the pinned Freqtrade.
+"""P4.3, P4.4: generated strategies do what dsl.md says, in the pinned Freqtrade.
 
 Synthetic data only (Rules D5, I2). Run: make test-integration
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from dsl_reference import Reference, simulate
-from ft import ROOT, backtests, freqtrade, results_folder
+from ft import ROOT, backtests
 from futures_data import H, M, clean, read, write
 
 from valain.data_guard.snapshot import freeze
@@ -22,6 +22,7 @@ from valain.dsl import codegen
 from valain.dsl.parser import Strategy, parse
 from valain.engine.base import Config, Timerange
 from valain.engine.freqtrade_adapter import Freqtrade
+from valain.registry.trials import Registry
 
 SPEC = (ROOT / "docs" / "spec" / "dsl.md").read_text("utf-8")
 EXAMPLES = {b.split()[3]: b for b in re.findall(r"```\n(dsl 1.*?)```", SPEC, re.S)}
@@ -183,31 +184,55 @@ def on_candles(rule: list[bool]) -> list[int]:
     return [i for i, true in enumerate(rule) if true]
 
 
-def test_hyperopt_tries_the_tunable_values(data: Path) -> None:
+def test_every_hyperopt_epoch_is_a_trial_with_its_own_values(data: Path, tmp_path: Path) -> None:
+    """P4.4. Only 4 combinations exist, so Freqtrade can't run the 6 epochs it is asked for."""
     text = """dsl 1
 strategy tuned
 timeframe 5m
-let n = ??(2..40, default 10)
-let k = ??(0.990..1.010, default 1.000)
+let n = ??(9..10, default 10)
+let k = ??(0.99..1.00, default 1.00)
 long when close > k * ema(close@1h, n)
 exit long when close < ema(close@1h, n)
 stoploss 5%
 """
-    path = codegen.write(parse(text), BASE / "strategies")
-    folder = results_folder("p43-hyperopt")
-    freqtrade(
-        *("hyperopt", "--config", "/ft/config/funding-test.json", "--strategy", path.stem),
-        *("--strategy-path", "/ft/build/p43/strategies", "--datadir", "/ft/build/p43/data"),
-        *("--userdir", "/ft/results/p43-hyperopt", "--spaces", "buy", "--epochs", "4", *PAIR),
-        *("--hyperopt-loss", "OnlyProfitHyperOptLoss", "--random-state", "1", "-j", "1"),
-        "--disable-param-export",
-    )
-    (log,) = folder.rglob("*.fthypt")
-    epochs = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
-    assert len({(e["params_dict"]["p_n"], e["params_dict"]["p_k"]) for e in epochs}) == 4
-    for e in epochs:
-        n, k = e["params_dict"]["p_n"], e["params_dict"]["p_k"]
-        assert 2 <= n <= 40 and 0.99 <= k <= 1.01
-        same = parse(text.replace("default 10", f"default {n}").replace("1.000)", f"{k:.3f})"))
-        want = simulate(same, reference(same), warmup(path) + 1, 0.0005)
-        assert e["results_metrics"]["total_trades"] == len(want) > 0
+    path = codegen.write(parse(text), tmp_path)
+    config = Config(data, ("BTCUSDT",), "5m", 1, 100.0, 1000.0)
+    end, registry = datetime(2025, 11, 20, tzinfo=UTC), tmp_path / "registry"
+    epochs = []
+    for epoch in Freqtrade("gate").hyperopt(
+        path, config, Timerange(START, end), registry, epochs=6, seed=1
+    ):
+        epochs.append(epoch)
+        log = Registry(registry / "dev" / "trials.jsonl").verify()
+        assert len(log) == 2 * len(epochs)  # logged before we see it
+
+    trials = [e["body"] for e in log if e["event"] == "start"]
+    assert len(trials) == len(epochs) == len({tuple(e.params.items()) for e in epochs})
+    assert 2 <= len(epochs) <= 4
+    assert all(t["kind"] == "hyperopt" and t["epochs"] == 6 for t in trials)
+    results = [e["body"]["result"] for e in log if e["event"] == "finish"]
+    for epoch, result in zip(epochs, results, strict=True):
+        n, k = epoch.params["p_n"], epoch.params["p_k"]
+        assert result["params"] == {"p_n": n, "p_k": k}
+        same = parse(text.replace("default 10)", f"default {n})").replace("1.00)", f"{k:.2f})"))
+        want = simulate(
+            same, reference(same, end), warmup(path) + 1, epoch.result.trades[0].fee_open
+        )
+        got = [(ms(t.open_time), ms(t.close_time)) for t in epoch.result.trades]
+        assert got == [w[:2] for w in want]
+        assert result["trades"] == len(want) > 5
+
+
+def test_a_stopped_hyperopt_leaves_no_container(data: Path, tmp_path: Path) -> None:
+    text = EXAMPLES["ema_cross"]
+    path = codegen.write(parse(text), tmp_path)
+    config = Config(data, ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
+    timerange = Timerange(START, datetime(2025, 12, 20, tzinfo=UTC))
+    epochs = Freqtrade("gate").hyperopt(path, config, timerange, tmp_path / "r", 16, seed=1)
+    next(epochs)
+    names = ["docker", "ps", "-a", "--filter", "name=valain-", "--format", "{{.Names}}"]
+    assert subprocess.run(names, capture_output=True, check=True).stdout
+    epochs.close()
+    assert not subprocess.run(names, capture_output=True, check=True).stdout
+    log = Registry(tmp_path / "r" / "dev" / "trials.jsonl").verify()
+    assert [e["body"]["status"] for e in log if e["event"] == "finish"][-1] == "failed"

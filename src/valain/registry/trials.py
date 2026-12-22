@@ -58,6 +58,8 @@ def _locked(path: Path) -> Iterator[None]:
 class Registry:
     def __init__(self, path: Path) -> None:
         self.path = path
+        # What the last append checked: the file, its entries, the trials still running
+        self._known: tuple[bytes, list[dict[str, Any]], set[int]] = (b"", [], set())
 
     def verify(self, head: str | None = None) -> list[dict[str, Any]]:
         """Every entry, or ValueError if any line was changed, removed, added or reordered.
@@ -65,13 +67,24 @@ class Registry:
         The chain can't show that lines were cut off the end or that everything was rebuilt. For
         that, pass a head hash that was written down elsewhere: it must still be in the chain.
         """
+        _, entries, _ = self._check(b"", [], set())
+        if head is not None and head not in {GENESIS, *(e["hash"] for e in entries)}:
+            raise ValueError(f"{self.path}: {head} is gone, so entries were removed or rebuilt")
+        return entries
+
+    def _check(
+        self, known: bytes, entries: list[dict[str, Any]], running: set[int]
+    ) -> tuple[bytes, list[dict[str, Any]], set[int]]:
+        """Check the lines after `known`, which was checked before and gave the other two."""
         raw = self.path.read_bytes() if self.path.exists() else b""
-        lines = raw.split(b"\n")
+        if not raw.startswith(known):
+            raise ValueError(f"{self.path}: entries were changed or removed since the last append")
+        lines = raw[len(known) :].split(b"\n")
         if lines.pop() != b"":
             raise ValueError(f"{self.path}: the last line is incomplete")
-        entries: list[dict[str, Any]] = []
-        prev, running = GENESIS, set()
-        for seq, line in enumerate(lines):
+        entries, running = [*entries], {*running}
+        prev = entries[-1]["hash"] if entries else GENESIS
+        for seq, line in enumerate(lines, len(entries)):
             where = f"{self.path}, line {seq + 1}"
             try:
                 e = json.loads(line)
@@ -95,9 +108,7 @@ class Registry:
                 raise ValueError(f"{where}: finishes a trial that is not running")
             prev = e["hash"]
             entries.append(e)
-        if head is not None and head not in {GENESIS, *(e["hash"] for e in entries)}:
-            raise ValueError(f"{self.path}: {head} is gone, so entries were removed or rebuilt")
-        return entries
+        return raw, entries, running
 
     def start(self, trial: Mapping[str, Any]) -> int:
         """Log a run before it begins. Returns its trial number, for finish()."""
@@ -114,13 +125,10 @@ class Registry:
     def _append(self, event: str, body: Mapping[str, Any]) -> int:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with _locked(self.path.with_name(self.path.name + ".lock")):
-            # shortcut: re-reads the whole log each time, batch the appends for hyperopt (P4.4)
-            entries = self.verify()
-            if event == "finish":
-                done = {e["body"]["trial"] for e in entries if e["event"] == "finish"}
-                starts = {e["seq"] for e in entries if e["event"] == "start"}
-                if body["trial"] not in starts - done:
-                    raise ValueError(f"trial {body['trial']} is not running")
+            self._known = self._check(*self._known)
+            _, entries, running = self._known
+            if event == "finish" and body["trial"] not in running:
+                raise ValueError(f"trial {body['trial']} is not running")
             entry = {
                 "scheme": SCHEME,
                 "seq": len(entries),

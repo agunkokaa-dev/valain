@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P4.4: Every hyperopt epoch is a trial (Claude Code)
+- Did: merged PR #17 at the human's request; D-015 accepted. `Engine.hyperopt(...)` yields the epochs one by one and logs each in the registry before the caller sees it. The Freqtrade adapter runs `freqtrade hyperopt` and reads the epochs while they are written. Its containers now have a name and are removed when a run is stopped. Appending to the registry is fast now: 0.04 s instead of 2.6 s at 20,000 entries. The registry format is unchanged.
+- Proof: `test_every_hyperopt_epoch_is_a_trial_with_its_own_values` (integration): 6 epochs asked for, only 4 combinations exist; trial count = epochs run, and each epoch's trades equal a simulation with its own parameters. `test_an_epoch_that_fails_or_is_stopped_counts`, `test_changes_between_two_appends_are_noticed`, `test_a_stopped_hyperopt_leaves_no_container`. By hand: the same seed gave the same 8 epochs twice, 23 trials for 23 epochs. `make check` green (162 tests), all 9 integration tests pass.
+- Status: Done
+- Decisions: none
+- Findings: Freqtrade skips combinations it has tried already, so fewer epochs can run than were asked for. It reads seed 0 as "any seed", so `hyperopt()` refuses 0. A stopped `docker compose run` can leave its container running.
+- Next: P5.1 (bias gates). `recursive-analysis` sees only columns from `populate_indicators`, so generated strategies need some there. Human: D-009; fetch Binance's market list once (P3.5); cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P4.3: Code generator (Claude Code)
 - Did: merged PR #16 at the human's request. Built `src/valain/dsl/codegen.py`: `write(parse(text), folder)` gives a strategy file named after the strategy and its DSL hash. `src/valain/dsl/README.md` lists what the file corrects in Freqtrade. Clarified two open cases in dsl.md (D-015).
 - Proof: `test_same_backtest_as_the_hand_written_twin`: `trend_pullback` and `funding_fade` give exactly the same trades as twins written by hand with TA-Lib. `test_trades_follow_the_spec`: over 500 trades equal a simulation of dsl.md §2. `test_signals_follow_the_spec_and_never_look_ahead`: 7 strategies equal a second implementation of the spec, and replacing all later candles changes no earlier signal; a cheating copy is caught. `test_hyperopt_tries_the_tunable_values`: each epoch has the trade count of its own values. A throwaway run of 300 random strategies gave the same signals too. `make check` green (156 tests), all 8 integration tests pass (about 3 minutes).
