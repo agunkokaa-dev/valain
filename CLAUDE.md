@@ -216,7 +216,7 @@ P2.7 releases the L1 data guard early (week 4) so that test 3 has time to count.
 
 - GPL-3.0, about 50k GitHub stars, monthly releases, active maintainers.
 - Futures exchanges: Binance, Bitget, Bybit, Gate, Hyperliquid, Kraken, OKX. Pair naming: `BTC/USDT:USDT`. Shorting needs `can_short = True`.
-- **Known gaps for perps, which L1/L3 fill:** funding rates are often missing in backtest data (Freqtrade's fallback is the flat `futures_funding_rate`, usually 0); liquidation **fees** are not calculated; cross margin is not fully simulated in backtests; funding-interval changes (8h → 4h → 1h) must be tested (P1.5).
+- **Known gaps for perps, which L1/L3 fill:** funding rates are often missing in backtest data (Freqtrade's fallback is the flat `futures_funding_rate`, usually 0); liquidation **fees** are not calculated; cross margin is not fully simulated in backtests. Funding-interval changes (8h → 4h → 1h) are handled correctly, because funding is charged per event row; but funding events before the first mark-price candle are silently dropped, and `futures_funding_rate` charges the flat rate every hour (data-guard.md §6, P1.5).
 - **`download-data` silently skips delisted pairs** (they vanish from Binance's API), still exiting 0, even with `--include-inactive-pairs`. Always check coverage after a download (data-guard.md §3, D-009).
 - Useful commands: `download-data --trading-mode futures`, `backtesting --datadir --timerange --timeframe-detail --export trades`, `hyperopt`, `lookahead-analysis`, `recursive-analysis`.
 
