@@ -138,10 +138,10 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Names can be added later without breaking old hashes. Changing a meaning needs `dsl 2`.
 
 ## D-015: Two gaps in the strategy language spec
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P4.3
 - Context: dsl.md left two cases open, and the generator had to do something. (1) A position closes at an open while the rule for the other side is true. (2) A value is missing in the middle of the data, for example after a division by zero volume.
 - Options: (1) A) Reverse at that same open. B) Never reverse; the other side waits for a later signal. With B the `ema_cross` example would almost never go short, because a cross is true on one candle only. (2) A) A window with a missing value is missing, and `ema`, `rsi` and `atr` start their warm-up again. B) Skip missing values, so a window of 20 would sometimes cover 21 candles.
 - Decision: A and A. No example or rule in the spec says otherwise, and the grammar and hashes don't change.
-- Consequences: Freezes with the rest of dsl.md once accepted.
+- Consequences: Frozen with the rest of dsl.md.
