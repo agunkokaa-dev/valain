@@ -35,7 +35,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P2.2 | Add delisted coins so the universe has no survivorship bias | To do | | 3 | P1.4 | Universe file lists active and delisted pairs with dates | L1 | |
 | P2.3 | Build the real funding-events table (time, rate, interval) | In progress | Claude Code 2026-12-22 | 3 | P1.5 | Spot checks match exchange history | L1 | |
 | P2.4 | Dataset hash: one content hash per snapshot | In progress | Claude Code 2026-12-22 | 4 | P2.1 | Same data → same hash; one changed candle → new hash | L1, L5 | |
-| P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | To do | | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Human sets the split date. Encryption later (L.1) |
+| P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | In progress | Claude Code 2026-12-22 | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Human sets the split date. Encryption later (L.1) |
 | P2.6 | Freeze the snapshot and hand it to Freqtrade via `--datadir` | To do | | 4 | P2.4, P2.5 | Backtests read only the frozen snapshot | L1 | |
 | P2.7 | Early open-source release of the data guard: README plus one command | To do | | 4 | P2.6 | Public repo is live | — | Starts the clock for V.5 |
 
