@@ -49,7 +49,8 @@ class Freqtrade(Engine):
         """The strategy class must be named after its file."""
         image = re.search(r"freqtradeorg/freqtrade:\S+", COMPOSE.read_text("utf-8"))
         assert image is not None
-        price = {"price_side": "same", "use_order_book": False}
+        # Unused in backtests, but Freqtrade won't start for Binance futures without the order book.
+        price = {"price_side": "same", "use_order_book": True, "order_book_top": 1}
         ft_config = {
             "trading_mode": "futures",
             "margin_mode": "isolated",
