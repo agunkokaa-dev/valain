@@ -28,6 +28,7 @@ def run(tmp: Path, monkeypatch: pytest.MonkeyPatch, code: int, pairlist: list[st
         conf = json.loads(host["config.json:ro"].read_text())
         assert conf["dry_run"] is True and set(conf["exchange"]) == {"name", "pair_whitelist"}
         assert "futures_funding_rate" not in conf  # Rule D4
+        assert conf["entry_pricing"]["use_order_book"] is True  # Binance futures needs it
         stats = {"trades": [], "pairlist": pairlist, "total_trades": 0, "trailing_stop": False}
         with zipfile.ZipFile(host["results"] / "r.zip", "w") as zf:
             zf.writestr("r.json", json.dumps({"strategy": {"Some": stats}}))
@@ -36,7 +37,7 @@ def run(tmp: Path, monkeypatch: pytest.MonkeyPatch, code: int, pairlist: list[st
 
     monkeypatch.setattr(subprocess, "run", docker)
     config = Config(snap, ("XYZUSDT",), "5m", 1, 100.0, 1000.0)
-    return Freqtrade().run(strategy, config, Timerange(START, END))
+    return Freqtrade().run(strategy, config, Timerange(START, END), tmp / "registry")
 
 
 def test_a_run_without_trades_is_a_valid_result(

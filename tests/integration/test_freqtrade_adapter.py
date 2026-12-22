@@ -1,4 +1,4 @@
-"""P3.2: the adapter runs the pinned Freqtrade on a snapshot and returns parsed trades.
+"""P3.2, P3.4: hand-written strategy -> pinned Freqtrade on a snapshot -> trades -> registry entry.
 
 Synthetic data only (Rules D5, I2). Run: make test-integration
 """
@@ -14,6 +14,7 @@ from futures_data import clean, read
 from valain.data_guard.snapshot import freeze
 from valain.engine.base import Config, Timerange
 from valain.engine.freqtrade_adapter import Freqtrade
+from valain.registry.trials import Registry
 
 STRATEGY = ROOT / "tests" / "fixtures" / "strategies" / "ShortHoldStrategy.py"
 
@@ -22,13 +23,16 @@ def ms(t: datetime) -> int:
     return int(t.timestamp() * 1000)
 
 
-def test_hand_written_strategy_returns_parsed_trades(tmp_path: Path) -> None:
+def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     start = datetime(2025, 12, 28, tzinfo=UTC)
     clean(tmp_path / "raw" / "futures", "BTC_USDT_USDT", days=4, start=ms(start))
     snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
     end = datetime(2025, 12, 31, tzinfo=UTC)  # excluded
     result = Freqtrade("gate").run(
-        STRATEGY, Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0), Timerange(start, end)
+        STRATEGY,
+        Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0),
+        Timerange(start, end),
+        tmp_path / "registry",
     )
 
     def open_at(kind: str, t: datetime) -> float:
@@ -52,3 +56,10 @@ def test_hand_written_strategy_returns_parsed_trades(tmp_path: Path) -> None:
     assert result.metrics["total_trades"] == 1
     assert result.metrics["backtest_end_ts"] == ms(end) - 300_000  # the last 5m candle before end
     assert "freqtrade:2026.11@sha256:" in result.engine and result.engine.endswith("on gate")
+
+    logged, finished = Registry(tmp_path / "registry" / "dev" / "trials.jsonl").verify()
+    assert logged["body"]["strategy"]["name"] == "ShortHoldStrategy"
+    assert logged["body"]["snapshot"] == snap.name
+    assert finished["body"]["status"] == "ok"
+    assert finished["body"]["result"]["engine"] == result.engine
+    assert finished["body"]["result"]["metrics"]["profit_total_abs"] == pytest.approx(t.profit)

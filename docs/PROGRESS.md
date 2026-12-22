@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P3.4: Backtest to registry, end to end (Claude Code)
+- Did: `Engine.run()` takes the registry folder and logs every run itself: `main/` for snapshots in `data/snapshots/`, `dev/` for all others. Failed and interrupted runs are logged as failed.
+- Proof: `test_strategy_to_backtest_to_registry_entry` (integration): hand-written strategy, pinned Freqtrade, parsed trades, registry entry with a valid chain. Unit: `test_every_run_is_logged`, `test_real_snapshots_are_logged_in_main`. `make check` green (63 tests), all 3 integration tests pass.
+- Status: Done. No run on real data yet, so `registry/main` is still empty.
+- Decisions: D-013 (Proposed)
+- Findings: the P3.2 adapter could not have started for Binance: Freqtrade refuses Binance futures with `use_order_book: false`. Fixed; the Gate tests couldn't show it. A saved market list lets Freqtrade start for Binance offline (D-013).
+- Next: P4.1 (DSL spec, human reviews). Human: D-013, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P3.3: Trial registry (Claude Code)
 - Did: merged PRs #1 → #12 into `main` at the human's request; the result is identical to PR #12's tested tree. Built `src/valain/registry/trials.py`: `Registry.start()`, `finish()`, `verify()` and a check command. `docs/spec/registry.md`, 8 tests.
 - Proof: `test_editing_any_line_breaks_the_chain` changes every byte of a log in turn, and also removes, reorders and duplicates lines; each time the check fails. Three processes writing at once keep the chain intact. `make check` green (61 tests).

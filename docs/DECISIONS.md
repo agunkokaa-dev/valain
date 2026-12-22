@@ -115,3 +115,16 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) One JSON line per event, each holding the hash of the line before; a run is a `start` and a `finish` line. B) One line per finished run: simpler, but a crashed run leaves no trace, which breaks Rule I1. C) SQLite: faster, but harder to read and to verify by hand.
 - Decision: A (`docs/spec/registry.md`). The envelope is fixed; extra keys in `body` stay allowed, so P4.4 and P5.2 don't need a new format.
 - Consequences: Any edit is detectable, but a cut-off end only by comparing with a head hash noted elsewhere, so every verdict must print the head.
+
+## D-013: Market list for Binance backtests
+- Status: Proposed (open, decide before the first run on real data)
+- Date: 2026-12-23
+- Task: P3.4
+- Context: Freqtrade fetches the exchange's market list (pairs, tick sizes, fees) at every start, also for a backtest. `fapi.binance.com` isn't reachable from the development machine. The live list also changes over time, so the same backtest could give a different result later, and it lacks delisted pairs.
+- Tested 2026-12-23 in the pinned image, without any network: Freqtrade's `exchange.ccxt_config.urls` setting can point to a local copy of the list. Freqtrade then starts unmodified, and BTC's fee and leverage table load (max 150x). SXP is accepted as a pair, but its maintenance-margin rate is missing: Freqtrade's bundled leverage table has neither SXP nor AERGO.
+- Options:
+  A) Save the market list once, record its hash with every run, and serve it to Freqtrade locally. Works offline and is reproducible. Someone must fetch the list once from a place where Binance's API is available to them. Delisted pairs also need a list entry and a leverage table.
+  B) Always use Binance's live list. Nothing to build, but it doesn't work on this machine, isn't reproducible, and never includes delisted pairs.
+  C) Use Gate's list for Binance data. Works today, but the fees, tick sizes and leverage limits are the wrong exchange's.
+- Proposed: A. Delisted pairs are then part of D-009: they need a data source, a market entry and a leverage table.
+- Decision: pending, the human decides.

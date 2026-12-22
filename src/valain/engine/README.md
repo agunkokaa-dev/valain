@@ -3,7 +3,7 @@
 The only package that may know which backtest engine runs (Rule F4). Everything else calls:
 
 ```python
-result = engine.run(strategy, config, timerange)  # -> Result(engine, trades, metrics)
+result = engine.run(strategy, config, timerange, registry)  # -> Result(engine, trades, metrics)
 ```
 
 - `base.py`: the interface. `Engine.run()` checks the rules, then calls the engine's own `_run()`.
@@ -22,8 +22,10 @@ result = engine.run(strategy, config, timerange)  # -> Result(engine, trades, me
 excluded, and funding is positive when received. `metrics` are the engine's own figures, kept for the
 record; verdicts are computed from `trades`.
 
-**Not here yet:** logging each run as a trial (Rule I1) comes with the registry (P3.3, P3.4). Until
-then, run only on synthetic snapshots.
+**Every run is logged** in the trial registry by `run()` itself, so no caller can skip it (Rules I1, I2).
+Runs on `data/snapshots/` go to `<registry>/main/trials.jsonl`, all others to `<registry>/dev/`. Failed and
+interrupted runs are logged too. Input refused before the engine starts isn't a trial. The log holds a hash
+of the trades, not the trades: the caller gets those in `Result`.
 
 ## Freqtrade adapter (P3.2)
 
@@ -37,5 +39,5 @@ without keys, and an empty results folder. The export is parsed into `Trade`s, t
   doesn't list or that has no data in the time range. The adapter compares the pairs and refuses.
 - **It needs the exchange's live market list**, also for backtests: pairs, fees and leverage tiers.
   So a network that blocks `fapi.binance.com` can't run `binance`, and a pair Binance has delisted
-  can't be backtested even when its data is in the snapshot. Both are open (D-009, P3.4).
+  can't be backtested even when its data is in the snapshot. Both are open (D-009, D-013).
 - Fees are the exchange's current ones. Slippage isn't modelled; the cost overlay adds it (P6).

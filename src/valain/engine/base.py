@@ -1,19 +1,25 @@
 """Engine interface (P3.1): the only way the rest of the code runs a backtest (Rule F4).
 
-Engine.run() holds the rules every engine must obey; an engine only implements _run().
+Engine.run() holds the rules every engine must obey and logs every run in the trial registry
+(Rules I1, I2); an engine only implements _run().
 Nothing here is specific to Freqtrade: pairs are exchange symbols such as BTCUSDT.
 """
 
+import hashlib
 import json
+import math
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import final
 
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
+from valain.registry.trials import Registry
+
+REAL_SNAPSHOTS = Path(__file__).resolve().parents[3] / "data" / "snapshots"
 
 
 @dataclass(frozen=True)
@@ -56,10 +62,18 @@ class Result:
     metrics: Mapping[str, float]  # as the engine reports them; verdicts use the trades
 
 
+def _iso(t: datetime) -> str:
+    return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
 class Engine(ABC):
     @final
-    def run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
-        """Backtest one strategy file on a verified snapshot. Raises ValueError on any breach."""
+    def run(self, strategy: Path, config: Config, timerange: Timerange, registry: Path) -> Result:
+        """Backtest one strategy file on a verified snapshot. Raises ValueError on any breach.
+
+        registry: the folder with main/ and dev/. Runs on real snapshots are logged in main, all
+        others in dev. Input that is refused before the engine starts is not a trial.
+        """
         if not timerange.start < timerange.end <= HOLDOUT_START:
             raise ValueError(f"{timerange} is empty or reaches into the holdout ({HOLDOUT_START})")
         if not strategy.is_file():
@@ -73,6 +87,41 @@ class Engine(ABC):
                 f"snapshot {config.snapshot.name}"
             )
 
+        real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+        log = Registry(registry / ("main" if real else "dev") / "trials.jsonl")
+        settings = asdict(config)
+        del settings["snapshot"]
+        trial = log.start(
+            {
+                "kind": "backtest",
+                "strategy": {
+                    "name": strategy.stem,
+                    "sha256": hashlib.sha256(strategy.read_bytes()).hexdigest(),
+                },
+                "config": settings,
+                "snapshot": config.snapshot.name,
+                "timerange": [_iso(timerange.start), _iso(timerange.end)],
+            }
+        )
+        try:
+            result = self._checked_run(strategy, config, timerange)
+        except BaseException as e:  # Ctrl+C too: an aborted run is still a trial
+            log.finish(trial, "failed", {"error": f"{type(e).__name__}: {e}"[-1000:]})
+            raise
+        trades = json.dumps([asdict(t) for t in result.trades], sort_keys=True, default=_iso)
+        log.finish(
+            trial,
+            "ok",
+            {
+                "engine": result.engine,
+                "metrics": {k: v if math.isfinite(v) else None for k, v in result.metrics.items()},
+                "trades": len(result.trades),
+                "trades_sha256": hashlib.sha256(trades.encode("utf-8")).hexdigest(),
+            },
+        )
+        return result
+
+    def _checked_run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
         result = self._run(strategy, config, timerange)
         for t in result.trades:
             if t.pair not in config.pairs:
