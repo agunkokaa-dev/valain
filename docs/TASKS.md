@@ -36,7 +36,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P2.3 | Build the real funding-events table (time, rate, interval) | Done | Claude Code 2026-12-22 | 3 | P1.5 | Spot checks match exchange history | L1 | `make funding`. All events match Binance's archive on time and rate (data-guard.md §8). SXP, AERGO need D-009 |
 | P2.4 | Dataset hash: one content hash per snapshot | Done | Claude Code 2026-12-22 | 4 | P2.1 | Same data → same hash; one changed candle → new hash | L1, L5 | `dataset_hash()`; rule `valain-dataset-v1` fixed in data-guard.md §9 |
 | P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | Done | Claude Code 2026-12-22 | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Split date 2026-01-01 00:00 UTC (D-011). The real cut happens in P2.6, run by the human (Rule D2). Encryption later (L.1) |
-| P2.6 | Freeze the snapshot and hand it to Freqtrade via `--datadir` | To do | | 4 | P2.4, P2.5 | Backtests read only the frozen snapshot | L1 | |
+| P2.6 | Freeze the snapshot and hand it to Freqtrade via `--datadir` | Done | Claude Code 2026-12-22 | 4 | P2.4, P2.5 | Backtests read only the frozen snapshot | L1 | `make snapshot`; first snapshot `0446ba9e…` (BTC, SOL, WIF), not fit for a verdict until D-009. Human still has to cut the holdout (data-guard.md §11) |
 | P2.7 | Early open-source release of the data guard: README plus one command | To do | | 4 | P2.6 | Public repo is live | — | Starts the clock for V.5 |
 
 ## Phase 3: Core + Freqtrade

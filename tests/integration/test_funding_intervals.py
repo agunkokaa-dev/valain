@@ -9,17 +9,12 @@ Run: make test-integration
 
 import json
 import shutil
-import subprocess
-import zipfile
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
 
 import pytest
+from ft import ROOT, backtest
 
-ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "build" / "p15"  # mounted read-only at /ft/build/p15
-RESULTS = ROOT / "build" / "results" / "p15"  # mounted writable at /ft/results/p15
 H = timedelta(hours=1)
 DAY = timedelta(days=1)
 T0 = datetime(2026, 1, 1, tzinfo=UTC)  # the trade opens here (FundingHoldStrategy)
@@ -73,26 +68,10 @@ def write_fixture() -> None:
             (futures / f"{base}_USDT_USDT-{kind}.json").write_text(json.dumps(rows))
 
 
-def run_backtest() -> dict[str, dict[str, Any]]:
-    shutil.rmtree(RESULTS, ignore_errors=True)
-    RESULTS.mkdir(parents=True)
-    RESULTS.chmod(0o777)  # the container runs as uid 1000, CI's runner as another uid
-    cmd = ["docker", "compose", "-f", "freqtrade/docker-compose.yml", "run", "--rm", "freqtrade"]
-    cmd += ["backtesting", "--config", "/ft/config/funding-test.json"]
-    cmd += ["--strategy", "FundingHoldStrategy", "--strategy-path", "/ft/fixtures/strategies"]
-    cmd += ["--datadir", "/ft/build/p15", "--backtest-directory", "/ft/results/p15"]
-    cmd += ["--export", "trades"]
-    subprocess.run(cmd, cwd=ROOT, check=True)
-    latest = json.loads((RESULTS / ".last_result.json").read_text())["latest_backtest"]
-    with zipfile.ZipFile(RESULTS / latest) as zf:
-        result = json.loads(zf.read(latest.removesuffix(".zip") + ".json"))
-    trades = result["strategy"]["FundingHoldStrategy"]["trades"]
-    return {t["pair"].split("/")[0]: t for t in trades}
-
-
 def test_funding_follows_the_event_rows_across_interval_changes() -> None:
     write_fixture()
-    trades = run_backtest()
+    result = backtest("p15", "FundingHoldStrategy", "/ft/build/p15")
+    trades = {t["pair"].split("/")[0]: t for t in result["trades"]}
     assert sorted(trades) == ["BTC", "ETH"]
     for t in trades.values():
         assert t["open_timestamp"] == ms(T0) and t["close_timestamp"] == ms(T1)

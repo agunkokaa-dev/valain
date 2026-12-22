@@ -26,6 +26,7 @@ files = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
+pythonpath = ["tests/fixtures"]
 
 [dependency-groups]
 dev = [

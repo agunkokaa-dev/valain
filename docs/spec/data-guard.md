@@ -177,7 +177,7 @@ Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36
 ## 8. Funding-events table (P2.3)
 
 - Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4).
-- Built only from Freqtrade's download, so it holds no archive data (Rule D5). The snapshot (P2.6) and the cost overlay (P6.2) use the same function, `events()`.
+- Built only from Freqtrade's download, so it holds no archive data (Rule D5). The cost overlay (P6.2) uses the same function, `events()`, on the snapshot's funding file.
 
 | Column | Meaning |
 |---|---|
@@ -232,3 +232,36 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
 - **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy.
 
 Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all 15 files the two halves add up exactly to the original, the research half passes `check_no_holdout`, and the unsplit folder is refused. Research data left: BTC 3.3 M, SOL 2.8 M and WIF 1.0 M 1m candles.
+
+## 11. Frozen snapshot (P2.6)
+
+- Command: `make snapshot`, which runs `python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots <symbols>`. Code: `freeze()` and `verify_snapshot()` in `src/valain/data_guard/snapshot.py`.
+- Steps, all in a temporary folder until the end:
+  1. **Trim** each pair to start at its first mark-price candle, because Freqtrade silently drops funding before it (§6). For BTC that is 2019-12-23 11:00.
+  2. **Split** at the holdout date (§10).
+  3. **Quality checks** (§7) on the research half. Any ERROR stops the freeze, and so does a pair without data (Rule D4).
+  4. **Hash** (§9) and store as `data/snapshots/<hash>/futures/*.feather`.
+- Freqtrade gets it as `--datadir /ft/snapshots/<hash>`, mounted read-only.
+- **The record** `data/snapshots/<hash>.json` sits next to the folder: the snapshot and holdout hashes, holdout date, hash scheme, each pair's start, and the quality warnings.
+- **Freezing again** from the same download gives the same hash and changes nothing. `verify_snapshot()` recomputes the hash and checks for holdout rows. The engine adapter (P3.1) must call it before every run and accept no other `--datadir`.
+- The funding-events table (§8) isn't stored; the cost overlay builds it from the snapshot's funding file.
+
+**Cutting the real holdout (human only, Rule D2).** The record already holds the holdout's hash, fixed before any research. The human runs this once, before downloading raw data again:
+
+```
+python -m uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT
+```
+
+It writes `data/holdout/<snapshot hash>/`. It stops if that folder exists, or if the raw holdout period no longer matches the recorded hash. A new snapshot (for example with delisted pairs) gets its own cut, at the same date.
+
+### First real snapshot (2026-12-22, 10 s)
+
+`0446ba9e802556b4ca4f4d5874360a6ccfaa8aff5133a19edce63387fe23e392`, holdout hash `dc0ba987ed098eac313034d6dc28b2abd75b713ea982a28407f722d666bb7465`.
+
+| Pair | 1m candles | Funding events |
+|---|---|---|
+| BTC | 3,168,780, 2019-12-23 11:00 → 2025-12-31 23:59 | 6,601 |
+| SOL | 2,785,980, 2020-09-14 07:00 → 2025-12-31 23:59 | 5,881 |
+| WIF | 1,027,305, 2024-01-18 14:15 → 2025-12-31 23:59 | 4,280 |
+
+**It isn't fit for a verdict yet:** SXP and AERGO are missing until D-009 is decided, so it has survivorship bias (Rule D4). Use it to build and test the pipeline.
