@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P4.2: Parser and type checker (Claude Code)
+- Did: merged PR #15 at the human's request (D-014). Built `src/valain/dsl/parser.py`: `parse(text) -> Strategy`, or `DslError` with line, column and reason; `Strategy.hash()` is the DSL hash. dsl.md §9 now gives the exact JSON and the parser's limits.
+- Proof: `test_looking_ahead_is_rejected` (20 cases, each checked for its message), `test_bad_strategies_are_rejected`, all 5 spec examples accepted with the expected warm-up, `test_hash_follows_the_written_rule` with the JSON written by hand. A throwaway fuzz run of 109,000 altered examples gave only `DslError` or a valid strategy. `make check` green (141 tests).
+- Status: Done
+- Decisions: none
+- Findings: the spec left open whether functions accept conditions; only `ago` does.
+- Next: P4.3 (code generator). `Strategy.warmup` counts candles as the spec does; the generator must also load the 1h candles that lie under the 5m warm-up, and the candle of delay until a 1h candle has closed. Human: D-009; fetch Binance's market list once (P3.5); cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P4.1: Strategy language spec (Claude Code)
 - Did: merged PR #14 at the human's request. Wrote `docs/spec/dsl.md`: data, functions, types, `??`, look-ahead rules, grammar and 5 example strategies. Added P3.5 for the saved market list (D-013).
 - Proof: a throwaway parser and type checker accepts all 5 examples and rejects 20 bad rules; it isn't committed, P4.2 builds the real one. Checked in the pinned Freqtrade on synthetic data: conflicting signals open nothing, a time exit closes after exactly the set time, a stop of 10% at 2x is a 5% price move, a 5m strategy sees only closed 1h candles and can read funding. From its source: warm-up is limited to 2,494 candles for Binance futures.
