@@ -1,0 +1,41 @@
+# Trial registry (L5): format `valain-registry-v1`
+
+Code: `src/valain/registry/trials.py`. Rules I1 and I2 in CLAUDE.md. **Frozen** (D-012): a different format needs a new scheme name and a human decision.
+
+## 1. Files
+
+- `registry/main/trials.jsonl`: runs on real snapshots. `registry/dev/trials.jsonl`: runs on synthetic data, which never feed a verdict.
+- UTF-8, one entry per line, each line ending in `\n`. Lines are only ever added.
+
+## 2. One line
+
+| Key | Meaning |
+|---|---|
+| `scheme` | `valain-registry-v1` |
+| `seq` | Line number, from 0 |
+| `time` | UTC time of writing, `2026-12-23T10:00:00Z` |
+| `event` | `start` or `finish` |
+| `body` | See §3 |
+| `prev` | `hash` of the line before; 64 zeros on the first line |
+| `hash` | SHA-256 of this entry's canonical JSON without `hash` |
+
+**Canonical JSON:** keys sorted, no spaces, non-ASCII characters as they are, no NaN or infinity, UTF-8. In Python: `json.dumps(e, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)`. The line itself must be canonical too, so even a changed space is detected.
+
+## 3. Body
+
+A run is two lines, so a crash can't hide it:
+
+- **`start`**, written before the run. Required: `kind` (e.g. `backtest`), `strategy`, `config`, `snapshot` (its hash), `timerange`. Extra keys are allowed, such as a seed, parameters or a DSL hash.
+- **`finish`**: `trial` (the `seq` of its start), `status` (`ok` or `failed`) and `result` (any JSON object: metrics, engine version, hash of the trades, or the error).
+
+**The trial count is the number of `start` lines.** Failed runs count, and so do aborted ones (a start without a finish).
+
+## 4. What the check proves
+
+`python -m uv run python -m valain.registry.trials registry/main/trials.jsonl` prints the counts and the **head** (the last hash).
+
+- **Detected:** any changed, removed, inserted or reordered line, down to one byte.
+- **Not detected by the chain alone:** lines cut off the end, or a log rebuilt from some line on with new hashes. Note the head somewhere else (a verdict report, a commit) and pass it as `--head`; the check fails if it is gone.
+- A damaged or half-written log is never extended or repaired. The human decides what to do.
+
+One writer at a time, through a lock on `trials.jsonl.lock`. Every append re-checks the whole log: 20,000 entries take about 3 s, so P4.4 should log hyperopt epochs in batches.

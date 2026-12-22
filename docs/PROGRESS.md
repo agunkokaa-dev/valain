@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P3.3: Trial registry (Claude Code)
+- Did: merged PRs #1 → #12 into `main` at the human's request; the result is identical to PR #12's tested tree. Built `src/valain/registry/trials.py`: `Registry.start()`, `finish()`, `verify()` and a check command. `docs/spec/registry.md`, 8 tests.
+- Proof: `test_editing_any_line_breaks_the_chain` changes every byte of a log in turn, and also removes, reorders and duplicates lines; each time the check fails. Three processes writing at once keep the chain intact. `make check` green (61 tests).
+- Status: Done. The human approved the format (D-012), so it is frozen now.
+- Decisions: D-012 (Accepted)
+- Findings: the chain alone can't show that the end was cut off; compare with a head hash noted elsewhere (`--head`).
+- Next: P3.4 (log real engine runs). Human: D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P3.2: Freqtrade adapter (Claude Code)
 - Did: `src/valain/engine/freqtrade_adapter.py`: `Freqtrade(exchange).run(...)` runs the pinned image via `docker compose run` and parses the exported trades. Test strategy `ShortHoldStrategy`, unit tests (3), integration test, `engine/README.md`.
 - Proof: `test_hand_written_strategy_returns_parsed_trades`: a 2x short on a synthetic snapshot matches the hand calculation (prices, funding received, profit after fees); the end of the time range is excluded. `make check` green (53 tests), all 3 integration tests pass.
