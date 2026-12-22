@@ -1,0 +1,38 @@
+# dsl
+
+From strategy text to a Freqtrade strategy file. The language is described in `docs/spec/dsl.md`.
+
+```python
+from valain.dsl import codegen
+from valain.dsl.parser import parse
+
+path = codegen.write(parse(text), Path("build/strategies"))  # raises DslError
+result = engine.run(path, config, timerange, registry)
+```
+
+- `parser.py` (P4.2): checks the text and returns a `Strategy`, or raises `DslError` with the place and the reason.
+- `codegen.py` (P4.3): writes the strategy file. Never edit such a file; fix the generator (Rule I4).
+
+## The generated file
+
+- **Name:** `<strategy>_<first 12 characters of the DSL hash>.py`, with a class of the same name. The full hash is in the header.
+- **It stands alone.** The functions of dsl.md §4 are copied into it, because the engine gives Freqtrade only this one file.
+- **Tunable values:** `let n = ??(…)` becomes the hyperopt parameter `p_n`, in the space `buy`, also when only an exit rule uses it.
+- **Values** are float arrays: NaN is a missing value, and a condition is 1, 0 or NaN.
+
+## Where Freqtrade works differently from the language
+
+The generated file corrects these. All were seen in the pinned version. `tests/integration/test_codegen.py` covers them, except the leverage one, which was checked by hand.
+
+| Freqtrade | What the file does |
+|---|---|
+| Runs `populate_indicators` only once in a hyperopt, so the tunable values used there never change | Calculates everything in `populate_entry_trend` |
+| Ignores an exit signal while the entry signal of the same side is on | Clears the entry signal when the exit rule is true |
+| Can reverse a position in the candle where the stop or take-profit was hit, at that candle's open, which is already in the past | `confirm_trade_entry` refuses it |
+| Counts funding as profit for the take-profit | `custom_roi` takes it out, so the target is a price. Costs about 1 s per 17,000 candles in a position |
+| Silently lowers the leverage to the exchange's maximum, which would move the stop | Stops the run with an error |
+| Loads as many 1h candles as 5m candles before the start | Asks for enough for both (`startup_candle_count`), or refuses above 2,494 |
+
+One difference is left: if the stop is hit inside the very candle in which `max_hold` ends, Freqtrade books the stop, not the open of that candle.
+
+**Backtests and hyperopt only.** In dry-run or live mode Freqtrade would need the 1h candles and funding rates to be listed in `informative_pairs`.

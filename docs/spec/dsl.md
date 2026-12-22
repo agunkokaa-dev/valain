@@ -45,6 +45,7 @@ Every side with an entry needs an `exit` rule or a `max_hold`. Pairs, stake size
 
 - Rules are evaluated when a candle closes. The order fills at the open of the next candle.
 - A pair holds one position at a time. While it is open, entry rules are ignored.
+- When an exit rule or `max_hold` closes a position at an open, the entry rule of the other side may open a new one at that same open (D-015). The same side waits for the next candle, and after a stop or take-profit inside a candle both sides do.
 - If both sides want to enter on the same candle, or an entry and the exit of the same side are both true, nothing opens.
 - `stoploss` and `take_profit` can trigger inside a candle.
 
@@ -94,9 +95,9 @@ Every value is a `price`, `volume`, `number` or `bool`. Mixing them is an error,
 | `and`, `or`, `not`, rules | bool only |
 
 - The literal `0` fits every type, so `ema(close, 12) - ema(close, 26) > 0` is fine. `close > 100` is an error.
-- **Missing values:** a value is missing during its warm-up and after a division by zero. A calculation or comparison with a missing value is missing. `and`, `or` and `not` give a result only if the missing part can't change it. A rule that ends up missing counts as false.
+- **Missing values:** a value is missing during its warm-up and after a division by zero. A calculation or comparison with a missing value is missing. `and`, `or` and `not` give a result only if the missing part can't change it. A rule that ends up missing counts as false. A window with a missing value in it is missing; `ema`, `rsi` and `atr` are missing until a full warm-up has passed after it (D-015).
 
-**Warm-up:** `sma`, `stdev`, `highest`, `lowest` need n candles; `ago` and `crosses_…` add n and 1; `ema` needs 5n; `rsi` and `atr` need 10n, so that the starting value has faded. Nested functions add up, and a tunable n counts with its largest value. The total may be at most 2,494 candles on each timeframe, which is Freqtrade's limit for Binance futures.
+**Warm-up:** `sma`, `stdev`, `highest`, `lowest` need n candles; `ago` and `crosses_…` add n and 1; `ema` needs 5n; `rsi` and `atr` need 10n, so that the starting value has faded. Nested functions add up, and a tunable n counts with its largest value. The total may be at most 2,494 candles on each timeframe, which is Freqtrade's limit for Binance futures. The generator adds the 1h candles and funding rates that lie under the 5m warm-up, so it can refuse a strategy that is only just inside the limit.
 
 ## 6. Tunable values: `??`
 

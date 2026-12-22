@@ -1,0 +1,102 @@
+"""P4.3 without Freqtrade; what the generated code does is tested in tests/integration."""
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+from test_dsl_parser import EXAMPLES, strategy
+
+from valain.dsl.codegen import class_name, generate, write
+from valain.dsl.parser import MAX_DEPTH, DslError, parse
+
+
+def attributes(code: str) -> dict[str, str]:
+    """The class attributes of the generated strategy, as text."""
+    (cls,) = [node for node in ast.parse(code).body if isinstance(node, ast.ClassDef)]
+    return {
+        ast.unparse(node.targets[0]): ast.unparse(node.value)
+        for node in cls.body
+        if isinstance(node, ast.Assign)
+    }
+
+
+def test_settings_of_the_strategy() -> None:
+    a = attributes(generate(parse(EXAMPLES["funding_fade"])))
+    assert (a["timeframe"], a["can_short"], a["stoploss"]) == ("'1h'", "True", "-0.06")
+    assert (a["minimal_roi"], a["use_custom_roi"]) == ("{'4320': -1}", "True")
+    a = attributes(generate(parse(EXAMPLES["ema_cross"])))
+    assert a["stoploss"] == "-0.1"  # 5% of the price is 10% of the stake at 2x
+    assert a["minimal_roi"] == "{}" and "use_custom_roi" not in a
+
+
+def test_every_tunable_value_becomes_a_hyperopt_parameter() -> None:
+    a = {name: attributes(generate(parse(text))) for name, text in EXAMPLES.items()}
+    assert a["ema_cross"]["p_n"] == "IntParameter(5, 20, default=9, space='buy')"
+    assert ast.literal_eval(a["funding_fade"]["p_limit"].partition("default=")[2][:6]) == 0.0005
+    assert "decimals=4" in a["funding_fade"]["p_limit"]
+    assert sum(k.startswith("p_") for x in a.values() for k in x) == sum(
+        text.count("??") for text in EXAMPLES.values()
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "candles"),
+    [
+        (strategy("close > open"), 0),
+        (strategy("close > sma(close, 100)"), 100),
+        (strategy("close > sma(close, 100) and funding_rate > 0"), 108),
+        (strategy("close > sma(close, 100)", tf="5m"), 100),
+        # 1h: 100 candles of 5m are 9 hours, 200 for the average, 2 for the delay
+        (strategy("sma(close, 100) > sma(close@1h, 200)", tf="5m"), 211),
+        (strategy("sma(close, 1200) > close@1h", tf="5m"), 1200),
+        (strategy("close > open and funding_rate > 0", tf="5m"), 8),
+        (strategy("close > sma(close, 2494)"), 2494),
+    ],
+)
+def test_warm_up_covers_the_1h_candles_and_funding(source: str, candles: int) -> None:
+    assert attributes(generate(parse(source)))["startup_candle_count"] == str(candles)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        strategy("close > sma(close, 2490) and funding_rate > 0"),
+        strategy("close > sma(close@1h, 2493)", tf="5m"),
+    ],
+)
+def test_more_warm_up_than_freqtrade_loads_is_refused(source: str) -> None:
+    with pytest.raises(DslError, match="limit is 2494"):
+        generate(parse(source))
+
+
+def test_names_cannot_break_or_change_the_code() -> None:
+    """Python words and names that the file itself uses are fine as names of values."""
+    names = ["class", "lambda", "self", "df", "np", "signal", "held", "none", "startup", "p_x"]
+    lets = "\n".join(f"let {n} = ??(1..9, default 5)" for n in names)
+    code = generate(parse(strategy(f"hour > {' + '.join(names)}", lets)))
+    compile(code, "generated", "exec")
+    assert {f"p_{n}" for n in names} <= attributes(code).keys()
+
+
+def test_the_deepest_expression_still_compiles() -> None:
+    n = MAX_DEPTH - 3  # the comparison, the "or" and the innermost value take one each
+    for rule in (
+        "not " * n + "a",
+        f"a or hour > {'abs(' * n}hour{')' * n}",
+        f"a or hour > {'-' * n}hour",
+        f"a or hour > {'hour + ' * n}hour",
+        "a or crosses_above(hour, " + "sma(" * n + "hour" + ", 2)" * n + ")",
+    ):
+        code = generate(parse(strategy(rule, "let a = hour > 1")))
+        compile(code, "generated", "exec")
+
+
+def test_file_is_named_after_the_strategy_and_its_hash(tmp_path: Path) -> None:
+    s = parse(EXAMPLES["ema_cross"])
+    path = write(s, tmp_path)
+    assert path.name == f"ema_cross_{s.hash()[:12]}.py"
+    text = path.read_bytes().decode("utf-8")
+    assert re.search(rf"^class {class_name(s)}\(IStrategy\):$", text, re.M)
+    assert f"# DSL hash: {s.hash()}\n" in text and "\r" not in text
+    assert write(s, tmp_path).read_bytes().decode("utf-8") == text

@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P4.3: Code generator (Claude Code)
+- Did: merged PR #16 at the human's request. Built `src/valain/dsl/codegen.py`: `write(parse(text), folder)` gives a strategy file named after the strategy and its DSL hash. `src/valain/dsl/README.md` lists what the file corrects in Freqtrade. Clarified two open cases in dsl.md (D-015).
+- Proof: `test_same_backtest_as_the_hand_written_twin`: `trend_pullback` and `funding_fade` give exactly the same trades as twins written by hand with TA-Lib. `test_trades_follow_the_spec`: over 500 trades equal a simulation of dsl.md §2. `test_signals_follow_the_spec_and_never_look_ahead`: 7 strategies equal a second implementation of the spec, and replacing all later candles changes no earlier signal; a cheating copy is caught. `test_hyperopt_tries_the_tunable_values`: each epoch has the trade count of its own values. A throwaway run of 300 random strategies gave the same signals too. `make check` green (156 tests), all 8 integration tests pass (about 3 minutes).
+- Status: Done
+- Decisions: D-015 (Proposed)
+- Findings: Freqtrade can reverse a position in the candle that stopped it out, at that candle's open, so at a price from before the stop. In the test, 121 of 585 trades were wrong because of it, and the result looked better. Worth an upstream report (G.2). It also skips an exit while the same side's entry signal is on.
+- Next: P4.4 (log hyperopt epochs). Use `--disable-param-export`; the epochs are in the `.fthypt` file, with parameters named `p_<name>`. For P5.1: `recursive-analysis` looks only at columns from `populate_indicators`, and generated strategies have none there, so it would pass without checking anything. Human: D-015, D-009; fetch Binance's market list once (P3.5); cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P4.2: Parser and type checker (Claude Code)
 - Did: merged PR #15 at the human's request (D-014). Built `src/valain/dsl/parser.py`: `parse(text) -> Strategy`, or `DslError` with line, column and reason; `Strategy.hash()` is the DSL hash. dsl.md §9 now gives the exact JSON and the parser's limits.
 - Proof: `test_looking_ahead_is_rejected` (20 cases, each checked for its message), `test_bad_strategies_are_rejected`, all 5 spec examples accepted with the expected warm-up, `test_hash_follows_the_written_rule` with the JSON written by hand. A throwaway fuzz run of 109,000 altered examples gave only `DslError` or a valid strategy. `make check` green (141 tests).
