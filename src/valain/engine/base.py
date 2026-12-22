@@ -1,7 +1,7 @@
 """Engine interface (P3.1): the only way the rest of the code runs a backtest (Rule F4).
 
-Engine.run() holds the rules every engine must obey and logs every run in the trial registry
-(Rules I1, I2); an engine only implements _run().
+Engine.run() and Engine.hyperopt() hold the rules every engine must obey and log every run and
+every epoch in the trial registry (Rules I1, I2); an engine implements _run() and _hyperopt().
 Nothing here is specific to Freqtrade: pairs are exchange symbols such as BTCUSDT.
 """
 
@@ -9,11 +9,12 @@ import hashlib
 import json
 import math
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Generator, Iterator, Mapping
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import final
+from typing import Any, final
 
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
@@ -62,6 +63,12 @@ class Result:
     metrics: Mapping[str, float]  # as the engine reports them; verdicts use the trades
 
 
+@dataclass(frozen=True)
+class Epoch:
+    params: Mapping[str, float]  # the values tried for the strategy's tunable parameters
+    result: Result
+
+
 def _iso(t: datetime) -> str:
     return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
@@ -74,62 +81,130 @@ class Engine(ABC):
         registry: the folder with main/ and dev/. Runs on real snapshots are logged in main, all
         others in dev. Input that is refused before the engine starts is not a trial.
         """
-        if not timerange.start < timerange.end <= HOLDOUT_START:
-            raise ValueError(f"{timerange} is empty or reaches into the holdout ({HOLDOUT_START})")
-        if not strategy.is_file():
-            raise ValueError(f"no strategy file at {strategy}")
-        verify_snapshot(config.snapshot)
-        record = config.snapshot.with_name(f"{config.snapshot.name}.json")
-        known = json.loads(record.read_text("utf-8"))["pairs"]
-        if not config.pairs or (unknown := set(config.pairs) - set(known)):
-            raise ValueError(
-                f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
-                f"snapshot {config.snapshot.name}"
-            )
-
-        real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
-        log = Registry(registry / ("main" if real else "dev") / "trials.jsonl")
-        settings = asdict(config)
-        del settings["snapshot"]
-        trial = log.start(
-            {
-                "kind": "backtest",
-                "strategy": {
-                    "name": strategy.stem,
-                    "sha256": hashlib.sha256(strategy.read_bytes()).hexdigest(),
-                },
-                "config": settings,
-                "snapshot": config.snapshot.name,
-                "timerange": [_iso(timerange.start), _iso(timerange.end)],
-            }
-        )
+        log, trial = _checked_input("backtest", strategy, config, timerange, registry)
+        number = log.start(trial)
         try:
-            result = self._checked_run(strategy, config, timerange)
+            result = self._run(strategy, config, timerange)
+            _check_trades(result, config, timerange)
         except BaseException as e:  # Ctrl+C too: an aborted run is still a trial
-            log.finish(trial, "failed", {"error": f"{type(e).__name__}: {e}"[-1000:]})
+            log.finish(number, "failed", _error(e))
             raise
-        trades = json.dumps([asdict(t) for t in result.trades], sort_keys=True, default=_iso)
-        log.finish(
-            trial,
-            "ok",
-            {
-                "engine": result.engine,
-                "metrics": {k: v if math.isfinite(v) else None for k, v in result.metrics.items()},
-                "trades": len(result.trades),
-                "trades_sha256": hashlib.sha256(trades.encode("utf-8")).hexdigest(),
-            },
-        )
+        log.finish(number, "ok", _summary(result))
         return result
 
-    def _checked_run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
-        result = self._run(strategy, config, timerange)
-        for t in result.trades:
-            if t.pair not in config.pairs:
-                raise ValueError(f"{result.engine} traded a pair it was not given: {t}")
-            if not timerange.start <= t.open_time <= t.close_time <= timerange.end:
-                raise ValueError(f"{result.engine} traded outside {timerange}: {t}")
-        return result
+    @final
+    def hyperopt(
+        self,
+        strategy: Path,
+        config: Config,
+        timerange: Timerange,
+        registry: Path,
+        epochs: int,
+        seed: int,
+    ) -> Iterator[Epoch]:
+        """Try up to `epochs` combinations of the tunable parameters, one trial each.
+
+        Yields every epoch as soon as it is logged; nothing runs before the first one is asked
+        for. An engine may stop early, e.g. when no untried combination is left. If the run fails
+        or the caller stops, the epoch that was under way counts too, as failed.
+        """
+        if epochs < 1 or seed < 1:
+            raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
+        log, trial = _checked_input("hyperopt", strategy, config, timerange, registry)
+        found = self._hyperopt(strategy, config, timerange, epochs, seed)
+        trial |= {"epochs": epochs, "seed": seed}
+        return self._logged(found, log, trial, config, timerange, epochs)
+
+    def _logged(
+        self,
+        found: Generator[Epoch],
+        log: Registry,
+        trial: dict[str, Any],
+        config: Config,
+        timerange: Timerange,
+        epochs: int,
+    ) -> Iterator[Epoch]:
+        # Only the first epoch is logged before it runs: the engine may skip any later one.
+        done, first = 0, log.start({**trial, "epoch": 1})
+        trial["first"] = first
+
+        def number() -> int:
+            return log.start({**trial, "epoch": done + 1}) if done else first
+
+        try:
+            with closing(found):
+                for epoch in found:
+                    _check_trades(epoch.result, config, timerange)
+                    result = {"params": dict(epoch.params), **_summary(epoch.result)}
+                    log.finish(number(), "ok", result)
+                    done += 1
+                    yield epoch
+            if not done:
+                raise RuntimeError("the hyperopt ended without a single epoch")
+        except BaseException as e:
+            if done < epochs:
+                log.finish(number(), "failed", _error(e))
+            raise
 
     @abstractmethod
     def _run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
         """Run the backtest. Called only by run(), after its checks."""
+
+    @abstractmethod
+    def _hyperopt(
+        self, strategy: Path, config: Config, timerange: Timerange, epochs: int, seed: int
+    ) -> Generator[Epoch]:
+        """Yield each epoch when it is done. Must stop all work when the generator is closed."""
+
+
+def _checked_input(
+    kind: str, strategy: Path, config: Config, timerange: Timerange, registry: Path
+) -> tuple[Registry, dict[str, Any]]:
+    """The log for this run and its start entry, or ValueError if a rule is broken."""
+    if not timerange.start < timerange.end <= HOLDOUT_START:
+        raise ValueError(f"{timerange} is empty or reaches into the holdout ({HOLDOUT_START})")
+    if not strategy.is_file():
+        raise ValueError(f"no strategy file at {strategy}")
+    verify_snapshot(config.snapshot)
+    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
+    known = json.loads(record.read_text("utf-8"))["pairs"]
+    if not config.pairs or (unknown := set(config.pairs) - set(known)):
+        raise ValueError(
+            f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
+            f"snapshot {config.snapshot.name}"
+        )
+    real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    settings = asdict(config)
+    del settings["snapshot"]
+    return Registry(registry / ("main" if real else "dev") / "trials.jsonl"), {
+        "kind": kind,
+        "strategy": {
+            "name": strategy.stem,
+            "sha256": hashlib.sha256(strategy.read_bytes()).hexdigest(),
+        },
+        "config": settings,
+        "snapshot": config.snapshot.name,
+        "timerange": [_iso(timerange.start), _iso(timerange.end)],
+    }
+
+
+def _check_trades(result: Result, config: Config, timerange: Timerange) -> None:
+    for t in result.trades:
+        if t.pair not in config.pairs:
+            raise ValueError(f"{result.engine} traded a pair it was not given: {t}")
+        if not timerange.start <= t.open_time <= t.close_time <= timerange.end:
+            raise ValueError(f"{result.engine} traded outside {timerange}: {t}")
+
+
+def _summary(result: Result) -> dict[str, Any]:
+    trades = json.dumps([asdict(t) for t in result.trades], sort_keys=True, default=_iso)
+    return {
+        "engine": result.engine,
+        "metrics": {k: v if math.isfinite(v) else None for k, v in result.metrics.items()},
+        "trades": len(result.trades),
+        "trades_sha256": hashlib.sha256(trades.encode("utf-8")).hexdigest(),
+    }
+
+
+def _error(e: BaseException) -> dict[str, str]:
+    return {"error": f"{type(e).__name__}: {e}"[-1000:]}

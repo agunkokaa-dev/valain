@@ -23,7 +23,10 @@ def backtests(
     name: str, strategies: list[str], path: str, datadir: str, *args: str
 ) -> dict[str, dict[str, Any]]:
     """Backtest with the futures test config; name is the results folder under build/results."""
-    results = results_folder(name)
+    results = ROOT / "build" / "results" / name
+    shutil.rmtree(results, ignore_errors=True)
+    results.mkdir(parents=True)
+    results.chmod(0o777)  # the container runs as uid 1000, CI's runner as another uid
     freqtrade(
         *("backtesting", "--config", "/ft/config/funding-test.json"),
         *("--strategy-list", *strategies, "--strategy-path", path, "--datadir", datadir),
@@ -33,12 +36,3 @@ def backtests(
     with zipfile.ZipFile(results / latest) as zf:
         result = json.loads(zf.read(latest.removesuffix(".zip") + ".json"))
     return dict(result["strategy"])
-
-
-def results_folder(name: str) -> Path:
-    """An empty build/results/<name>, which the container sees as /ft/results/<name>."""
-    results = ROOT / "build" / "results" / name
-    shutil.rmtree(results, ignore_errors=True)
-    results.mkdir(parents=True)
-    results.chmod(0o777)  # the container runs as uid 1000, CI's runner as another uid
-    return results

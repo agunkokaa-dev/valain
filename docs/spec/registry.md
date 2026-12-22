@@ -28,6 +28,8 @@ A run is two lines, so a crash can't hide it:
 - **`start`**, written before the run. Required: `kind` (e.g. `backtest`), `strategy`, `config`, `snapshot` (its hash), `timerange`. Extra keys are allowed, such as a seed, parameters or a DSL hash.
 - **`finish`**: `trial` (the `seq` of its start), `status` (`ok` or `failed`) and `result` (any JSON object: metrics, engine version, hash of the trades, or the error).
 
+A **hyperopt** (`kind`: `hyperopt`) has these two lines for every epoch. The `start` also holds `epochs` (how many were asked for), `seed`, `epoch` (its number) and, from the second epoch on, `first` (the `seq` of the first epoch's start). The parameters are in `result`. Only the first start is written before its epoch runs, because an engine may skip later ones; the others are written when their epoch is done, or when it fails.
+
 **The trial count is the number of `start` lines.** Failed runs count, and so do aborted ones (a start without a finish).
 
 ## 4. What the check proves
@@ -38,4 +40,4 @@ A run is two lines, so a crash can't hide it:
 - **Not detected by the chain alone:** lines cut off the end, or a log rebuilt from some line on with new hashes. Note the head somewhere else (a verdict report, a commit) and pass it as `--head`; the check fails if it is gone.
 - A damaged or half-written log is never extended or repaired. The human decides what to do.
 
-One writer at a time, through a lock on `trials.jsonl.lock`. Every append re-checks the whole log: 20,000 entries take about 3 s, so P4.4 should log hyperopt epochs in batches.
+One writer at a time, through a lock on `trials.jsonl.lock`. The first append of a run checks the whole log (20,000 entries take about 3 s). Later ones check that the old part is still the same, byte for byte, and then only the new lines.

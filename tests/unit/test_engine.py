@@ -105,6 +105,63 @@ def test_every_run_is_logged(config: Config, strategy: Path) -> None:
     assert stopped["status"] == "failed" and "KeyboardInterrupt" in stopped["result"]["error"]
 
 
+def tune(engine: FakeEngine, config: Config, strategy: Path, epochs: int, seed: int = 7):
+    return engine.hyperopt(strategy, config, RANGE, strategy.parent / "registry", epochs, seed)
+
+
+def bodies(strategy: Path) -> list[dict]:
+    log = strategy.parent / "registry" / "dev" / "trials.jsonl"
+    return [e["body"] for e in Registry(log).verify()]
+
+
+def test_every_epoch_is_a_trial(config: Config, strategy: Path) -> None:
+    """Counted are the epochs that ran, here 3 of the 5 asked for. Each is logged first."""
+    for n, epoch in enumerate(tune(FakeEngine(TRADE, TRADE, TRADE), config, strategy, epochs=5)):
+        assert epoch.params == {"p_n": n} and epoch.result.trades == (TRADE,)
+        assert len(bodies(strategy)) == 2 * (n + 1)
+    starts, ends = bodies(strategy)[::2], bodies(strategy)[1::2]
+    assert [(s["kind"], s["epoch"], s["epochs"], s["seed"]) for s in starts] == [
+        ("hyperopt", n, 5, 7) for n in (1, 2, 3)
+    ]
+    assert [s.get("first") for s in starts] == [None, 0, 0]  # which entries belong together
+    assert [e["status"] for e in ends] == ["ok"] * 3
+    assert ends[2]["result"]["params"] == {"p_n": 2} and ends[2]["result"]["trades"] == 1
+    assert ends[2]["result"]["metrics"] == {"loss": None}
+
+
+def test_an_epoch_that_fails_or_is_stopped_counts(config: Config, strategy: Path) -> None:
+    bad = replace(TRADE, pair="ABCUSDT")
+    with pytest.raises(ValueError, match="pair it was not given"):
+        list(tune(FakeEngine(TRADE, bad, TRADE), config, strategy, epochs=3))
+    assert [b["status"] for b in bodies(strategy)[1::2]] == ["ok", "failed"]
+
+    running = tune(FakeEngine(TRADE, TRADE, TRADE), config, strategy, epochs=3)
+    next(running)
+    running.close()  # as when the caller stops or dies
+    assert [b["status"] for b in bodies(strategy)[5::2]] == ["ok", "failed"]
+    assert "GeneratorExit" in bodies(strategy)[7]["result"]["error"]
+
+    with pytest.raises(RuntimeError, match="without a single epoch"):
+        list(tune(FakeEngine(), config, strategy, epochs=3))
+    assert [b["status"] for b in bodies(strategy)[9::2]] == ["failed"]
+
+    done = tune(FakeEngine(TRADE), config, strategy, epochs=1)
+    next(done)
+    done.close()  # nothing was under way any more
+    assert [b["status"] for b in bodies(strategy)[11::2]] == ["ok"]
+
+
+def test_a_refused_hyperopt_is_not_a_trial(config: Config, strategy: Path) -> None:
+    engine = FakeEngine(TRADE)
+    for epochs, seed in ((0, 1), (1, 0)):  # Freqtrade takes seed 0 as "any"
+        with pytest.raises(ValueError, match="at least 1"):
+            tune(engine, config, strategy, epochs, seed)
+    with pytest.raises(ValueError, match="not in"):
+        tune(engine, replace(config, pairs=("ABCUSDT",)), strategy, 1)
+    tune(engine, config, strategy, 1)  # nobody asked for an epoch
+    assert engine.calls == [] and not (strategy.parent / "registry").exists()
+
+
 def test_real_snapshots_are_logged_in_main(
     config: Config, strategy: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

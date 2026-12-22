@@ -94,8 +94,20 @@ def test_a_damaged_log_is_never_extended_or_repaired(log: Registry) -> None:
     raw = log.path.read_bytes()[:-10]  # a write cut short, e.g. by a power failure
     log.path.write_bytes(raw)
     with pytest.raises(ValueError, match="incomplete"):
-        log.start(TRIAL)
+        Registry(log.path).start(TRIAL)
     assert log.path.read_bytes() == raw
+
+
+def test_changes_between_two_appends_are_noticed(log: Registry) -> None:
+    """A long hyperopt checks only the new lines, but still sees that an old one changed."""
+    lines = log.path.read_bytes().splitlines(keepends=True)
+    for bad in (lines[:-3], [lines[0].replace(b"XYZ", b"ABC"), *lines[1:]]):
+        log.path.write_bytes(b"".join(bad))
+        with pytest.raises(ValueError, match="changed or removed"):
+            log.start(TRIAL)
+    log.path.write_bytes(b"".join(lines))
+    Registry(log.path).start(TRIAL)  # someone else may add lines
+    assert log.start(TRIAL) == 6 and len(log.verify()) == 7
 
 
 def test_bad_entries_are_refused(log: Registry) -> None:
