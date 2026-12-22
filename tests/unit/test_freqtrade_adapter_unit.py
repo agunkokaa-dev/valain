@@ -101,6 +101,101 @@ def line(n: int, pairlist: list[str] = PAIRS) -> bytes:
     return json.dumps(doc).encode() + b"\n"
 
 
+HEADER = "filename,strategy,has_bias,total_signals,biased_entry_signals,biased_exit_signals,"
+HEADER += "biased_indicators\n"
+SAME = "=> No variance on indicator(s) found due to recursive formula.\n"
+# As Freqtrade prints it
+TABLE = """                Recursive Analysis
+┏━━━━━━━━━━━━┳━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+┃ Indicators ┃    1 ┃ 210 (from strategy) ┃
+┡━━━━━━━━━━━━╇━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+│         i1 │ nan% │                   - │
+│         i2 │ nan% │             -0.999% │
+│         i3 │   2% │              1.001% │
+│  rule_long │ nan% │                nan% │
+└────────────┴──────┴─────────────────────┘
+"""
+
+
+class BiasDocker(Docker):
+    """What the two checks leave behind: only text, and a file. Both always exit with 0."""
+
+    def __init__(self, text: str, rows: str | None) -> None:
+        super().__init__(0, PAIRS)
+        self.text, self.rows, self.commands = text, rows, list[str]()
+
+    def __call__(self, cmd: list[str], stdout: Any, **kwargs: Any) -> Docker:
+        super().__call__(cmd, stdout, **kwargs)
+        self.commands.append(cmd[cmd.index("freqtrade", cmd.index("--name")) + 1])
+        if self.commands[-1] == "recursive-analysis":
+            stdout.write(self.text.encode())
+            stdout.flush()
+        elif self.rows is not None:
+            (self.results / "bias.csv").write_text(HEADER + self.rows)
+        return self
+
+    def wait(self) -> None:
+        self.returncode = 0
+
+
+def check(
+    docker: Docker, config: Config, tmp: Path, mp: pytest.MonkeyPatch
+) -> tuple[tuple[str, ...], dict[str, Any]]:
+    strategy, timerange, registry = use(docker, tmp, mp)
+    found = Freqtrade().check_bias(strategy, config, timerange, registry)
+    log = Registry(registry / "dev" / "bias.jsonl").verify()
+    return found, log[-1]["body"]["result"]["metrics"]
+
+
+def test_a_fair_strategy_passes_both_checks(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docker = BiasDocker(SAME, "Some.py,Some,False,20,0,0,\n")
+    assert check(docker, config, tmp_path, monkeypatch) == ((), {"trades": 20})
+    assert docker.commands == ["recursive-analysis", "lookahead-analysis"]
+    fair = TABLE.replace("  1.001%", "  1.000%").replace("               nan%", " " * 18 + "-")
+    found, metrics = check(
+        BiasDocker(fair, "Some.py,Some,False,20,0,0,\n"), config, tmp_path, monkeypatch
+    )
+    assert found == () and metrics == {"trades": 20, "drift i2": -0.00999, "drift i3": 0.01}
+
+
+def test_every_kind_of_bias_is_found(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "INFO - => found lookahead in indicator i4\n" + TABLE
+    docker = BiasDocker(text, 'Some.py,Some,True,20,3,1,"i4,enter_long"\n')
+    found, metrics = check(docker, config, tmp_path, monkeypatch)
+    assert found == (
+        "i3 changes by 1.0% when only the warm-up is loaded",
+        "rule_long is missing or zero when only the warm-up is loaded, but not with more candles",
+        "look-ahead in i4, enter_long",
+        "3 entries and 1 exits of 20 trades need later candles",
+    )
+    assert metrics["drift rule_long"] is None
+    docker = BiasDocker(SAME, "Some.py,Some,True,20,0,0,\n")
+    assert check(docker, config, tmp_path, monkeypatch)[0] == ("Freqtrade reports look-ahead bias",)
+
+
+@pytest.mark.parametrize(
+    ("text", "rows", "error"),
+    [
+        ("", "Some.py,Some,False,20,0,0,\n", "some Freqtrade error"),  # it couldn't load the file
+        (TABLE.replace(" (from strategy)", ""), "Some.py,Some,False,20,0,0,\n", "Freqtrade failed"),
+        (SAME, None, "some Freqtrade error"),
+        (SAME, "", "more than 10 trades"),
+    ],
+)
+def test_a_check_without_a_result_is_an_error(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    text: str, rows: str | None, error: str,
+) -> None:  # fmt: skip
+    with pytest.raises((RuntimeError, ValueError), match=error):
+        check(BiasDocker(text, rows), config, tmp_path, monkeypatch)
+    log = Registry(tmp_path / "registry" / "dev" / "bias.jsonl").verify()
+    assert log[-1]["body"]["status"] == "failed"
+
+
 def test_a_run_without_trades_is_a_valid_result(
     config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

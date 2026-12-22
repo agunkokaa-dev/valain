@@ -4,7 +4,9 @@ Each run gets its own container that sees only the strategy file, the verified s
 generated config without keys (Rule S1) and an empty results folder. It is stopped if the run is.
 """
 
+import csv
 import json
+import math
 import re
 import subprocess
 import tempfile
@@ -18,10 +20,12 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from valain.engine.base import Config, Engine, Epoch, Result, Timerange, Trade
+from valain.engine.base import BiasCheck, Config, Engine, Epoch, Result, Timerange, Trade
 
 # What a hyperopt optimises: the Sharpe ratio of the daily results, like the verdict (P7.2)
 LOSS = "SharpeHyperOptLossDaily"
+# How much a value may change when only the strategy's own warm-up is loaded (D-016)
+MAX_DRIFT = 0.01
 COMPOSE = Path(__file__).resolve().parents[3] / "freqtrade" / "docker-compose.yml"
 
 
@@ -45,6 +49,19 @@ def _trade(t: dict[str, Any]) -> Trade:
         profit=t["profit_abs"],
         exit_reason=t["exit_reason"],
     )
+
+
+def _drift(text: str) -> dict[str, float] | None:
+    """From the output of recursive-analysis: the values that change when only the strategy's own
+    warm-up is loaded, and by how much (NaN if missing or zero). None if it has no result."""
+    if "No variance on indicator(s) found" in text:
+        return {}
+    lines = [line for line in text.splitlines() if line.strip()[:1] in ("│", "┃")]
+    rows = [[cell.strip() for cell in re.split("[│┃]", line)[1:-1]] for line in lines]
+    if not rows or not (own := [c.endswith("(from strategy)") for c in rows[0]]).count(True):
+        return None
+    values = {row[0]: row[own.index(True)] for row in rows[1:]}
+    return {name: float(v.rstrip("%")) / 100 for name, v in values.items() if v != "-"}
 
 
 @dataclass(frozen=True)
@@ -103,6 +120,55 @@ class Freqtrade(Engine):
                 if not ended:
                     time.sleep(1)
             run.check(True)
+
+    def _check_bias(self, strategy: Path, config: Config, timerange: Timerange) -> BiasCheck:
+        """Freqtrade's own two checks. Both end with exit code 0 whatever they find."""
+        folder = "/ft/run/results"
+        run_input = (strategy, config, timerange, folder)
+        # At 1 candle nearly everything is missing; the strategy's own warm-up is always added.
+        with self._started("recursive-analysis", *run_input, ["--startup-candle", "1"]) as run:
+            run.process.wait()
+            text = run.output.read_text("utf-8", errors="replace")
+            drift = _drift(text)
+            run.check(drift is not None)
+        assert drift is not None
+        findings = [
+            f"{name} is missing or zero when only the warm-up is loaded, but not with more candles"
+            if math.isnan(change)
+            else f"{name} changes by {change:.1%} when only the warm-up is loaded"
+            for name, change in drift.items()
+            if not abs(change) <= MAX_DRIFT
+        ]
+        early = re.findall(r"found lookahead in indicator (\S+)", text)
+
+        # It writes a row only if it checked more than --minimum-trade-amount trades.
+        args = ["--minimum-trade-amount", "10", "--targeted-trade-amount", "20"]
+        args += ["--lookahead-analysis-exportfilename", f"{folder}/bias.csv"]
+        with self._started("lookahead-analysis", *run_input, args) as run:
+            run.process.wait()
+            path = run.results / "bias.csv"
+            run.check(path.is_file())
+            rows = list(csv.DictReader(path.read_text("utf-8").splitlines()))
+        if not rows:
+            raise ValueError("the look-ahead check needs more than 10 trades in the time range")
+        (row,) = rows
+        trades, entries, exits = (
+            int(row[k]) for k in ("total_signals", "biased_entry_signals", "biased_exit_signals")
+        )
+        early += [c for c in row["biased_indicators"].split(",") if c and c not in early]
+        if early:
+            findings.append(f"look-ahead in {', '.join(early)}")
+        if entries or exits:
+            findings.append(
+                f"{entries} entries and {exits} exits of {trades} trades need later candles"
+            )
+        if row["has_bias"] != "False" and not findings:
+            findings.append("Freqtrade reports look-ahead bias")
+        return BiasCheck(
+            engine=self._name(),
+            findings=tuple(findings),
+            metrics={"trades": trades, **{f"drift {name}": v for name, v in drift.items()}},
+        )
 
     @contextmanager
     def _started(
@@ -163,14 +229,17 @@ class Freqtrade(Engine):
                         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
                         time.sleep(0.5)
 
-    def _result(self, stats: dict[str, Any], config: Config, how: str = "") -> Result:
+    def _name(self) -> str:
         image = re.search(r"freqtradeorg/freqtrade:\S+", COMPOSE.read_text("utf-8"))
         assert image is not None
+        return f"{image[0]} on {self.exchange}"
+
+    def _result(self, stats: dict[str, Any], config: Config, how: str = "") -> Result:
         # Freqtrade only logs a warning when it drops a pair (delisted, or no data in the range).
         if dropped := {_pair(p) for p in config.pairs} - set(stats["pairlist"]):
             raise ValueError(f"Freqtrade on {self.exchange} skipped {sorted(dropped)} (Rule D4)")
         return Result(
-            engine=f"{image[0]} on {self.exchange}{how}",
+            engine=f"{self._name()}{how}",
             trades=tuple(_trade(t) for t in stats["trades"]),
             metrics={
                 k: v

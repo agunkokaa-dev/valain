@@ -43,7 +43,7 @@ def test_every_tunable_value_becomes_a_hyperopt_parameter() -> None:
 @pytest.mark.parametrize(
     ("source", "candles"),
     [
-        (strategy("close > open"), 0),
+        (strategy("close > open"), 1),  # the warm-up check refuses 0
         (strategy("close > sma(close, 100)"), 100),
         (strategy("close > sma(close, 100) and funding_rate > 0"), 108),
         (strategy("close > sma(close, 100)", tf="5m"), 100),
@@ -70,9 +70,41 @@ def test_more_warm_up_than_freqtrade_loads_is_refused(source: str) -> None:
         generate(parse(source))
 
 
+def test_every_value_that_looks_back_has_a_column() -> None:
+    """The bias gates compare columns, so a value without one would never be checked (P5.1)."""
+    lets = "let n = ??(2..9, default 4)\nlet a = ema(sma(close, n), 3) + atr(5)"
+    code = generate(
+        parse(strategy("a > sma(close, n) and rsi(close@1h, n) > ago(hour, 1)", lets, tf="5m"))
+    )
+    body = code[code.index("def populate_indicators") : code.index("def populate_entry_trend")]
+    assert dict(re.findall(r"^ +(i\d) = (.*)$", body, re.M)) == {
+        "i1": "sma(close, v_n)",  # used twice, calculated once
+        "i2": "ema(i1, 3)",
+        "i3": "atr(high, low, close, 5)",
+        "i4": "rsi(close_1h, v_n)",
+        "i5": "ago(hour, 1)",
+    }
+    assert dict(re.findall(r'^ +df\["(\w+)"\] = (.*)$', body, re.M)) == {
+        "i1": "i1", "i2": "i2", "i3": "i3", "i4": "held(i4, closed_1h, closed)", "i5": "i5",
+        "rule_long": 'both(compare(v_a, ">", i1), compare(held(i4, closed_1h, closed), ">", i5))',
+    }  # fmt: skip
+
+
 def test_names_cannot_break_or_change_the_code() -> None:
     """Python words and names that the file itself uses are fine as names of values."""
-    names = ["class", "lambda", "self", "df", "np", "signal", "held", "none", "startup", "p_x"]
+    names = [
+        "class",
+        "lambda",
+        "self",
+        "df",
+        "np",
+        "signal",
+        "held",
+        "none",
+        "startup",
+        "i1",
+        "p_x",
+    ]
     lets = "\n".join(f"let {n} = ??(1..9, default 5)" for n in names)
     code = generate(parse(strategy(f"hour > {' + '.join(names)}", lets)))
     compile(code, "generated", "exec")
