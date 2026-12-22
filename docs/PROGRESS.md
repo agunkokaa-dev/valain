@@ -15,6 +15,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-13: P1.1: Pick the perps (Claude Code)
+- Did: Scanned all 935 USDT-M perps in the Binance Vision archive index (first/last 1d candle), then the exact dates and funding-interval history for 23 candidates. Wrote `docs/spec/data-guard.md` §1 (universe) and §2 (data problems found). Scan scripts were throwaway (scratchpad); the method is written in the spec so it can be repeated.
+- Proof: `docs/spec/data-guard.md` lists 5 pairs with listing and delisting dates; the human approved the list in the session.
+- Status: Done
+- Decisions: none
+- Findings for later tasks: ghost zero-volume candles and ghost funding events after delisting (P1.4, P2.1); missing funding rows on 2026-06-24 and a missing AERGO July 2026 funding file (P2.3); real interval changes on SOL (8h/4h/2h, Nov 2022) and AERGO (4h/2h, Apr 2025) for P1.5.
+- API recheck (same day, once Binance answered again): `exchangeInfo` confirms the listing times of BTC (2019-09-08 17:55, before the archive starts), SOL and WIF. SXP and AERGO are gone from `exchangeInfo` and the klines API. SXP's last traded minute is 2025-12-05 09:00. AERGO's archive ends 2026-07-23 23:59, but API funding suggests trading until ≈ 07-24 08:00 (P1.4 to resolve). The funding API keeps publishing ghost events for both, up to today.
+- Open issue for the human before P2.2: Freqtrade probably can't download delisted pairs (they're missing from the exchange API), and the archive is personal-use only (D5). This collides with Rule D4 for users. P1.2 confirms first.
+- Next: P1.2 (Binance reachable again, but unreliable) or P1.3.
+
 ## 2026-12-12: P0.1 + P0.3 closed; repo on GitHub (Claude Code)
 - Did: Installed Docker Desktop and GitHub CLI. Fast-forwarded `main` to the P0 branches. D-004, D-007, D-008 accepted by the human. Created the public repo https://github.com/agunkokaa-dev/valain and pushed `main`. Fixed CI: `astral-sh/setup-uv@v10` does not exist upstream, so it is pinned to `v10.4.2`.
 - Proof: locally (no `make` on Windows, Makefile commands run by hand): ruff, mypy and pytest green; Docker `freqtrade 2026.11` smoke backtest exit 0, 106 trades. CI run 48938129127 (commit bdc0b6a): `check` success, `ft-smoke` success with freqtrade 2026.11 and the same 106 trades, so Gate.io is reachable from GitHub runners.
