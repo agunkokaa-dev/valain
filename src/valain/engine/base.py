@@ -81,6 +81,16 @@ class BiasCheck:
     metrics: Mapping[str, float]  # what was measured, for the record
 
 
+def is_real(snapshot: Path) -> bool:
+    """Whether it is real data. Runs on anything else never feed a verdict (Rule I2)."""
+    return snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+
+
+def log_folder(registry: Path, snapshot: Path) -> Path:
+    """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2)."""
+    return registry / ("main" if is_real(snapshot) else "dev")
+
+
 def _iso(t: datetime) -> str:
     return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
@@ -194,6 +204,10 @@ class Engine(ABC):
         log.finish(number, "ok", result)
         return check.findings
 
+    @final
+    def name(self) -> str:
+        return self._name()
+
     @abstractmethod
     def _name(self) -> str:
         """Name and version, and the hash of any market list used, for the record (Rule I5)."""
@@ -235,7 +249,7 @@ def _checked_input(
             f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
             f"snapshot {config.snapshot.name}"
         )
-    real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    real = is_real(config.snapshot)
     if real and not is_compiled(strategy):
         raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")
     settings = asdict(config)
@@ -251,7 +265,7 @@ def _checked_input(
         "snapshot": config.snapshot.name,
         "timerange": [_iso(timerange.start), _iso(timerange.end)],
     }
-    folder = registry / ("main" if real else "dev")
+    folder = log_folder(registry, config.snapshot)
     checks = Registry(folder / "bias.jsonl")
     if kind == "bias-check":
         return checks, entry
