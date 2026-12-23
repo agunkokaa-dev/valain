@@ -63,7 +63,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P5.1 | Run `lookahead-analysis` and `recursive-analysis` on every compiled strategy; block on failure | Done | Claude Code 2026-12-23 | 8 | P4.3 | A deliberately biased strategy is blocked | L4 | Build order step 5 |
-| P5.2 | Re-run every backtest at 2× fees and store both results | To do | | 8 | P3.2 | Both results in the registry | L3, L4 | |
+| P5.2 | Re-run every backtest at 2× fees and store both results | In progress | Claude Code 2026-12-23 | 8 | P3.2 | Both results in the registry | L3, L4 | |
 
 ## Phase 6: Cost overlay (L3)
 
