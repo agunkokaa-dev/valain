@@ -28,7 +28,7 @@ You can repeat it: [Try it without market data](../src/valain/mcp_server/README.
    ```
 
 3. `start_verdict`: once, with BTCUSDT and 20 epochs. The rest were the defaults.
-4. `get_result`: six times, until the job was done. In between it said how far it was, for example `window 2 of 2: training until 2025-12-06`.
+4. `get_result`: six times, until the job was done. In between it said how far it was, for example `window 2 of 2`.
 
 ## The answer
 
@@ -40,7 +40,7 @@ From the report, shortened and rounded:
 | Probability of overfitting (PBO) | could not be calculated | 0.05 or less | **FAIL** |
 | Trades flagged by the cost stress | 0.00% | 5% or less | ok |
 | Bias gates | 2 files passed | every file that ran | ok |
-| Nothing went wrong | 1 found | no problems | **FAIL** |
+| Nothing went wrong | 1 problem | no problems | **FAIL** |
 
 | All test windows together | Trades | Result (USDT) | Sharpe ratio per year |
 |---|---|---|---|
