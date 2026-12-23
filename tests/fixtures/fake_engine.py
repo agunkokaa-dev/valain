@@ -13,6 +13,9 @@ class FakeEngine(Engine):
         self.calls: list[tuple[Path, Config, Timerange]] = []
         self.findings: tuple[str, ...] = ()
 
+    def _name(self) -> str:
+        return "fake 1"
+
     def _run(
         self, strategy: Path, config: Config, timerange: Timerange, fee: float | None
     ) -> Result:

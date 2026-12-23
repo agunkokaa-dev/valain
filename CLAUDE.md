@@ -102,6 +102,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 ├── data/                     # gitignored
 │   ├── raw/                  # freqtrade download-data output
 │   ├── snapshots/<hash>/     # frozen snapshots, the only --datadir Freqtrade sees
+│   ├── markets/              # Binance's market list, saved by `make markets` (P3.5)
 │   └── holdout/              # NEVER read by agents (see Rule D2)
 ├── registry/                 # gitignored: main/ and dev/ trial logs
 └── reports/                  # gitignored: audit and verdict reports

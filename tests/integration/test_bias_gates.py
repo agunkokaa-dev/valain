@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from ft import ROOT
+from ft import MARKETS, ROOT
 from futures_data import lively
 
 from valain.data_guard.snapshot import freeze
@@ -40,7 +40,7 @@ def compiled(example: str, snapshot: Path, folder: Path) -> tuple[Path, Config]:
 @pytest.mark.parametrize("example", EXAMPLES)
 def test_every_example_of_the_spec_passes(snapshot: Path, tmp_path: Path, example: str) -> None:
     path, config = compiled(example, snapshot, tmp_path)
-    assert Freqtrade("gate").check_bias(path, config, RANGE, tmp_path / "registry") == ()
+    assert Freqtrade(MARKETS).check_bias(path, config, RANGE, tmp_path / "registry") == ()
     log = Registry(tmp_path / "registry" / "dev" / "bias.jsonl").verify()
     assert log[-1]["body"]["result"]["metrics"]["trades"] > 10
 
@@ -70,7 +70,7 @@ def test_a_biased_strategy_is_blocked(
     for old, new in changes.items():
         text, found = re.subn(old, new, text)
         assert found == 1
-    biased, engine, registry = tmp_path / "biased.py", Freqtrade("gate"), tmp_path / "registry"
+    biased, engine, registry = tmp_path / "biased.py", Freqtrade(MARKETS), tmp_path / "registry"
     biased.write_text(text, encoding="utf-8")
     assert re.search(finding, "; ".join(engine.check_bias(biased, config, RANGE, registry)))
     with pytest.raises(ValueError, match="biased is blocked by the bias gates"):

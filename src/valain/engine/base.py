@@ -95,7 +95,7 @@ class Engine(ABC):
         registry: the folder with main/ and dev/. Runs on real snapshots are logged in main, all
         others in dev. Input that is refused before the engine starts is not a trial.
         """
-        log, trial = _checked_input("backtest", strategy, config, timerange, registry)
+        log, trial = _checked_input("backtest", self._name(), strategy, config, timerange, registry)
         number = log.start(trial)
         try:
             result = self._run(strategy, config, timerange, None)
@@ -132,7 +132,7 @@ class Engine(ABC):
         """
         if epochs < 1 or seed < 1:
             raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
-        log, trial = _checked_input("hyperopt", strategy, config, timerange, registry)
+        log, trial = _checked_input("hyperopt", self._name(), strategy, config, timerange, registry)
         found = self._hyperopt(strategy, config, timerange, epochs, seed)
         trial |= {"epochs": epochs, "seed": seed}
         return self._logged(found, log, trial, config, timerange, epochs)
@@ -178,7 +178,9 @@ class Engine(ABC):
         are too few trades, it raises and the strategy has not passed. It is not a trial, because
         nobody sees the results of its backtests; it is logged in bias.jsonl instead.
         """
-        log, entry = _checked_input("bias-check", strategy, config, timerange, registry)
+        log, entry = _checked_input(
+            "bias-check", self._name(), strategy, config, timerange, registry
+        )
         number = log.start(entry)
         try:
             check = self._check_bias(strategy, config, timerange)
@@ -189,6 +191,10 @@ class Engine(ABC):
         result = {"engine": check.engine, "findings": list(check.findings), "metrics": metrics}
         log.finish(number, "ok", result)
         return check.findings
+
+    @abstractmethod
+    def _name(self) -> str:
+        """Name and version, and the hash of any market list used, for the record (Rule I5)."""
 
     @abstractmethod
     def _run(
@@ -212,7 +218,7 @@ class Engine(ABC):
 
 
 def _checked_input(
-    kind: str, strategy: Path, config: Config, timerange: Timerange, registry: Path
+    kind: str, engine: str, strategy: Path, config: Config, timerange: Timerange, registry: Path
 ) -> tuple[Registry, dict[str, Any]]:
     """The log for this run and its start entry, or ValueError if a rule is broken."""
     if not timerange.start < timerange.end <= HOLDOUT_START:
@@ -234,6 +240,7 @@ def _checked_input(
     del settings["snapshot"]
     entry = {
         "kind": kind,
+        "engine": engine,
         "strategy": {
             "name": strategy.stem,
             "sha256": hashlib.sha256(strategy.read_bytes()).hexdigest(),

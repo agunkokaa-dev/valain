@@ -157,7 +157,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: A fair strategy is blocked now and then, and has to be changed a little. The measured changes are logged, so another limit can be judged later without new runs. Loosening it falls under Rule I7.
 
 ## D-017: The run at double fees is part of its trial
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P5.2
 - Context: Every backtest now runs twice, at normal and at double fees. The trial count feeds the Deflated Sharpe Ratio, which lowers the score for every attempt at finding a good strategy.

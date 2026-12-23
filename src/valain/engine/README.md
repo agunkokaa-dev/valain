@@ -65,16 +65,21 @@ of the trades, not the trades: the caller gets those in `Result`.
 
 ## Freqtrade adapter (P3.2)
 
-`Freqtrade(exchange="binance").run(...)` starts one container per run through `docker compose`. On top
-of the compose file's usual read-only mounts it gets the strategy file, the snapshot, a generated config
-without keys, and an empty results folder. The export is parsed into `Trade`s, then deleted.
+`Freqtrade(Path("data/markets/binance-2026-12-23.json")).run(...)` starts one container per run through
+`docker compose`. It has no network and gets only the strategy file, the snapshot, the market list, a
+generated config without keys, and an empty results folder. The export is parsed into `Trade`s, then deleted.
 
 - The strategy class must be named after its file.
 - The container is removed as soon as a run fails or is stopped.
-- `Result.engine` holds the image with its digest, and the exchange.
+- `Result.engine` holds the image with its digest and the SHA-256 of the market list. It is also in the
+  `start` line of every run in the registry, so failed runs have it too.
 - **Dropped pairs are an error.** Freqtrade only logs a warning when it skips a pair that the exchange
   doesn't list or that has no data in the time range. The adapter compares the pairs and refuses.
-- **It needs the exchange's live market list**, also for backtests: pairs, fees and leverage tiers.
-  So a network that blocks `fapi.binance.com` can't run `binance`, and a pair Binance has delisted
-  can't be backtested even when its data is in the snapshot. Both are open (D-009, D-013).
-- Fees are the exchange's current ones. Slippage isn't modelled; the cost overlay adds it (P6).
+- **The market list is a saved file (P3.5, D-013).** Freqtrade needs Binance's futures list at every start:
+  pairs, tick sizes, order limits. `make markets` saves it once in `data/markets/`; it needs a network that
+  can reach `fapi.binance.com`. Backtests then never contact Binance, and the same list gives the same result.
+  Today's tick sizes and limits also apply to old candles.
+- A pair Binance has delisted isn't in the list, so it can't be backtested even when its data is in the
+  snapshot. Open: D-009.
+- Fees and leverage tiers aren't in the list. They are built into the pinned image: 0.05% per side, the rate
+  for an account without discounts. Slippage isn't modelled; the cost overlay adds it (P6).
