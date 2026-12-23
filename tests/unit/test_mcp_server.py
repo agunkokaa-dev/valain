@@ -22,6 +22,7 @@ from test_verdict import DAY, STRATEGY, Scripted
 from valain.costs.equity import equity
 from valain.costs.fragility import reprice
 from valain.data_guard.snapshot import freeze
+from valain.data_guard.universe import Period
 from valain.engine.base import Config, Epoch, Result, Timerange
 from valain.mcp_server import server
 from valain.registry.trials import Registry
@@ -207,6 +208,54 @@ def test_the_engine_gets_what_the_agent_asked_for(
     talk(server.create(two, Noting()), script)
 
 
+def test_a_coin_that_is_left_out_is_named(two: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class OnlyA(Scripted):
+        def _trades(self, n: float, config: Config, *args: Any) -> Result:
+            return super()._trades(n, replace(config, pairs=("AUSDT",)), *args)
+
+    name = next((two / "data" / "snapshots").glob("*.json")).stem
+    given = {**RUN, "snapshot_name": name, "pairs": ["AUSDT", "BUSDT"]}
+    whole = {"first_day": "2025-09-01", "last_day": "2025-11-09"}  # all days of the snapshot
+    lives = server._lives
+
+    async def script(call: Call) -> None:
+        for n, tool in enumerate(("start_backtest", "start_hyperopt"), 1):
+            assert (await call(tool, **given, **whole))[0]
+            ok, text = await call("get_result", job=n)
+            assert ok and "No trades in BUSDT. If that is a surprise" in text
+        late = lambda c, p: (lives(c, p)[0].replace(day=5 if p == "BUSDT" else 1), lives(c, p)[1])  # noqa: E731
+        monkeypatch.setattr(server, "_lives", late)
+        ok, text = await call("start_hyperopt", **given, **whole)
+        assert not ok and "BUSDT has data from 2025-09-05 to 2025-11-09 only" in text
+        born = datetime(2024, 1, 1, tzinfo=UTC)
+        monkeypatch.setattr(server, "universe", lambda: {"AUSDT": (Period(born, born + DAY),)})
+        ok, text = await call("start_backtest", **given, **DAYS)
+        assert not ok and "can't trade delisted coins yet: leave out ['AUSDT']" in text
+
+    talk(server.create(two, OnlyA()), script)
+
+
+def test_a_verdict_that_cannot_be_saved_is_told(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> Path:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 2)
+    monkeypatch.setattr(verdict, "windows", _short_windows)
+    monkeypatch.setattr(server, "save", full)
+
+    async def script(call: Call) -> None:
+        assert (await call("start_verdict", **RUN, epochs=1))[0]
+        ok, text = await call("get_result", job=1)
+        assert ok and text.startswith("# Verdict on made_up: FAIL")
+        assert text.endswith("It could not be saved: No space left on device")
+        ok, text = await call("compile_strategy", source=STRATEGY.source + "# \ud800")
+        assert not ok and "surrogates not allowed" in text
+
+    talk(server.create(home, Scripted()), script)
+
+
 def test_a_damaged_registry_is_told(home: Path) -> None:
     log = home / "registry" / "dev" / "trials.jsonl"
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -238,8 +287,8 @@ def test_a_job_without_a_result_says_why(home: Path, monkeypatch: pytest.MonkeyP
     async def script(call: Call) -> None:
         for n, (tool, more, fine, why) in enumerate(
             [
-                ("start_backtest", {"wallet": 1234567.5}, True, "real costs: no trades; if that"),
-                ("start_hyperopt", {"epochs": 2}, True, "There were no trades; if that"),
+                ("start_backtest", {"wallet": 1234567.5}, True, "No trades in AUSDT. If that"),
+                ("start_hyperopt", {"epochs": 2}, True, "No trades in AUSDT. If that"),
                 ("start_hyperopt", {"epochs": 2, "seed": 7}, False, "Docker is not there"),
             ],
             1,
@@ -320,7 +369,7 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
 
     fixed = re.sub(r"\?\?\(.*?default ([-\d. ]+)\)", r"\1", STRATEGY.source)
     assert "??" not in fixed
-    slow = STRATEGY.source.replace("1h", "5m").replace("rsi(close, 5)", "rsi(close@1h, 2490)")
+    slow = STRATEGY.source.replace("1h", "5m").replace("rsi(close, 5)", "rsi(close@1h, 249)")
     long_name = STRATEGY.source.replace("strategy made_up", f"strategy {'a' * 61}")
     talk(server.create(home, Scripted()), script)
     assert trials(home) == before
@@ -337,7 +386,7 @@ def test_what_goes_wrong_in_a_job_is_told(home: Path, monkeypatch: pytest.Monkey
         def _hyperopt(self, *args: Any) -> Generator[Epoch]:
             for n, epoch in enumerate(super()._hyperopt(*args)):
                 if n == 3:
-                    raise RuntimeError("Docker has gone")
+                    raise PermissionError("Docker has gone")
                 yield epoch
 
     before = trials(home)
@@ -350,7 +399,7 @@ def test_what_goes_wrong_in_a_job_is_told(home: Path, monkeypatch: pytest.Monkey
         assert (await call("start_hyperopt", **RUN, **DAYS, epochs=9))[0]
         ok, text = await call("get_result", job=2)
         assert ok and "3 combinations, 9 asked for" in text and text.count("| n = ") == 3
-        assert "**It stopped before the end.** RuntimeError: Docker has gone" in text
+        assert "**It stopped before the end.** PermissionError: Docker has gone" in text
 
         (home / "data" / "snapshots" / "notes.json").write_text("[]")
         try:
