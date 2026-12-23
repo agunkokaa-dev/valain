@@ -176,10 +176,19 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: The impact depends on the size of the orders, so a verdict holds only for the stake it was tested with. The bid-ask spread is not included, because the snapshot has no order book. If P7.4 needs it, that is a new task and a new decision.
 
 ## D-019: Funding at the exact open or close of a trade
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P6.2
 - Context: Backtests fill at the same second at which funding is settled. Freqtrade counts such a payment both at the open and at the close. On Binance it is uncertain: the settlement can be 15 seconds off. A strategy could collect a payment that it wouldn't get for certain in reality. One payment can be more than the fees of the whole trade (up to 2% in SOL).
 - Options: A) Count it if the trade pays, not if it receives. B) Count both, as Freqtrade does. C) Count neither, which would also drop costs that may be real.
 - Decision: A. What is uncertain counts only against the strategy.
 - Consequences: Strategies that don't aim at the settlement lose about 0.003% of the position per trade (4,500 random holding periods on real data). The engine's own profit still includes such income, so verdicts must use the overlay's figure (P6.5). Loosening it falls under Rule I7.
+
+## D-020: What a liquidated trade loses
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P6.3
+- Context: Freqtrade closes a liquidated position 5% of the way before the liquidation price and charges no liquidation fee, so a part of the margin survives. On Binance the maintenance margin is what is left at that point, and the liquidation fee is taken from it.
+- Options: A) The whole margin and the entry fee are lost. B) Subtract the fee and give back the rest. For small positions nothing is left anyway, because the fee (1.25% to 1.5% of the position) is higher than the maintenance margin (0.4% to 1%). For large ones Binance liquidates in steps, and a part of the rest goes to its insurance fund; we can't replay that. C) Keep Freqtrade's result, which is too good.
+- Decision: A. A trade that the engine liquidated on traded prices counts too, even if the mark price never got there, because we don't know how it would have gone on.
+- Consequences: Slightly too strict for very large positions. The margin table is today's, for the whole history. Loosening it falls under Rule I7.

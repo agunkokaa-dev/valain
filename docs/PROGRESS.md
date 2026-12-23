@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P6.3: Liquidation by mark price (Claude Code)
+- Did: merged PR #23 at the human's request; D-019 accepted. New `src/valain/costs/liquidation.py`: `liquidations(trades, config, margin_tiers)` finds the trades that the exchange would have liquidated, by the 1h mark price and Binance's margin table, and gives the loss that replaces their profit. New target `make margin-tiers` saves the table from the pinned image. Rules: cost-overlay.md §3.
+- Proof: `test_binances_own_example`: both liquidation prices of Binance's published example, to the cent. `test_freqtrades_liquidations_are_reproduced` (integration): the 16 trades that Freqtrade itself liquidated are found, with its price worked out from ours. Unit, by hand: `test_the_mark_price_decides`, `test_hours_that_are_only_partly_in_the_trade`, `test_bigger_positions_need_more_margin`, `test_funding_uses_up_the_margin`. `make check` green (191 tests). On the real snapshot, without a strategy or backtest: 4,500 made-up positions agree with a second, slower calculation.
+- Status: Done
+- Decisions: D-019 (Accepted), D-020 (Proposed).
+- Findings: Freqtrade looks up the maintenance margin with the stake instead of the size of the position, so large leveraged positions look safer than they are. If one candle passes both the stop and a nearer liquidation price, it reports the stop. Both are worth an upstream report (G.2). SXP and AERGO aren't in the margin table (D-009). SHA-256 of `data/markets/margin-tiers.json`: `85df37ceebf026a315aa70d419d4df8a3f8785fd788ad89dbe24b3dcf63cfba9`.
+- Next: P6.4 (flag the trades whose outcome would change). It needs the human's threshold for cost-fragile (Rule I6). Human: D-020, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P6.2: Real funding (Claude Code)
 - Did: merged PR #22 at the human's request; D-018 accepted. New `src/valain/costs/funding.py`: `real_funding(trades, config)` works out each trade's funding from the snapshot's funding events and mark prices, and raises an error if the engine charged something else. Income from an event at the exact open or close doesn't count (D-019). Reading files from the snapshot moved to `costs/data.py`, which market impact uses too. Rules: cost-overlay.md §2.
 - Proof: `test_strategy_to_backtest_to_registry_entry` (integration): the funding of a real Freqtrade trade equals the hand calculation. `test_trades_follow_the_spec` (integration): the funding of all trades of both runs, more than 900, equals the events. Unit, all by hand: `test_funding_by_hand`, `test_a_payment_at_the_open_or_close_is_never_income`, `test_another_amount_from_the_engine_is_an_error`, `test_a_missing_mark_price`. `make check` green (184 tests). On the real snapshot, without a strategy or backtest: 4,500 random holding periods agree with Freqtrade's own funding function.
