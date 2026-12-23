@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P7.1: Walk-forward windows (Claude Code)
+- Did: merged PR #26 at the human's request; D-022 accepted. New `src/valain/validation/walk_forward.py`: `windows(period, train, test)` cuts a period into training and test time ranges for the engine. Each day after the first training is tested once, and the last test takes what is left. Rules: the new `docs/spec/verdict-rule.md` §1. No other module changed.
+- Proof: cover the period: `test_windows_by_hand`, `test_windows_cover_the_period_without_leakage` (about 10,000 combinations of lengths). No leakage: `test_training_is_the_same_without_the_days_after_it` (integration): a hyperopt in the pinned Freqtrade gives the same epochs, trades and scores whether or not the data after the training exists. Given one hour too much, that test fails, as it should. `make check` green (223 tests).
+- Status: Done
+- Decisions: D-022 (Accepted), D-023 (Proposed): 365 days of training, 90 days of test. The human sets it.
+- Findings: one hyperopt epoch for one pair on 5m candles takes about 7 s per year of data, on 1h candles 2 s. For P7.4: the parameters found in a window make a new strategy file, and on real data every file needs its own bias check before its test may run. It also needs a rule for pairs listed after the period starts.
+- Next: P7.2 (Deflated Sharpe Ratio). Human: D-023, the rest of D-005, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P6.5: Equity curve after real costs (Claude Code)
 - Did: merged PR #25 at the human's request; D-021 accepted: more than 5% flagged trades = FAIL. New `src/valain/costs/equity.py`: `equity(trades, config, timerange)` gives the value of the account at every midnight UTC, with the profits after real costs and the open trades at the mark price. `Repriced` now also says when a trade ended (`closed`), because a liquidated one ends earlier than the engine says. Rules: cost-overlay.md §5. Phase 6 is complete.
 - Proof: `test_trades_follow_the_spec` (integration): from the real Freqtrade trades to the curve; with Freqtrade's own profits it ends at Freqtrade's own final balance, in both runs. By hand: `test_open_trades_count_at_the_mark_price`, `test_midnight_belongs_to_the_new_day`, `test_a_part_of_a_day_at_both_ends`, `test_a_liquidated_trade_ends_when_it_was_liquidated`. `make check` green (212 tests). On the real snapshot, without a strategy or backtest: 150 made-up curves equal a slower calculation at every point. Nothing reads the curve yet; P7.2 is the first.
