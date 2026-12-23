@@ -35,7 +35,7 @@ max_hold 6h
 
 def test_an_idea_gets_a_verdict(tmp_path: Path) -> None:
     lively(tmp_path / "raw" / "futures", "BTC_USDT_USDT", 64, int(START.timestamp() * 1000))
-    snapshot = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
+    snapshot = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots", made_up=True)
     tiers = tmp_path / "tiers.json"
     tier = {"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}
     tiers.write_text(json.dumps({"BTC/USDT:USDT": [tier]}), encoding="utf-8")
@@ -48,7 +48,7 @@ def test_an_idea_gets_a_verdict(tmp_path: Path) -> None:
     )
     text = report(v)
     print(text)
-    assert not v.passed and not v.biased and len(v.steps) == 2
+    assert not v.passed and not v.blocked and len(v.steps) == 2
     assert v.dsr is not None and v.flagged is not None
     # With so few winners there may be no PBO. Then the report says so.
     assert v.pbo is not None or "configurations earned" in text

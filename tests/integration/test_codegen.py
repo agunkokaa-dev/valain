@@ -4,12 +4,16 @@ Synthetic data only (Rules D5, I2). Run: make test-integration
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -24,6 +28,7 @@ from valain.costs.impact import market_impact
 from valain.data_guard.snapshot import freeze
 from valain.dsl import codegen
 from valain.dsl.parser import Strategy, parse
+from valain.engine import freqtrade_adapter
 from valain.engine.base import Config, Timerange, Trade
 from valain.engine.freqtrade_adapter import Freqtrade
 from valain.registry.trials import Registry
@@ -74,7 +79,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (BASE / "strategies").mkdir(parents=True)
     raw = tmp_path_factory.mktemp("raw")
     lively(raw / "futures", "BTC_USDT_USDT", DAYS, ms(START))
-    snapshot = freeze(raw, ["BTCUSDT"], BASE / "snapshots")
+    snapshot = freeze(raw, ["BTCUSDT"], BASE / "snapshots", made_up=True)
     shutil.copytree(snapshot, BASE / "data")
     return snapshot
 
@@ -268,16 +273,55 @@ stoploss 5%
         assert result["trades"] == len(want) > 5
 
 
-def test_a_stopped_hyperopt_leaves_no_container(data: Path, tmp_path: Path) -> None:
+def test_a_stopped_hyperopt_leaves_no_container(
+    data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own = f"stopped{os.getpid()}"
+    monkeypatch.setattr(freqtrade_adapter, "uuid4", lambda: SimpleNamespace(hex=own))
     text = EXAMPLES["ema_cross"]
     path = codegen.write(parse(text), tmp_path)
     config = Config(data, ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
     timerange = Timerange(START, datetime(2025, 12, 20, tzinfo=UTC))
     epochs = Freqtrade(MARKETS).hyperopt(path, config, timerange, tmp_path / "r", 16, seed=1)
     next(epochs)
-    names = ["docker", "ps", "-a", "--filter", "name=valain-", "--format", "{{.Names}}"]
+    names = ["docker", "ps", "-a", "--filter", f"name=valain-{own}", "--format", "{{.Names}}"]
     assert subprocess.run(names, capture_output=True, check=True).stdout
     epochs.close()
     assert not subprocess.run(names, capture_output=True, check=True).stdout
     log = Registry(tmp_path / "r" / "dev" / "trials.jsonl").verify()
     assert [e["body"]["status"] for e in log if e["event"] == "finish"][-1] == "failed"
+
+
+def test_a_killed_process_leaves_no_container(data: Path, tmp_path: Path) -> None:
+    """Freqtrade must not go on without anybody who logs its epochs (Rule I1)."""
+    path = codegen.write(parse(EXAMPLES["channel_breakout"]), tmp_path)
+    name = f"valain-killed{os.getpid()}"
+    child = f"""
+import sys, types
+from datetime import UTC, datetime
+from pathlib import Path
+from valain.engine import freqtrade_adapter
+from valain.engine.base import Config, Timerange
+freqtrade_adapter.uuid4 = lambda: types.SimpleNamespace(hex={name.removeprefix("valain-")!r})
+config = Config(Path({str(data)!r}), ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
+days = Timerange(datetime.fromisoformat({START.isoformat()!r}), datetime(2025, 12, 20, tzinfo=UTC))
+strategy, registry = Path({str(path)!r}), Path({str(tmp_path / "r")!r})
+engine = freqtrade_adapter.Freqtrade(Path({str(MARKETS)!r}))
+for epoch in engine.hyperopt(strategy, config, days, registry, 80, 1):
+    print("epoch", flush=True)
+"""
+
+    def containers() -> str:
+        cmd = ["docker", "ps", "-a", "--filter", f"name={name}", "--format", "{{.Names}}"]
+        return subprocess.run(cmd, capture_output=True, check=True, text=True).stdout
+
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    process = subprocess.Popen([sys.executable, "-c", child], stdout=subprocess.PIPE, env=env)
+    assert process.stdout is not None and process.stdout.readline().strip() == b"epoch"
+    assert name in containers()
+    process.kill()
+    process.wait()
+    deadline = time.monotonic() + 20  # all 80 epochs take much longer
+    while containers():
+        assert time.monotonic() < deadline, "the container still runs"
+        time.sleep(0.5)

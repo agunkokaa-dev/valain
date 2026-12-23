@@ -46,7 +46,8 @@ def test_backtest_and_hyperopt_over_stdio(tmp_path: Path) -> None:
     args = ["-m", "valain.mcp_server.server", "--home", str(home)]
 
     async def main() -> tuple[str, str]:
-        params = StdioServerParameters(command=sys.executable, args=args, cwd=ROOT)
+        env = {"PYTHONPATH": str(ROOT / "src")}  # or it would test the installed copy
+        params = StdioServerParameters(command=sys.executable, args=args, env=env, cwd=ROOT)
         async with Client(params, read_timeout_seconds=60) as client:
             return await job(client, "start_backtest", **run), await job(
                 client, "start_hyperopt", **run, epochs=3
@@ -54,6 +55,6 @@ def test_backtest_and_hyperopt_over_stdio(tmp_path: Path) -> None:
 
     backtest, hyperopt = asyncio.run(main())
     assert "| After real costs, at double fees |" in backtest and "holds 1 trials" in backtest
-    assert "3 combinations" in hyperopt and "holds 4 trials" in hyperopt
+    assert "3 combinations, 3 asked for" in hyperopt and "holds 4 trials" in hyperopt
     log = Registry(home / "registry" / "dev" / "trials.jsonl").verify()
     assert [e["body"]["status"] for e in log if e["event"] == "finish"] == ["ok"] * 4

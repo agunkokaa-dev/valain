@@ -35,7 +35,7 @@ def test_freqtrades_liquidations_are_reproduced(tmp_path: Path) -> None:
     start = datetime(2025, 10, 1, tzinfo=UTC)
     raw = tmp_path / "raw" / "futures"
     clean(raw, "BTC_USDT_USDT", 80, int(start.timestamp() * 1000), sigma=0.002)
-    snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
+    snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots", made_up=True)
     config = Config(snap, ("BTCUSDT",), "1h", 1, 100.0, 10_000.0)
     period = Timerange(start, datetime(2025, 12, 20, tzinfo=UTC))
     strategy = codegen.write(parse(RISKY), tmp_path)

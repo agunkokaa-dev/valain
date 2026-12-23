@@ -296,6 +296,18 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict.
 - Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).
 
+## D-028: What nobody can choose in a verdict on real data
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P7.4
+- Context: A review of P7.4 showed ways to try again until the answer is PASS. Measured with made-up results: with skill in the middle of the range, the PBO was 0.05 or less for the first seed in 43% of the cases, and for one of 10 seeds in 64%. Without skill it was 0% and 0.7%. In a second test, seeds 2 to 12 all failed with one shared registry, but 7 of these 11 passed with a new, empty registry for each. A copy of the snapshot, or code in another folder, made real data count as made up.
+- Options:
+  - A) Fix it: on real data always seed 1 and 100 epochs. Every snapshot is real unless it was frozen as made up. Its runs are logged only in the registry of the project folder that holds it.
+  - B) Leave the seed and the epochs free, and list all earlier verdicts on the same idea in the report.
+  - C) Leave all of it free. The trial count alone makes later tries stricter, but only a little (D-024).
+- Proposed: A. It is the strictest. P7.4 uses it until the human decides. Seed 1 and 100 epochs are what the first verdict was set up with, before any result.
+- Consequences: A verdict can be repeated and gives the same result, but with a higher trial count. Whoever has write access can still cheat, for example by copying the project folder. The report shows how many trials the registry had before and since when.
+
 ## D-027: Which trials go into the PBO
 - Status: Proposed
 - Date: 2026-12-23
@@ -311,6 +323,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 | D) Of the 30, the better half (60 runs) | 0% | 5% | 100% | 5% | 0% |
 
 - A is the strictest, but it is no test: real skill passes as rarely as luck, because the winners are nearly the same configuration. B can be tricked: whoever adds hopeless values to a range gets a low PBO. D can be tricked too.
+- C has a weak spot too, found in review: 81 configurations that are nearly the same (correlation 0.999 instead of 0.92) and differ only in how much costs they cause. Without any skill, the PBO is then 0.05 or less in 17% of all cases, and in 75% of those with 10 or more earners. The Deflated Sharpe Ratio is then the only protection. Both are needed for a PASS.
 - Options for the smallest number of configurations that earned: 10 (the paper: far more than 10 to tell low values apart), or fewer.
 - Proposed: C, with at least 10 of the 30, otherwise FAIL. It is the strictest option that can still tell skill from luck. P7.4 uses it until the human decides.
 - Consequences: Each verdict adds 30 runs to the trial count. A strategy that works equally well with every value fails the PBO, as the last column shows: picking the best of equals is luck. That is a property of the PBO, not of this choice. Changing any of this later falls under Rule I7.
