@@ -61,8 +61,12 @@ def test_make_data_with_stand_ins(tmp_path: Path) -> None:
 
     def make(*args: str, fail: str = "nothing") -> tuple[int, list[str]]:
         calls.write_text("")
-        env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FAIL": fail}
-        code = subprocess.run(["make", *args], cwd=tmp_path, env=env, capture_output=True)
+        # `uv run` sets UV to the real one, which would start the real downloads.
+        env = {k: v for k, v in os.environ.items() if k not in ("UV", "MAKEFLAGS")}
+        env |= {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FAIL": fail}
+        code = subprocess.run(
+            ["make", "UV=uv", *args], cwd=tmp_path, env=env, capture_output=True, timeout=60
+        )
         lines = calls.read_text().splitlines()
         return code.returncode, [ln for ln in lines if "universe" not in ln]
 
@@ -83,9 +87,19 @@ def test_make_data_with_stand_ins(tmp_path: Path) -> None:
     assert code == 0 and len(ran) == 1
 
 
+def test_ci_stops_a_job_that_hangs() -> None:
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
+    assert text.count("runs-on:") == text.count("timeout-minutes:")
+
+
+# What the agent reads: the server's instructions and tool texts, and the report
+SPOKEN = [ROOT / "src/valain" / p for p in ("mcp_server/server.py", "validation/verdict.py")]
+
+
 def test_no_claims_about_profit() -> None:
     """Rule S3. The words are only allowed where the text says that it makes no such promise."""
     text = (ROOT / "README.md").read_text("utf-8").lower()
     assert "nothing here says that a strategy will earn money" in text
     for word in ("profitable", "guarantee", "returns of", "make money", "beat the market"):
         assert word not in text
+        assert word not in "".join(p.read_text("utf-8").lower() for p in SPOKEN), word

@@ -135,7 +135,7 @@ class Verdict:
             ),
             (
                 "Nothing went wrong",
-                f"{len(self.problems)} problems, see below" if self.problems else "no problems",
+                f"{len(self.problems)} found, see below" if self.problems else "no problems",
                 "no problems",
                 not self.problems,
             ),
@@ -222,7 +222,7 @@ def verdict(
         first = replace(config, pairs=plan[0][1])
         idea = gate(strategy, first, plan[0][0].train)
         for n, (window, known, tested) in enumerate(plan, 1):
-            say(f"window {n} of {len(plan)}: training until {window.train.end:%Y-%m-%d}")
+            say(f"window {n} of {len(plan)}: training until {window.train.end - DAY:%Y-%m-%d}")
             old, new = replace(config, pairs=known), replace(config, pairs=tested)
             found = [
                 (sharpe(price(e.result, old, window.train)[1]), e.params)
@@ -231,7 +231,7 @@ def verdict(
             params = max(found, key=lambda f: f[0])[1]  # the first one, if several are equal
             best = tuned(strategy, params)
             path = gate(best, old, window.train)
-            say(f"window {n} of {len(plan)}: test until {window.test.end:%Y-%m-%d}")
+            say(f"window {n} of {len(plan)}: test until {window.test.end - DAY:%Y-%m-%d}")
             for double, result in enumerate(engine.run(path, new, window.test, registry)):
                 priced, daily = price(result, new, window.test)
                 trades[bool(double)] += priced

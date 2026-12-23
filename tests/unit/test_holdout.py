@@ -3,8 +3,11 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from futures_data import clean
 
+from valain.data_guard import audit, funding, quality
 from valain.data_guard.holdout import HOLDOUT_START, check_no_holdout, split_folder
+from valain.data_guard.snapshot import freeze
 
 M = 60_000
 START = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp() * 1000)
@@ -83,3 +86,16 @@ def test_freqtrade_never_mounts_the_holdout_or_any_real_data() -> None:
         "../tests/fixtures",
     }
     assert download == {"./config", "../data/raw"}
+
+
+def test_no_data_tool_opens_the_holdout(tmp_path: Path) -> None:
+    raw, out = clean(tmp_path / "data" / "Holdout" / "abc" / "futures", "XYZ_USDT_USDT", 2), "out"
+    for tool, args in (
+        (quality, ["--data", str(raw)]),
+        (funding, ["--data", str(raw)]),
+        (audit, ["--freqtrade", str(raw), "--vision", str(tmp_path)]),
+    ):
+        with pytest.raises(ValueError, match="refusing to read the holdout"):
+            tool.main([*args, "--out", str(tmp_path / out), "XYZUSDT"])
+    with pytest.raises(ValueError, match="refusing to read the holdout"):
+        freeze(raw.parent, ["XYZUSDT"], tmp_path / "snapshots")

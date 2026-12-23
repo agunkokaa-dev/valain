@@ -33,7 +33,7 @@ Parameters that were tuned on some days always look good on those days. So they 
 
 **Limits**
 - At the end of each window the open trade is closed, and the next window starts without one. A strategy that holds trades for weeks pays a few more fees than it would in reality.
-- The engine refuses a window in which one of the pairs has no data at all. When a pair joins and leaves is part of the decision (§4).
+- The engine refuses a window that ends before the data of one of its pairs starts. A pair whose data ends before the window is left out by the verdict and refused by the MCP server. When a pair joins and leaves is part of the decision (§4).
 
 ## 2. Deflated Sharpe Ratio (P7.2)
 

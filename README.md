@@ -19,7 +19,7 @@ It exists because a backtest that looks good is easy to make by accident: by try
 
 ## Start
 
-You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), Git and `make`, and memory for Docker (tested with 4 GB). On Windows, use WSL. The demo also works without it and without `make`: run `uv sync --locked`, then `uv run python tests/fixtures/make_demo.py build/demo`.
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), Git and `make`, and memory for Docker (tested with 4 GB). On Windows, use WSL and a short path: Docker Desktop can't open very deep folders. The demo also works without it and without `make`: run `uv sync --locked`, then `uv run python tests/fixtures/make_demo.py build/demo`.
 
 ```bash
 git clone https://github.com/agunkokaa-dev/valain.git
@@ -44,7 +44,7 @@ make data
 This one command runs the whole data guard, and freezes a snapshot of five coins in `data/snapshots/`. Three of them come from two sources, which are compared row by row. The other two are delisted and exist only in Binance's archive, so nothing confirms those. It needs a connection that can reach Binance, a few hours, and about 3 GB.
 
 - It stops at the first error. Run it again to go on, until the snapshot is there.
-- After that, cut the holdout yourself, once: the days from 2026-01-01 on move into a folder that no agent may open. The command is in [data-guard.md](docs/spec/data-guard.md#11-frozen-snapshot-p26), section 11. Until then, `make data` refuses to download newer days.
+- After that, cut the holdout yourself, once: the days from 2026-01-01 on are copied into a folder that no agent may open. They are also still in `data/raw`, so no agent may open that either. Move it to a place that your agent can't read if you want to be sure. The command is in [data-guard.md](docs/spec/data-guard.md#11-frozen-snapshot-p26), section 11. Until then, `make data` refuses to download newer days.
 - Differences between the sources and smaller gaps don't stop it. Read `reports/audit/`, and `warnings` in the snapshot's `.json` file.
 
 The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.
@@ -56,7 +56,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 - Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.
 - Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.
-- Market impact is an estimate from candles, not from order books.
+- Market impact is an estimate from candles, not from order books. The spread between bid and ask isn't charged.
 - This is early software. Expect changes.
 
 ## More

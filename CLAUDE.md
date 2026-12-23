@@ -84,7 +84,9 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── TASKS.md              # task list, source of truth for agents
 │   ├── PROGRESS.md           # session log, newest first
 │   ├── DECISIONS.md          # decision records (D-001, D-002, …)
-│   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, verdict-rule.md
+│   ├── demo.md               # one idea, from the question to the verdict
+│   ├── examples/             # example strategies in the DSL
+│   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, registry.md, verdict-rule.md
 ├── src/valain/               # Python package (named in P0.1)
 │   ├── data_guard/           # L1
 │   ├── dsl/                  # L2: grammar, parser, type checker, codegen

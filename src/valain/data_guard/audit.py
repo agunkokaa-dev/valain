@@ -17,6 +17,7 @@ from pathlib import Path
 
 import polars as pl
 
+from valain.data_guard.dataset_hash import refuse_holdout
 from valain.data_guard.universe import universe
 
 OHLCV = ["open", "high", "low", "close", "volume"]
@@ -126,6 +127,7 @@ def audit_dataset(
     ft_path: Path, vision: Path, symbol: str, name: str, dataset: str, tf: str, cols: list[str]
 ) -> Result:
     """Compare one dataset, one year at a time to keep memory flat."""
+    refuse_holdout(ft_path)
     ft_all = empty(cols)
     if ft_path.exists():
         ft_all = pl.read_ipc(ft_path).select(pl.col("date").cast(pl.Int64).alias("time"), *cols)

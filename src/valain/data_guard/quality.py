@@ -17,6 +17,7 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import Run, fmt, gaps, runs
+from valain.data_guard.dataset_hash import refuse_holdout
 
 STEP = {"1m": 60_000, "5m": 300_000, "1h": 3_600_000}
 DAY = 86_400_000
@@ -42,6 +43,7 @@ class Issue:
 
 
 def load(path: Path, cols: list[str]) -> pl.DataFrame | None:
+    refuse_holdout(path)
     if not path.exists():
         return None
     return pl.read_ipc(path).select(pl.col("date").cast(pl.Int64).alias("time"), *cols)

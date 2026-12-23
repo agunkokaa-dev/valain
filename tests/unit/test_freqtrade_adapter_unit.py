@@ -250,3 +250,23 @@ def test_the_container_never_outlives_the_run(
     next(epochs)
     epochs.close()  # type: ignore[attr-defined]
     assert docker.removed == [docker.cmd[docker.cmd.index("--name") + 1]]
+
+
+def test_says_so_if_docker_is_missing_or_not_running(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class NotRunning(Docker):
+        def __call__(self, cmd: list[str], stdout: Any, **kwargs: Any) -> Docker:
+            stdout.write(b"Cannot connect to the Docker daemon at unix:///var/run/docker.sock")
+            return super().__call__(cmd, stdout, **kwargs)
+
+    def missing(*_: Any, **__: Any) -> None:
+        raise FileNotFoundError(2, "The system cannot find the file specified")
+
+    strategy, timerange, registry = use(NotRunning(1, []), tmp_path, monkeypatch)
+    engine = Freqtrade(tmp_path / "markets.json")
+    with pytest.raises(RuntimeError, match="Docker isn't running: start it"):
+        engine.run(strategy, config, timerange, registry)
+    monkeypatch.setattr(subprocess, "Popen", missing)
+    with pytest.raises(RuntimeError, match="Docker isn't installed"):
+        engine.run(strategy, config, timerange, registry)
