@@ -13,7 +13,7 @@ It exists because a backtest that looks good is easy to make by accident: by try
 |---|---|
 | **Data guard** | Bad or changing data. It compares two downloads row by row, checks quality, and freezes a snapshot with a hash. Delisted coins stay in. The days from 2026-01-01 on are held back and off limits. |
 | **Strategy language** | Code that looks into the future. Ideas are written in a [small language](docs/spec/dsl.md), not in Python, and every strategy must pass Freqtrade's bias checks. |
-| **Trial registry** | Forgotten attempts. Every backtest is logged in a file where changes show, failed ones included. |
+| **Trial registry** | Forgotten attempts. Every backtest is logged and counted, failed ones included. Each entry holds the hash of the one before, so an edited entry shows. |
 | **Costs** | Results that only exist without costs. Funding, fees, market impact and liquidations are priced per trade, and once more with double fees. |
 | **Verdict** | Luck. An idea passes only with a deflated Sharpe ratio of at least 0.95 and a probability of overfitting of at most 0.05, on days it was not tuned on. See [the rule](docs/spec/verdict-rule.md). |
 
@@ -27,13 +27,13 @@ cd valain
 make setup
 ```
 
-### Try it without a download
+### Try it without market data
 
 ```bash
 make demo
 ```
 
-This writes a project folder with made-up BTC prices to `build/demo`. Then [connect your agent](src/valain/mcp_server/README.md) to it and ask for a verdict on an idea in plain words. The answer takes about ten minutes. It is always FAIL there, because made-up data never counts.
+This writes a project folder with made-up BTC prices to `build/demo`. Then [connect your agent](src/valain/mcp_server/README.md#try-it-without-market-data) to it and ask for a verdict on an idea in plain words. The answer takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is always FAIL there, because made-up data never counts.
 
 ### With real data
 
@@ -45,7 +45,7 @@ This one command runs the whole data guard. It downloads five coins from two sou
 
 The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.
 
-Then connect your agent without `--home`, and use it as before. A verdict on real data takes hours.
+Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours.
 
 ## Known limits
 
