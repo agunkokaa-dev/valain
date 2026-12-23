@@ -132,7 +132,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 | Seed and epochs | On real data always seed 1 and 100 epochs (D-028, Proposed). Whoever could try seeds would find a lucky one. One seed serves all searches, and the same seed gives the same result |
 | Registry | On real data only the one of the project folder that holds the snapshot (D-028, Proposed). The report says how many trials were there before, and since when |
 | Nothing to tune | No PBO, so FAIL. Nothing runs |
-| A technical problem | For example a coin that isn't in the market list. It is FAIL too, because a number is missing (D-005), and the report names it. After the cause is fixed, the same idea with the same settings may be judged again. The runs of both count |
+| A technical problem | For example a coin that isn't in the market list. It is FAIL too, because a number is missing (D-005), and the report names it. After the cause is fixed, the same idea with the same settings may be judged again. The runs of both count. Too few trades, or too few configurations that earned something, is not a technical problem but a result, and stands |
 | Test data | A run on made-up data says so and never passes (Rule I2) |
 
 **Why random configurations.** The PBO needs trials that nobody picked by their results. Freqtrade's search draws its first 30 at random and only then learns from what it saw. Tried in the pinned version: with the same seed, two searches over different days draw the same 30 (`test_an_idea_gets_a_verdict`).

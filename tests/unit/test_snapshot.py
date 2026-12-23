@@ -48,6 +48,11 @@ def test_only_made_up_data_says_so(tmp_path: Path, raw: Path) -> None:
         assert is_real(snap) is not made_up
     snap.with_name(f"{snap.name}.json").unlink()
     assert is_real(snap)  # in doubt it counts
+    # Real data can't hide behind a folder that was frozen as made up.
+    snap = freeze(raw, ["XYZUSDT"], tmp_path / "both", made_up=True)
+    with pytest.raises(ValueError, match="exists already, but not with made_up=False"):
+        freeze(raw, ["XYZUSDT"], tmp_path / "both")
+    assert freeze(raw, ["XYZUSDT"], tmp_path / "both", made_up=True) == snap
 
 
 def test_holdout_cut_matches_the_hash_recorded_at_the_freeze(tmp_path: Path, raw: Path) -> None:
