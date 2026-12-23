@@ -56,7 +56,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - not cost-fragile: at most 5% of the trades flagged (D-021), and
   - the bias gates passed (D-016).
   - Whatever is missing or can't be calculated counts as FAIL.
-- Related: walk-forward windows of 365 and 90 days (D-023). How trials are counted for the DSR is D-024.
+- Related: walk-forward windows of 365 and 90 days (D-023). How trials are counted for the DSR is D-024. The result at double fees (D-017) is part of the report, but it has no limit of its own here.
 - Consequences: These thresholds change only through a new entry (Rule I7).
 
 ## D-006: Data sources and licensing
@@ -245,7 +245,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Date: 2026-12-23
 - Task: P7.2
 - Context: The Deflated Sharpe Ratio (`docs/spec/verdict-rule.md` §2) needs the number of trials N and the variance V between their Sharpe ratios. The paper has a set of backtests over the same days. A walk-forward has thousands of short trainings and one long test, so both need a rule. With D-023 and 100 epochs per window, one idea in BTC is 21 × (100 + 1) = 2,121 runs.
-- Numbers below: simulated or calculated for skill-less or normal daily returns over 1,835 tested days. The 0.95 is the paper's example, used only to compare. Our limit is still open (D-005).
+- Numbers below: simulated or calculated for skill-less or normal daily returns over 1,835 tested days. The 0.95 is the paper's example, which is also our limit (D-005).
 
 **Question 1: what counts as a trial?**
 

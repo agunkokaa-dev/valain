@@ -74,7 +74,7 @@ With one trial there was no choice, so SR0 is 0. The daily changes are in USDT. 
 
 The PBO asks another question than the DSR: is picking the best of many tries worth anything? If the winner of one half of the days is only average in the other half, the choice was luck.
 
-`pbo(trials, blocks=16)` takes the daily changes of each trial after real costs, all over the same days, and returns a share from 0 (the winner stays on top) to 1. Pure luck gives about 0.5.
+`pbo(trials, blocks=16)` takes the daily changes of each trial after real costs, all over the same days, and returns a share from 0 (the winner stays on top) to 1. Pure luck gives about 0.5 on average; a single set of trials without skill can give anything from about 0.15 to 0.9, and in about 1% of cases 0.05 or less.
 
 1. Cut the days into 16 blocks of the same length. If that doesn't work out, some blocks are one day longer; no day is dropped.
 2. Take 8 blocks as the first half and the other 8 as the second, in all 12,870 ways.
@@ -91,7 +91,7 @@ Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest O
 | A trial that never trades in a half | Its Sharpe ratio is 0: better than losing, worse than winning |
 | Fewer than two trials, other days per trial, blocks under 2 days, a change that isn't a number | An error |
 
-**Checked:** the same values as the R package `pbo` 1.3.5 from CRAN on three small examples (`test_same_as_the_r_package`, the data and the R script are in `tests/fixtures/pbo/`). For an odd number of trials the package differs: it divides the rank by N instead of N + 1, so the exact middle isn't overfit there. We follow the paper, which is stricter.
+**Checked:** the same values as the R package `pbo` 1.3.5 from CRAN on three small examples with 8 blocks (`test_same_as_the_r_package`, the data and the R script are in `tests/fixtures/pbo/`). For an odd number of trials the package differs: it divides the rank by N instead of N + 1, so the exact middle isn't overfit there. We follow the paper, which is stricter. With equal trials the package takes the first winner and the average rank, and we take the worst case.
 
 **Limits**
 - With few trials the PBO is coarse. The paper wants far more than 10 trials to tell values under 0.1 apart.
