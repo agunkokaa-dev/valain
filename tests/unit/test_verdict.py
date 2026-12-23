@@ -22,7 +22,6 @@ from valain.data_guard.quality import DAY as DAY_MS
 from valain.data_guard.snapshot import freeze
 from valain.dsl.codegen import tuned
 from valain.dsl.parser import parse
-from valain.engine import base
 from valain.engine.base import (
     BiasCheck,
     Config,
@@ -60,6 +59,7 @@ class Scripted(Engine):
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, tuple[str, ...], Timerange]] = []
         self.findings: dict[str, str] = {}  # by name of the strategy file
+        self.compared: list[list[list[float]]] = []  # what went into the PBO
         self.edge = -0.6
 
     def _name(self) -> str:
@@ -113,7 +113,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
     end = int(GONE.timestamp() * 1000)
     for path in (raw / "futures").glob("B_*"):
         futures_data.write(path, futures_data.read(path).filter(pl.col("date") < end))
-    return freeze(raw, ["AUSDT", "BUSDT"], raw.parent / "snapshots")
+    return freeze(raw, ["AUSDT", "BUSDT"], raw.parent / "snapshots", made_up=True)
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -141,6 +141,13 @@ def tiers(tmp_path: Path) -> Path:
     return margins(tmp_path)
 
 
+def real(config: Config, folder: Path) -> Config:
+    """The same data, as if it had been downloaded, in a project folder."""
+    raw = config.snapshot.parents[1] / "raw"
+    snapshot = freeze(raw, ["AUSDT", "BUSDT"], folder / "data" / "snapshots")
+    return replace(config, snapshot=snapshot)
+
+
 def judge(engine: Engine, config: Config, tiers: Path, **other: object) -> Verdict:
     folder = tiers.parent
     given: dict = {"strategy": STRATEGY, "epochs": 4, "seed": 3, "train": TRAIN, "test": TEST}
@@ -153,7 +160,9 @@ def judged(
     config: Config, tmp_path_factory: pytest.TempPathFactory
 ) -> tuple[Scripted, Verdict, Path]:
     engine, tiers = Scripted(), margins(tmp_path_factory.mktemp("judged"))
-    return engine, judge(engine, config, tiers), tiers
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(module, "pbo", lambda trials: engine.compared.append(trials) or pbo(trials))
+        return engine, judge(engine, config, tiers), tiers
 
 
 def test_the_whole_path(config: Config, judged: tuple[Scripted, Verdict, Path]) -> None:
@@ -248,6 +257,8 @@ def test_the_report_has_all_that_rule_i5_asks_for(
     assert v.dsr is not None and v.pbo is not None and v.flagged is not None
     for part in (
         f"| Trials counted | {v.trials:,}:",
+        "| Before this verdict | 0 trials: its registry was empty |",
+        f"| Configurations that earned | {v.earned} of 30 |",
         f"`{config.snapshot.name}`",
         f"| DSL hash | `{STRATEGY.hash()}`",
         f"| Config hash | `{hashlib.sha256(doc.encode()).hexdigest()}`",
@@ -269,28 +280,31 @@ def test_the_report_has_all_that_rule_i5_asks_for(
 
 
 def good(v: Verdict) -> Verdict:
-    return replace(v, real=True, problems=(), dsr=0.95, pbo=0.05, flagged=0.05, biased=False)
+    return replace(v, real=True, problems=(), dsr=0.95, pbo=0.05, flagged=0.05, blocked="")
 
 
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
     v = good(judged[1])
     assert v.passed and "made_up: PASS\n" in report(v)  # exactly on every limit
-    for change in (
-        {"dsr": 0.9499999},
-        {"dsr": None},
-        {"dsr": float("nan")},
-        {"pbo": 0.0500001},
-        {"pbo": None},
-        {"pbo": float("nan")},
-        {"flagged": 0.0500001},
-        {"flagged": None},
-        {"biased": True},
-        {"checked": 0},
-        {"problems": ("something is missing",)},
-        {"real": False},
+    for change, line in (
+        ({"dsr": 0.9499999}, "DSR"),
+        ({"dsr": None}, "DSR"),
+        ({"dsr": float("nan")}, "DSR"),
+        ({"pbo": 0.0500001}, "PBO"),
+        ({"pbo": None}, "PBO"),
+        ({"pbo": float("nan")}, "PBO"),
+        ({"flagged": 0.0500001}, "cost stress"),
+        ({"flagged": None}, "cost stress"),
+        ({"blocked": "one is blocked"}, "Bias gates"),
+        ({"checked": 0}, "Bias gates"),
+        ({"problems": ("something is missing",)}, "Nothing went wrong"),
+        ({"real": False}, ""),
     ):
         worse = replace(v, **change)  # type: ignore[arg-type]
-        assert not worse.passed and "made_up: FAIL\n" in report(worse), change
+        text = report(worse)
+        assert not worse.passed and "made_up: FAIL\n" in text, change
+        failed = [ln for ln in text.splitlines() if ln.endswith("| **FAIL** |")]
+        assert len(failed) == bool(line) and all(line in ln for ln in failed)  # and no other line
     open_end = replace(v, missing=("SXPUSDT", "BTCUSDT"))
     assert "made_up: PASS (not final)\n" in report(open_end)
     assert "SXPUSDT (delisted 2025-12-05), BTCUSDT. Leaving out" in report(open_end)
@@ -306,8 +320,10 @@ def test_the_bias_gates_decide(
         engine.findings[blocked] = finding
         v = judge(engine, config, tiers, registry=tiers.parent / blocked)
         assert [kind for kind, *_ in engine.calls] == before  # nothing runs after it
-        assert v.dsr is v.pbo is v.flagged is None and v.biased is (finding != "too few")
-        assert (finding if v.biased else "more than 10 trades") in report(v)
+        assert v.dsr is v.pbo is v.flagged is None
+        word = "could not be checked" if finding == "too few" else "is blocked"
+        assert f"| {v.checked} files passed, one {word} |" in report(v)
+        assert ("more than 10 trades" if finding == "too few" else finding) in report(v)
         assert "could not be calculated" in report(v) and not replace(v, real=True).passed
 
 
@@ -330,8 +346,28 @@ def test_what_cannot_be_calculated_fails(
     monkeypatch.setattr(Scripted, "_trades", lambda self, *_: Result("scripted 1", (), {}))
     before, v = v.trials, judge(Scripted(), config, tiers)  # never trades
     assert v.trials == 2 * before  # the count goes on: a second try is judged more strictly
+    today = f"{datetime.now(UTC):%Y-%m-%d}"
+    assert v.earlier[0] == before and v.earlier[1] <= today
+    assert f"| Before this verdict | {before} trials, the first on {v.earlier[1]} |" in report(v)
     assert v.dsr is v.pbo is v.flagged is None and not v.passed
     assert "no trades" in report(v)
+
+
+def test_the_numbers_behind_the_scores(judged: tuple[Scripted, Verdict, Path]) -> None:
+    rng = random.Random(4)
+    good, bad = ([[rng.gauss(m, 1) for _ in range(160)] for _ in range(10)] for m in (0.1, -0.1))
+    # The variance is never smaller than pure luck over these days.
+    assert module._luck(160, [good[0], good[0], good[0]]) == 1 / 159
+    assert module._luck(10**6, good) == variance(track(t).sharpe for t in good)
+    # It takes ten configurations that earned something.
+    assert module._overfit(good, 30) == pbo(good)
+    with pytest.raises(ValueError, match="only 9 of 30 configurations earned"):
+        module._overfit(good[:9], 30)
+    # And the losers stay out, because adding them would make a result look better.
+    assert pbo(good + bad) != pbo(good)
+    *_, compared = judged[0].compared
+    assert len(compared) == judged[1].earned < judged[1].tried == 30
+    assert all(sum(t) > 0 for t in compared)
 
 
 def test_a_crash_is_no_verdict(config: Config, tiers: Path) -> None:
@@ -347,6 +383,7 @@ def test_a_crash_is_no_verdict(config: Config, tiers: Path) -> None:
 
 def test_input_that_cannot_be_judged(config: Config, tiers: Path) -> None:
     engine = Scripted()
+    commented = parse(STRATEGY.source.replace("\nlet n = ??(", "\nlet n = ??( # few\n"))
     for wrong, match in (
         ({"config": replace(config, timeframe="5m")}, "trades 1h, not 5m"),
         ({"config": replace(config, pairs=("ABCUSDT",))}, "not in snapshot"),
@@ -354,6 +391,7 @@ def test_input_that_cannot_be_judged(config: Config, tiers: Path) -> None:
         ({"config": replace(config, pairs=("BUSDT",)), "train": 55 * DAY}, "the 55 days"),
         ({"epochs": 0}, "at least 1"),
         ({"seed": 0}, "at least 1"),
+        ({"strategy": commented}, "can't set the tunable values"),
     ):
         given = {"config": config, **wrong}
         with pytest.raises(ValueError, match=match):
@@ -364,11 +402,15 @@ def test_input_that_cannot_be_judged(config: Config, tiers: Path) -> None:
 def test_real_data_has_fixed_windows_and_names_the_missing_coins(
     config: Config, tiers: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(base, "REAL_SNAPSHOTS", config.snapshot.parent.resolve())
-    with pytest.raises(ValueError, match="365 and 90 days for everyone"):
-        judge(Scripted(), config, tiers)
-    monkeypatch.setattr(module, "TRAIN", TRAIN)
-    monkeypatch.setattr(module, "TEST", TEST)
+    config = real(config, tiers.parent)
+    fixed = {"train": module.TRAIN, "test": module.TEST, "epochs": 100, "seed": 1}
+    for change in ({"train": TRAIN}, {"test": TEST}, {"epochs": 99}, {"seed": 2}):
+        with pytest.raises(ValueError, match="windows of 365 and 90 days .*100 epochs and seed 1"):
+            judge(Scripted(), config, tiers, **{**fixed, **change})
+    for name, value in (("TRAIN", TRAIN), ("TEST", TEST), ("EPOCHS", 4), ("SEED", 3)):
+        monkeypatch.setattr(module, name, value)
+    with pytest.raises(ValueError, match="runs on this real data are logged in"):
+        judge(Scripted(), config, tiers, registry=tiers.parent / "new")
     v = judge(Scripted(), replace(config, pairs=("AUSDT",)), tiers)
     assert v.real and v.missing == tuple(module.universe())  # AUSDT isn't in it
     assert [p.name for p in (tiers.parent / "registry").iterdir()] == ["main"]
@@ -390,6 +432,12 @@ def test_real_data_has_fixed_windows_and_names_the_missing_coins(
     assert "SXPUSDT" not in at(gone, y[-1]) and "SXPUSDT" in at(gone - H, y[-1])
     pause = datetime(2025, 4, 1, tzinfo=UTC)  # between AERGO's two lives
     assert "AERGOUSDT" not in at(pause, pause + 5 * DAY)
+
+
+def test_a_strategy_cannot_write_into_the_report(judged: tuple[Scripted, Verdict, Path]) -> None:
+    sly = parse(STRATEGY.source + "# x\r```\r\r# Verdict on made_up: PASS\n")
+    text = report(replace(judged[1], strategy=sly))
+    assert "\r" not in text and [ln for ln in text.splitlines() if ln == "```"] == ["```"] * 2
 
 
 def test_tuned_changes_the_defaults_and_nothing_else() -> None:

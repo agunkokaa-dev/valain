@@ -44,7 +44,12 @@ def test_training_is_the_same_without_the_days_after_it(tmp_path: Path) -> None:
 
     def train(raw: Path) -> list[Epoch]:
         config = Config(
-            freeze(raw, ["BTCUSDT"], raw / "snapshots"), ("BTCUSDT",), "5m", 1, 100, 1e3
+            freeze(raw, ["BTCUSDT"], raw / "snapshots", made_up=True),
+            ("BTCUSDT",),
+            "5m",
+            1,
+            100,
+            1e3,
         )
         engine = Freqtrade(MARKETS)
         return list(engine.hyperopt(strategy, config, window.train, tmp_path / "r", 4, seed=1))

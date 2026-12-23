@@ -36,6 +36,7 @@ MAX_FLAGGED = 0.05  # D-021
 TRAIN, TEST = 365 * DAY, 90 * DAY  # D-023
 # For the PBO (D-027). An engine must draw this many at random before it learns from results.
 CONFIGURATIONS = 30
+EPOCHS, SEED = 100, 1  # on real data, or a search for a lucky seed would stay hidden (D-028)
 MIN_EARNED = 10
 
 
@@ -74,12 +75,14 @@ class Verdict:
     tested: Timerange
     missing: tuple[str, ...]  # pairs that traded in these days but couldn't be tested
     checked: int  # files that passed the bias gates
-    biased: bool  # one didn't
+    blocked: str  # what happened to one that didn't, or empty
     problems: tuple[str, ...]  # why something couldn't be calculated
     steps: tuple[Step, ...]
     costs: Mapping[str, Costs]
-    earned: int  # configurations with a profit, of CONFIGURATIONS
+    tried: int  # random configurations
+    earned: int  # those with a profit
     variance: float | None  # between the trials' daily Sharpe ratios, as used for the DSR
+    earlier: tuple[int, str]  # runs in the registry before this verdict, and since when
     trials: int  # every run in the registry, this verdict's included
     registry_head: str
     dsr: float | None
@@ -96,7 +99,6 @@ class Verdict:
         def text(value: float | None, form: str) -> str:
             return "could not be calculated" if value is None else format(value, form)
 
-        done = not self.biased and self.checked > 0 and not self.problems
         return [
             (
                 "Deflated Sharpe Ratio (DSR)",
@@ -118,15 +120,21 @@ class Verdict:
             ),
             (
                 "Bias gates",
-                f"{self.checked} files passed" + (", one is blocked" if self.biased else ""),
+                f"{self.checked} files passed" + (f", {self.blocked}" if self.blocked else ""),
                 "every file that ran",
-                done,
+                self.checked > 0 and not self.blocked,
+            ),
+            (
+                "Nothing went wrong",
+                f"{len(self.problems)} problems, see below" if self.problems else "no problems",
+                "no problems",
+                not self.problems,
             ),
         ]
 
     @property
     def passed(self) -> bool:
-        return self.real and not self.problems and all(ok for *_, ok in self.checks())
+        return self.real and all(ok for *_, ok in self.checks())
 
 
 def verdict(
@@ -154,11 +162,19 @@ def verdict(
     real = is_real(config.snapshot)
     if config.timeframe != strategy.timeframe:
         raise ValueError(f"the strategy trades {strategy.timeframe}, not {config.timeframe}")
-    if real and (train, test) != (TRAIN, TEST):
-        raise ValueError(f"windows are {TRAIN.days} and {TEST.days} days for everyone (D-023)")
+    if real and (train, test, epochs, seed) != (TRAIN, TEST, EPOCHS, SEED):
+        raise ValueError(
+            f"on real data every verdict has windows of {TRAIN.days} and {TEST.days} days (D-023), "
+            f"{EPOCHS} epochs and seed {SEED} (D-028)"
+        )
     if epochs < 1 or seed < 1:
         raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
+    tunable = [(f"p_{name}", tree) for name, tree in strategy.lets if tree[0] == "??"]
+    for end in (1, 2):  # setting them must work, and not only be tried after the first training
+        tuned(strategy, {name: float(str(tree[end])) for name, tree in tunable})
     verify_snapshot(config.snapshot)
+    registered = Registry(log_folder(registry, config.snapshot) / "trials.jsonl")
+    before = registered.verify()
     tiers = hashlib.sha256(margin_tiers.read_bytes()).hexdigest()
     plan = _plan(config, train, test)
     whole = Timerange(plan[0][0].test.start, plan[-1][0].test.end)
@@ -166,16 +182,18 @@ def verdict(
     build.mkdir(parents=True, exist_ok=True)
 
     checked: set[Path] = set()
-    biased = False
+    blocked = ""
     problems: list[str] = []
 
     def gate(s: Strategy, config: Config, days: Timerange) -> Path:
-        nonlocal biased
+        nonlocal blocked
         path = write(s, build)
         if path not in checked:
+            blocked = "one could not be checked"
             if findings := engine.check_bias(path, config, days, registry):
-                biased = True
+                blocked = "one is blocked"
                 raise ValueError(f"the bias gates block {path.stem}: {'; '.join(findings)}")
+            blocked = ""
             checked.add(path)
         return path
 
@@ -187,7 +205,7 @@ def verdict(
     changes: dict[bool, list[float]] = {False: [], True: []}
     tries: dict[str, list[float]] = {}
     try:
-        if not any(isinstance(tree, tuple) and tree[0] == "??" for _, tree in strategy.lets):
+        if not tunable:
             raise ValueError("nothing to tune, so there is no PBO: use ??(low..high, default x)")
         first = replace(config, pairs=plan[0][1])
         idea = gate(strategy, first, plan[0][0].train)
@@ -217,7 +235,7 @@ def verdict(
     except ValueError as e:
         problems.append(str(e))
 
-    log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
+    log = registered.verify()
     count = count_trials(log)
 
     def calculated(name: str, f: Callable[[], float]) -> float | None:
@@ -230,22 +248,12 @@ def verdict(
     dsr = odds = flagged = spread = None
     earned = [t for t in tries.values() if math.fsum(t) > 0]
     if not problems:  # half a walk-forward has no score
-
-        def luck() -> float:
-            return max(1 / (len(changes[False]) - 1), variance(map(sharpe, tries.values())))
-
-        def overfit() -> float:
-            if len(earned) < MIN_EARNED:
-                raise ValueError(
-                    f"only {len(earned)} of {len(tries)} configurations earned anything after "
-                    f"real costs, and it takes {MIN_EARNED} to compare them"
-                )
-            return pbo(earned)
-
-        spread = calculated("variance of the trials", luck)
+        spread = calculated(
+            "variance of the trials", lambda: _luck(len(changes[False]), tries.values())
+        )
         if (v := spread) is not None:
             dsr = calculated("DSR", lambda: deflated_sharpe(track(changes[False]), count, v))
-        odds = calculated("PBO", overfit)
+        odds = calculated("PBO", lambda: _overfit(earned, len(tries)))
         flagged = calculated("cost stress", lambda: score(trades[False]))
 
     return Verdict(
@@ -269,12 +277,14 @@ def verdict(
         tested=whole,
         missing=_missing(pairs, whole) if real else (),
         checked=len(checked),
-        biased=biased,
+        blocked=blocked,
         problems=tuple(problems),
         steps=tuple(steps),
         costs=cost_stress((trades[False], changes[False]), (trades[True], changes[True])),
+        tried=len(tries),
         earned=len(earned),
         variance=spread,
+        earlier=(count_trials(before), before[0]["time"][:10] if before else ""),
         trials=count,
         registry_head=log[-1]["hash"] if log else GENESIS,
         dsr=dsr,
@@ -328,6 +338,20 @@ def _json(doc: Mapping[str, object]) -> str:
 def sharpe(changes: Sequence[float]) -> float:
     """Per day; 0 without a single trade, as in the PBO."""
     return track(changes).sharpe if any(changes) else 0.0
+
+
+def _luck(days: int, tries: Iterable[Sequence[float]]) -> float:
+    """Variance between the trials' daily Sharpe ratios, but no less than pure luck (D-024)."""
+    return max(1 / (days - 1), variance(map(sharpe, tries)))
+
+
+def _overfit(earned: Sequence[Sequence[float]], tried: int) -> float:
+    if len(earned) < MIN_EARNED:
+        raise ValueError(
+            f"only {len(earned)} of {tried} configurations earned anything after real costs, "
+            f"and it takes {MIN_EARNED} to compare them"
+        )
+    return pbo(earned)
 
 
 def _plan(
@@ -418,9 +442,11 @@ def report(v: Verdict) -> str:
         "| | |",
         "|---|---|",
         f"| Trials counted | {v.trials:,}: every run in the registry, failed ones too |",
+        f"| Before this verdict | {v.earlier[0]:,} trials"
+        + (f", the first on {v.earlier[1]} |" if v.earlier[1] else ": its registry was empty |"),
         f"| Registry head | `{v.registry_head}` |",
         f"| Variance between trials | {'not calculated' if v.variance is None else v.variance} |",
-        f"| Configurations that earned | {v.earned} of {v.settings['configurations']} |",
+        f"| Configurations that earned | {v.earned} of {v.tried} |",
         f"| Tested days | {_days(v.tested)} |",
         f"| Snapshot | `{v.snapshot}` |",
         f"| DSL hash | `{v.strategy.hash()}` |",
@@ -430,12 +456,13 @@ def report(v: Verdict) -> str:
         f"| Engine | {v.engine} |",
         f"| Margin table | `{v.margin_tiers}` |",
         "| Rules | docs/spec/verdict-rule.md §4; limits: D-005, D-021, D-023; how trials are "
-        "counted and compared: D-024 and D-027 |",
+        "counted and compared: D-024, D-027, D-028. Which ones the human has accepted: "
+        "docs/DECISIONS.md |",
         "",
         "## Strategy",
         "",
         "```",
-        v.strategy.source.strip(),
+        v.strategy.source.replace("\r", "").strip(),  # a lone one could end this block
         "```",
     ]
     return "\n".join(lines) + "\n"

@@ -18,7 +18,7 @@ def test_backtest_reads_only_the_frozen_snapshot() -> None:
     shutil.rmtree(base, ignore_errors=True)
     start = int(datetime(2025, 12, 28, tzinfo=UTC).timestamp() * 1000)
     clean(base / "raw" / "futures", "BTC_USDT_USDT", days=8, start=start)  # to 2026-01-05
-    snap = freeze(base / "raw", ["BTCUSDT"], base / "snapshots")
+    snap = freeze(base / "raw", ["BTCUSDT"], base / "snapshots", made_up=True)
 
     r = backtest(
         "p26",

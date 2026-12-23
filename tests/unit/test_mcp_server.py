@@ -35,7 +35,7 @@ def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A project folder with one snapshot of 70 days, a market list and a margin table."""
     home = tmp_path_factory.mktemp("home")
     clean(home / "raw" / "futures", "A_USDT_USDT", 70, int(START.timestamp() * 1000))
-    freeze(home / "raw", ["AUSDT"], home / "data" / "snapshots")
+    freeze(home / "raw", ["AUSDT"], home / "data" / "snapshots", made_up=True)
     (home / "data" / "markets").mkdir()
     (home / "data" / "markets" / "binance-2026-01-01.json").write_text("{}")
     tier = [{"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}]

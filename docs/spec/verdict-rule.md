@@ -111,6 +111,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 | Probability of overfitting | 0.05 or less | 30 random configurations over the same days (§3 and below) |
 | Trades flagged by the cost stress | 5% or less (D-021) | All trades of the tests (cost-overlay.md §4) |
 | Bias gates | Every file that ran has passed (D-016) | One check per file, on training days only |
+| Nothing went wrong | No problem | Whatever couldn't be run or calculated is listed in the report |
 
 **What happens, in order:**
 1. The idea is compiled and checked by the bias gates on the first training window.
@@ -121,15 +122,17 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 | Part | Rule |
 |---|---|
-| Days | All whole days of the snapshot, up to the holdout. Nobody can choose a period |
+| Days | All whole days of the snapshot, up to the holdout. There is no setting for a period. The coins do have an influence: without BTC, the first test starts in 2021 instead of 2020. The report shows the tested days and names every missing coin |
 | Windows | 365 days of training, 90 of test (D-023). On real data other lengths are refused |
 | A pair joins | With the first training that it covers from its first day. So a coin needs a year of data before it is traded |
 | A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last day (Rule D4) |
 | Number of trials | Every run in `registry/main/`, those of this verdict included (D-024, Proposed) |
 | Variance between trials | The larger of two (D-024, Proposed): pure luck over the tested days, `1 / (T - 1)`, and the measured variance between the daily Sharpe ratios of the 30 configurations |
 | Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027, Proposed) |
-| Seed | One for all searches. The same seed gives the same result |
+| Seed and epochs | On real data always seed 1 and 100 epochs (D-028, Proposed). Whoever could try seeds would find a lucky one. One seed serves all searches, and the same seed gives the same result |
+| Registry | On real data only the one of the project folder that holds the snapshot (D-028, Proposed). The report says how many trials were there before, and since when |
 | Nothing to tune | No PBO, so FAIL. Nothing runs |
+| A technical problem | For example a coin that isn't in the market list. It is FAIL too, because a number is missing (D-005), and the report names it. After the cause is fixed, the same idea with the same settings may be judged again. The runs of both count |
 | Test data | A run on made-up data says so and never passes (Rule I2) |
 
 **Why random configurations.** The PBO needs trials that nobody picked by their results. Freqtrade's search draws its first 30 at random and only then learns from what it saw. Tried in the pinned version: with the same seed, two searches over different days draw the same 30 (`test_an_idea_gets_a_verdict`).
@@ -140,7 +143,9 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 **Limits**
 - A verdict on real data takes hours and can't be resumed. After an interruption it starts again, and the runs so far stay in the count.
-- A crash of the engine gives no verdict at all, because it says nothing about the strategy.
+- A crash of the engine gives no verdict at all, because it says nothing about the strategy. Its runs stay in the count.
+- The trial count is only as good as the registry. A second computer or a new clone starts an empty one, and the report then says that it was empty.
+- A comment inside `??( ... )` is allowed in the language, but such a strategy can't be judged. It is refused before anything runs.
 - The 30 configurations trade a new coin from its first day on, the walk-forward only after its first year of data.
 - Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The holdout is there for that (L.1).
 
@@ -151,7 +156,9 @@ Written down on 2026-12-23, before any backtest of this strategy on real data:
 - Strategy: [`docs/examples/channel_breakout.dsl`](../examples/channel_breakout.dsl), exactly the example of dsl.md §10. Chosen because it is simple, trades both sides, runs on 1h candles, and is the only 1h example with enough combinations to tune (81) for 30 different configurations.
 - Coins: all of the universe that Freqtrade can trade: BTC, SOL and WIF. SXP and AERGO are missing, so the verdict is not final.
 - Money: wallet 10,000 USDT, 1,000 USDT per trade, one trade per coin (3).
-- Search: 100 combinations per window, seed 1.
+- Search: 100 epochs per window, seed 1. Only 81 combinations exist, and Freqtrade doesn't repeat one, so it tries about 70 of them per window and 29 or 30 for the PBO.
 - Snapshot: `e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06`.
+- Market list: `binance-2026-12-23.json`, SHA-256 `192c3f228f49f357d85f639e65443afd0c70e1bd9c2c7d96a95fcd5f57e797d9`. Margin table: SHA-256 `85df37ceebf026a315aa70d419d4df8a3f8785fd788ad89dbe24b3dcf63cfba9`.
+- Where: in the project folder that holds the snapshot and `registry/main/`, with the code of this task after its last review.
 
 It runs once, and its result stands whatever it is.
