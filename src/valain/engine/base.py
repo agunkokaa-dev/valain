@@ -1,7 +1,9 @@
 """Engine interface (P3.1): the only way the rest of the code runs a backtest (Rule F4).
 
 Engine.run() and Engine.hyperopt() hold the rules every engine must obey and log every run and
-every epoch in the trial registry (Rules I1, I2); an engine implements _run() and _hyperopt().
+every epoch in the trial registry (Rules I1, I2). They refuse a strategy that check_bias() has
+blocked. On real snapshots it must have passed, and be exactly what the compiler wrote (Rules
+I3, I4). An engine implements _run(), _hyperopt() and _check_bias().
 Nothing here is specific to Freqtrade: pairs are exchange symbols such as BTCUSDT.
 """
 
@@ -18,6 +20,7 @@ from typing import Any, final
 
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
+from valain.dsl.codegen import is_compiled
 from valain.registry.trials import Registry
 
 REAL_SNAPSHOTS = Path(__file__).resolve().parents[3] / "data" / "snapshots"
@@ -67,6 +70,13 @@ class Result:
 class Epoch:
     params: Mapping[str, float]  # the values tried for the strategy's tunable parameters
     result: Result
+
+
+@dataclass(frozen=True)
+class BiasCheck:
+    engine: str
+    findings: tuple[str, ...]  # each says what is wrong; none if the strategy passes
+    metrics: Mapping[str, float]  # what was measured, for the record
 
 
 def _iso(t: datetime) -> str:
@@ -146,6 +156,28 @@ class Engine(ABC):
                 log.finish(number(), "failed", _error(e))
             raise
 
+    @final
+    def check_bias(
+        self, strategy: Path, config: Config, timerange: Timerange, registry: Path
+    ) -> tuple[str, ...]:
+        """The bias gates (P5.1): what is wrong with a strategy file, or () if it passes.
+
+        A finding blocks this file for good. If the check can't be completed, e.g. because there
+        are too few trades, it raises and the strategy has not passed. It is not a trial, because
+        nobody sees the results of its backtests; it is logged in bias.jsonl instead.
+        """
+        log, entry = _checked_input("bias-check", strategy, config, timerange, registry)
+        number = log.start(entry)
+        try:
+            check = self._check_bias(strategy, config, timerange)
+        except BaseException as e:
+            log.finish(number, "failed", _error(e))
+            raise
+        metrics = _finite(check.metrics)
+        result = {"engine": check.engine, "findings": list(check.findings), "metrics": metrics}
+        log.finish(number, "ok", result)
+        return check.findings
+
     @abstractmethod
     def _run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
         """Run the backtest. Called only by run(), after its checks."""
@@ -155,6 +187,10 @@ class Engine(ABC):
         self, strategy: Path, config: Config, timerange: Timerange, epochs: int, seed: int
     ) -> Generator[Epoch]:
         """Yield each epoch when it is done. Must stop all work when the generator is closed."""
+
+    @abstractmethod
+    def _check_bias(self, strategy: Path, config: Config, timerange: Timerange) -> BiasCheck:
+        """Look for look-ahead and warm-up bias. Must raise if the check wasn't completed."""
 
 
 def _checked_input(
@@ -174,9 +210,11 @@ def _checked_input(
             f"snapshot {config.snapshot.name}"
         )
     real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    if real and not is_compiled(strategy):
+        raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")
     settings = asdict(config)
     del settings["snapshot"]
-    return Registry(registry / ("main" if real else "dev") / "trials.jsonl"), {
+    entry = {
         "kind": kind,
         "strategy": {
             "name": strategy.stem,
@@ -186,6 +224,29 @@ def _checked_input(
         "snapshot": config.snapshot.name,
         "timerange": [_iso(timerange.start), _iso(timerange.end)],
     }
+    folder = registry / ("main" if real else "dev")
+    checks = Registry(folder / "bias.jsonl")
+    if kind == "bias-check":
+        return checks, entry
+    _check_gates(checks, entry, must_pass=real)
+    return Registry(folder / "trials.jsonl"), entry
+
+
+def _check_gates(checks: Registry, trial: dict[str, Any], must_pass: bool) -> None:
+    """Raise ValueError if this strategy file is blocked, or has not passed although it must."""
+
+    def key(entry: dict[str, Any]) -> tuple[str, str]:
+        return entry["strategy"]["sha256"], entry["config"]["timeframe"]
+
+    log = checks.verify()
+    same = {e["seq"] for e in log if e["event"] == "start" and key(e["body"]) == key(trial)}
+    ends = [e["body"] for e in log if e["event"] == "finish" and e["body"]["trial"] in same]
+    done = [end["result"]["findings"] for end in ends if end["status"] == "ok"]
+    name = trial["strategy"]["name"]
+    if found := [f for findings in done for f in findings]:
+        raise ValueError(f"{name} is blocked by the bias gates: {'; '.join(found)}")
+    if must_pass and not done:
+        raise ValueError(f"{name} has not passed the bias gates yet: run check_bias() first")
 
 
 def _check_trades(result: Result, config: Config, timerange: Timerange) -> None:
@@ -200,10 +261,14 @@ def _summary(result: Result) -> dict[str, Any]:
     trades = json.dumps([asdict(t) for t in result.trades], sort_keys=True, default=_iso)
     return {
         "engine": result.engine,
-        "metrics": {k: v if math.isfinite(v) else None for k, v in result.metrics.items()},
+        "metrics": _finite(result.metrics),
         "trades": len(result.trades),
         "trades_sha256": hashlib.sha256(trades.encode("utf-8")).hexdigest(),
     }
+
+
+def _finite(metrics: Mapping[str, float]) -> dict[str, float | None]:
+    return {k: v if math.isfinite(v) else None for k, v in metrics.items()}
 
 
 def _error(e: BaseException) -> dict[str, str]:

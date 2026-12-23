@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import NoReturn
 
@@ -67,6 +67,7 @@ class Strategy:
     max_hold: int | None  # minutes
     leverage: int
     warmup: Mapping[str, int]  # candles needed per timeframe; follows from the rest
+    source: str = field(compare=False, repr=False)  # the text as written; not in the hash
 
     def hash(self) -> str:
         """DSL hash (dsl.md §9)."""
@@ -235,7 +236,7 @@ class _Parser:
         needed = {self.timeframe: warmup[0]} | ({"1h": warmup[1]} if warmup[1] else {})
         return Strategy(
             name, self.timeframe, tuple(lets), rules, stoploss, take_profit, max_hold, leverage,
-            needed,
+            needed, self.source,
         )  # fmt: skip
 
     def new_name(self) -> str:

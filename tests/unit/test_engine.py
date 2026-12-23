@@ -6,10 +6,13 @@ from pathlib import Path
 import pytest
 from fake_engine import FakeEngine
 from futures_data import clean
+from test_dsl_parser import EXAMPLES
 
 from valain.data_guard.snapshot import freeze
+from valain.dsl.codegen import write
+from valain.dsl.parser import parse
 from valain.engine import base
-from valain.engine.base import Config, Result, Timerange, Trade
+from valain.engine.base import BiasCheck, Config, Result, Timerange, Trade
 from valain.registry.trials import Registry
 
 D = datetime(2025, 12, 1, tzinfo=UTC)
@@ -109,8 +112,8 @@ def tune(engine: FakeEngine, config: Config, strategy: Path, epochs: int, seed: 
     return engine.hyperopt(strategy, config, RANGE, strategy.parent / "registry", epochs, seed)
 
 
-def bodies(strategy: Path) -> list[dict]:
-    log = strategy.parent / "registry" / "dev" / "trials.jsonl"
+def bodies(strategy: Path, name: str = "trials.jsonl") -> list[dict]:
+    log = strategy.parent / "registry" / "dev" / name
     return [e["body"] for e in Registry(log).verify()]
 
 
@@ -162,9 +165,57 @@ def test_a_refused_hyperopt_is_not_a_trial(config: Config, strategy: Path) -> No
     assert engine.calls == [] and not (strategy.parent / "registry").exists()
 
 
-def test_real_snapshots_are_logged_in_main(
-    config: Config, strategy: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_strategy_with_bias_is_blocked_for_good(config: Config, strategy: Path) -> None:
+    engine, registry = FakeEngine(TRADE), strategy.parent / "registry"
+    engine.findings = ("look-ahead in i1", "i2 changes")
+    assert engine.check_bias(strategy, config, RANGE, registry) == engine.findings
+    start, end = bodies(strategy, "bias.jsonl")
+    assert start["kind"] == "bias-check" and end["status"] == "ok"
+    assert end["result"] == {
+        "engine": "fake 1", "findings": ["look-ahead in i1", "i2 changes"],
+        "metrics": {"trades": 20, "drift i1": None},
+    }  # fmt: skip
+
+    engine.findings = ()  # a later check that finds nothing doesn't undo it
+    assert engine.check_bias(strategy, config, RANGE, registry) == ()
+    for start_it in (
+        lambda: engine.run(strategy, config, RANGE, registry),
+        lambda: tune(engine, config, strategy, 1),
+    ):
+        with pytest.raises(ValueError, match="Some is blocked.*look-ahead in i1; i2 changes"):
+            start_it()
+    assert engine.calls == [] and not (registry / "dev" / "trials.jsonl").exists()
+
+    strategy.write_text("# another strategy")
+    engine.run(strategy, config, RANGE, registry)
+
+
+def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    class Crashed(FakeEngine):
+        def _check_bias(self, *_: object) -> BiasCheck:
+            raise RuntimeError("too few trades")
+
     monkeypatch.setattr(base, "REAL_SNAPSHOTS", config.snapshot.parent.resolve())
-    FakeEngine().run(strategy, config, RANGE, strategy.parent / "registry")
-    assert [p.name for p in (strategy.parent / "registry").iterdir()] == ["main"]
+    engine, registry = FakeEngine(), tmp_path / "registry"
+    strategy, other = (write(parse(EXAMPLES[n]), tmp_path) for n in ("ema_cross", "funding_fade"))
+
+    def refused(config: Config, strategy: Path = strategy) -> None:
+        with pytest.raises(ValueError, match="not passed the bias gates"):
+            engine.run(strategy, config, RANGE, registry)
+
+    refused(config)
+    with pytest.raises(RuntimeError, match="too few trades"):
+        Crashed().check_bias(strategy, config, RANGE, registry)
+    refused(config)  # a check that didn't finish is not a pass
+    assert engine.check_bias(strategy, config, RANGE, registry) == ()
+    refused(replace(config, timeframe="1h"))  # passed on 5m candles only
+    refused(config, other)
+    engine.run(strategy, config, RANGE, registry)
+    strategy.write_text(strategy.read_text("utf-8") + "# edited", encoding="utf-8")
+    for start_it in (engine.run, engine.check_bias):
+        with pytest.raises(ValueError, match="not exactly what the compiler writes"):
+            start_it(strategy, config, RANGE, registry)
+    assert [p.name for p in registry.iterdir()] == ["main"]
+    assert len(Registry(registry / "main" / "trials.jsonl").verify()) == 2

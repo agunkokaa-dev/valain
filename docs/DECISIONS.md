@@ -145,3 +145,13 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: (1) A) Reverse at that same open. B) Never reverse; the other side waits for a later signal. With B the `ema_cross` example would almost never go short, because a cross is true on one candle only. (2) A) A window with a missing value is missing, and `ema`, `rsi` and `atr` start their warm-up again. B) Skip missing values, so a window of 20 would sometimes cover 21 candles.
 - Decision: A and A. No example or rule in the spec says otherwise, and the grammar and hashes don't change.
 - Consequences: Frozen with the rest of dsl.md.
+
+## D-016: When the bias gates block a strategy
+- Status: Accepted (human, 2026-12-23, who left the choice to the recommendation)
+- Date: 2026-12-23
+- Task: P5.1
+- Context: Freqtrade's two bias checks report numbers, but nothing says when a strategy fails. Its look-ahead check answers yes or no. Its warm-up check (`recursive-analysis`) gives the change of each value when only the strategy's own warm-up is loaded, and leaves the limit to the user. `ema`, `rsi` and `atr` never forget their starting value completely, so a limit of 0 would block nearly every strategy.
+- Measured on synthetic data, 600 candles for each of 16 cases: with the warm-up of dsl.md §5, normal values (averages of prices, volume or funding, and RSI) change by less than 0.05% in 99% of the cases. Averages that swing around zero, such as `ema(close - ago(close, 1), 200)`, change more, because the change is relative to a value near zero.
+- Options: A) Limit 1%: blocks 0–2% of the fair strategies with an average around zero, and none of the others. B) Limit 0.1%: blocks up to 20% of the former. C) Only record the number and let the user judge, as Freqtrade does.
+- Decision: A. Any look-ahead, any value that is missing within the warm-up and any change above 1% blocks the file for good. Too few trades to check means not passed. The checks are logged in their own file, `bias.jsonl`, in the frozen registry format.
+- Consequences: A fair strategy is blocked now and then, and has to be changed a little. The measured changes are logged, so another limit can be judged later without new runs. Loosening it falls under Rule I7.

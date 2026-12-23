@@ -16,6 +16,7 @@ result = engine.run(path, config, timerange, registry)
 ## The generated file
 
 - **Name:** `<strategy>_<first 12 characters of the DSL hash>.py`, with a class of the same name. The full hash is in the header.
+- **It can be checked:** the strategy text is in the header too, and `codegen.is_compiled(path)` compiles it again and compares every byte. The engine demands this on real data. So a file from an older compiler, or one with a changed comment in the strategy text, counts as a new file: write it again and check it for bias again.
 - **It stands alone.** The functions of dsl.md §4 are copied into it, because the engine gives Freqtrade only this one file.
 - **Tunable values:** `let n = ??(…)` becomes the hyperopt parameter `p_n`, in the space `buy`, also when only an exit rule uses it.
 - **Values** are float arrays: NaN is a missing value, and a condition is 1, 0 or NaN.
@@ -26,7 +27,8 @@ The generated file corrects these. All were seen in the pinned version. `tests/i
 
 | Freqtrade | What the file does |
 |---|---|
-| Runs `populate_indicators` only once in a hyperopt, so the tunable values used there never change | Calculates everything in `populate_entry_trend` |
+| Runs `populate_indicators` only once in a hyperopt, so the tunable values used there never change | Calls it again in `populate_entry_trend` |
+| Its bias checks compare only the columns of the table | Gives every rule and every value that looks back a column: `rule_long`, `i1`, `i2`, … |
 | Ignores an exit signal while the entry signal of the same side is on | Clears the entry signal when the exit rule is true |
 | Can reverse a position in the candle where the stop or take-profit was hit, at that candle's open, which is already in the past | `confirm_trade_entry` refuses it |
 | Counts funding as profit for the take-profit | `custom_roi` takes it out, so the target is a price. Costs about 1 s per 17,000 candles in a position |
