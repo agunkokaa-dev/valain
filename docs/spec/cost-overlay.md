@@ -143,7 +143,7 @@ score  = flagged trades / all trades
 
 **A flagged trade keeps the profit of its own exit,** minus the costs, unless it was liquidated. The overlay doesn't guess how it would have gone on. That is why too many of them make the whole result unreliable.
 
-**Checked** on the real snapshot without any strategy or backtest: 45,000 made-up trades with random entries, 1,000 for each pair, size and kind of trade below. A second calculation that replays each trade candle by candle at the real entry price finds exactly the same missed stops and take-profits. None of these trades was liquidated. Share of flagged trades for positions of 1,000 / 10,000 / 100,000 USDT:
+**Checked** on the real snapshot without any strategy or backtest: 45,000 made-up trades with random entries, 1,000 for each pair, size and kind of trade below. A second calculation that replays each trade candle by candle at the real entry price finds exactly the same trades that would have been stopped or missed their take-profit. None of these trades was liquidated. Share of flagged trades for positions of 1,000 / 10,000 / 100,000 USDT:
 
 | Stop / take-profit / longest time | BTC | SOL | WIF |
 |---|---|---|---|
