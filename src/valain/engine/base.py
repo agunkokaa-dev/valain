@@ -289,6 +289,10 @@ def _checked_input(
         raise ValueError(f"no strategy file at {strategy}")
     verify_snapshot(config.snapshot)
     check_config(config)
+    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
+    starts, end = json.loads(record.read_text("utf-8"))["pairs"], f"{timerange.end:%Y-%m-%d %H:%M}"
+    if late := [f"{p} (starts {starts[p]})" for p in config.pairs if starts[p] >= end]:
+        raise ValueError(f"{', '.join(late)} has no data in these days")  # or it would be skipped
     real = is_real(config.snapshot)
     if real and not is_compiled(strategy):
         raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")

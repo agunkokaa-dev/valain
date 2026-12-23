@@ -4,6 +4,7 @@ import shutil
 import sys
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import polars as pl
@@ -341,6 +342,25 @@ def test_runs_on_real_data_have_one_registry(
     assert not home.exists() and not (tmp_path / "copy" / "registry").exists()
     engine.check_bias(strategy, replace(real, snapshot=copy), RANGE, home)
     assert [p.name for p in home.iterdir()] == ["main"]
+
+
+def test_a_coin_without_data_in_the_days_is_refused(
+    config: Config, strategy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Freqtrade leaves it out, and a hyperopt doesn't say so."""
+    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
+    text = record.read_text("utf-8")
+    doc = json.loads(text)
+    doc["pairs"][config.pairs[0]] = f"{RANGE.end:%Y-%m-%d %H:%M}"
+    record.write_text(json.dumps(doc))
+    engine = FakeEngine()
+    try:
+        for start_it in (engine.run, engine.check_bias, partial(engine.hyperopt, epochs=1, seed=1)):
+            with pytest.raises(ValueError, match="has no data in these days"):
+                start_it(strategy, config, RANGE, tmp_path)
+    finally:
+        record.write_text(text)
+    assert not (tmp_path / "dev").exists()
 
 
 def test_pairs_and_money_are_checked_before_any_data_is_read(

@@ -279,9 +279,9 @@ def test_the_report_has_all_that_rule_i5_asks_for(
         f"| Config hash | `{hashlib.sha256(doc.encode()).hexdigest()}`",
         "| Engine | scripted 1 |",
         "| Seed | 3,",
-        f"(DSR) | {v.dsr:.4f} | 0.95 or more |",
-        f"(PBO) | {v.pbo:.4f} | 0.05 or less |",
-        f"cost stress | {v.flagged:.2%} | 5% or less |",
+        f"(DSR) | {v.dsr:.6f} | 0.95 or more |",
+        f"(PBO) | {v.pbo:.6f} | 0.05 or less |",
+        f"cost stress | {v.flagged:.4%} | 5% or less |",
         "| After real costs, at double fees | 75 |",
         f"`{hashlib.sha256(tiers.read_bytes()).hexdigest()}`",
         f"`{v.registry_head}`",
@@ -357,10 +357,24 @@ def test_what_cannot_be_calculated_fails(
     v = judge(engine, config, tiers)
     assert v.dsr is not None and v.dsr < 0.01 and v.pbo is None and v.earned == 0
     assert "PBO: only 0 of 30 configurations earned" in report(v)
+    once = v.trials
+
+    # Nearly equal configurations: the DSR must get the variance of pure luck, not theirs.
+    seen: list[float] = []
+    score = module.deflated_sharpe
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "variance", lambda found: 0.0 * len(list(found)) + 0.0123)
+        patch.setattr(module, "deflated_sharpe", lambda *a: seen.append(a[2]) or score(*a))
+        v = judge(Scripted(), config, tiers)
+    assert seen == [1 / 59] and v.dsr is not None
+    assert f"- between the {v.tried} configurations | 0.0123," in report(v)
+    assert "- from luck alone | 0.0169," in report(v)
 
     monkeypatch.setattr(Scripted, "_trades", lambda self, *_: Result("scripted 1", (), {}))
     before, v = v.trials, judge(Scripted(), config, tiers)  # never trades
-    assert v.trials == 2 * before  # the count goes on: a second try is judged more strictly
+    assert (
+        v.trials == before + once == 3 * once
+    )  # the count goes on: a second try is judged more strictly
     today = f"{datetime.now(UTC):%Y-%m-%d}"
     assert v.earlier[0] == before and v.earlier[1] <= today
     assert f"| Before this verdict | {before} trials, the first on {v.earlier[1]} |" in report(v)
@@ -406,6 +420,7 @@ def test_input_that_cannot_be_judged(config: Config, tiers: Path) -> None:
         ({"config": replace(config, pairs=("AUSDT", "AUSDT"))}, "given twice"),
         ({"train": 90 * DAY}, "not longer than the 90 days"),
         ({"config": replace(config, pairs=("BUSDT",)), "train": 55 * DAY}, "the 55 days"),
+        ({"train": 65 * DAY}, "it takes 30 days"),
         ({"epochs": 0}, "at least 1"),
         ({"seed": 0}, "at least 1"),
         ({"strategy": commented}, "can't set the tunable values"),

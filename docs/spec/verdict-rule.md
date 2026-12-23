@@ -151,7 +151,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 ### The first verdict
 
-Written down on 2026-12-23, before any backtest of this strategy on real data:
+Written down on 2026-12-23, before anybody saw a result of this strategy on real data. Only the bias checks had run, on the older snapshot with three coins:
 
 - Strategy: [`docs/examples/channel_breakout.dsl`](../examples/channel_breakout.dsl), exactly the example of dsl.md §10. Chosen because it is simple, trades both sides, runs on 1h candles, and is the only 1h example with enough combinations to tune (81) for 30 different configurations.
 - Coins: all of the universe that Freqtrade can trade: BTC, SOL and WIF. SXP and AERGO are missing, so the verdict is not final.

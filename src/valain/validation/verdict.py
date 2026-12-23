@@ -33,7 +33,7 @@ from valain.engine.base import (
     log_folder,
 )
 from valain.registry.trials import GENESIS, Registry
-from valain.validation.dsr import count_trials, daily_changes, deflated_sharpe, track
+from valain.validation.dsr import MIN_DAYS, count_trials, daily_changes, deflated_sharpe, track
 from valain.validation.pbo import pbo
 from valain.validation.walk_forward import DAY, Window, windows
 
@@ -111,19 +111,19 @@ class Verdict:
         return [
             (
                 "Deflated Sharpe Ratio (DSR)",
-                text(self.dsr, ".4f"),
+                text(self.dsr, ".6f"),
                 f"{MIN_DSR} or more",
                 self.dsr is not None and self.dsr >= MIN_DSR,
             ),
             (
                 "Probability of overfitting (PBO)",
-                text(self.pbo, ".4f"),
+                text(self.pbo, ".6f"),
                 f"{MAX_PBO} or less",
                 self.pbo is not None and self.pbo <= MAX_PBO,
             ),
             (
                 "Trades flagged by the cost stress",
-                text(self.flagged, ".2%"),
+                text(self.flagged, ".4%"),
                 f"{MAX_FLAGGED:.0%} or less",
                 self.flagged is not None and self.flagged <= MAX_FLAGGED,
             ),
@@ -188,6 +188,8 @@ def verdict(
     tiers = hashlib.sha256(margin_tiers.read_bytes()).hexdigest()
     plan = _plan(config, train, test)
     whole = Timerange(plan[0][0].test.start, plan[-1][0].test.end)
+    if whole.end - whole.start < MIN_DAYS * DAY:
+        raise ValueError(f"only {_days(whole)} would be tested, and it takes {MIN_DAYS} days")
     pairs = tuple(p for p in config.pairs if any(p in tested for *_, tested in plan))
     build.mkdir(parents=True, exist_ok=True)
 
@@ -491,8 +493,9 @@ def save(v: Verdict, folder: Path) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{v.strategy.name}-{v.strategy.hash()[:12]}-{v.config_hash[:8]}"
     path = folder / f"{name}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.md"
+    text = report(v)
     with path.open("x", encoding="utf-8", newline="\n") as f:  # never over an older one
-        f.write(report(v))
+        f.write(text)
     return path
 
 
