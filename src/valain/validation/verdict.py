@@ -86,7 +86,8 @@ class Verdict:
     costs: Mapping[str, Costs]
     tried: int  # random configurations
     earned: int  # those with a profit
-    variance: float | None  # between the trials' daily Sharpe ratios, as used for the DSR
+    measured: float | None  # variance between the configurations' daily Sharpe ratios
+    variance: float | None  # the one used for the DSR: no less than pure luck gives (D-024)
     earlier: tuple[int, str]  # runs in the registry before this verdict, and since when
     trials: int  # every run in the registry, this verdict's included
     registry_head: str
@@ -254,13 +255,14 @@ def verdict(
             problems.append(f"{name}: {e}")
             return None
 
-    dsr = odds = flagged = spread = None
+    dsr = odds = flagged = measured = spread = None
     earned = [t for t in tries.values() if math.fsum(t) > 0]
     if not problems:  # half a walk-forward has no score
-        spread = calculated(
-            "variance of the trials", lambda: _luck(len(changes[False]), tries.values())
+        measured = calculated(
+            "variance of the trials", lambda: variance(map(_sharpe, tries.values()))
         )
-        if (v := spread) is not None:
+        if measured is not None:
+            v = spread = max(_luck(whole), measured)
             dsr = calculated("DSR", lambda: deflated_sharpe(track(changes[False]), count, v))
         odds = calculated("PBO", lambda: _overfit(earned, len(tries)))
         flagged = calculated("cost stress", lambda: score(trades[False]))
@@ -306,6 +308,7 @@ def verdict(
         },
         tried=len(tries),
         earned=len(earned),
+        measured=measured,
         variance=spread,
         earlier=(count_trials(before), before[0]["time"][:10] if before else ""),
         trials=count,
@@ -325,9 +328,9 @@ def _sharpe(changes: Sequence[float]) -> float:
     return track(changes).sharpe if any(changes) else 0.0
 
 
-def _luck(days: int, tries: Iterable[Sequence[float]]) -> float:
-    """Variance between the trials' daily Sharpe ratios, but no less than pure luck (D-024)."""
-    return max(1 / (days - 1), variance(map(_sharpe, tries)))
+def _luck(days: Timerange) -> float:
+    """Variance between daily Sharpe ratios over these days if no trial has any skill."""
+    return 1 / ((days.end - days.start) // DAY - 1)
 
 
 def _overfit(earned: Sequence[Sequence[float]], tried: int) -> float:
@@ -379,6 +382,10 @@ def _missing(tested: Iterable[str], days: Timerange) -> tuple[str, ...]:
 
 def report(v: Verdict) -> str:
     """Everything that Rule I5 asks for, as Markdown."""
+
+    def number(x: float | None) -> str:
+        return "not calculated" if x is None else f"{x:.3g}"
+
     word = "PASS" if v.passed else "FAIL"
     lines = [f"# Verdict on {v.strategy.name}: {word}{' (not final)' if v.missing else ''}", ""]
     if not v.real:
@@ -434,7 +441,9 @@ def report(v: Verdict) -> str:
         f"| Before this verdict | {v.earlier[0]:,} trials"
         + (f", the first on {v.earlier[1]} |" if v.earlier[1] else ": its registry was empty |"),
         f"| Registry head | `{v.registry_head}` |",
-        f"| Variance between trials | {'not calculated' if v.variance is None else v.variance} |",
+        f"| Variance used for the DSR | {number(v.variance)}: the larger one of the next two |",
+        f"| - between the {v.tried} configurations | {number(v.measured)}, daily Sharpe ratios |",
+        f"| - from luck alone | {number(_luck(v.tested))}, over the tested days |",
         f"| Configurations that earned | {v.earned} of {v.tried} |",
         f"| Tested days | {_days(v.tested)} |",
         f"| Snapshot | `{v.snapshot}` |",
