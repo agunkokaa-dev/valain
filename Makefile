@@ -32,17 +32,22 @@ test-integration: ft-smoke
 	$(UV) run pytest tests/integration
 
 # Raw download for the data audit (P1.2). Writes data/raw only. Delisted pairs are skipped
-# silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it.
+# silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it. It adds the
+# newest days on every call. After a freeze, the holdout must be cut first (data-guard.md §11).
+# The container has a user of its own, and `delisted` writes here as well: both must be able to.
 ft-download:
+	mkdir -p data/raw/binance/futures
+	chmod a+rwx data/raw/binance data/raw/binance/futures
 	$(COMPOSE) download --config /ft/config/binance-futures.json \
 		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
 
 # Save Binance's futures market list (P3.5): tick sizes, order limits, listed pairs. The engine reads
-# only the saved file, never Binance. An existing file is kept; curl adds a number to the new name.
+# only the saved file, never Binance. An existing file is kept.
 markets:
 	mkdir -p data/markets
-	curl -fsS --no-clobber https://fapi.binance.com/fapi/v1/exchangeInfo \
-		-o data/markets/binance-$$(date -u +%F).json
+	file=data/markets/binance-$$(date -u +%F).json; test -e $$file || { \
+		curl -fsS https://fapi.binance.com/fapi/v1/exchangeInfo -o $$file.part && \
+		mv $$file.part $$file; }
 
 # Binance's maintenance margin per pair and position size (P6.3), as shipped with the pinned
 # Freqtrade: Binance itself gives this table only to holders of an API key (Rule S1).
@@ -86,9 +91,14 @@ snapshot:
 	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
 		--snapshots data/snapshots $(SYMBOLS)
 
-# All of the above, from nothing to a frozen snapshot (P2.7). It stops at the first error, and downloads
-# that are done aren't repeated. The quality checks run inside `snapshot`, on the days that are kept.
+# All of the above, from nothing to a frozen snapshot (P2.7). It stops at the first error. The quality
+# checks run inside `snapshot`, on the days that are kept. It refuses to start once there is a snapshot:
+# the raw files would get newer days, and the holdout that belongs to the snapshot could never be cut.
 data:
+	@if ls data/snapshots/*.json >/dev/null 2>&1; then \
+		echo "There is a snapshot already, so nothing was downloaded. See data-guard.md, section 11."; \
+		exit 1; \
+	fi
 	for step in margin-tiers markets vision-download ft-download delisted audit snapshot; do \
 		$(MAKE) $$step || exit 1; \
 	done

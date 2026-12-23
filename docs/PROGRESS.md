@@ -19,6 +19,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: `README.md` for the public repo: what Valain is and isn't, how to try it with made-up data, how to use it with real data, the licence of the data, and the known limits. `make data` runs the whole data guard, from nothing to a frozen snapshot, and stops at the first error.
 - Proof: the repo is public: https://github.com/agunkokaa-dev/valain. `tests/unit/test_readme.py`: every command and every link in a README exists, and the steps of `make data` are in the right order.
 - Status: Done. No release, tag or post was made. The README is public once the PRs are merged.
+- Review: round 1 by a new subagent: 0 critical, 3 high, 5 medium, 4 low, all fixed. High: the way through Git Bash failed at the first step of `make data`; a second `make data` on a later day changed the raw data, after which the holdout couldn't be cut any more (it now refuses to start once there is a snapshot); the README said that all five coins are compared between two sources, but the two delisted ones have only one.
 - Decisions: none
 - Findings: `make data` as one command was never run here, because this computer has no `make` and a full download takes hours. Each of its steps ran on real data in its own task.
 - Next: P9.1 (docs, example strategies, demo; without the release).
