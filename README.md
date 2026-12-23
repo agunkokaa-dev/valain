@@ -43,7 +43,8 @@ make data
 
 This one command runs the whole data guard, and freezes a snapshot of five coins in `data/snapshots/`. Three of them come from two sources, which are compared row by row. The other two are delisted and exist only in Binance's archive, so nothing confirms those. It needs a connection that can reach Binance, a few hours, and about 3 GB.
 
-- It stops at the first error. Run it again to go on, until the snapshot is there. After that it refuses to run: newer downloads would change the days that are held back ([why](docs/spec/data-guard.md)).
+- It stops at the first error. Run it again to go on, until the snapshot is there.
+- After that, cut the holdout yourself, once: the days from 2026-01-01 on move into a folder that no agent may open. The command is in [data-guard.md](docs/spec/data-guard.md#11-frozen-snapshot-p26), section 11. Until then, `make data` refuses to download newer days.
 - Differences between the sources and smaller gaps don't stop it. Read `reports/audit/`, and `warnings` in the snapshot's `.json` file.
 
 The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.

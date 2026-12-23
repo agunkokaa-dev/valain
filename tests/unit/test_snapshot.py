@@ -6,6 +6,7 @@ import polars as pl
 import pytest
 from futures_data import H, clean, read, write
 
+from valain.data_guard import snapshot as module
 from valain.data_guard.dataset_hash import dataset_hash
 from valain.data_guard.snapshot import freeze, main, verify_snapshot
 from valain.engine.base import is_real
@@ -38,6 +39,34 @@ def test_freeze_trims_splits_and_names_the_folder_by_its_hash(tmp_path: Path, ra
     # nothing else is left behind, and no holdout is written unless asked for
     assert {p.name for p in tmp_path.iterdir()} == {"raw", "snapshots"}
     assert len(list((tmp_path / "snapshots").iterdir())) == 2
+
+
+def test_an_interrupted_freeze_can_be_repeated(
+    tmp_path: Path, raw: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "snapshots"
+
+    def stop(*_: object, **__: object) -> None:
+        raise OSError("No space left on device")
+
+    real, seen = dataset_hash, []
+
+    def stop_after_the_copy(path: Path) -> str | None:
+        seen.append(path)
+        return stop() if len(seen) == 3 else real(path)
+
+    for place, name, broken in (
+        (module, "dataset_hash", stop_after_the_copy),
+        (Path, "rename", stop),
+        (Path, "write_text", stop),
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(place, name, broken)
+            with pytest.raises(OSError, match="No space left"):
+                freeze(raw, ["XYZUSDT"], folder)
+        assert not list(folder.glob("*.json"))  # it doesn't look finished
+    snap = freeze(raw, ["XYZUSDT"], folder)
+    assert sorted(p.name for p in folder.iterdir()) == [snap.name, f"{snap.name}.json"]
 
 
 def test_only_made_up_data_says_so(tmp_path: Path, raw: Path) -> None:

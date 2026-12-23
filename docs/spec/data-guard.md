@@ -250,10 +250,12 @@ Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all
 **Cutting the real holdout (human only, Rule D2).** The record already holds the holdout's hash, fixed before any research. The human runs this once, before downloading raw data again:
 
 ```
-python -m uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
+uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
 ```
 
 It writes `data/holdout/<snapshot hash>/`. It stops if that folder exists, or if the raw holdout period no longer matches the recorded hash. A new snapshot (for example with delisted pairs) gets its own cut, at the same date.
+
+Until then `make data` and `make ft-download` refuse to run, because Freqtrade adds the newest days to the raw files on every call. After the cut, a human who wants newer data adds `HOLDOUT_CUT=yes` to the command. No agent does that.
 
 ### First real snapshot (2026-12-22, 10 s)
 
