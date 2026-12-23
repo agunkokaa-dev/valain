@@ -125,8 +125,8 @@ class Freqtrade(Engine):
         """Freqtrade's own two checks. Both end with exit code 0 whatever they find."""
         folder = "/ft/run/results"
         run_input = (strategy, config, timerange, folder)
-        # At 1 candle nearly everything is missing; the strategy's own warm-up is always added.
-        with self._started("recursive-analysis", *run_input, ["--startup-candle", "1"]) as run:
+        # It also tries the strategy's own warm-up. 24 candles of 1h always hold a funding event.
+        with self._started("recursive-analysis", *run_input, ["--startup-candle", "24"]) as run:
             run.process.wait()
             text = run.output.read_text("utf-8", errors="replace")
             drift = _drift(text)

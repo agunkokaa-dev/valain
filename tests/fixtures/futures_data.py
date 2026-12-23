@@ -57,3 +57,20 @@ def clean(folder: Path, pair: str, days: int, start: int = 0, sigma: float = 0.0
     for kind, df in files.items():
         write(folder / f"{pair}-{kind}.feather", df)
     return folder
+
+
+def lively(folder: Path, pair: str, days: int, start: int) -> Path:
+    """clean() with changing funding rates, bursts of volume and candles without any."""
+    clean(folder, pair, days, start, sigma=0.0006)
+    rng, bursts = random.Random(3), [0, *[1] * 25, *[3] * 5]
+    change = {
+        "1h-funding_rate": lambda _: 0.0004 * rng.gauss(1, 1),
+        "5m-futures": lambda volume: volume * rng.choice(bursts),
+        "1h-futures": lambda volume: volume * rng.choice(bursts),
+    }
+    for kind, new in change.items():
+        path = folder / f"{pair}-{kind}.feather"
+        df = read(path)
+        column = df.columns[-1]  # funding_rate or volume
+        write(path, df.with_columns(pl.Series(column, [new(x) for x in df[column]])))
+    return folder

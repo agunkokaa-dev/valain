@@ -19,6 +19,7 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 - The time range is not empty and ends no later than the holdout date.
 - The strategy file exists.
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
+- On a real snapshot, the file is exactly what the compiler writes (Rules I3, I4). Edited and hand-written files are refused, also by `check_bias()`.
 
 **Checked after it:** every trade is in a given pair and inside the time range.
 
@@ -40,7 +41,7 @@ of the trades, not the trades: the caller gets those in `Result`.
 - **Blocked are:** a value or signal that changes when later candles are removed, and a value that is missing or changes by more than 1% when only the strategy's own warm-up is loaded (D-016).
 - Checks are logged in `bias.jsonl`, next to `trials.jsonl`. They aren't trials, because nobody sees the results of their backtests. The measured changes are in the log too.
 - It needs more than 10 trades in the time range and looks at the first 20. Use a range with enough of them. The warm-up check looks at one candle of one pair.
-- **Not seen by Freqtrade's check:** a 5m strategy that uses a 1h candle before it has closed, because Freqtrade removes later 1h candles by opening time. The compiler never does this; `test_signals_follow_the_spec_and_never_look_ahead` proves it.
+- **What Freqtrade's check can miss:** a 5m strategy that uses a 1h candle before it has closed. Freqtrade removes later 1h candles by opening time but keeps the last one whole. Tried: 60 minutes too early was found, 55 minutes wasn't. The compiler never does this (`test_signals_follow_the_spec_and_never_look_ahead` proves it), and an edited file can't run on real data.
 
 ## Hyperopt (P4.4)
 

@@ -6,8 +6,11 @@ from pathlib import Path
 import pytest
 from fake_engine import FakeEngine
 from futures_data import clean
+from test_dsl_parser import EXAMPLES
 
 from valain.data_guard.snapshot import freeze
+from valain.dsl.codegen import write
+from valain.dsl.parser import parse
 from valain.engine import base
 from valain.engine.base import BiasCheck, Config, Result, Timerange, Trade
 from valain.registry.trials import Registry
@@ -188,16 +191,17 @@ def test_a_strategy_with_bias_is_blocked_for_good(config: Config, strategy: Path
 
 
 def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
-    config: Config, strategy: Path, monkeypatch: pytest.MonkeyPatch
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Crashed(FakeEngine):
         def _check_bias(self, *_: object) -> BiasCheck:
             raise RuntimeError("too few trades")
 
     monkeypatch.setattr(base, "REAL_SNAPSHOTS", config.snapshot.parent.resolve())
-    engine, registry = FakeEngine(), strategy.parent / "registry"
+    engine, registry = FakeEngine(), tmp_path / "registry"
+    strategy, other = (write(parse(EXAMPLES[n]), tmp_path) for n in ("ema_cross", "funding_fade"))
 
-    def refused(config: Config) -> None:
+    def refused(config: Config, strategy: Path = strategy) -> None:
         with pytest.raises(ValueError, match="not passed the bias gates"):
             engine.run(strategy, config, RANGE, registry)
 
@@ -207,8 +211,11 @@ def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
     refused(config)  # a check that didn't finish is not a pass
     assert engine.check_bias(strategy, config, RANGE, registry) == ()
     refused(replace(config, timeframe="1h"))  # passed on 5m candles only
+    refused(config, other)
     engine.run(strategy, config, RANGE, registry)
-    strategy.write_text("# changed")
-    refused(config)
+    strategy.write_text(strategy.read_text("utf-8") + "# edited", encoding="utf-8")
+    for start_it in (engine.run, engine.check_bias):
+        with pytest.raises(ValueError, match="not exactly what the compiler writes"):
+            start_it(strategy, config, RANGE, registry)
     assert [p.name for p in registry.iterdir()] == ["main"]
     assert len(Registry(registry / "main" / "trials.jsonl").verify()) == 2

@@ -4,7 +4,6 @@ Synthetic data only (Rules D5, I2). Run: make test-integration
 """
 
 import json
-import random
 import re
 import shutil
 import subprocess
@@ -15,7 +14,7 @@ import polars as pl
 import pytest
 from dsl_reference import Reference, simulate
 from ft import ROOT, backtests
-from futures_data import H, M, clean, read, write
+from futures_data import H, M, lively, read
 
 from valain.data_guard.snapshot import freeze
 from valain.dsl import codegen
@@ -66,22 +65,10 @@ stoploss 5%
 
 @pytest.fixture(scope="module")
 def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A snapshot with changing funding rates, bursts of volume and candles without any."""
     shutil.rmtree(BASE, ignore_errors=True)
     (BASE / "strategies").mkdir(parents=True)
-    raw, rng = tmp_path_factory.mktemp("raw"), random.Random(3)
-    clean(raw / "futures", "BTC_USDT_USDT", DAYS, ms(START), sigma=0.0006)
-    bursts = [0, *[1] * 25, *[3] * 5]
-    change = {
-        "1h-funding_rate": lambda _: 0.0004 * rng.gauss(1, 1),
-        "5m-futures": lambda volume: volume * rng.choice(bursts),
-        "1h-futures": lambda volume: volume * rng.choice(bursts),
-    }
-    for kind, new in change.items():
-        path = raw / "futures" / f"BTC_USDT_USDT-{kind}.feather"
-        df = read(path)
-        column = df.columns[-1]  # funding_rate or volume
-        write(path, df.with_columns(pl.Series(column, [new(x) for x in df[column]])))
+    raw = tmp_path_factory.mktemp("raw")
+    lively(raw / "futures", "BTC_USDT_USDT", DAYS, ms(START))
     snapshot = freeze(raw, ["BTCUSDT"], BASE / "snapshots")
     shutil.copytree(snapshot, BASE / "data")
     return snapshot

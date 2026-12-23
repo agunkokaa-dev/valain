@@ -16,6 +16,7 @@ result = engine.run(path, config, timerange, registry)
 ## The generated file
 
 - **Name:** `<strategy>_<first 12 characters of the DSL hash>.py`, with a class of the same name. The full hash is in the header.
+- **It can be checked:** the strategy text is in the header too, and `codegen.is_compiled(path)` compiles it again and compares every byte. The engine demands this on real data. So a file from an older compiler, or one with a changed comment in the strategy text, counts as a new file: write it again and check it for bias again.
 - **It stands alone.** The functions of dsl.md §4 are copied into it, because the engine gives Freqtrade only this one file.
 - **Tunable values:** `let n = ??(…)` becomes the hyperopt parameter `p_n`, in the space `buy`, also when only an exit rule uses it.
 - **Values** are float arrays: NaN is a missing value, and a condition is 1, 0 or NaN.

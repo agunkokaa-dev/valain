@@ -2,8 +2,8 @@
 
 Engine.run() and Engine.hyperopt() hold the rules every engine must obey and log every run and
 every epoch in the trial registry (Rules I1, I2). They refuse a strategy that check_bias() has
-blocked, and on real snapshots also one that it hasn't passed (Rule I3). An engine implements
-_run(), _hyperopt() and _check_bias().
+blocked. On real snapshots it must have passed, and be exactly what the compiler wrote (Rules
+I3, I4). An engine implements _run(), _hyperopt() and _check_bias().
 Nothing here is specific to Freqtrade: pairs are exchange symbols such as BTCUSDT.
 """
 
@@ -20,6 +20,7 @@ from typing import Any, final
 
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
+from valain.dsl.codegen import is_compiled
 from valain.registry.trials import Registry
 
 REAL_SNAPSHOTS = Path(__file__).resolve().parents[3] / "data" / "snapshots"
@@ -209,6 +210,8 @@ def _checked_input(
             f"snapshot {config.snapshot.name}"
         )
     real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    if real and not is_compiled(strategy):
+        raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")
     settings = asdict(config)
     del settings["snapshot"]
     entry = {

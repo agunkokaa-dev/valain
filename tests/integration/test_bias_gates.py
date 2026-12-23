@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from ft import ROOT
-from futures_data import clean
+from futures_data import lively
 
 from valain.data_guard.snapshot import freeze
 from valain.dsl import codegen
@@ -20,15 +20,15 @@ from valain.registry.trials import Registry
 
 SPEC = (ROOT / "docs" / "spec" / "dsl.md").read_text("utf-8")
 EXAMPLES = {b.split()[3]: b for b in re.findall(r"```\n(dsl 1.*?)```", SPEC, re.S)}
-START = datetime(2025, 11, 1, tzinfo=UTC)
+START = datetime(2025, 10, 1, tzinfo=UTC)
 # After the warm-up of all examples, which is up to 11 days of 1h candles
-RANGE = Timerange(datetime(2025, 11, 13, tzinfo=UTC), datetime(2025, 12, 28, tzinfo=UTC))
+RANGE = Timerange(datetime(2025, 10, 13, tzinfo=UTC), datetime(2025, 12, 28, tzinfo=UTC))
 
 
 @pytest.fixture(scope="module")
 def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
     raw = tmp_path_factory.mktemp("raw")
-    clean(raw / "futures", "BTC_USDT_USDT", 60, int(START.timestamp() * 1000), sigma=0.0006)
+    lively(raw / "futures", "BTC_USDT_USDT", 90, int(START.timestamp() * 1000))
     return freeze(raw, ["BTCUSDT"], tmp_path_factory.mktemp("snapshots"))
 
 

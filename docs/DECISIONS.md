@@ -147,7 +147,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Frozen with the rest of dsl.md.
 
 ## D-016: When the bias gates block a strategy
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23, who left the choice to the recommendation)
 - Date: 2026-12-23
 - Task: P5.1
 - Context: Freqtrade's two bias checks report numbers, but nothing says when a strategy fails. Its look-ahead check answers yes or no. Its warm-up check (`recursive-analysis`) gives the change of each value when only the strategy's own warm-up is loaded, and leaves the limit to the user. `ema`, `rsi` and `atr` never forget their starting value completely, so a limit of 0 would block nearly every strategy.
