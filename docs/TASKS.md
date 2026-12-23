@@ -70,7 +70,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P6.1 | Square-root market-impact model per pair (volume, volatility) | Done | Claude Code 2026-12-23 | 9 | P3.2 | Impact added to every exported trade | L3 | Build order step 6. `costs/impact.py`, D-018. The bid-ask spread isn't covered (cost-overlay.md §1) |
-| P6.2 | Apply real funding events from the L1 table to open positions | To do | | 9 | P2.3, P3.2 | Funding P&L matches a hand calculation | L3 | |
+| P6.2 | Apply real funding events from the L1 table to open positions | In progress | Claude Code 2026-12-23 | 9 | P2.3, P3.2 | Funding P&L matches a hand calculation | L3 | |
 | P6.3 | Mark-price liquidation check plus liquidation fees | To do | | 10 | P3.2 | A known liquidation case is reproduced | L3 | Freqtrade omits liquidation fees |
 | P6.4 | Flag trades whose outcome would change; set the cost-fragile threshold that counts as FAIL | To do | | 10 | P6.1, P6.2, P6.3 | Report lists flagged trades and a fragility score | L3 | Human sets the threshold (Rule I6) |
 | P6.5 | Cost-adjusted equity curve | To do | | 10 | P6.4 | Curve feeds the verdict | L3 | |
