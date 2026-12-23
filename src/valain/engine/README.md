@@ -16,6 +16,7 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 **Checked before every run, whatever the engine.** Any breach raises `ValueError`:
 - The snapshot is unchanged and has no holdout rows (`verify_snapshot`, Rules D1–D3).
 - Every pair is in the snapshot, and none is given twice. Freqtrade would skip a missing pair without an error.
+- There is at least one trade slot, the wallet and the stake are more than 0, and the stake is at most 99% of the wallet: Freqtrade keeps 1% back.
 - Real data (every snapshot that wasn't frozen as made up) is logged only in the registry of the project folder that holds it.
 - The time range is not empty and ends no later than the holdout date.
 - The strategy file exists.

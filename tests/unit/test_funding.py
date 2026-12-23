@@ -65,3 +65,16 @@ def test_main_writes_table_and_report(tmp_path: Path) -> None:
     md = (tmp_path / "out" / "XYZUSDT.md").read_text(encoding="utf-8")
     assert "- Missing events: 1" in md and "| 1970-01-01 00:00 | 1970-01-02 16:00 | 8h | 5 |" in md
     assert main(["--data", str(tmp_path), "--out", str(tmp_path / "out"), "ABCUSDT"]) == 1
+
+    split = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp() * 1000) // H
+    write(
+        "NEW_USDT_USDT-1h-funding_rate.feather",
+        series([split - 16, split - 8, split, split + 8]).rename({"time": "date"}),
+    )
+    write(
+        "NEW_USDT_USDT-1m-futures.feather",
+        pl.DataFrame({"date": [(split - 16) * H, (split + 8) * H], "volume": [1.0, 1.0]}),
+    )
+    assert main(["--data", str(tmp_path), "--out", str(tmp_path / "out"), "NEWUSDT"]) == 0
+    rows = (tmp_path / "out" / "NEWUSDT.csv").read_text().splitlines()[1:]
+    assert [row.split(",")[1][:10] for row in rows] == ["2025-12-31", "2025-12-31"]

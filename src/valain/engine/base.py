@@ -4,7 +4,8 @@ Engine.run() and Engine.hyperopt() hold the rules every engine must obey and log
 every epoch in the trial registry (Rules I1, I2). They refuse a strategy that check_bias() has
 blocked. On real snapshots it must have passed, and be exactly what the compiler wrote (Rules
 I3, I4). An engine implements _run(), _hyperopt() and _check_bias().
-Nothing here is specific to Freqtrade: pairs are exchange symbols such as BTCUSDT.
+Pairs are exchange symbols such as BTCUSDT. Only the 1% that must stay in the wallet comes from
+Freqtrade.
 """
 
 import hashlib

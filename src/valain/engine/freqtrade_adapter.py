@@ -77,7 +77,10 @@ class _Run:
         if self.process.returncode != 0 or not complete:
             text = self.output.read_text("utf-8", errors="replace")
             if re.search("error during connect|connect to the docker (daemon|api)", text, re.I):
-                raise RuntimeError(f"Docker isn't running: start it and try again.\n{text[-3000:]}")
+                raise RuntimeError(
+                    "Docker isn't running or can't be reached: start it and try again.\n"
+                    + text[-3000:]
+                )
             raise RuntimeError(f"Freqtrade failed:\n{text[-3000:]}")
 
 
