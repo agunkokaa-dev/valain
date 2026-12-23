@@ -23,7 +23,7 @@ def make_home(home: Path, days: int = DAYS) -> str:
     home.mkdir(parents=True)
     start = datetime(2025, 12, 31, tzinfo=UTC).timestamp() - (days - 1) * 86400
     lively(home / "raw" / "futures", "BTC_USDT_USDT", days, int(start * 1000))
-    snapshot = freeze(home / "raw", ["BTCUSDT"], home / "data" / "snapshots")
+    snapshot = freeze(home / "raw", ["BTCUSDT"], home / "data" / "snapshots", made_up=True)
     markets = home / "data" / "markets"
     markets.mkdir()
     (markets / "binance-2026-01-01.json").write_bytes(MARKETS.read_bytes())

@@ -25,9 +25,7 @@ from valain.data_guard.universe import universe
 from valain.dsl.codegen import is_compiled
 from valain.registry.trials import Registry
 
-ROOT = Path(__file__).resolve().parents[3]
-REAL_SNAPSHOTS = ROOT / "data" / "snapshots"
-REAL_REGISTRY = ROOT / "registry"
+REAL_SNAPSHOTS = Path(__file__).resolve().parents[3] / "data" / "snapshots"
 
 
 @dataclass(frozen=True)
@@ -84,24 +82,48 @@ class BiasCheck:
 
 
 def is_real(snapshot: Path) -> bool:
-    """Whether it is real data. Runs on anything else never feed a verdict (Rule I2).
-
-    A copy of a real snapshot is real too: its name is the hash of its data.
-    """
-    found = snapshot.resolve()
-    return found.is_relative_to(REAL_SNAPSHOTS) or (REAL_SNAPSHOTS / found.name).exists()
+    """Whether it is real data: all that wasn't frozen as made up, wherever it lies (Rule I2)."""
+    record = snapshot.with_name(f"{snapshot.name}.json")
+    return not (record.is_file() and json.loads(record.read_text("utf-8")).get("made_up") is True)
 
 
 def log_folder(registry: Path, snapshot: Path) -> Path:
     """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2).
 
-    Runs on real data have one registry only, or some of them would be missing from the count.
+    Real data has one registry only, or some runs would be missing from the count: the one of the
+    project folder that holds the snapshot in data/snapshots/. A copy of one of this project's
+    snapshots belongs to this project.
     """
     if not is_real(snapshot):
         return registry / "dev"
-    if registry.resolve() != REAL_REGISTRY:
-        raise ValueError(f"runs on real data are logged in {REAL_REGISTRY}, not in {registry}")
+    own = (REAL_SNAPSHOTS / f"{snapshot.name}.json").exists()  # its record, also if it was moved
+    home = (REAL_SNAPSHOTS / snapshot.name if own else snapshot.resolve()).parents[2]
+    if registry.resolve() != (home / "registry").resolve():
+        raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
     return registry / "main"
+
+
+def check_config(config: Config) -> None:
+    """Raise ValueError unless the pairs are in the snapshot's record and the money makes sense.
+
+    Opens no data: a pair becomes a part of a file name, so it must be checked before that.
+    """
+    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
+    known = json.loads(record.read_text("utf-8"))["pairs"]
+    if not config.pairs or (unknown := set(config.pairs) - set(known)):
+        raise ValueError(
+            f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
+            f"snapshot {config.snapshot.name}"
+        )
+    if len(set(config.pairs)) < len(config.pairs):
+        raise ValueError(f"a pair is given twice: {', '.join(config.pairs)}")
+    if config.max_open_trades < 1 or not all(
+        0 < money < math.inf for money in (config.stake_amount, config.wallet)
+    ):
+        raise ValueError(
+            "max_open_trades must be at least 1, and stake_amount and wallet more than 0, not "
+            f"{config.max_open_trades}, {config.stake_amount} and {config.wallet}"
+        )
 
 
 def _iso(t: datetime) -> str:
@@ -117,8 +139,8 @@ class Engine(ABC):
 
         Returns the result at the engine's own fees, and that of the same backtest at double fees
         (P5.2). Both are logged as one trial: the second one isn't another attempt.
-        registry: the folder with main/ and dev/. Runs on real snapshots are logged in main, all
-        others in dev. Input that is refused before the engine starts is not a trial.
+        registry: the folder with main/ and dev/. Runs on real data are logged in main, those on
+        made-up data in dev. Input that is refused before the engine starts is not a trial.
         """
         log, trial = _checked_input("backtest", self._name(), strategy, config, timerange, registry)
         number = log.start(trial)
@@ -255,13 +277,7 @@ def _checked_input(
     if not strategy.is_file():
         raise ValueError(f"no strategy file at {strategy}")
     verify_snapshot(config.snapshot)
-    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
-    known = json.loads(record.read_text("utf-8"))["pairs"]
-    if not config.pairs or (unknown := set(config.pairs) - set(known)):
-        raise ValueError(
-            f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
-            f"snapshot {config.snapshot.name}"
-        )
+    check_config(config)
     real = is_real(config.snapshot)
     if real and not is_compiled(strategy):
         raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")

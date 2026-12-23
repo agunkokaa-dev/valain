@@ -35,14 +35,18 @@ def _hash(entry: Mapping[str, Any]) -> str:
 
 
 @contextmanager
-def _locked(path: Path) -> Iterator[None]:
-    """One writer at a time. The system releases the lock if the process dies."""
+def locked(path: Path, wait: bool = True) -> Iterator[None]:
+    """One process at a time. The system releases the lock if the process dies.
+
+    wait=False: raises OSError at once if somebody else has it.
+    """
     with path.open("ab") as f:
         if sys.platform == "win32":
             import msvcrt
 
             f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)  # gives up with OSError after 10 s
+            # LK_LOCK gives up with OSError after 10 s
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
             try:
                 yield
             finally:
@@ -51,7 +55,7 @@ def _locked(path: Path) -> Iterator[None]:
         else:
             import fcntl
 
-            fcntl.flock(f, fcntl.LOCK_EX)
+            fcntl.flock(f, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
             yield
 
 
@@ -124,7 +128,7 @@ class Registry:
 
     def _append(self, event: str, body: Mapping[str, Any]) -> int:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with _locked(self.path.with_name(self.path.name + ".lock")):
+        with locked(self.path.with_name(self.path.name + ".lock")):
             self._known = self._check(*self._known)
             _, entries, running = self._known
             if event == "finish" and body["trial"] not in running:

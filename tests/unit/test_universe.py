@@ -97,7 +97,7 @@ def test_a_delisted_pair_can_be_frozen_without_ghosts(tmp_path: Path, vision: Pa
         "1h-funding_rate.feather": (4 + 3, 1440, 4800),
     }
     assert [i for i in check_pair(futures, "XYZUSDT") if i.severity == "ERROR"] == []
-    snapshot = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots")
+    snapshot = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots", made_up=True)
     assert len(list((snapshot / "futures").iterdir())) == 5
 
 

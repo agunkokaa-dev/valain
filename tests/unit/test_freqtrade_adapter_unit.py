@@ -77,7 +77,7 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
     (tmp_path / "Some.py").write_text("")
     (tmp_path / "markets.json").write_bytes(MARKETS)
     monkeypatch.setattr(freqtrade_adapter.time, "sleep", lambda _: None)
-    snap = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots")
+    snap = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots", made_up=True)
     return Config(snap, ("XYZUSDT",), "5m", 1, 100.0, 1000.0)
 
 

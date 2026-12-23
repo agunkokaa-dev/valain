@@ -34,7 +34,7 @@ test-integration: ft-smoke
 # Raw download for the data audit (P1.2). Writes data/raw only. Delisted pairs are skipped
 # silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it.
 ft-download:
-	$(COMPOSE) download download-data --config /ft/config/binance-futures.json \
+	$(COMPOSE) download --config /ft/config/binance-futures.json \
 		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
 
 # Save Binance's futures market list (P3.5): tick sizes, order limits, listed pairs. The engine reads
