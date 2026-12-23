@@ -4,9 +4,9 @@ The only package that may know which backtest engine runs (Rule F4). Everything 
 
 ```python
 findings = engine.check_bias(strategy, config, timerange, registry)  # () if the strategy passes
-result = engine.run(strategy, config, timerange, registry)  # -> Result(engine, trades, metrics)
+result, double = engine.run(strategy, config, timerange, registry)  # two Results
 for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed):
-    ...  # Epoch(params, result)
+    ...  # Epoch(params, result); a Result has engine, trades, metrics
 ```
 
 - `base.py`: the interface. `Engine.run()`, `Engine.hyperopt()` and `Engine.check_bias()` check the rules, then call the engine's own `_run()`, `_hyperopt()` or `_check_bias()`.
@@ -31,6 +31,16 @@ record; verdicts are computed from `trades`.
 Runs on `data/snapshots/` go to `<registry>/main/trials.jsonl`, all others to `<registry>/dev/`. Failed and
 interrupted runs are logged too. Input refused before the engine starts isn't a trial. The log holds a hash
 of the trades, not the trades: the caller gets those in `Result`.
+
+## Double fees (P5.2)
+
+`run()` does every backtest twice: at the engine's own fees, then at double the fee it charged. It returns both results.
+
+- **It is a real second run, not a recalculation.** The take-profit includes the fees (dsl.md §2), so exits move, and with them the trades that follow.
+- **One trial, not two.** The second run is no other attempt at finding a strategy, so it is stored in the same registry entry, under `double_fees` (D-017).
+- If the second run fails, the whole trial is logged as failed and nothing is returned.
+- Refused: an engine that charges no fees, or that doesn't charge the doubled fee it was given. Without any trades there is no second run, because nothing would change.
+- **Hyperopt epochs aren't run at double fees.** That would double the time for thousands of combinations nobody keeps. A backtest of the chosen strategy gets both results.
 
 ## Bias gates (P5.1)
 

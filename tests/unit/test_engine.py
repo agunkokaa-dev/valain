@@ -39,9 +39,28 @@ def strategy(tmp_path: Path) -> Path:
 
 def test_run_returns_trades_and_metrics(config: Config, strategy: Path) -> None:
     engine = FakeEngine(TRADE)
-    result = engine.run(strategy, config, RANGE, strategy.parent / "registry")
+    result, double = engine.run(strategy, config, RANGE, strategy.parent / "registry")
     assert result.trades == (TRADE,) and result.metrics == {"profit": 9.88}
-    assert engine.calls == [(strategy, config, RANGE)]
+    assert double.trades == (replace(TRADE, fee_open=0.001, fee_close=0.001, profit=1.0),)
+    assert engine.calls == [(strategy, config, RANGE)] * 2
+
+
+def test_double_fees_must_be_charged(config: Config, strategy: Path) -> None:
+    class Ignores(FakeEngine):
+        def _run(self, strategy: Path, config: Config, timerange: Timerange, _: object) -> Result:
+            return super()._run(strategy, config, timerange, None)
+
+    registry = strategy.parent / "registry"
+    with pytest.raises(ValueError, match="did not charge the fee of 0.001"):
+        Ignores(TRADE).run(strategy, config, RANGE, registry)
+    with pytest.raises(ValueError, match="charged no fees"):
+        FakeEngine(replace(TRADE, fee_open=0, fee_close=0)).run(strategy, config, RANGE, registry)
+    engine = FakeEngine()  # no trades, so the fees change nothing
+    result, double = engine.run(strategy, config, RANGE, registry)
+    assert result == double and len(engine.calls) == 1
+    log = bodies(strategy)
+    assert [e["status"] for e in log[1::2]] == ["failed", "failed", "ok"]
+    assert log[-1]["result"]["double_fees"]["fee"] is None
 
 
 def test_bad_input_never_reaches_the_engine(config: Config, strategy: Path) -> None:
@@ -104,6 +123,9 @@ def test_every_run_is_logged(config: Config, strategy: Path) -> None:
     }  # fmt: skip
     assert ok["status"] == "ok" and ok["result"]["trades"] == 1
     assert ok["result"]["metrics"] == {"profit": 9.88} and len(ok["result"]["trades_sha256"]) == 64
+    double = ok["result"]["double_fees"]  # part of the same trial (P5.2)
+    assert (double["fee"], double["trades"], double["metrics"]) == (0.001, 1, {"profit": 1.0})
+    assert double["trades_sha256"] != ok["result"]["trades_sha256"]
     assert breach["status"] == "failed" and "not given" in breach["result"]["error"]
     assert stopped["status"] == "failed" and "KeyboardInterrupt" in stopped["result"]["error"]
 

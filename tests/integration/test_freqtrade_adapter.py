@@ -28,7 +28,7 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     clean(tmp_path / "raw" / "futures", "BTC_USDT_USDT", days=4, start=ms(start))
     snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
     end = datetime(2025, 12, 31, tzinfo=UTC)  # excluded
-    result = Freqtrade("gate").run(
+    result, double = Freqtrade("gate").run(
         STRATEGY,
         Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0),
         Timerange(start, end),
@@ -53,6 +53,13 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     paid = t.amount * t.close_price * (1 + t.fee_close)
     assert t.fee_open > 0 and t.profit == pytest.approx(received - paid + funding, abs=1e-6)
 
+    # The same trade at double fees (P5.2) loses exactly the fees once more.
+    (d,) = double.trades
+    assert (d.open_time, d.close_time, d.amount) == (t.open_time, t.close_time, t.amount)
+    assert (d.fee_open, d.fee_close) == pytest.approx((2 * t.fee_open, 2 * t.fee_close))
+    fees = t.amount * (t.open_price * t.fee_open + t.close_price * t.fee_close)
+    assert t.profit - d.profit == pytest.approx(fees, abs=1e-6)
+
     assert result.metrics["total_trades"] == 1
     assert result.metrics["backtest_end_ts"] == ms(end) - 300_000  # the last 5m candle before end
     assert "freqtrade:2026.11@sha256:" in result.engine and result.engine.endswith("on gate")
@@ -62,4 +69,8 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     assert logged["body"]["snapshot"] == snap.name
     assert finished["body"]["status"] == "ok"
     assert finished["body"]["result"]["engine"] == result.engine
-    assert finished["body"]["result"]["metrics"]["profit_total_abs"] == pytest.approx(t.profit)
+    for logged_result, trade in [
+        (finished["body"]["result"], t),
+        (finished["body"]["result"]["double_fees"], d),
+    ]:
+        assert logged_result["metrics"]["profit_total_abs"] == pytest.approx(trade.profit)

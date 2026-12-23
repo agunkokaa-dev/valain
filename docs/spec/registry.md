@@ -29,6 +29,8 @@ A run is two lines, so a crash can't hide it:
 - **`start`**, written before the run. Required: `kind` (e.g. `backtest`), `strategy`, `config`, `snapshot` (its hash), `timerange`. Extra keys are allowed, such as a seed, parameters or a DSL hash.
 - **`finish`**: `trial` (the `seq` of its start), `status` (`ok` or `failed`) and `result` (any JSON object: metrics, engine version, hash of the trades, or the error).
 
+The `result` of a finished **backtest** also holds `double_fees`: the same backtest at double fees, with the same keys plus `fee`, the fee charged per entry and exit as a fraction of the traded value (`null` if there were no trades). It isn't a trial of its own (D-017). Backtests logged before P5.2 don't have it.
+
 A **hyperopt** (`kind`: `hyperopt`) has these two lines for every epoch. The `start` also holds `epochs` (how many were asked for), `seed`, `epoch` (its number) and, from the second epoch on, `first` (the `seq` of the first epoch's start). The parameters are in `result`. Only the first start is written before its epoch runs, because an engine may skip later ones; the others are written when their epoch is done, or when it fails.
 
 **The trial count is the number of `start` lines.** Failed runs count, and so do aborted ones (a start without a finish).

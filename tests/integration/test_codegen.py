@@ -115,14 +115,20 @@ def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
     s, end = parse(BUSY), datetime(2025, 12, 28, tzinfo=UTC)
     path = codegen.write(s, tmp_path)
     config = Config(data, ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
-    result = Freqtrade("gate").run(path, config, Timerange(START, end), tmp_path / "registry")
-    want = simulate(s, reference(s, end), warmup(path) + 1, result.trades[0].fee_open)
-    got = [(ms(t.open_time), ms(t.close_time), t.is_short, t.exit_reason) for t in result.trades]
-    assert got == [w[:4] for w in want]
-    assert len(got) > 500 and {w[3] for w in want} >= {"exit_signal", "stop_loss", "roi"}
-    prices = [t.close_price for t in result.trades]
-    assert prices == pytest.approx([w[4] for w in want], abs=0.0011)  # one tick
-    assert {t.leverage for t in result.trades} == {3.0}
+    results = Freqtrade("gate").run(path, config, Timerange(START, end), tmp_path / "registry")
+    normal, double = (r.trades[0].fee_open for r in results)
+    assert double == pytest.approx(2 * normal)
+    assert len(results[0].trades) > 500
+    for result, fee in zip(results, (normal, double), strict=True):
+        want = simulate(s, reference(s, end), warmup(path) + 1, fee)
+        got = [
+            (ms(t.open_time), ms(t.close_time), t.is_short, t.exit_reason) for t in result.trades
+        ]
+        assert got == [w[:4] for w in want]
+        assert {w[3] for w in want} >= {"exit_signal", "stop_loss", "roi"}
+        prices = [t.close_price for t in result.trades]
+        assert prices == pytest.approx([w[4] for w in want], abs=0.0011)  # one tick
+        assert {t.leverage for t in result.trades} == {3.0}
 
 
 def test_signals_follow_the_spec_and_never_look_ahead(data: Path) -> None:

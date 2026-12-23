@@ -1,6 +1,7 @@
 """A fake engine for tests: returns the trades it is given and remembers its calls."""
 
 from collections.abc import Generator
+from dataclasses import replace
 from pathlib import Path
 
 from valain.engine.base import BiasCheck, Config, Engine, Epoch, Result, Timerange, Trade
@@ -12,9 +13,14 @@ class FakeEngine(Engine):
         self.calls: list[tuple[Path, Config, Timerange]] = []
         self.findings: tuple[str, ...] = ()
 
-    def _run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
+    def _run(
+        self, strategy: Path, config: Config, timerange: Timerange, fee: float | None
+    ) -> Result:
         self.calls.append((strategy, config, timerange))
-        return Result("fake 1", self.trades, {"profit": sum(t.profit for t in self.trades)})
+        trades = self.trades
+        if fee is not None:
+            trades = tuple(replace(t, fee_open=fee, fee_close=fee, profit=1.0) for t in trades)
+        return Result("fake 1", trades, {"profit": sum(t.profit for t in trades)})
 
     def _hyperopt(
         self, strategy: Path, config: Config, timerange: Timerange, epochs: int, seed: int
