@@ -265,7 +265,7 @@ def test_says_so_if_docker_is_missing_or_not_running(
 
     strategy, timerange, registry = use(NotRunning(1, []), tmp_path, monkeypatch)
     engine = Freqtrade(tmp_path / "markets.json")
-    with pytest.raises(RuntimeError, match="Docker isn't running: start it"):
+    with pytest.raises(RuntimeError, match="Docker isn't running or can't be reached"):
         engine.run(strategy, config, timerange, registry)
     monkeypatch.setattr(subprocess, "Popen", missing)
     with pytest.raises(RuntimeError, match="Docker isn't installed"):

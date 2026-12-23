@@ -338,4 +338,4 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - B) Add `data/raw/` to Rule D2 in CLAUDE.md, with the L1 tools as the only exception.
   - C) Delete those rows from `data/raw/` when the holdout is cut. Then the raw files no longer match the sources, and can't be checked or frozen again.
 - Proposed: A now, because it can be undone, and B by the human, who owns the hard rules.
-- Consequences: Until the human decides, only the texts keep an agent out of `data/raw/`.
+- Consequences: Until the human decides, only the texts keep an agent out of `data/raw/`. Funding tables written before this change (`reports/funding/`) also hold the rates from 2026 on; running `make funding` again replaces them.

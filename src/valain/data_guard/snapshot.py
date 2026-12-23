@@ -29,7 +29,7 @@ KINDS = ["1m-futures", "5m-futures", "1h-futures", "1h-mark", "1h-funding_rate"]
 
 def _trim(raw: Path, symbol: str, out: Path) -> str:
     """Copy one pair from its first mark candle on: Freqtrade drops funding before it (§6)."""
-    refuse_holdout(raw)
+    refuse_holdout(raw / "futures")
     pair = symbol.removesuffix("USDT") + "_USDT_USDT"
     names = [f"{pair}-{kind}.feather" for kind in KINDS]
     if missing := [n for n in names if not (raw / "futures" / n).is_file()]:

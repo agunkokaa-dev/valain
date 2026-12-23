@@ -142,6 +142,7 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 ## 7. Quality checks (P2.1)
 
 - Command: `make quality`, which runs `python -m valain.data_guard.quality --data data/raw/binance/futures --out reports/quality <symbols>`. Input: Freqtrade's futures files (`<PAIR>-{1m,5m,1h}-futures`, `-1h-mark`, `-1h-funding_rate`, Feather). One Markdown report per pair in `reports/quality/` (local only). **Exit code 1 if any pair has an ERROR.**
+- This check, the audit, the funding table and the snapshot refuse a folder of the holdout (Rule D2).
 - **ERROR** means the data is corrupt, or Freqtrade would silently mishandle it. A snapshot (P2.6) must not be built from it. **WARN** means a market or exchange quirk that the snapshot must record but that doesn't block it.
 
 | Severity | Check | Applies to |
@@ -176,7 +177,7 @@ Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36
 
 ## 8. Funding-events table (P2.3)
 
-- Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4).
+- Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4). The CSV ends before 2026-01-01, because agents may read reports.
 - Built from the funding file in `data/raw`. For a delisted pair that file comes from the archive (§12), so its table is for personal use only, too (Rule D5). The cost overlay (P6.2) uses the same function, `events()`, on the snapshot's funding file.
 
 | Column | Meaning |
