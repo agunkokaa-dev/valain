@@ -79,7 +79,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P7.1 | Walk-forward slicer using `--timerange` (train and test windows) | To do | | 11 | P3.2 | Windows cover the period with no leakage | L4 | Build order step 7 |
+| P7.1 | Walk-forward slicer using `--timerange` (train and test windows) | In progress | Claude Code 2026-12-23 | 11 | P3.2 | Windows cover the period with no leakage | L4 | Build order step 7 |
 | P7.2 | Deflated Sharpe Ratio using the trial count from the registry | To do | | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | |
 | P7.3 | PBO via combinatorially symmetric cross-validation | To do | | 11 | P7.1 | Matches a reference on a toy example | L4 | |
 | P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | To do | | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005 |
