@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import random
 from collections.abc import Generator
 from dataclasses import replace
@@ -17,9 +18,10 @@ import pytest
 from valain.costs import equity as equity_module
 from valain.costs import funding, impact
 from valain.costs.equity import equity
-from valain.costs.fragility import reprice
+from valain.costs.fragility import Repriced, reprice
 from valain.data_guard.quality import DAY as DAY_MS
 from valain.data_guard.snapshot import freeze
+from valain.data_guard.universe import Period
 from valain.dsl.codegen import tuned
 from valain.dsl.parser import parse
 from valain.engine.base import (
@@ -60,6 +62,7 @@ class Scripted(Engine):
         self.calls: list[tuple[str, str, tuple[str, ...], Timerange]] = []
         self.findings: dict[str, str] = {}  # by name of the strategy file
         self.compared: list[list[list[float]]] = []  # what went into the PBO
+        self.scored: list[Repriced] = []  # and into the share of flagged trades
         self.edge = -0.6
 
     def _name(self) -> str:
@@ -162,6 +165,7 @@ def judged(
     engine, tiers = Scripted(), margins(tmp_path_factory.mktemp("judged"))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(module, "pbo", lambda trials: engine.compared.append(trials) or pbo(trials))
+        patch.setattr(module, "score", lambda trades: engine.scored.extend(trades) or 0.0123)
         return engine, judge(engine, config, tiers), tiers
 
 
@@ -228,14 +232,25 @@ def test_the_whole_path(config: Config, judged: tuple[Scripted, Verdict, Path]) 
             daily_changes(equity(reprice(trades, STRATEGY, config, tiers), config, v.tested))
         )
     assert v.trials == 3 * 4 + 3 + 30 and len(changes(0.0005)) == 60
-    assert v.variance == max(1 / 59, variance(track(t).sharpe for t in tries))
+    assert v.measured == variance(track(t).sharpe for t in tries)
+    assert v.variance == max(1 / 59, v.measured)
     assert v.dsr == deflated_sharpe(track(changes(0.0005)), v.trials, v.variance)
     earned = [t for t in tries if sum(t) > 0]
     assert v.pbo == pbo(earned) and v.earned == len(earned) and 10 <= len(earned) < 30
-    assert v.flagged is not None and v.checked == 1 + len({s.dsl_hash for s in v.steps})
-    normal, double = v.costs["After real costs"], v.costs["After real costs, at double fees"]
-    assert normal.profit == pytest.approx(sum(changes(0.0005)))
-    assert double.profit == pytest.approx(sum(changes(0.001))) and double.profit < normal.profit
+    assert v.flagged == 0.0123 and v.checked == 1 + len({s.dsl_hash for s in v.steps})
+    assert v.blocked == "" and v.problems == () and all(ok for *_, ok in v.checks()[2:])
+    reported, normal, double = v.costs.values()
+    assert list(v.costs)[1:] == ["After real costs", "After real costs, at double fees"]
+    for costs, fee in ((normal, 0.0005), (double, 0.001)):
+        daily = changes(fee)
+        assert costs.profit == pytest.approx(sum(daily)) and costs.trades == 75
+        assert costs.sharpe == pytest.approx(track(daily).sharpe * math.sqrt(365))
+    assert double.profit < normal.profit
+    # The trades of the tests at normal fees decide about the flagged share.
+    assert sum(t.profit for t in engine.scored) == pytest.approx(normal.profit)
+    assert reported.sharpe is None and reported.trades == 75
+    assert reported.profit == pytest.approx(sum(t.trade.profit for t in engine.scored))
+    assert reported.profit != pytest.approx(normal.profit)
     assert sum(s.profit for s in v.steps) == pytest.approx(normal.profit)
     assert sum(s.trades for s in v.steps) == normal.trades == 75
 
@@ -351,14 +366,14 @@ def test_what_cannot_be_calculated_fails(
     assert f"| Before this verdict | {before} trials, the first on {v.earlier[1]} |" in report(v)
     assert v.dsr is v.pbo is v.flagged is None and not v.passed
     assert "no trades" in report(v)
+    # All configurations are the same, so luck alone sets the variance: 60 tested days.
+    assert v.measured == 0 and v.variance == 1 / 59
+    assert "| Variance used for the DSR | 0.0169:" in report(v)
 
 
 def test_the_numbers_behind_the_scores(judged: tuple[Scripted, Verdict, Path]) -> None:
     rng = random.Random(4)
     good, bad = ([[rng.gauss(m, 1) for _ in range(160)] for _ in range(10)] for m in (0.1, -0.1))
-    # The variance is never smaller than pure luck over these days.
-    assert module._luck(160, [good[0], good[0], good[0]]) == 1 / 159
-    assert module._luck(10**6, good) == variance(track(t).sharpe for t in good)
     # It takes ten configurations that earned something.
     assert module._overfit(good, 30) == pbo(good)
     with pytest.raises(ValueError, match="only 9 of 30 configurations earned"):
@@ -409,14 +424,21 @@ def test_real_data_has_fixed_windows_and_names_the_missing_coins(
     for change in ({"train": TRAIN}, {"test": TEST}, {"epochs": 99}, {"seed": 2}):
         with pytest.raises(ValueError, match="windows of 365 and 90 days .*100 epochs and seed 1"):
             judge(Scripted(), config, tiers, **{**fixed, **change})
-    for name, value in (("TRAIN", TRAIN), ("TEST", TEST), ("EPOCHS", 4), ("SEED", 3)):
+    given = {"train": 50 * DAY, "test": 40 * DAY}
+    for name, value in ((k.upper(), v) for k, v in {**given, "epochs": 4, "seed": 3}.items()):
         monkeypatch.setattr(module, name, value)
     with pytest.raises(ValueError, match="runs on this real data are logged in"):
-        judge(Scripted(), config, tiers, registry=tiers.parent / "new")
-    v = judge(Scripted(), replace(config, pairs=("AUSDT",)), tiers)
-    assert v.real and v.missing == tuple(module.universe())  # AUSDT isn't in it
+        judge(Scripted(), config, tiers, registry=tiers.parent / "new", **given)
+    # B was listed on day 10, so it is too young for the only training. The report must name it.
+    lives = {**module.universe(), "BUSDT": (Period(START + 10 * DAY, GONE),)}
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "universe", lambda: lives)
+        v = judge(engine := Scripted(), config, tiers, **given)
+        text = report(v)
+    assert v.real and v.missing == tuple(lives)  # A isn't in the universe
+    assert {pairs for _, _, pairs, _ in engine.calls} == {("AUSDT",)}
     assert [p.name for p in (tiers.parent / "registry").iterdir()] == ["main"]
-    assert "**Not final.**" in report(v)
+    assert "**Not final.**" in text and "BUSDT (delisted 2025-11-05)" in text
 
     def at(*days: datetime) -> tuple[str, ...]:
         return module._missing(("BTCUSDT",), Timerange(*days))

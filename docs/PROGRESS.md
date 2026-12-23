@@ -25,8 +25,9 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ## 2026-12-23: P8.3: the whole path from an agent (Claude Code)
 - Did: `.mcp.json` connects Claude Code to the server. `make demo` makes a project folder with made-up BTC prices, so the path can be tried without a download. How to connect Claude Code, Cursor and others: `src/valain/mcp_server/README.md`.
-- Proof: a new Claude Code session (2.1.357) got an idea in plain words and only the seven MCP tools, no files and no shell. It read the language, wrote and compiled the strategy, started one verdict and reported it: FAIL, as always on made-up data. 21 turns, 5.6 minutes, 72 trials in the demo's `registry/dev/`. The project's own `.mcp.json` also connects.
+- Proof: a new Claude Code session (2.1.357) got an idea in plain words and only the seven MCP tools, no files and no shell. It read the language, wrote and compiled the strategy, started one verdict and reported it: FAIL, as always on made-up data. 21 turns, 5.6 minutes, 72 trials in the demo's `registry/dev/`. The project's own `.mcp.json` also connects. `make check` and the integration tests are green in CI.
 - Status: Blocked for Cursor only: it isn't installed on this computer. The instructions for it come from its documentation and were never tried.
+- Review: round 1 by a new subagent: 0 critical, 0 high, 5 medium, 7 low, all fixed. The demo folder now has its own `mcp.json`, so nobody has to change a tracked file, and every answer on made-up data says so.
 - Decisions: none
 - Findings: the agent noticed that the report marked "2 files passed" of the bias gates as FAIL without a reason. Fixed in P7.4. A CI run of P8.1 failed once because Gate's server sent no leverage tiers to the older funding test (P1.5), which needs the internet. The other run of the same commit passed.
 - Next: P2.7 (README and one command).
@@ -35,18 +36,18 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: closed the ways around the registry. The compose service for tests no longer mounts `data/snapshots`, and the one for downloads can only run `download-data`, so no command in this repo starts a backtest on real data by hand. Runs on real data are refused if they would be logged anywhere but in the registry of the project folder that holds the snapshot. A backtest or hyperopt answer ends with the trial count and the last hash of the registry.
 - Proof: `tests/unit/test_only_way_in.py`: whenever the engine runs something for any tool of the server, its registry entry is already there, and a container starts only after its entry. Only the adapter starts programs, and only `run()`, `hyperopt()` and `check_bias()` call it.
 - Status: Done
-- Review: round 1 by a new subagent: 0 critical, 2 high, 6 medium, 1 low, all fixed or written down. High: code in another folder logged real runs in `dev/` (fixed in P7.4: all data is real unless it was frozen as made up), and the test stopped at the first container, so it proved less than it said.
+- Review: round 1 by a new subagent: 0 critical, 2 high, 6 medium, 1 low, all fixed or written down. High: code in another folder logged real runs in `dev/` (fixed in P7.4: all data is real unless it was frozen as made up), and the test stopped at the first container, so it proved less than it said. Round 2: 0 critical, 1 high, 4 medium, 3 low, all fixed. High: a worktree with a linked `data` folder got a registry, and so a trial count, of its own.
 - Decisions: none
 - Findings: someone with write access to the computer can still start Freqtrade by hand with a command of their own, or use a second project folder. That can't be prevented here, and it makes a later verdict too lenient.
 - Next: P8.3 (the whole path from Claude Code and Cursor).
 
 ## 2026-12-23: P8.1: MCP server (Claude Code)
 - Did: new `src/valain/mcp_server/server.py` with seven tools: list the data, read the strategy language, compile a strategy, start a backtest, a hyperopt or a verdict, and get the result. Long runs are jobs, one at a time. Added the approved SDK `mcp`, locked at 2.3.0 (D-025). The adapter no longer lets Docker read the server's input, where the MCP messages arrive. What each tool does: `src/valain/mcp_server/README.md`.
-- Proof: `test_every_tool_works` (a client calls every tool, with a made-up engine), `test_it_speaks_over_standard_input_and_output`, and `test_backtest_and_hyperopt_over_stdio` with the pinned Freqtrade. `make check` green (282 tests).
+- Proof: `test_every_tool_works` (a client calls every tool, with a made-up engine), `test_it_speaks_over_standard_input_and_output`, and `test_backtest_and_hyperopt_over_stdio` with the pinned Freqtrade. `make check` green (291 tests).
 - Status: Done
 - Decisions: D-025
 - Findings: MCP clients pass on only a few environment variables. Without `PROGRAMFILES`, Docker on Windows doesn't find `docker compose`, so the server sets it. The newest SDK (2.4.1) was a few hours old, so the lock has 2.3.0 from October, without known security problems in the OSV database.
-- Review: round 1 by a new subagent: 1 critical, 3 high, 8 medium, 5 low, all fixed. Critical: a coin name with a path in it could make the verdict open a file in another folder, also the holdout (shown on made-up data only; fixed in P7.4). High: a second text of the same strategy replaced the file of a running verdict; a killed session left Freqtrade running without a log; the tests didn't check any figure.
+- Review: round 1 by a new subagent: 1 critical, 3 high, 8 medium, 5 low, all fixed. Critical: a coin name with a path in it could make the verdict open a file in another folder, also the holdout (shown on made-up data only; fixed in P7.4). High: a second text of the same strategy replaced the file of a running verdict; a killed session left Freqtrade running without a log; the tests didn't check any figure. Round 2: 0 critical, 1 high, 5 medium, 3 low, all fixed. High: with a damaged registry, a job ended as an empty success instead of an error.
 - Next: P8.2 (MCP as the only way in).
 
 ## 2026-12-23: P2.2: Delisted coins (Claude Code)

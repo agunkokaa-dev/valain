@@ -82,7 +82,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.1 | Walk-forward slicer using `--timerange` (train and test windows) | Done | Claude Code 2026-12-23 | 11 | P3.2 | Windows cover the period with no leakage | L4 | Build order step 7. `validation/walk_forward.py`. The human sets the lengths: D-023. P7.4 runs the windows |
 | P7.2 | Deflated Sharpe Ratio using the trial count from the registry | Done | Claude Code 2026-12-23 | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | `validation/dsr.py`. How trials are counted and their variance measured: D-024, the human decides. P7.4 applies it |
 | P7.3 | PBO via combinatorially symmetric cross-validation | Done | Claude Code 2026-12-23 | 11 | P7.1 | Matches a reference on a toy example | L4 | `validation/pbo.py`. Which trials go in is part of P7.4 |
-| P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | In progress | Claude Code 2026-12-23 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared: D-024, D-027, the human decides |
+| P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | In progress | Claude Code 2026-12-23 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared, and what is fixed on real data: D-024, D-027, D-028, the human decides |
 
 ## Phase 8: MCP server
 
