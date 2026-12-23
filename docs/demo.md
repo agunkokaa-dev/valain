@@ -2,7 +2,7 @@
 
 This is a real session from 2026-12-23. Claude Code had only the seven Valain tools, no files and no shell. It took 4 minutes and 38 seconds. The prices are **made up** (`make demo`), so the result says nothing about the strategy, and it can't be a PASS (Rule I2).
 
-You can repeat it: [Try it without market data](../src/valain/mcp_server/README.md#try-it-without-market-data). To give Claude Code only these tools, as here, add `--tools ""`.
+You can repeat it: [Try it without market data](../src/valain/mcp_server/README.md#try-it-without-market-data). To give Claude Code only these tools, as here, add `--tools ""` (in Windows PowerShell: `--tools '""'`).
 
 ## The question
 
