@@ -1,4 +1,5 @@
 import hashlib
+import shutil
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -254,6 +255,7 @@ def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
             raise RuntimeError("too few trades")
 
     monkeypatch.setattr(base, "REAL_SNAPSHOTS", config.snapshot.parent.resolve())
+    monkeypatch.setattr(base, "REAL_REGISTRY", (tmp_path / "registry").resolve())
     engine, registry = FakeEngine(), tmp_path / "registry"
     strategy, other = (write(parse(EXAMPLES[n]), tmp_path) for n in ("ema_cross", "funding_fade"))
 
@@ -275,3 +277,13 @@ def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
             start_it(strategy, config, RANGE, registry)
     assert [p.name for p in registry.iterdir()] == ["main"]
     assert len(Registry(registry / "main" / "trials.jsonl").verify()) == 2
+
+    # Nobody can hide a run by logging it elsewhere or by copying the snapshot.
+    copy = tmp_path / "copy" / config.snapshot.name
+    shutil.copytree(config.snapshot, copy)
+    shutil.copy(config.snapshot.with_name(f"{copy.name}.json"), copy.parent)
+    for hidden in (config, replace(config, snapshot=copy)):
+        for start_it in (engine.run, engine.check_bias):
+            with pytest.raises(ValueError, match="runs on real data are logged in"):
+                start_it(write(parse(EXAMPLES["ema_cross"]), tmp_path), hidden, RANGE, tmp_path)
+    assert not (tmp_path / "main").exists() and not (tmp_path / "dev").exists()

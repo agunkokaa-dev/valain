@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P8.2: MCP is the only way in (Claude Code)
+- Did: closed the ways around the registry. The compose service for tests no longer mounts `data/snapshots`, so `make` and copy-paste commands can't backtest real data. The engine interface refuses to log a run on real data anywhere but in the project's own registry, also when the snapshot was copied elsewhere. A backtest or hyperopt answer now ends with the trial count and the last hash of the registry.
+- Proof: `tests/unit/test_only_way_in.py`: at the moment any container starts, its registry entry is already there, for every engine call and every tool of the server. Only the adapter starts programs, and only the interface calls the adapter. `make check` green (286 tests).
+- Status: Done
+- Decisions: none
+- Findings: someone with write access to the computer can still start Freqtrade by hand with a command of their own. That can't be prevented here, and such a result can't become part of a verdict.
+- Next: P8.3 (the whole path from Claude Code and Cursor).
+
 ## 2026-12-23: P8.1: MCP server (Claude Code)
 - Did: new `src/valain/mcp_server/server.py` with seven tools: list the data, read the strategy language, compile a strategy, start a backtest, a hyperopt or a verdict, and get the result. Long runs are jobs, one at a time. Added the approved SDK `mcp`, locked at 2.3.0 (D-025). The adapter no longer lets Docker read the server's input, where the MCP messages arrive. What each tool does: `src/valain/mcp_server/README.md`.
 - Proof: `test_every_tool_works` (a client calls every tool, with a made-up engine), `test_it_speaks_over_standard_input_and_output`, and `test_backtest_and_hyperopt_over_stdio` with the pinned Freqtrade. `make check` green (282 tests).

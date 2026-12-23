@@ -365,6 +365,7 @@ def test_real_data_has_fixed_windows_and_names_the_missing_coins(
     config: Config, tiers: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(base, "REAL_SNAPSHOTS", config.snapshot.parent.resolve())
+    monkeypatch.setattr(base, "REAL_REGISTRY", (tiers.parent / "registry").resolve())
     with pytest.raises(ValueError, match="365 and 90 days for everyone"):
         judge(Scripted(), config, tiers)
     monkeypatch.setattr(module, "TRAIN", TRAIN)

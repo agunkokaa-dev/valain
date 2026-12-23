@@ -25,7 +25,9 @@ from valain.data_guard.universe import universe
 from valain.dsl.codegen import is_compiled
 from valain.registry.trials import Registry
 
-REAL_SNAPSHOTS = Path(__file__).resolve().parents[3] / "data" / "snapshots"
+ROOT = Path(__file__).resolve().parents[3]
+REAL_SNAPSHOTS = ROOT / "data" / "snapshots"
+REAL_REGISTRY = ROOT / "registry"
 
 
 @dataclass(frozen=True)
@@ -82,13 +84,24 @@ class BiasCheck:
 
 
 def is_real(snapshot: Path) -> bool:
-    """Whether it is real data. Runs on anything else never feed a verdict (Rule I2)."""
-    return snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    """Whether it is real data. Runs on anything else never feed a verdict (Rule I2).
+
+    A copy of a real snapshot is real too: its name is the hash of its data.
+    """
+    found = snapshot.resolve()
+    return found.is_relative_to(REAL_SNAPSHOTS) or (REAL_SNAPSHOTS / found.name).exists()
 
 
 def log_folder(registry: Path, snapshot: Path) -> Path:
-    """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2)."""
-    return registry / ("main" if is_real(snapshot) else "dev")
+    """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2).
+
+    Runs on real data have one registry only, or some of them would be missing from the count.
+    """
+    if not is_real(snapshot):
+        return registry / "dev"
+    if registry.resolve() != REAL_REGISTRY:
+        raise ValueError(f"runs on real data are logged in {REAL_REGISTRY}, not in {registry}")
+    return registry / "main"
 
 
 def _iso(t: datetime) -> str:

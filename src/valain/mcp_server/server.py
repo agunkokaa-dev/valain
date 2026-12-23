@@ -28,7 +28,7 @@ from valain.data_guard.universe import universe
 from valain.dsl.codegen import class_name, write
 from valain.dsl.parser import Strategy, parse
 from valain.engine.base import Config, Engine, Timerange, log_folder
-from valain.registry.trials import Registry
+from valain.registry.trials import GENESIS, Registry
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
     after_costs,
@@ -145,7 +145,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
         return (
             f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-            "later verdict. This is not a verdict: only start_verdict gives one."
+            "later verdict. This is not a verdict: only start_verdict gives one. "
+            f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
         )
 
     @server.tool()

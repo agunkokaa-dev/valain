@@ -5,13 +5,13 @@ x-freqtrade-image: &freqtrade-image freqtradeorg/freqtrade:2026.11@sha256:a12ed0
 services:
   freqtrade:
     image: *freqtrade-image
-    # Read-only mounts, except build/results for exported backtest results.
-    # data/raw and data/holdout are never mounted (Rules D1, D2).
+    # For tests on made-up data. Read-only mounts, except build/results for exported results.
+    # Nothing in data/ is ever mounted (Rules D1, D2). Real snapshots are only for the engine, in the
+    # service below, because a run that is started by hand isn't in the registry (Rule I1, P8.2).
     volumes:
       - ./config:/ft/config:ro
       - ../build:/ft/build:ro
       - ../build/results:/ft/results
-      - ../data/snapshots:/ft/snapshots:ro
       - ../tests/fixtures:/ft/fixtures:ro
 
   # For the engine (P3.5): no network at all. Freqtrade needs Binance's market list at every start,
