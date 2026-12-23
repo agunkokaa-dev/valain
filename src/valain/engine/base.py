@@ -107,11 +107,15 @@ def log_folder(registry: Path, snapshot: Path) -> Path:
     own = (REAL_SNAPSHOTS / f"{snapshot.name}.json").exists()  # its record, also if it was moved
     # Links are followed: a worktree with a linked data folder has no registry of its own.
     place = (REAL_SNAPSHOTS / snapshot.name if own else snapshot).resolve()
-    if len(place.parents) < 3:
+    if place.parent.parts[-2:] != ("data", "snapshots"):
         raise ValueError(f"{snapshot} is not in the data/snapshots folder of a project")
     home = place.parents[2]
     if registry.resolve() != (home / "registry").resolve():
-        raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
+        raise ValueError(
+            f"runs on this real data are logged in {home / 'registry'}, not elsewhere. If that is "
+            "no project folder, a link leads there: move the data back. A new registry would "
+            "forget the trials so far"
+        )
     return registry / "main"
 
 

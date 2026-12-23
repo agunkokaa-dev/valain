@@ -323,6 +323,9 @@ def test_runs_on_real_data_have_one_registry(
     else:
         (tree / "data").symlink_to(tmp_path / "copy" / "data")
     linked = replace(real, snapshot=tree / "data" / "snapshots" / copy.name)
+    with monkeypatch.context() as patch:  # code from another project folder
+        patch.setattr(base, "REAL_SNAPSHOTS", tmp_path / "elsewhere")
+        refused(linked, tree / "registry")
     with monkeypatch.context() as patch:
         patch.setattr(base, "REAL_SNAPSHOTS", linked.snapshot.parent)
         refused(linked, tree / "registry")
