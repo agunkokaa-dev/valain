@@ -19,6 +19,7 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import fmt
+from valain.data_guard.dataset_hash import refuse_holdout
 from valain.data_guard.universe import universe
 
 HOUR = 3_600_000
@@ -122,6 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True, help="output dir: <SYMBOL>.csv and .md")
     ap.add_argument("symbols", nargs="+", help="Binance symbols, e.g. BTCUSDT")
     args = ap.parse_args(argv)
+    refuse_holdout(args.data)
     args.out.mkdir(parents=True, exist_ok=True)
     failed = []
     for symbol in args.symbols:

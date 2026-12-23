@@ -20,7 +20,7 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import fmt
-from valain.data_guard.dataset_hash import SCHEME, dataset_hash
+from valain.data_guard.dataset_hash import SCHEME, dataset_hash, refuse_holdout
 from valain.data_guard.holdout import HOLDOUT_START, check_no_holdout, split_folder
 from valain.data_guard.quality import check_pair
 
@@ -29,6 +29,7 @@ KINDS = ["1m-futures", "5m-futures", "1h-futures", "1h-mark", "1h-funding_rate"]
 
 def _trim(raw: Path, symbol: str, out: Path) -> str:
     """Copy one pair from its first mark candle on: Freqtrade drops funding before it (§6)."""
+    refuse_holdout(raw)
     pair = symbol.removesuffix("USDT") + "_USDT_USDT"
     names = [f"{pair}-{kind}.feather" for kind in KINDS]
     if missing := [n for n in names if not (raw / "futures" / n).is_file()]:

@@ -360,7 +360,7 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
                 ({"pairs": ["AUSDT", "../../../vault/futures/../AUSDT"]}, "are not in snapshot"),
                 ({"pairs": ["../../vault/futures/AUSDT"]}, "are not in snapshot"),
                 ({"pairs": [str(vault / "AUSDT")]}, "are not in snapshot"),
-                ({"pairs": []}, "(none)"),
+                ({"pairs": []}, "no pairs given: the snapshot has "),
                 ({"pairs": ["AUSDT", "AUSDT"]}, "given twice"),
                 ({"max_open_trades": 0}, "at least 1"),
                 ({"stake_amount": -5}, "more than 0"),

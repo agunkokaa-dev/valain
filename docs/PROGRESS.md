@@ -20,8 +20,9 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Proof: `test_the_examples_are_those_of_the_language_description` keeps the files equal to the spec, `tests/unit/test_readme.py` checks every command and link, also in the demo. `make check` green.
 - Status: Blocked. Only the tagged release is missing, and that is for the human ("P9.1 without the release").
 - Review: round 1 by a new subagent: 0 critical, 1 high, 1 medium, 2 low, all fixed. High: the demo said that fees and funding explain the gap between the engine's figure and the one after real costs; they are in both, and the gap is market impact. Round 2: 0 critical, 0 high, 0 medium, 1 low, fixed.
-- Decisions: none
-- Findings: none
+- Final audits, each by a new subagent. (1) The whole repo against CLAUDE.md §6 and §8: 0 critical, 2 high, 1 medium, 5 low. High: the new test of `make data` started the real downloads on GitHub's machines, because `uv run` hides the test's stand-in; the README said that the holdout's days "move", but `data/raw` keeps them. (2) A newcomer with the README, a clean clone and only the seven MCP tools: a verdict (FAIL, made-up data, 72 trials) in 4 min 58 s; 0 critical, 0 high, 1 medium, 7 low. All fixed on the P2.7 branch, except the version number, which belongs to the release.
+- Decisions: D-029 (Proposed)
+- Findings: the test above ran in 5 CI runs for up to 20 minutes until they were cancelled. They fetched archives of Binance Vision onto GitHub's machines, which are thrown away after a run. Nothing was stored or published.
 - Next: human: merge the pull requests in order, decide on the Proposed decisions, cut the holdout of the new snapshot (data-guard.md §11), and make the release.
 
 ## 2026-12-23: P2.7: README and one command (Claude Code)

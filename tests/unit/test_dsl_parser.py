@@ -189,3 +189,8 @@ def test_only_changes_of_content_change_the_hash() -> None:
         ("leverage 2", "max_hold 5h\nleverage 2"), ("leverage 2", "take_profit 5%\nleverage 2"),
     ]:  # fmt: skip
         assert parse(text.replace(old, new)).hash() != parse(text).hash(), old
+
+
+def test_python_is_refused_by_name() -> None:
+    with pytest.raises(DslError, match="looks like Python"):
+        parse("from freqtrade.strategy import IStrategy\nclass A(IStrategy):\n    pass\n")

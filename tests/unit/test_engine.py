@@ -84,7 +84,7 @@ def test_bad_input_never_reaches_the_engine(config: Config, strategy: Path) -> N
         ((strategy, config, Timerange(D, D)), "empty"),
         ((strategy.with_name("None.py"), config, RANGE), "no strategy file"),
         ((strategy, replace(config, pairs=("XYZUSDT", "ABCUSDT")), RANGE), "'ABCUSDT'.*not in"),
-        ((strategy, replace(config, pairs=()), RANGE), r"\(none\)"),
+        ((strategy, replace(config, pairs=()), RANGE), r"no pairs given"),
     ]:
         with pytest.raises(ValueError, match=match):
             engine.run(*bad, strategy.parent / "registry")
@@ -115,7 +115,7 @@ def test_no_trade_can_outlive_a_delisting(tmp_path: Path, strategy: Path) -> Non
     start = datetime(2025, 3, 20, tzinfo=UTC)
     clean(tmp_path / "raw" / "futures", "AERGO_USDT_USDT", 2, int(start.timestamp() * 1000))
     snap = freeze(tmp_path / "raw", ["AERGOUSDT"], tmp_path / "snapshots", made_up=True)
-    config, whole = Config(snap, ("AERGOUSDT",), "1h", 1, 1, 1), Timerange(start, D)
+    config, whole = Config(snap, ("AERGOUSDT",), "1h", 1, 1, 2), Timerange(start, D)
     end, again = datetime(2025, 3, 27, 9, tzinfo=UTC), datetime(2025, 4, 16, 11, tzinfo=UTC)
     trade, minute = replace(TRADE, pair="AERGOUSDT"), timedelta(minutes=1)
     for opened, closed, fine in [
@@ -379,7 +379,8 @@ def test_pairs_and_money_are_checked_before_any_data_is_read(
     for wrong, match in (
         ({"pairs": (outside,)}, "are not in snapshot"),
         ({"pairs": ("XYZUSDT", "XYZUSDT")}, "given twice"),
-        ({"pairs": ()}, "none"),
+        ({"pairs": ()}, "no pairs given"),
+        ({"stake_amount": 9901.0, "wallet": 10000.0}, "at most 99% of the wallet"),
         ({"max_open_trades": 0}, "at least 1"),
         ({"stake_amount": 0.0}, "more than 0"),
         ({"wallet": float("nan")}, "more than 0"),

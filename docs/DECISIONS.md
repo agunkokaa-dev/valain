@@ -296,18 +296,6 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict.
 - Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).
 
-## D-028: What nobody can choose in a verdict on real data
-- Status: Proposed
-- Date: 2026-12-23
-- Task: P7.4
-- Context: A review of P7.4 showed ways to try again until the answer is PASS. Measured with made-up results: with skill in the middle of the range, the PBO was 0.05 or less for the first seed in 43% of the cases, and for one of 10 seeds in 64%. Without skill it was 0% and 0.7%. In a second test, seeds 2 to 12 all failed with one shared registry, but 7 of these 11 passed with a new, empty registry for each. A copy of the snapshot, or code in another folder, made real data count as made up.
-- Options:
-  - A) Fix it: on real data always seed 1 and 100 epochs. Every snapshot is real unless it was frozen as made up. Its runs are logged only in the registry of the project folder that holds it.
-  - B) Leave the seed and the epochs free, and list all earlier verdicts on the same idea in the report.
-  - C) Leave all of it free. The trial count alone makes later tries stricter, but only a little (D-024).
-- Proposed: A. It is the strictest. P7.4 uses it until the human decides. Seed 1 and 100 epochs are what the first verdict was set up with, before any result.
-- Consequences: A verdict can be repeated and gives the same result, but with a higher trial count. Whoever has write access can still cheat, for example by copying the project folder. The report shows how many trials the registry had before and since when.
-
 ## D-027: Which trials go into the PBO
 - Status: Proposed
 - Date: 2026-12-23
@@ -327,3 +315,27 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options for the smallest number of configurations that earned: 10 (the paper: far more than 10 to tell low values apart), or fewer.
 - Proposed: C, with at least 10 of the 30, otherwise FAIL. It is the strictest option that can still tell skill from luck. P7.4 uses it until the human decides.
 - Consequences: Each verdict adds 30 runs to the trial count. A strategy that works equally well with every value fails the PBO, as the last column shows: picking the best of equals is luck. That is a property of the PBO, not of this choice. Changing any of this later falls under Rule I7.
+
+## D-028: What nobody can choose in a verdict on real data
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P7.4
+- Context: A review of P7.4 showed ways to try again until the answer is PASS. Measured with made-up results: with skill in the middle of the range, the PBO was 0.05 or less for the first seed in 43% of the cases, and for one of 10 seeds in 64%. Without skill it was 0% and 0.7%. In a second test, seeds 2 to 12 all failed with one shared registry, but 7 of these 11 passed with a new, empty registry for each. A copy of the snapshot, or code in another folder, made real data count as made up.
+- Options:
+  - A) Fix it: on real data always seed 1 and 100 epochs. Every snapshot is real unless it was frozen as made up. Its runs are logged only in the registry of the project folder that holds it.
+  - B) Leave the seed and the epochs free, and list all earlier verdicts on the same idea in the report.
+  - C) Leave all of it free. The trial count alone makes later tries stricter, but only a little (D-024).
+- Proposed: A. It is the strictest. P7.4 uses it until the human decides. Seed 1 and 100 epochs are what the first verdict was set up with, before any result.
+- Consequences: A verdict can be repeated and gives the same result, but with a higher trial count. Whoever has write access can still cheat, for example by copying the project folder. The report shows how many trials the registry had before and since when.
+
+## D-029: The holdout's days in data/raw
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P2.7
+- Context: Cutting the holdout copies the days from 2026-01-01 on to `data/holdout/`. The same days stay in `data/raw/`, because the raw files are the input of the snapshot. Rule D2 only names `data/holdout/`, so an agent with access to files could look at them there without breaking a rule.
+- Options:
+  - A) Say it: the README and the instructions of the MCP server tell agents never to open `data/raw/`, and people to move it away from their agent if they want to be sure. Nothing else changes.
+  - B) Add `data/raw/` to Rule D2 in CLAUDE.md, with the L1 tools as the only exception.
+  - C) Delete those rows from `data/raw/` when the holdout is cut. Then the raw files no longer match the sources, and can't be checked or frozen again.
+- Proposed: A now, because it can be undone, and B by the human, who owns the hard rules.
+- Consequences: Until the human decides, only the texts keep an agent out of `data/raw/`.

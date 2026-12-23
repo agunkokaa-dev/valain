@@ -15,12 +15,16 @@ def _fail(error: OSError) -> None:
     raise error
 
 
+def refuse_holdout(path: Path) -> None:
+    if "holdout" in (part.lower() for part in path.resolve().parts):
+        raise ValueError(f"{path}: refusing to read the holdout (Rule D2)")
+
+
 def safe_files(root: Path) -> list[Path]:
     """Every file under root. Refuses links, unreadable or empty folders and the holdout."""
     if not root.is_dir():
         raise ValueError(f"{root} is not a folder")
-    if "holdout" in (part.lower() for part in root.resolve().parts):
-        raise ValueError(f"{root}: refusing to read the holdout (Rule D2)")
+    refuse_holdout(root)
     files: list[Path] = []
     for folder, dirs, names in root.walk(on_error=_fail):  # by default it skips unreadable folders
         if "holdout" in (d.lower() for d in dirs):  # checked before walk() descends into it
