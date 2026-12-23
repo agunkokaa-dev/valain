@@ -103,5 +103,5 @@ def _reached(t: Trade, price: float, mark: pl.DataFrame, traded: pl.DataFrame) -
 def _tiers(tables: dict[str, Any], pair: str) -> list[tuple[float, float]]:
     name = f"{pair.removesuffix('USDT')}/USDT:USDT"  # the table's own spelling
     if name not in tables:
-        raise ValueError(f"{pair} has no maintenance margin in the table (D-009)")
+        raise ValueError(f"{pair} has no maintenance margin in the table (D-026)")
     return [(t["maintenanceMarginRate"], float(t["info"]["cum"])) for t in tables[name]]

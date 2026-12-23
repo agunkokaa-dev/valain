@@ -85,7 +85,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: The smoke test still needs network access to api.gateio.ws. If Gate blocks GitHub runners, switch the smoke exchange in `freqtrade/config/smoke.json` and note the change here (accepted in advance with this entry). Upgrades go through G.1.
 
 ## D-009: Data source for delisted perps
-- Status: Proposed (open, decide before P2.2)
+- Status: Accepted (human, 2026-12-23): A
 - Date: 2026-12-13
 - Task: P1.2, P2.2
 - Context: Rule D4 says to keep delisted pairs in the universe. But Binance removes a delisted perp from its API (`exchangeInfo`, klines), so `freqtrade download-data` silently skips it (data-guard.md §3). The only free source left is the Binance Vision archive, licensed CC BY-NC-SA 4.0. Under D5 and D-006 we use it only for our own audit (P1.3).
@@ -93,8 +93,8 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   A) The user's own machine fetches delisted-pair data from Binance Vision with our tool, for the user's personal, non-commercial use. We never host or ship it. Needs D5 reworded from "personal audit only (P1.3)" to "downloaded by each user for personal use, never redistributed". Free, works now; commercial users would breach the licence.
   B) Licensed data (e.g. Tardis.dev) for delisted pairs, in the open-source core as well. Clean licence, but it costs money and needs every user to have an account.
   C) Leave delisted pairs out of the user path and flag every verdict "survivorship bias not controlled". Breaks Rule D4, and weakens the integrity claim.
-- Proposed: A for the free core (the user downloads with their own tool on their own machine), B for hosted certification (already planned in D-006 / V.6).
-- Decision: pending, the human decides.
+- Decision: A for the free core. Rule D5 is reworded as option A says. B stays the plan for hosted certification (D-006, V.6).
+- Consequences: Replaces the part of D-006 that limited the archive to our own audit. The user runs `make vision-download` and `make delisted`; nobody gets the data from us. Commercial users would breach the licence. Freqtrade still can't backtest these pairs: D-026.
 
 ## D-010: polars as the first runtime dependency
 - Status: Accepted (human, 2026-12-22)
@@ -281,3 +281,15 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Context: The MCP server (P8.1) is the entry point for AI agents. Adding a dependency needs a decision (CLAUDE.md §9).
 - Decision: The official Python SDK, package `mcp`, pinned in `uv.lock`. Nothing else is approved.
 - Consequences: It is installed with P8.1, not before. Only `mcp_server/` may import it.
+
+## D-026: Backtests of delisted pairs
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P2.2, P7.4
+- Context: The snapshot now has the data of SXP and AERGO, but Freqtrade refuses to trade them. It needs two more things that only exist for today's pairs: an entry in Binance's market list (tick size, smallest order), and the margin table that is built into the image. Neither has a setting that would let us add a pair.
+- Options:
+  A) Leave them out of backtests. Every verdict lists the missing pairs and says that it is not final.
+  B) Add both to what Freqtrade reads. The market list is our file already (D-013); the tick size can be read from the prices. The margin table is a file inside the image, so ours would have to be laid over it. Real values exist: the table in Freqtrade 2025.10 to 2025.12 has both pairs. Open question for the human: is replacing a data file inside the container a patch of Freqtrade (Rule F1)?
+  C) Our own engine (L.5), which would need neither.
+- Proposed: A for now, because it changes nothing in Freqtrade and can't make a result look better than it is. B is the way to a final verdict.
+- Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).

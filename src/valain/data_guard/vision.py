@@ -1,7 +1,7 @@
 """Download USDT-M perp data from the Binance Vision archive (P1.3).
 
-Personal audit use only: the archive is licensed CC BY-NC-SA 4.0 (Rule D5, D-006).
-Never ship, host or redistribute these files.
+For the user's personal, non-commercial use only: the archive is licensed CC BY-NC-SA 4.0 (Rule
+D5, D-009). Never ship, host or redistribute these files.
 
 Files are stored exactly as published (zip + .CHECKSUM), each verified against Binance's
 SHA-256. Monthly and daily files overlap on purpose; P1.4 merges and compares them.
@@ -33,7 +33,7 @@ DATASETS = [
     ("fundingRate", ""),  # monthly files only; the archive has no daily funding
 ]
 NOTICE = """Binance Vision data (https://data.binance.vision), licensed CC BY-NC-SA 4.0.
-Downloaded for personal, non-commercial audit use only (Rule D5, D-006).
+Downloaded for personal, non-commercial use only (Rule D5, D-009).
 Do not ship, host or redistribute these files.
 """
 _MONTH = re.compile(r"-(\d{4}-\d{2})(?:-\d{2})?\.zip$")

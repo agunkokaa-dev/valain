@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P2.2: Delisted coins (Claude Code)
+- Did: recorded D-009 (option A) and reworded Rule D5 as the human decided. New `src/valain/data_guard/universe.json`: all five pairs with the first and last minute they traded. New `universe.py` and `make delisted`: make Freqtrade's files for SXP and AERGO from the user's own copy of the archive, cut at their last trade. The Makefile takes its pairs from the universe file. The audit and this share one archive reader (`archive_files()`, `merge()`). Rules: data-guard.md §12.
+- Proof: `test_the_universe_lists_active_and_delisted_pairs_with_dates`, `test_a_delisted_pair_can_be_frozen` (from archive files to a snapshot, without ghost candles), `test_wrong_dates_and_missing_data_are_errors`. On the real data: both pairs pass the quality checks, and all five are in the new snapshot `57a3177f1789846f6e2cc70caf821b4a7ba897070a6b8f4b89dd1b7dd7dc60be`. No backtest was run and the holdout was not cut. `make check` green (250 tests).
+- Status: Done
+- Decisions: D-009 (Accepted), D-026 (Proposed): backtests of delisted pairs. Until then no verdict is final.
+- Findings: Freqtrade can't backtest a delisted pair even with its data: it is missing from Binance's market list and from the margin table in the image. The table in Freqtrade 2025.10 to 2025.12 still has both. AERGO had no trades from 2025-03-27 to 2025-04-16.
+- Next: P7.4 (decision rule and first verdict). Human: D-024, D-026; cut the holdout of the new snapshot (data-guard.md §11).
+
 ## 2026-12-23: P7.3: Probability of backtest overfitting (Claude Code)
 - Did: new `src/valain/validation/pbo.py`: `pbo(trials, blocks=16)` splits the days in all ways into two halves and counts how often the best trial of one half is no better than the middle one in the other. Rules: verdict-rule.md §3. Recorded the human's decisions D-005 (thresholds) and D-025 (MCP SDK). No other module changed.
 - Proof: `test_same_as_the_r_package`: the same values as the published R package `pbo` on three toy examples, run in R itself. `test_by_hand`, `test_equal_trials_never_help`, `test_noise_and_skill` (noise about 0.5, one real edge 0). `make check` green (245 tests).
