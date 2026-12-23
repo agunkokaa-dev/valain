@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P8.1: MCP server (Claude Code)
+- Did: new `src/valain/mcp_server/server.py` with seven tools: list the data, read the strategy language, compile a strategy, start a backtest, a hyperopt or a verdict, and get the result. Long runs are jobs, one at a time. Added the approved SDK `mcp`, locked at 2.3.0 (D-025). The adapter no longer lets Docker read the server's input, where the MCP messages arrive. What each tool does: `src/valain/mcp_server/README.md`.
+- Proof: `test_every_tool_works` (a client calls every tool, with a made-up engine), `test_it_speaks_over_standard_input_and_output`, and `test_backtest_and_hyperopt_over_stdio` with the pinned Freqtrade. `make check` green (282 tests).
+- Status: Done
+- Decisions: D-025
+- Findings: MCP clients pass on only a few environment variables. Without `PROGRAMFILES`, Docker on Windows doesn't find `docker compose`, so the server sets it. The newest SDK (2.4.1) was a few hours old, so the lock has 2.3.0 from October, without known security problems in the OSV database.
+- Next: P8.2 (MCP as the only way in).
+
 ## 2026-12-23: P2.2: Delisted coins (Claude Code)
 - Did: recorded D-009 (option A) and reworded Rule D5 as the human decided. New `src/valain/data_guard/universe.json`: all five pairs with the periods in which they traded. New `delisted.py` and `make delisted`: make Freqtrade's files for SXP and AERGO from the user's own copy of the archive, without ghost data. The Makefile takes its pairs from the universe file. The audit and this share one archive reader. The quality check now fails on any day without a trade, also in the middle. The engine interface refuses a trade that is open while its pair was delisted. Rules: data-guard.md §12.
 - Proof: `test_the_universe_lists_active_and_delisted_pairs_with_dates`, `test_a_delisted_pair_can_be_frozen_without_ghosts`, `test_an_incomplete_archive_is_an_error`, `test_a_hole_in_the_holdout_period_is_a_warning`, `test_no_trade_can_outlive_a_delisting`. On the real data: both pairs pass the quality checks, and all five are in the new snapshot `e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06`. No backtest was run and the holdout was not cut. `make check` green (267 tests); `make test-integration` runs in the CI of the pull request.

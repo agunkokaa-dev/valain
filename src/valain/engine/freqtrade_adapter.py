@@ -234,7 +234,9 @@ class Freqtrade(Engine):
             cmd += ["--strategy", strategy.stem, "--strategy-path", "/ft/run/strategies"]
             cmd += ["--datadir", "/ft/run/snapshot", "--timerange", f"{start}-{end}", *args]
             with (Path(tmp) / "output.txt").open("w+b") as output:
-                process = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
+                # No input: the MCP server gets its messages there, and Docker would take them.
+                nothing = subprocess.DEVNULL
+                process = subprocess.Popen(cmd, stdin=nothing, stdout=output, stderr=output)
                 try:
                     yield _Run(process, folder, Path(output.name))
                 finally:

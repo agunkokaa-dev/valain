@@ -39,6 +39,9 @@ CONFIGURATIONS = 30
 MIN_EARNED = 10
 
 
+Priced = tuple[Sequence[Repriced], list[float]]  # trades after real costs, and daily changes
+
+
 @dataclass(frozen=True)
 class Step:
     """One window of the walk-forward."""
@@ -176,11 +179,8 @@ def verdict(
             checked.add(path)
         return path
 
-    def price(
-        result: Result, config: Config, days: Timerange
-    ) -> tuple[tuple[Repriced, ...], list[float]]:
-        trades = reprice(result.trades, strategy, config, margin_tiers)
-        return trades, daily_changes(equity(trades, config, days))
+    def price(result: Result, config: Config, days: Timerange) -> Priced:
+        return after_costs(result, strategy, config, days, margin_tiers)
 
     steps: list[Step] = []
     trades: dict[bool, list[Repriced]] = {False: [], True: []}  # at normal and at double fees
@@ -195,7 +195,7 @@ def verdict(
             say(f"window {n} of {len(plan)}: training until {window.train.end:%Y-%m-%d}")
             old, new = replace(config, pairs=known), replace(config, pairs=tested)
             found = [
-                (_sharpe(price(e.result, old, window.train)[1]), e.params)
+                (sharpe(price(e.result, old, window.train)[1]), e.params)
                 for e in engine.hyperopt(idea, old, window.train, registry, epochs, seed)
             ]
             params = max(found, key=lambda f: f[0])[1]  # the first one, if several are equal
@@ -232,7 +232,7 @@ def verdict(
     if not problems:  # half a walk-forward has no score
 
         def luck() -> float:
-            return max(1 / (len(changes[False]) - 1), variance(map(_sharpe, tries.values())))
+            return max(1 / (len(changes[False]) - 1), variance(map(sharpe, tries.values())))
 
         def overfit() -> float:
             if len(earned) < MIN_EARNED:
@@ -247,14 +247,6 @@ def verdict(
             dsr = calculated("DSR", lambda: deflated_sharpe(track(changes[False]), count, v))
         odds = calculated("PBO", overfit)
         flagged = calculated("cost stress", lambda: score(trades[False]))
-
-    def costs(profits: Iterable[float], daily: Sequence[float] | None) -> Costs:
-        total = list(profits)
-        try:
-            yearly = None if daily is None else track(daily).sharpe * math.sqrt(365)
-        except ValueError:
-            yearly = None
-        return Costs(len(total), math.fsum(total), yearly)
 
     return Verdict(
         strategy=strategy,
@@ -280,13 +272,7 @@ def verdict(
         biased=biased,
         problems=tuple(problems),
         steps=tuple(steps),
-        costs={
-            "As the engine reports it": costs((t.trade.profit for t in trades[False]), None),
-            "After real costs": costs((t.profit for t in trades[False]), changes[False]),
-            "After real costs, at double fees": costs(
-                (t.profit for t in trades[True]), changes[True]
-            ),
-        },
+        costs=cost_stress((trades[False], changes[False]), (trades[True], changes[True])),
         earned=len(earned),
         variance=spread,
         trials=count,
@@ -297,11 +283,49 @@ def verdict(
     )
 
 
+def after_costs(
+    result: Result, strategy: Strategy, config: Config, days: Timerange, margin_tiers: Path
+) -> Priced:
+    """The trades of one result after real costs, and what the account won or lost each day."""
+    trades = reprice(result.trades, strategy, config, margin_tiers)
+    return trades, daily_changes(equity(trades, config, days))
+
+
+def cost_stress(normal: Priced, double: Priced) -> dict[str, Costs]:
+    """The same trades under three kinds of costs. double: from the run at double fees."""
+
+    def line(profits: Iterable[float], daily: Sequence[float] | None) -> Costs:
+        total = list(profits)
+        try:
+            yearly = None if daily is None else track(daily).sharpe * math.sqrt(365)
+        except ValueError:
+            yearly = None
+        return Costs(len(total), math.fsum(total), yearly)
+
+    return {
+        "As the engine reports it": line((t.trade.profit for t in normal[0]), None),
+        "After real costs": line((t.profit for t in normal[0]), normal[1]),
+        "After real costs, at double fees": line((t.profit for t in double[0]), double[1]),
+    }
+
+
+def cost_table(costs: Mapping[str, Costs]) -> list[str]:
+    return [
+        "| | Trades | Result (USDT) | Sharpe ratio per year |",
+        "|---|---|---|---|",
+        *(
+            f"| {name} | {c.trades:,} | {c.profit:,.2f} "
+            f"| {'not calculated' if c.sharpe is None else f'{c.sharpe:.2f}'} |"
+            for name, c in costs.items()
+        ),
+    ]
+
+
 def _json(doc: Mapping[str, object]) -> str:
     return json.dumps(doc, sort_keys=True, separators=(",", ":"))
 
 
-def _sharpe(changes: Sequence[float]) -> float:
+def sharpe(changes: Sequence[float]) -> float:
     """Per day; 0 without a single trade, as in the PBO."""
     return track(changes).sharpe if any(changes) else 0.0
 
@@ -374,13 +398,9 @@ def report(v: Verdict) -> str:
     lines += [
         "## Cost stress",
         "",
-        "| All test windows together | Trades | Result (USDT) | Sharpe ratio per year |",
-        "|---|---|---|---|",
-        *(
-            f"| {name} | {c.trades:,} | {c.profit:,.2f} "
-            f"| {'not calculated' if c.sharpe is None else f'{c.sharpe:.2f}'} |"
-            for name, c in v.costs.items()
-        ),
+        "All test windows together:",
+        "",
+        *cost_table(v.costs),
         "",
         "## Walk-forward",
         "",
