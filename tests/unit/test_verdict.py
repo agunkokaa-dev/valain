@@ -387,6 +387,8 @@ def test_input_that_cannot_be_judged(config: Config, tiers: Path) -> None:
     for wrong, match in (
         ({"config": replace(config, timeframe="5m")}, "trades 1h, not 5m"),
         ({"config": replace(config, pairs=("ABCUSDT",))}, "not in snapshot"),
+        ({"config": replace(config, pairs=("../../vault/AUSDT",))}, "are not in snapshot"),
+        ({"config": replace(config, pairs=("AUSDT", "AUSDT"))}, "given twice"),
         ({"train": 90 * DAY}, "not longer than the 90 days"),
         ({"config": replace(config, pairs=("BUSDT",)), "train": 55 * DAY}, "the 55 days"),
         ({"epochs": 0}, "at least 1"),
