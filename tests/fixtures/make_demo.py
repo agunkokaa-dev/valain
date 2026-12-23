@@ -41,5 +41,5 @@ def make_home(home: Path, days: int = DAYS) -> str:
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     if folder.exists():
-        sys.exit(f"{folder} exists already. Use it, or give another name.")
+        sys.exit(f"{folder} exists already. Use it, or delete it if it is incomplete.")
     print(f"Made-up snapshot {make_home(folder)}")
