@@ -54,18 +54,18 @@ SR0 = sqrt(V) × ( (1 - γ) × Z⁻¹[1 - 1/N] + γ × Z⁻¹[1 - 1/(N × e)] )
 | `T` | The days of the result, days without trades included. Below 30 it is an error |
 | `N` | `count_trials()`: every `start` line of `registry/main/trials.jsonl`, failed and aborted runs included |
 | `V` | The variance between the trials' Sharpe ratios. How it is measured: D-024, open. It has no default |
-| Daily changes | `daily_changes()`, from the equity curve after real costs (cost-overlay.md §5). The curves of the test windows are put one after another |
+| Daily changes | `daily_changes()`, from the equity curve after real costs (cost-overlay.md §5). For several test windows the lists of changes are joined, never the curves: each curve starts at the wallet again |
 
 **One unit, one cost basis.** Every Sharpe ratio is per day and after real costs. If V is measured from trials, their ratios must come from `track(daily_changes(equity(...)))` too. Never use the engine's own figures for it, such as the `loss` of a hyperopt in the registry: that one is per year, takes a flat 0.05% more per trade instead of the real costs, and books a profit on the day the trade ends.
 
-**Errors, never a guess:** fewer than 30 days, a part of a day, the same change every day (for example no trades at all), no trials in the registry, and a variance that is zero, negative or not a number.
+**Errors, never a guess:** fewer than 30 days, a part of a day, a change that is missing or not a number, the same change every day (for example no trades at all), no trials in the registry, and a variance that is zero, negative or not a number.
 
 With one trial there was no choice, so SR0 is 0. The daily changes are in USDT. That gives the same ratios as percent of the starting balance, because the stake is a fixed amount.
 
-**Checked:** skewness, kurtosis, SR0 and DSR equal those worked out with scipy for 300 random series (largest difference 3e-14). SR0 is an approximation: against simulated tries it is 6% too low for 2 trials and within 3% from 10 trials on.
+**Checked:** skewness, kurtosis, SR0 and DSR equal those worked out with scipy for 300 random series (largest difference 3e-14). SR0 is an approximation: it is 8% too low for 2 trials and within 3% from 10 trials on.
 
 **Limits**
-- **A rare big loss that hasn't happened yet can't be seen.** A made-up strategy without skill, which wins a little on 98% of the days and loses 49 times as much on the others, scores above 0.95 in 55% of the cases after 30 days, in 16% after 90 and in 0.6% after a year. Normal returns: about 5%, as it should be.
+- **A rare big loss that hasn't happened yet can't be seen.** A made-up strategy without skill, which wins 1 on 98% of the days and loses 49 on the others (plus noise with a standard deviation of 0.5), scores above 0.95 in 55% of the cases after 30 days, in 16% after 90 and in 0.6% after a year. Normal returns: about 5%, as it should be.
 - The formula takes the days as independent. A strategy that holds trades for weeks has less information in its days than it seems.
 - It takes the trials as independent too. Epochs of one hyperopt are alike, so counting all of them is too strict rather than too loose, unless V is measured from them (D-024).
 - It says nothing about how much the strategy earns, and there is no limit for PASS here: D-005.

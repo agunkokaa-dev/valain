@@ -245,7 +245,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 | Option | Yearly Sharpe needed for 0.95: 1 idea, 10 ideas, 50 ideas | Skill-less strategies that reach 0.95 |
 |---|---|---|
 | A) Every run in `registry/main/`: all epochs of all windows, all tests, all strategies, failed and aborted runs | 2.3, 2.5, 2.7 | 0% |
-| B) A whole walk-forward counts once, all other runs one by one | 0.7, 1.4, 1.8 | 5% or less if nobody looks at the trainings; 62% if someone does |
+| B) A whole walk-forward counts once, all other runs one by one | 0.7, 1.4, 1.7 | 5% or less if nobody looks at the trainings; about 59% if someone does |
 | C) A, reduced to the number of independent trials (the paper's appendix A.3) | between A and B | not measured |
 
 - B is right for someone who never looks at the trainings. But the trainings of later windows contain the test days of earlier ones. Whoever keeps the best of 100 parameter sets from them and runs a second walk-forward has used the test days, and B counts 2. It would also need a mark in the registry for runs that belong together.

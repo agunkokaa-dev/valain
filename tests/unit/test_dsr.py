@@ -10,11 +10,13 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import polars as pl
 import pytest
 from test_equity import LONG, D, H, config
 
 from valain.costs.equity import equity
 from valain.costs.fragility import Repriced
+from valain.data_guard.quality import DAY
 from valain.engine.base import Config, Timerange
 from valain.registry.trials import Registry
 from valain.validation.dsr import (
@@ -72,6 +74,18 @@ def test_errors() -> None:
     for flat in (0.0, 0.1):  # no trades at all, or no risk at all
         with pytest.raises(ValueError, match="the same amount every day"):
             track([flat] * 100)
+    curve = pl.DataFrame({"time": [i * DAY for i in range(99)]})
+    drift = curve.with_columns(equity=1000 + 0.1 * pl.col("time") / DAY)  # equal but for rounding
+    with pytest.raises(ValueError, match="the same amount every day"):
+        track(daily_changes(drift))
+    for bad in (None, math.nan, math.inf):
+        broken = curve.with_columns(equity=pl.Series([*range(98), bad], dtype=pl.Float64))
+        with pytest.raises(ValueError, match="missing or not a number"):
+            track(daily_changes(broken))
+    with pytest.raises(ValueError, match="whole days"):
+        daily_changes(drift.filter(pl.col("time") != 5 * DAY))  # a day is missing
+    with pytest.raises(ValueError, match="no DSR"):  # only two values, Sharpe x skewness = 2
+        deflated_sharpe(track([1.25] * 27 + [11.25] * 3), 100, VARIANCE)
     for variance in (0.0, -1.0, math.nan, math.inf):
         with pytest.raises(ValueError, match="variance of the trials' Sharpe ratios"):
             deflated_sharpe(PAPER, 100, variance)
@@ -99,3 +113,10 @@ def test_every_sharpe_ratio_is_per_day_and_after_real_costs(config: Config) -> N
     assert daily_changes(curve) == [0, 96, 48, -127, 0]  # 17 in all, not the engine's 20
     with pytest.raises(ValueError, match="whole days"):
         daily_changes(equity([], config, Timerange(D + 6 * H, D + 120 * H)))
+
+
+def test_windows_are_joined_by_their_changes(config: Config) -> None:
+    # Two test windows, day 1 to 3 and day 4 to 5. The second curve starts at the wallet again.
+    first = equity([Repriced(LONG, LONG.close_time, 17, "")], config, Timerange(D, D + 96 * H))
+    second = equity([], config, Timerange(D + 96 * H, D + 120 * H))
+    assert daily_changes(first) + daily_changes(second) == [0, 96, 48, -127, 0]
