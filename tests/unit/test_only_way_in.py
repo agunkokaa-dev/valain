@@ -51,7 +51,7 @@ class Watched:
 
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
-    clean(tmp_path / "raw" / "futures", "A_USDT_USDT", 40, int(D.timestamp() * 1000))
+    clean(tmp_path / "raw" / "futures", "A_USDT_USDT", 61, int(D.timestamp() * 1000))
     freeze(tmp_path / "raw", ["AUSDT"], tmp_path / "data" / "snapshots", made_up=True)
     (tmp_path / "data" / "markets").mkdir()
     (tmp_path / "data" / "markets" / "binance-2026-01-01.json").write_text("{}")
