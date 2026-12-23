@@ -117,8 +117,18 @@ def test_no_trade_can_outlive_a_delisting(tmp_path: Path, strategy: Path) -> Non
         if fine:
             engine.run(strategy, config, whole, tmp_path / "registry")
             continue
-        with pytest.raises(ValueError, match="was delisted from 2025-03-27 09:00"):
+        with pytest.raises(ValueError, match="was delisted on 2025-03-27 09:00"):
             engine.run(strategy, config, whole, tmp_path / "registry")
+
+    # SXP, for good
+    end, sxp = datetime(2025, 12, 5, 9, tzinfo=UTC), replace(config, pairs=("SXPUSDT",))
+    for closed in (end, end + minute):
+        result = Result("fake 1", (replace(TRADE, pair="SXPUSDT", close_time=closed),), {})
+        if closed == end:
+            base._check_trades(result, sxp, Timerange(start, end + DAY))
+            continue
+        with pytest.raises(ValueError, match="was delisted on 2025-12-05 09:00"):
+            base._check_trades(result, sxp, Timerange(start, end + DAY))
 
 
 def test_every_run_is_logged(config: Config, strategy: Path) -> None:

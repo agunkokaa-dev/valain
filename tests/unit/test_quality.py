@@ -100,6 +100,9 @@ def test_a_day_without_a_trade_in_the_middle_fails(tmp_path: Path) -> None:
         volume = pl.when(dead).then(0.0).otherwise(pl.col("volume") + 1.0).alias("volume")
         corrupt(tmp_path, "1m-futures", lambda d, v=volume: d.with_columns(v))  # type: ignore[misc]
         assert (("candles 1m", PAUSE) in checks(tmp_path, "ERROR")) is fails
+        # The other checks of this file still run.
+        rebuilt = ("candles 1h", "differs from the aggregate of the 1m candles")
+        assert rebuilt in checks(tmp_path, "WARN")
 
 
 def test_warnings(tmp_path: Path) -> None:

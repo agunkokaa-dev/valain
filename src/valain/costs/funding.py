@@ -45,7 +45,7 @@ def _ms(t: datetime) -> int:
 def _per_coin(config: Config, pair: str) -> pl.DataFrame:
     """time and what a short receives per coin: the rate times the mark price at that moment."""
     traded = read(config, pair, "1m-futures", ["volume"]).filter(pl.col("volume") > 0)["time"]
-    table = events(read(config, pair, "1h-funding_rate", ["funding_rate"]), traded.last())  # type: ignore[arg-type]
+    table = events(read(config, pair, "1h-funding_rate", ["funding_rate"]), traded.last(), pair)  # type: ignore[arg-type]
     mark = read(config, pair, "1h-mark", ["open", "close"]).with_columns(candle=pl.col("time"))
     # Without a mark candle at the event, the last known price: the close of the one before.
     price = pl.when(pl.col("candle") == pl.col("time")).then("open").otherwise("close")

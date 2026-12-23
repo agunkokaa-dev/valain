@@ -15,7 +15,7 @@ from collections.abc import Generator, Iterator, Mapping
 from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from itertools import pairwise
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, final
 
@@ -283,10 +283,11 @@ def _check_trades(result: Result, config: Config, timerange: Timerange) -> None:
             raise ValueError(f"{result.engine} traded a pair it was not given: {t}")
         if not timerange.start <= t.open_time <= t.close_time <= timerange.end:
             raise ValueError(f"{result.engine} traded outside {timerange}: {t}")
-        # A perp that was delisted and launched again: nobody could hold a position in between.
-        for a, b in pairwise(lives.get(t.pair, ())):
-            if a.delisted and t.close_time > a.delisted and t.open_time < b.listed:
-                raise ValueError(f"{t.pair} was delisted from {a.delisted} to {b.listed}: {t}")
+        # Nobody can hold a position after a delisting, also if the perp is launched again later.
+        periods = lives.get(t.pair, ())
+        for a, b in zip_longest(periods, periods[1:]):
+            if a.delisted and t.close_time > a.delisted and (b is None or t.open_time < b.listed):
+                raise ValueError(f"{t.pair} was delisted on {a.delisted}: {t}")
 
 
 def _check_fees(result: Result, fee: float) -> None:
