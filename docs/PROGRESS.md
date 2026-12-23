@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P9.1: docs, examples and demo (Claude Code)
+- Did: the five examples of dsl.md as files in `docs/examples/`, with a short guide. `docs/demo.md`: a real Claude Code session with only the Valain tools, from an idea in plain words to a verdict on made-up data. The README links both.
+- Proof: `test_the_examples_are_those_of_the_language_description` keeps the files equal to the spec, `tests/unit/test_readme.py` checks every command and link, also in the demo. `make check` green.
+- Status: Blocked. Only the tagged release is missing, and that is for the human ("P9.1 without the release").
+- Decisions: none
+- Findings: none
+- Next: human: merge the pull requests in order, decide on the Proposed decisions, cut the holdout of the new snapshot (data-guard.md §11), and make the release.
+
 ## 2026-12-23: P2.7: README and one command (Claude Code)
 - Did: `README.md` for the public repo: what Valain is and isn't, how to try it with made-up data, how to use it with real data, the licence of the data, and the known limits. `make data` runs the whole data guard, from nothing to a frozen snapshot, and stops at the first error.
 - Proof: the repo is public: https://github.com/agunkokaa-dev/valain. `tests/unit/test_readme.py`: every command and every link in a README exists, and the steps of `make data` are in the right order.
