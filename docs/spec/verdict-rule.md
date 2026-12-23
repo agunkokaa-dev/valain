@@ -2,7 +2,7 @@
 
 Code: `src/valain/validation/`. It decides whether a strategy was found honestly, from the results after real costs (`cost-overlay.md`).
 
-The parts: walk-forward windows (P7.1), the Deflated Sharpe Ratio (P7.2), the probability of overfitting (P7.3) and the decision (P7.4). The first two exist so far.
+The parts: walk-forward windows (P7.1), the Deflated Sharpe Ratio (P7.2), the probability of overfitting (P7.3) and the decision (P7.4). The first three exist so far.
 
 ## 1. Walk-forward windows (P7.1)
 
@@ -69,3 +69,32 @@ With one trial there was no choice, so SR0 is 0. The daily changes are in USDT. 
 - The formula takes the days as independent. A strategy that holds trades for weeks has less information in its days than it seems.
 - It takes the trials as independent too. Epochs of one hyperopt are alike, so counting all of them is too strict rather than too loose, unless V is measured from them (D-024).
 - It says nothing about how much the strategy earns, and there is no limit for PASS here: D-005.
+
+## 3. Probability of backtest overfitting (P7.3)
+
+The PBO asks another question than the DSR: is picking the best of many tries worth anything? If the winner of one half of the days is only average in the other half, the choice was luck.
+
+`pbo(trials, blocks=16)` takes the daily changes of each trial after real costs, all over the same days, and returns a share from 0 (the winner stays on top) to 1. Pure luck gives about 0.5.
+
+1. Cut the days into 16 blocks of the same length. If that doesn't work out, some blocks are one day longer; no day is dropped.
+2. Take 8 blocks as the first half and the other 8 as the second, in all 12,870 ways.
+3. Each time, find the trial with the best Sharpe ratio in the first half, and its rank among all trials in the second.
+4. PBO is the share of the ways in which that rank isn't above the middle.
+
+Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest Overfitting", algorithm 2.3 and section 3.1, [the authors' version](https://www.davidhbailey.com/dhbpapers/backtest-prob.pdf). 16 blocks is their advice.
+
+| Case | Rule |
+|---|---|
+| The winner is exactly in the middle | Counts as overfit, as in the paper |
+| Several trials share the first place | The one that does worst in the second half counts |
+| Several trials share a rank | The lowest one counts |
+| A trial that never trades in a half | Its Sharpe ratio is 0: better than losing, worse than winning |
+| Fewer than two trials, other days per trial, blocks under 2 days, a change that isn't a number | An error |
+
+**Checked:** the same values as the R package `pbo` 1.3.5 from CRAN on three small examples (`test_same_as_the_r_package`, the data and the R script are in `tests/fixtures/pbo/`). For an odd number of trials the package differs: it divides the rank by N instead of N + 1, so the exact middle isn't overfit there. We follow the paper, which is stricter.
+
+**Limits**
+- With few trials the PBO is coarse. The paper wants far more than 10 trials to tell values under 0.1 apart.
+- Many equally good trials give a high PBO, even if all of them are good.
+- Adding hopeless trials lowers it. So does passing the steps of a guided search, such as a hyperopt, as if they were trials of their own. What goes in is part of the verdict rule (P7.4).
+- It doesn't check the costs or the data. The other parts do that.

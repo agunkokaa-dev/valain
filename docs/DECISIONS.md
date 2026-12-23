@@ -48,9 +48,16 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: No licence conflict with Freqtrade, even if code is shared later. Hosted certification (L.4) is still allowed, because running a service is not distribution under GPL-3.0. Rule F2 (no `import freqtrade` in `src/`) is no longer needed for the licence, but stays in force for Rule F4 (swappable engine).
 
 ## D-005: Verdict thresholds (DSR, PBO, cost-fragile, walk-forward windows)
-- Status: Proposed (open, tasks P6.4 and P7.4)
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-12
-- Decision: pending, the human decides before P7.4. The cost-fragile limit has its own entry, D-021, and so do the walk-forward windows, D-023. Once accepted, thresholds change only through a new entry (Rule I7).
+- Decision: PASS needs all of these, anything else is FAIL:
+  - Deflated Sharpe Ratio of 0.95 or more, and
+  - probability of backtest overfitting of 0.05 or less, and
+  - not cost-fragile: at most 5% of the trades flagged (D-021), and
+  - the bias gates passed (D-016).
+  - Whatever is missing or can't be calculated counts as FAIL.
+- Related: walk-forward windows of 365 and 90 days (D-023). How trials are counted for the DSR is D-024.
+- Consequences: These thresholds change only through a new entry (Rule I7).
 
 ## D-006: Data sources and licensing
 - Status: Accepted
@@ -266,3 +273,11 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 
 - Proposed: A for both. N = every run in `registry/main/`, V = 1 / (T - 1).
 - Consequences: The count never goes back, also for other coins and later snapshots, but the bar rises slowly: 50 times as many runs need 2.7 instead of 2.3. A single young coin hardly has a chance: with WIF's 348 tested days it takes 4.8. The code takes N from the registry and V as an argument without a default, so another choice changes only P7.4. The minimum of 30 days in the code isn't a limit for PASS; below it the formula itself is off (5 days: 8% to 9% instead of 5%). Changing any of this later falls under Rule I7.
+
+## D-025: The official MCP SDK as the second runtime dependency
+- Status: Accepted (human, 2026-12-23)
+- Date: 2026-12-23
+- Task: P8.1
+- Context: The MCP server (P8.1) is the entry point for AI agents. Adding a dependency needs a decision (CLAUDE.md §9).
+- Decision: The official Python SDK, package `mcp`, pinned in `uv.lock`. Nothing else is approved.
+- Consequences: It is installed with P8.1, not before. Only `mcp_server/` may import it.
