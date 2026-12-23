@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P6.2: Real funding (Claude Code)
+- Did: merged PR #22 at the human's request; D-018 accepted. New `src/valain/costs/funding.py`: `real_funding(trades, config)` works out each trade's funding from the snapshot's funding events and mark prices, and raises an error if the engine charged something else. Income from an event at the exact open or close doesn't count (D-019). Reading files from the snapshot moved to `costs/data.py`, which market impact uses too. Rules: cost-overlay.md §2.
+- Proof: `test_strategy_to_backtest_to_registry_entry` (integration): the funding of a real Freqtrade trade equals the hand calculation. `test_trades_follow_the_spec` (integration): the funding of all trades of both runs, more than 900, equals the events. Unit, all by hand: `test_funding_by_hand`, `test_a_payment_at_the_open_or_close_is_never_income`, `test_another_amount_from_the_engine_is_an_error`, `test_a_missing_mark_price`. `make check` green (184 tests). On the real snapshot, without a strategy or backtest: 4,500 random holding periods agree with Freqtrade's own funding function.
+- Status: Done
+- Decisions: D-018 (Accepted), D-019 (Proposed).
+- Findings: in the research period, one funding payment was more than the fees of a whole trade 92 times in BTC, 218 times in SOL and 60 times in WIF. All events in the snapshot are on the hour, have a mark price, and none is missing.
+- Next: P6.3 (mark-price liquidation and its fee). The saved market list has the fee per pair. Human: D-019, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P6.1: Market impact (Claude Code)
 - Did: merged PR #21 at the human's request. New `src/valain/costs/impact.py`: `market_impact(trades, config)` gives every exported trade the price move that its own size causes at entry and exit, and the cost in USDT, by the square-root law with the pair's own volume and volatility of 24 hours. The rules, sources and limits are in the new `docs/spec/cost-overlay.md`. No other module changed.
 - Proof: `test_strategy_to_backtest_to_registry_entry` (integration): the impact of a real Freqtrade trade equals a hand calculation. `test_trades_follow_the_spec` (integration): each of the more than 900 trades of both runs gets an impact above zero. Unit, all by hand: `test_impact_of_a_trade_by_hand`, `test_the_whole_candle_of_the_order_counts`, `test_a_reversal_is_one_order`, `test_no_price_without_trading`. `make check` green (180 tests).

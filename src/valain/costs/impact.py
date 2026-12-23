@@ -11,8 +11,9 @@ from datetime import datetime
 
 import polars as pl
 
+from valain.costs.data import read
 from valain.data_guard.audit import fmt
-from valain.data_guard.quality import DAY, STEP, load
+from valain.data_guard.quality import DAY, STEP
 from valain.data_guard.snapshot import verify_snapshot
 from valain.engine.base import Config, Trade
 
@@ -66,9 +67,6 @@ def market_impact(trades: Sequence[Trade], config: Config) -> tuple[Impact, ...]
 
 def _candles(config: Config, pair: str) -> pl.DataFrame:
     """5m candles: time, volume in the base coin and the squared log return since the last one."""
-    name = f"{pair.removesuffix('USDT')}_USDT_USDT-5m-futures.feather"
-    df = load(config.snapshot / "futures" / name, ["open", "close", "volume"])
-    if df is None:
-        raise ValueError(f"{pair} is not in snapshot {config.snapshot.name}")
+    df = read(config, pair, "5m-futures", ["open", "close", "volume"])
     before = pl.col("close").shift(1).fill_null(pl.col("open"))
     return df.select("time", "volume", squared=(pl.col("close") / before).log() ** 2)

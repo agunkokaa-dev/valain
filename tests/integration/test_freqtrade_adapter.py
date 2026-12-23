@@ -14,6 +14,7 @@ import pytest
 from ft import MARKETS, ROOT
 from futures_data import clean, read
 
+from valain.costs.funding import real_funding
 from valain.costs.impact import market_impact
 from valain.data_guard.snapshot import freeze
 from valain.engine.base import Config, Timerange
@@ -54,6 +55,7 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     # Hand calculation: the short receives the positive rate (0.0001) once, at 08:00.
     funding = t.amount * open_at("1h-mark", datetime(2025, 12, 30, 8, tzinfo=UTC)) * 0.0001
     assert t.funding == pytest.approx(funding, rel=1e-6)
+    assert real_funding(result.trades, config) == pytest.approx((funding,), rel=1e-6)  # P6.2
     received = t.amount * t.open_price * (1 - t.fee_open)
     paid = t.amount * t.close_price * (1 + t.fee_close)
     assert t.fee_open > 0 and t.profit == pytest.approx(received - paid + funding, abs=1e-6)
