@@ -16,6 +16,7 @@ from dsl_reference import Reference, simulate
 from ft import MARKETS, ROOT, backtests
 from futures_data import H, M, lively, read
 
+from valain.costs.impact import market_impact
 from valain.data_guard.snapshot import freeze
 from valain.dsl import codegen
 from valain.dsl.parser import Strategy, parse
@@ -129,6 +130,9 @@ def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
         prices = [t.close_price for t in result.trades]
         assert prices == pytest.approx([w[4] for w in want], abs=0.0011)  # one tick
         assert {t.leverage for t in result.trades} == {3.0}
+        impacts = market_impact(result.trades, config)
+        assert len(impacts) == len(result.trades)
+        assert all(i.open > 0 and i.close > 0 and i.cost > 0 for i in impacts)
 
 
 def test_signals_follow_the_spec_and_never_look_ahead(data: Path) -> None:
