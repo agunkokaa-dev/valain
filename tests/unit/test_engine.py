@@ -1,4 +1,5 @@
 import hashlib
+import json
 import shutil
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -310,6 +311,12 @@ def test_runs_on_real_data_have_one_registry(
     real.snapshot.rename(tmp_path / "moved")  # its record is still there
     refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")
     (tmp_path / "moved").rename(real.snapshot)
+    # Our own record knows better than one that calls a copy made up.
+    record = copy.with_name(f"{copy.name}.json")
+    record.write_text(json.dumps({**json.loads(record.read_text()), "made_up": True}))
+    refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")
+    with pytest.raises(ValueError, match="not in the data/snapshots folder"):
+        base.log_folder(home, Path(tmp_path.anchor) / "abc")
     assert not home.exists() and not (tmp_path / "copy" / "registry").exists()
     engine.check_bias(strategy, replace(real, snapshot=copy), RANGE, home)
     assert [p.name for p in home.iterdir()] == ["main"]

@@ -62,7 +62,7 @@ of the trades, not the trades: the caller gets those in `Result`.
 - Keep only what you need of each epoch. The trades of thousands of epochs don't fit in memory.
 - The metric `loss` is what the optimiser minimises: the daily Sharpe ratio, negated (Freqtrade's `SharpeHyperOptLossDaily`).
 - The same seed gives the same epochs. Seed 0 is refused, because Freqtrade reads it as "any seed".
-- **Not logged:** epochs that Freqtrade finished but that were never read, because the caller stopped or the Python process was killed. After a kill that is at most the last second or two: the container's input is a lifeline that closes with the process, and Freqtrade is stopped then (`test_a_killed_process_leaves_no_container`). The registry doesn't show such an abort, because an epoch is logged when it is read. Results of the last epochs can stay in a temporary folder. Whoever reads them there has seen a trial that isn't counted.
+- **Not logged:** epochs that Freqtrade finished but that were never read, because the caller stopped or the Python process was killed. Freqtrade doesn't wait for the reader. If pricing an epoch takes longer than running it, finished epochs pile up unread, dozens after a while. Freqtrade itself stops within a second or two after a kill: the container's input is a lifeline that closes with the process (`test_a_killed_process_leaves_no_container`). The registry doesn't show such an abort, because an epoch is logged when it is read. Results of the last epochs can stay in a temporary folder. Whoever reads them there has seen a trial that isn't counted.
 
 ## Freqtrade adapter (P3.2)
 

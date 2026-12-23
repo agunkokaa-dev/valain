@@ -83,7 +83,8 @@ class BiasCheck:
 
 def is_real(snapshot: Path) -> bool:
     """Whether it is real data: all that wasn't frozen as made up, wherever it lies (Rule I2)."""
-    record = snapshot.with_name(f"{snapshot.name}.json")
+    own = REAL_SNAPSHOTS / f"{snapshot.name}.json"  # knows it better than the record of a copy
+    record = own if own.exists() else snapshot.with_name(own.name)
     return not (record.is_file() and json.loads(record.read_text("utf-8")).get("made_up") is True)
 
 
@@ -97,7 +98,10 @@ def log_folder(registry: Path, snapshot: Path) -> Path:
     if not is_real(snapshot):
         return registry / "dev"
     own = (REAL_SNAPSHOTS / f"{snapshot.name}.json").exists()  # its record, also if it was moved
-    home = (REAL_SNAPSHOTS / snapshot.name if own else snapshot.resolve()).parents[2]
+    place = REAL_SNAPSHOTS / snapshot.name if own else snapshot.resolve()
+    if len(place.parents) < 3:
+        raise ValueError(f"{snapshot} is not in the data/snapshots folder of a project")
+    home = place.parents[2]
     if registry.resolve() != (home / "registry").resolve():
         raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
     return registry / "main"
