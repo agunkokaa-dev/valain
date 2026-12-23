@@ -12,16 +12,17 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from dsl_reference import Reference, simulate
+from dsl_reference import Reference, hit, simulate
 from ft import MARKETS, ROOT, backtests
 from futures_data import H, M, lively, read
 
+from valain.costs.fragility import LOSS, MISSED, STOPPED, reprice
 from valain.costs.funding import real_funding
 from valain.costs.impact import market_impact
 from valain.data_guard.snapshot import freeze
 from valain.dsl import codegen
 from valain.dsl.parser import Strategy, parse
-from valain.engine.base import Config, Timerange
+from valain.engine.base import Config, Timerange, Trade
 from valain.engine.freqtrade_adapter import Freqtrade
 from valain.registry.trials import Registry
 
@@ -112,12 +113,35 @@ def test_same_backtest_as_the_hand_written_twin(data: Path, example: str, twin: 
     assert ours == theirs
 
 
+def replay(s: Strategy, hours: pl.DataFrame, t: Trade, worse: float) -> str:
+    """How the trade would have ended if its entry price had been worse by this fraction."""
+    side = -1 if t.is_short else 1
+    entry = t.open_price * (1 + side * worse)
+    stop = entry * (1 - side * float(s.stoploss) / 100)
+    target = entry * (1 + side * float(s.take_profit or "inf") / 100)
+    target *= (1 + side * t.fee_open) / (1 - side * t.fee_close)
+    closed = ms(t.close_time)
+    for h in hours.filter(pl.col("date") >= ms(t.open_time)).iter_rows(named=True):
+        if h["date"] == closed and h["open"] == t.close_price:
+            return "the same"
+        if h["date"] > closed:
+            return MISSED
+        if hit(side, stop, h["high"], h["low"]):
+            return "the same" if t.exit_reason == "stop_loss" else STOPPED
+        if hit(-side, target, h["high"], h["low"]):
+            return "the same" if h["date"] == closed else "too early"
+    return "no end"
+
+
 def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
     """The whole path: text, parser, generator, engine, trades; against dsl.md §2 by hand."""
     s, end = parse(BUSY), datetime(2025, 12, 28, tzinfo=UTC)
     path = codegen.write(s, tmp_path)
     config = Config(data, ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
     results = Freqtrade(MARKETS).run(path, config, Timerange(START, end), tmp_path / "registry")
+    tier, tiers = {"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}, tmp_path / "tiers.json"
+    tiers.write_text(json.dumps({"BTC/USDT:USDT": [tier]}), encoding="utf-8")
+    hours = candles("1h-futures")
     normal, double = (r.trades[0].fee_open for r in results)
     assert double == pytest.approx(2 * normal)
     assert len(results[0].trades) > 500
@@ -138,6 +162,14 @@ def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
         funding = real_funding(result.trades, config)
         assert all(f <= t.funding + 1e-6 for f, t in zip(funding, result.trades, strict=True))
         assert sum(funding) < sum(t.funding for t in result.trades)  # payments at the open, close
+        # The flagged trades (P6.4) are those that a replay ends another way.
+        repriced = reprice(result.trades, s, config, tiers)
+        assert {STOPPED, MISSED} <= {r.change for r in repriced}
+        for r, i in zip(repriced, impacts, strict=True):
+            assert replay(s, hours, r.trade, 0) == "the same"
+            way = replay(s, hours, r.trade, i.open)
+            assert r.change == way or (way == "the same" and r.change in ("", LOSS))
+            assert (r.change == LOSS) <= (r.trade.profit > 0 >= r.profit)
 
 
 def test_signals_follow_the_spec_and_never_look_ahead(data: Path) -> None:

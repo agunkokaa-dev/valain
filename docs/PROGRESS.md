@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P6.4: Fragile trades (Claude Code)
+- Did: merged PR #24 at the human's request; D-020 accepted. New `src/valain/costs/fragility.py`: `reprice(trades, strategy, config, margin_tiers)` gives each trade's profit after impact, real funding and liquidation, and flags the trades that would have ended another way because the real entry price moves the stop, the take-profit and the liquidation price. `score()` is the share of flagged trades, `report()` lists them. Rules: cost-overlay.md §4. No other module changed.
+- Proof: `test_report_lists_the_flagged_trades`: the report has the score and every flagged trade. By hand: `test_another_exit` (14 cases), `test_costs_turn_a_win_into_a_loss`, `test_the_liquidation_price_moves_too`. `test_trades_follow_the_spec` (integration): on the more than 900 trades of both Freqtrade runs, a separate replay flags the same ones. `make check` green (208 tests). On the real snapshot, without a strategy or backtest: 45,000 made-up trades agree with a second replay.
+- Status: Done
+- Decisions: D-020 (Accepted), D-021 (Proposed): the limit for cost-fragile. The human sets it.
+- Findings: with random entries, positions of 10,000 USDT have 0% to 2% flagged trades in BTC, but 5% to 11% in SOL and WIF when the target is 0.5% or less. On average the overlay's profit is not better than that of a full replay.
+- Next: P6.5 (cost-adjusted equity curve). Human: D-021, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P6.3: Liquidation by mark price (Claude Code)
 - Did: merged PR #23 at the human's request; D-019 accepted. New `src/valain/costs/liquidation.py`: `liquidations(trades, config, margin_tiers)` finds the trades that the exchange would have liquidated, by the 1h mark price and Binance's margin table, and gives the loss that replaces their profit. New target `make margin-tiers` saves the table from the pinned image. Rules: cost-overlay.md §3.
 - Proof: `test_binances_own_example`: both liquidation prices of Binance's published example, to the cent. `test_freqtrades_liquidations_are_reproduced` (integration): the 16 trades that Freqtrade itself liquidated are found, with its price worked out from ours. Unit, by hand: `test_the_mark_price_decides`, `test_hours_that_are_only_partly_in_the_trade`, `test_bigger_positions_need_more_margin`, `test_funding_uses_up_the_margin`. `make check` green (191 tests). On the real snapshot, without a strategy or backtest: 4,500 made-up positions agree with a second, slower calculation.

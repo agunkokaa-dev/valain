@@ -2,7 +2,7 @@
 
 Code: `src/valain/costs/`. It works out the costs that the engine leaves out, trade by trade, from the exported trades and the frozen snapshot. It never changes a trade or a signal.
 
-Built so far: market impact (P6.1), real funding (P6.2) and liquidation (P6.3). To come: fragile trades (P6.4) and the adjusted equity curve (P6.5).
+Built so far: market impact (P6.1), real funding (P6.2), liquidation (P6.3) and fragile trades (P6.4). To come: the adjusted equity curve (P6.5).
 
 ## 1. Market impact (P6.1)
 
@@ -115,3 +115,47 @@ short:  price = (value at entry + margin + deduction) / (amount × (1 + rate))
 - **Large positions** are liquidated in steps on Binance and may keep a part of the margin. Here they lose all of it.
 - **A take-profit in the same candle** in which the mark price got to the liquidation price: the candles don't show which came first. It stays a take-profit.
 - **What would have come after.** A liquidated trade frees the pair at another time, so later trades could differ. P6.4 flags these trades (Rule I6).
+
+## 4. Fragile trades (P6.4)
+
+`reprice(trades, strategy, config, margin_tiers)` puts §1 to §3 together. It returns one entry per trade, in the same order: the `profit` after real costs, and in `change` how the trade would have ended another way. A trade with a `change` is flagged.
+
+```
+profit = the engine's profit − its funding + real funding − impact         or the loss of §3 if liquidated
+score  = flagged trades / all trades
+```
+
+`score()` gives the fragility score, and `report()` a Markdown table of the flagged trades. A strategy with a score above the limit is **cost-fragile = FAIL** (Rule I6). The limit is in D-021; P7.4 applies it.
+
+**Why trades end another way.** The entry price is worse by the impact, and the stop, the take-profit and the liquidation price are all counted from the entry price. **Example:** a long at 100 with a stop of 5% and an impact of 1% really gets in at 101. Its stop is at 95.95 instead of 95. If the price went down to 95.5 and came back, the backtest shows a win that never happened.
+
+| `change` | Rule |
+|---|---|
+| `liquidated` | §3, with the real entry price. Counts also if the engine liquidated the trade itself, because it does so at another price |
+| `stop would have been hit` | The price reached the moved stop while the trade was open, and the engine reports another exit |
+| `take-profit would have been missed` | The candle of the take-profit doesn't reach the moved one |
+| `win turned into a loss` | None of the above, but the profit is above zero in the backtest and not after real costs |
+
+- The first rule that fits counts, so no trade is flagged twice.
+- The candles are those of the strategy's timeframe, as in the backtest. If one candle reaches both the stop and the take-profit, the stop counts, as in the engine.
+- An exit rule, `max_hold` and the end of the backtest close a trade at the open of a candle. The rest of that candle doesn't count.
+- A trade that was stopped anyway isn't flagged: the moved stop costs the same share of the position, perhaps a little earlier.
+
+**A flagged trade keeps the profit of its own exit,** minus the costs, unless it was liquidated. The overlay doesn't guess how it would have gone on. That is why too many of them make the whole result unreliable.
+
+**Checked** on the real snapshot without any strategy or backtest: 45,000 made-up trades with random entries, 1,000 for each pair, size and kind of trade below. A second calculation that replays each trade candle by candle at the real entry price finds exactly the same trades that would have been stopped or missed their take-profit. None of these trades was liquidated. Share of flagged trades for positions of 1,000 / 10,000 / 100,000 USDT:
+
+| Stop / take-profit / longest time | BTC | SOL | WIF |
+|---|---|---|---|
+| 5m: 0.5% / 0.5% / 2 hours | 0.1 / 0.7 / 2.6% | 2.1 / 5.2 / 12.5% | 3.4 / 9.3 / 23.7% |
+| 5m: 2% / 0.4% / 12 hours | 0.9 / 1.8 / 4.7% | 2.6 / 8.9 / 22.5% | 3.6 / 11.3 / 30.3% |
+| 5m: 1% / 2% / 12 hours | 0.5 / 0.7 / 1.5% | 0.8 / 3.0 / 7.8% | 1.1 / 4.5 / 12.6% |
+| 1h: 3% / 6% / 3 days | 0.0 / 0.1 / 0.1% | 0.3 / 0.5 / 2.7% | 0.8 / 1.9 / 5.1% |
+| 1h: 5% / none / 5 days | 0.1 / 0.2 / 0.4% | 0.0 / 0.0 / 0.1% | 0.0 / 0.0 / 0.6% |
+
+The same replay also gives the profit each trade would really have made. Averaged over the 1,000 trades of a cell, the overlay is never too generous by more than chance, and up to 0.06% of the position too strict: it charges the impact at the entry although the stop and the take-profit moved with it. This holds for random entries. A strategy whose wins depend on exact prices can be much worse, and the score is there to find it.
+
+**What it doesn't cover.**
+- **What comes after.** A trade that ends another way also frees the pair at another time, so later trades could differ.
+- **Small changes.** A win that shrinks but stays a win isn't flagged. The adjusted profit shows it.
+- **The bid-ask spread** (§1), which moves the entry price too.

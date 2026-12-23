@@ -50,7 +50,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 ## D-005: Verdict thresholds (DSR, PBO, cost-fragile, walk-forward windows)
 - Status: Proposed (open, tasks P6.4 and P7.4)
 - Date: 2026-12-12
-- Decision: pending, the human decides before P7.4. Once accepted, thresholds change only through a new entry (Rule I7).
+- Decision: pending, the human decides before P7.4. The cost-fragile limit has its own entry, D-021. Once accepted, thresholds change only through a new entry (Rule I7).
 
 ## D-006: Data sources and licensing
 - Status: Accepted
@@ -185,10 +185,21 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Strategies that don't aim at the settlement lose about 0.003% of the position per trade (4,500 random holding periods on real data). The engine's own profit still includes such income, so verdicts must use the overlay's figure (P6.5). Loosening it falls under Rule I7.
 
 ## D-020: What a liquidated trade loses
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P6.3
 - Context: Freqtrade closes a liquidated position 5% of the way before the liquidation price and charges no liquidation fee, so a part of the margin survives. On Binance the maintenance margin is what is left at that point, and the liquidation fee is taken from it.
 - Options: A) The whole margin and the entry fee are lost. B) Subtract the fee and give back the rest. For small positions nothing is left anyway, because the fee (1.25% to 1.5% of the position) is higher than the maintenance margin (0.4% to 1%). For large ones Binance liquidates in steps, and a part of the rest goes to its insurance fund; we can't replay that. C) Keep Freqtrade's result, which is too good.
 - Decision: A. A trade that the engine liquidated on traded prices counts too, even if the mark price never got there, because we don't know how it would have gone on.
 - Consequences: Slightly too strict for very large positions. The margin table is today's, for the whole history. Loosening it falls under Rule I7.
+
+## D-021: When a strategy is cost-fragile
+- Status: Proposed (the human sets this limit, Rule I6)
+- Date: 2026-12-23
+- Task: P6.4
+- Context: The overlay flags trades that would have ended another way at real costs, but it can't replay them. The fragility score is the share of flagged trades. Rule I6 says that too many mean FAIL, not how many.
+- Measured on real prices with 45,000 made-up trades (`docs/spec/cost-overlay.md` §4). Positions of 10,000 USDT: at most 1.8% flagged in BTC, whatever the kind of trade. In SOL and WIF, 0% to 1.9% for trades of days, 3.0% to 4.5% with a stop of 1% and a target of 2%, and 5.2% to 11.3% with a target of 0.5% or less.
+- What the limit means: at worst, a flagged trade ends at its stop instead of its target. With a limit of 5% that is at most 5% of (stop + target) on the average trade: 0.05% of the position for a stop and target of 0.5% each, half of the normal fees; 0.15% for 1% and 2%.
+- Options: A) FAIL above 5%. Fails small targets on small coins from about 10,000 USDT on, and day trades on them at 100,000. Trades of days pass, and so does everything in BTC. B) FAIL above 2%: also fails small targets on small coins at 1,000 USDT, and day trades on them at 10,000. C) FAIL above 10%: lets nearly everything pass up to 10,000 USDT, and the worst case is twice that of A.
+- Decision: pending. Proposed: A.
+- Consequences: The score depends on the size of the positions, so a strategy can fail with a large stake and pass with a small one. With few trades it is coarse: of 20 trades, one flagged trade passes and two fail. P7.4 applies the limit. Loosening it later falls under Rule I7.
