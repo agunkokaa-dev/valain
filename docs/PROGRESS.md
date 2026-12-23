@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P3.5: Backtests with a saved market list, without network (Claude Code)
+- Did: merged PR #20 at the human's request. The engine now runs every backtest, hyperopt and bias check in a container without any network (new compose service `offline`). A small web server inside it gives Freqtrade the saved Binance futures list, so Freqtrade itself is unchanged (Rule F1). `Freqtrade(markets)` takes the saved file; the choice of another exchange is gone, because D-013 rejected using Gate's list. `make markets` saves the list. Its SHA-256 is part of the engine's name, which every `start` line in the registry now holds too.
+- Proof: `test_strategy_to_backtest_to_registry_entry` (integration): a synthetic backtest with `binance` settings runs in the container without network, and the list's hash is in both lines of the log. `test_the_engines_container_has_no_network`. `make check` green (173 tests). The integration tests of the engine now use a small made-up list in Binance's format. With the real list, the same end-to-end test passes, and so does the bias check of `ema_cross` on the real snapshot: `registry/main/bias.jsonl`, 7 checks, head `38795595ac663a34acbd8f6e70b23f6dfa743a6e9a6532d5b77d2b5ec47bd31b`.
+- Status: Done
+- Decisions: D-017 (Accepted).
+- Findings: only the futures list is needed (`fetchMarkets` limited to `linear`), not the 18 MB spot list. Fees and leverage tiers aren't in it; both are built into the pinned image. Runs are about three times faster without the downloads. The list also has a `liquidationFee` per pair (1.25% for BTC, 1.5% for SOL and WIF), which P6.3 needs.
+- Next: P6.1 (market impact). Human: D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P5.2: Every backtest again at double fees (Claude Code)
 - Did: merged PR #19 at the human's request. `Engine.run()` repeats every backtest at double the fee it was charged and returns both results. Both are in the same registry entry, the second under `double_fees`. An engine that ignores the doubled fee, or charges none, is refused. The registry format and the strategy language are unchanged. Also saved Binance's market list for P3.5.
 - Proof: `test_strategy_to_backtest_to_registry_entry` (integration): the same trade at double fees earns less by exactly the fees, by hand calculation, and both profits are in the registry. `test_trades_follow_the_spec` (integration): the trades of both runs match the hand simulation, one by one. Unit: `test_double_fees_must_be_charged`, `test_every_run_is_logged`. `make check` green (173 tests).

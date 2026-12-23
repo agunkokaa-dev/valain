@@ -13,7 +13,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from dsl_reference import Reference, simulate
-from ft import ROOT, backtests
+from ft import MARKETS, ROOT, backtests
 from futures_data import H, M, lively, read
 
 from valain.data_guard.snapshot import freeze
@@ -115,7 +115,7 @@ def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
     s, end = parse(BUSY), datetime(2025, 12, 28, tzinfo=UTC)
     path = codegen.write(s, tmp_path)
     config = Config(data, ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
-    results = Freqtrade("gate").run(path, config, Timerange(START, end), tmp_path / "registry")
+    results = Freqtrade(MARKETS).run(path, config, Timerange(START, end), tmp_path / "registry")
     normal, double = (r.trades[0].fee_open for r in results)
     assert double == pytest.approx(2 * normal)
     assert len(results[0].trades) > 500
@@ -192,7 +192,7 @@ stoploss 5%
     config = Config(data, ("BTCUSDT",), "5m", 1, 100.0, 1000.0)
     end, registry = datetime(2025, 11, 20, tzinfo=UTC), tmp_path / "registry"
     epochs = []
-    for epoch in Freqtrade("gate").hyperopt(
+    for epoch in Freqtrade(MARKETS).hyperopt(
         path, config, Timerange(START, end), registry, epochs=6, seed=1
     ):
         epochs.append(epoch)
@@ -221,7 +221,7 @@ def test_a_stopped_hyperopt_leaves_no_container(data: Path, tmp_path: Path) -> N
     path = codegen.write(parse(text), tmp_path)
     config = Config(data, ("BTCUSDT",), "1h", 1, 100.0, 1000.0)
     timerange = Timerange(START, datetime(2025, 12, 20, tzinfo=UTC))
-    epochs = Freqtrade("gate").hyperopt(path, config, timerange, tmp_path / "r", 16, seed=1)
+    epochs = Freqtrade(MARKETS).hyperopt(path, config, timerange, tmp_path / "r", 16, seed=1)
     next(epochs)
     names = ["docker", "ps", "-a", "--filter", "name=valain-", "--format", "{{.Names}}"]
     assert subprocess.run(names, capture_output=True, check=True).stdout

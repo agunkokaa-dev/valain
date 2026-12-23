@@ -14,6 +14,14 @@ services:
       - ../data/snapshots:/ft/snapshots:ro
       - ../tests/fixtures:/ft/fixtures:ro
 
+  # For the engine (P3.5): no network at all. Freqtrade needs Binance's market list at every start,
+  # so a small web server in the container hands it the saved one. The server is up within a
+  # second, long before Freqtrade asks. The adapter mounts all input itself.
+  offline:
+    image: *freqtrade-image
+    network_mode: none
+    entrypoint: ["sh", "-c", "python -m http.server -b 127.0.0.1 -d /ft/run/markets 8000 2>/dev/null & exec freqtrade \"$$@\"", "freqtrade"]
+
   # For download-data only: the one service that writes data/raw, and it sees nothing else.
   download:
     image: *freqtrade-image

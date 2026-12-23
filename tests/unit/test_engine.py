@@ -115,7 +115,7 @@ def test_every_run_is_logged(config: Config, strategy: Path) -> None:
         e["body"] for e in Registry(registry / "dev" / "trials.jsonl").verify()
     )
     assert start["strategy"] == {"name": "Some", "sha256": hashlib.sha256(b"").hexdigest()}
-    assert start["snapshot"] == config.snapshot.name
+    assert start["snapshot"] == config.snapshot.name and start["engine"] == "fake 1"
     assert start["timerange"] == ["2025-12-01T00:00:00Z", "2025-12-03T00:00:00Z"]
     assert start["config"] == {
         "pairs": ["XYZUSDT"], "timeframe": "5m", "max_open_trades": 1,

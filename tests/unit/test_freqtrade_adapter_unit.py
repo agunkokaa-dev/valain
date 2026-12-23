@@ -18,6 +18,8 @@ from valain.registry.trials import Registry
 START, END = datetime(2025, 12, 1, tzinfo=UTC), datetime(2025, 12, 3, tzinfo=UTC)
 PAIRS = ["XYZ/USDT:USDT"]
 RESULTS = "/freqtrade/user_data/hyperopt_results"
+MARKETS = b"a market list"
+EXCHANGE = {"name", "pair_whitelist", "ccxt_config"}  # and no keys (Rule S1)
 
 
 class Docker:
@@ -35,12 +37,13 @@ class Docker:
         for m in mounts:
             source, _, target = m.replace(":ro", "").rpartition(":")
             host[target] = Path(source)
-        inputs = {"config.json", "strategies/Some.py", "snapshot"}
+        inputs = {"config.json", "strategies/Some.py", "snapshot", "markets"}
         self.results = next(p for t, p in host.items() if t in ("/ft/run/results", RESULTS))
         assert {t.removeprefix("/ft/run/") for t in host if host[t] != self.results} == inputs
-        assert len([m for m in mounts if m.endswith(":ro")]) == 3
+        assert len([m for m in mounts if m.endswith(":ro")]) == 4
+        assert (host["/ft/run/markets"] / "exchangeInfo").read_bytes() == MARKETS
         conf = json.loads(host["/ft/run/config.json"].read_text())
-        assert conf["dry_run"] is True and set(conf["exchange"]) == {"name", "pair_whitelist"}
+        assert conf["dry_run"] is True and set(conf["exchange"]) == EXCHANGE
         assert "futures_funding_rate" not in conf  # Rule D4
         assert conf["entry_pricing"]["use_order_book"] is True  # Binance futures needs it
         stdout.write(b"some Freqtrade error")
@@ -72,6 +75,7 @@ class Docker:
 def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Config:
     clean(tmp_path / "raw" / "futures", "XYZ_USDT_USDT", 2, int(START.timestamp() * 1000))
     (tmp_path / "Some.py").write_text("")
+    (tmp_path / "markets.json").write_bytes(MARKETS)
     monkeypatch.setattr(freqtrade_adapter.time, "sleep", lambda _: None)
     snap = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots")
     return Config(snap, ("XYZUSDT",), "5m", 1, 100.0, 1000.0)
@@ -87,12 +91,13 @@ def run(
     config: Config, tmp: Path, monkeypatch: pytest.MonkeyPatch, code: int, pairs: list[str]
 ) -> Result:
     strategy, timerange, registry = use(Docker(code, pairs), tmp, monkeypatch)
-    return Freqtrade().run(strategy, config, timerange, registry)[0]
+    return Freqtrade(tmp / "markets.json").run(strategy, config, timerange, registry)[0]
 
 
 def tune(docker: Docker, config: Config, tmp: Path, mp: pytest.MonkeyPatch) -> Iterator[Epoch]:
     strategy, timerange, registry = use(docker, tmp, mp)
-    return Freqtrade().hyperopt(strategy, config, timerange, registry, epochs=9, seed=5)
+    engine = Freqtrade(tmp / "markets.json")
+    return engine.hyperopt(strategy, config, timerange, registry, epochs=9, seed=5)
 
 
 def line(n: int, pairlist: list[str] = PAIRS) -> bytes:
@@ -126,7 +131,7 @@ class BiasDocker(Docker):
 
     def __call__(self, cmd: list[str], stdout: Any, **kwargs: Any) -> Docker:
         super().__call__(cmd, stdout, **kwargs)
-        self.commands.append(cmd[cmd.index("freqtrade", cmd.index("--name")) + 1])
+        self.commands.append(cmd[cmd.index("offline") + 1])
         if self.commands[-1] == "recursive-analysis":
             stdout.write(self.text.encode())
             stdout.flush()
@@ -142,7 +147,7 @@ def check(
     docker: Docker, config: Config, tmp: Path, mp: pytest.MonkeyPatch
 ) -> tuple[tuple[str, ...], dict[str, Any]]:
     strategy, timerange, registry = use(docker, tmp, mp)
-    found = Freqtrade().check_bias(strategy, config, timerange, registry)
+    found = Freqtrade(tmp / "markets.json").check_bias(strategy, config, timerange, registry)
     log = Registry(registry / "dev" / "bias.jsonl").verify()
     return found, log[-1]["body"]["result"]["metrics"]
 

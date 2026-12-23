@@ -1,10 +1,12 @@
 """Freqtrade adapter (P3.2): runs the pinned Freqtrade in Docker through its CLI (Rules F2, F4).
 
-Each run gets its own container that sees only the strategy file, the verified snapshot, a
-generated config without keys (Rule S1) and an empty results folder. It is stopped if the run is.
+Each run gets its own container without network (P3.5) that sees only the strategy file, the
+verified snapshot, the saved market list, a generated config without keys (Rule S1) and an empty
+results folder. It is stopped if the run is.
 """
 
 import csv
+import hashlib
 import json
 import math
 import re
@@ -78,9 +80,9 @@ class _Run:
 
 
 class Freqtrade(Engine):
-    def __init__(self, exchange: str = "binance") -> None:
-        """exchange: where Freqtrade gets its market list, fees and leverage tiers."""
-        self.exchange = exchange
+    def __init__(self, markets: Path) -> None:
+        """markets: Binance's futures market list, as saved by `make markets` (D-013)."""
+        self.markets = markets.read_bytes()
 
     def _run(
         self, strategy: Path, config: Config, timerange: Timerange, fee: float | None
@@ -197,8 +199,12 @@ class Freqtrade(Engine):
             "timeframe": config.timeframe,
             "dataformat_ohlcv": "feather",
             "exchange": {
-                "name": self.exchange,
+                "name": "binance",
                 "pair_whitelist": [_pair(p) for p in config.pairs],
+                "ccxt_config": {  # the futures list only, from the container's own web server
+                    "options": {"fetchMarkets": {"types": ["linear"]}},
+                    "urls": {"api": {"fapiPublic": "http://127.0.0.1:8000"}},
+                },
             },
             "pairlists": [{"method": "StaticPairList"}],
             "entry_pricing": price,
@@ -209,6 +215,9 @@ class Freqtrade(Engine):
         with tempfile.TemporaryDirectory() as tmp:
             conf, folder = Path(tmp) / "config.json", Path(tmp) / "results"
             conf.write_text(json.dumps(ft_config), encoding="utf-8")
+            markets = Path(tmp) / "markets"
+            markets.mkdir()
+            (markets / "exchangeInfo").write_bytes(self.markets)
             folder.mkdir()
             folder.chmod(0o777)  # the container runs as another user
             name = f"valain-{uuid4().hex}"
@@ -217,10 +226,11 @@ class Freqtrade(Engine):
                 (conf, "/ft/run/config.json:ro"),
                 (strategy.resolve(), f"/ft/run/strategies/{strategy.name}:ro"),
                 (config.snapshot.resolve(), "/ft/run/snapshot:ro"),
+                (markets, "/ft/run/markets:ro"),
                 (folder, results),
             ]:
                 cmd += ["-v", f"{source}:{target}"]
-            cmd += ["freqtrade", command, "--config", "/ft/run/config.json"]
+            cmd += ["offline", command, "--config", "/ft/run/config.json"]
             cmd += ["--strategy", strategy.stem, "--strategy-path", "/ft/run/strategies"]
             cmd += ["--datadir", "/ft/run/snapshot", "--timerange", f"{start}-{end}", *args]
             with (Path(tmp) / "output.txt").open("w+b") as output:
@@ -235,12 +245,12 @@ class Freqtrade(Engine):
     def _name(self) -> str:
         image = re.search(r"freqtradeorg/freqtrade:\S+", COMPOSE.read_text("utf-8"))
         assert image is not None
-        return f"{image[0]} on {self.exchange}"
+        return f"{image[0]} on binance, market list {hashlib.sha256(self.markets).hexdigest()}"
 
     def _result(self, stats: dict[str, Any], config: Config, how: str = "") -> Result:
-        # Freqtrade only logs a warning when it drops a pair (delisted, or no data in the range).
+        # Freqtrade only logs a warning when it drops a pair (not listed, or no data in the range).
         if dropped := {_pair(p) for p in config.pairs} - set(stats["pairlist"]):
-            raise ValueError(f"Freqtrade on {self.exchange} skipped {sorted(dropped)} (Rule D4)")
+            raise ValueError(f"Freqtrade skipped {sorted(dropped)} (Rule D4)")
         return Result(
             engine=f"{self._name()}{how}",
             trades=tuple(_trade(t) for t in stats["trades"]),

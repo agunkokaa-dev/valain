@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+MARKETS = ROOT / "tests" / "fixtures" / "binance_markets.json"  # made up, in Binance's format
 
 
 def freqtrade(*args: str) -> None:

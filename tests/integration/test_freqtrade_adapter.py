@@ -3,12 +3,14 @@
 Synthetic data only (Rules D5, I2). Run: make test-integration
 """
 
+import hashlib
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
 import pytest
-from ft import ROOT
+from ft import MARKETS, ROOT
 from futures_data import clean, read
 
 from valain.data_guard.snapshot import freeze
@@ -28,7 +30,7 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     clean(tmp_path / "raw" / "futures", "BTC_USDT_USDT", days=4, start=ms(start))
     snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
     end = datetime(2025, 12, 31, tzinfo=UTC)  # excluded
-    result, double = Freqtrade("gate").run(
+    result, double = Freqtrade(MARKETS).run(
         STRATEGY,
         Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0),
         Timerange(start, end),
@@ -62,15 +64,25 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
 
     assert result.metrics["total_trades"] == 1
     assert result.metrics["backtest_end_ts"] == ms(end) - 300_000  # the last 5m candle before end
-    assert "freqtrade:2026.11@sha256:" in result.engine and result.engine.endswith("on gate")
+    markets = hashlib.sha256(MARKETS.read_bytes()).hexdigest()
+    assert "freqtrade:2026.11@sha256:" in result.engine
+    assert result.engine.endswith(f"on binance, market list {markets}")
 
     logged, finished = Registry(tmp_path / "registry" / "dev" / "trials.jsonl").verify()
     assert logged["body"]["strategy"]["name"] == "ShortHoldStrategy"
     assert logged["body"]["snapshot"] == snap.name
     assert finished["body"]["status"] == "ok"
-    assert finished["body"]["result"]["engine"] == result.engine
+    assert logged["body"]["engine"] == finished["body"]["result"]["engine"] == result.engine
     for logged_result, trade in [
         (finished["body"]["result"], t),
         (finished["body"]["result"]["double_fees"], d),
     ]:
         assert logged_result["metrics"]["profit_total_abs"] == pytest.approx(trade.profit)
+
+
+def test_the_engines_container_has_no_network() -> None:
+    connect = "import socket; socket.create_connection(('1.1.1.1', 443), 5)"
+    cmd = ["docker", "compose", "-f", "freqtrade/docker-compose.yml", "run", "--rm", "-T"]
+    cmd += ["--entrypoint", "python", "offline", "-c", connect]
+    done = subprocess.run(cmd, cwd=ROOT, stderr=subprocess.PIPE)
+    assert done.returncode == 1 and b"Network is unreachable" in done.stderr

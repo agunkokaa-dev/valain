@@ -1,12 +1,12 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download vision-download audit quality funding snapshot
+.PHONY: setup check test test-integration ft-smoke ft-download markets vision-download audit quality funding snapshot
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
 
 # Gitignored local folders (CLAUDE.md §5). data/holdout stays outside every --datadir (Rule D2).
-DIRS = build/strategies build/results data/raw data/snapshots data/holdout registry/main registry/dev reports
+DIRS = build/strategies build/results data/raw data/snapshots data/markets data/holdout registry/main registry/dev reports
 
 setup:
 	$(UV) sync --locked
@@ -36,6 +36,13 @@ test-integration: ft-smoke
 ft-download:
 	$(COMPOSE) download download-data --config /ft/config/binance-futures.json \
 		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
+
+# Save Binance's futures market list (P3.5): tick sizes, order limits, listed pairs. The engine reads
+# only the saved file, never Binance. An existing file is kept; curl adds a number to the new name.
+markets:
+	mkdir -p data/markets
+	curl -fsS --no-clobber https://fapi.binance.com/fapi/v1/exchangeInfo \
+		-o data/markets/binance-$$(date -u +%F).json
 
 # Binance Vision archive for the personal audit only (P1.3, Rule D5): never ship or host it.
 # shortcut: pair list duplicated from freqtrade/config/binance-futures.json, until the universe file (P2.2).
