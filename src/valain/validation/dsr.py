@@ -35,10 +35,13 @@ def count_trials(entries: Iterable[Mapping[str, Any]]) -> int:
 
 
 def daily_changes(curve: pl.DataFrame) -> list[float]:
-    """What the account won or lost each day, in USDT, from costs.equity.equity()."""
-    if (curve["time"].diff().drop_nulls() != DAY).any():
+    """What the account won or lost each day, in USDT, from costs.equity.equity().
+
+    For several test windows, join these lists, never the curves: each curve starts at the wallet.
+    """
+    if (curve["time"].diff()[1:] != DAY).any():
         raise ValueError("the equity curve must consist of whole days, from midnight to midnight")
-    return curve["equity"].diff().drop_nulls().to_list()
+    return curve["equity"].diff()[1:].to_list()
 
 
 def track(changes: Sequence[float]) -> Track:
@@ -50,10 +53,12 @@ def track(changes: Sequence[float]) -> Track:
     days = len(changes)
     if days < MIN_DAYS:
         raise ValueError(f"{days} days are too few for a Sharpe ratio, it needs {MIN_DAYS}")
+    if not all(c is not None and math.isfinite(c) for c in changes):
+        raise ValueError("a daily change is missing or not a number")
     mean = math.fsum(changes) / days
-    if min(changes) == max(changes):
-        raise ValueError("the account changed by the same amount every day: no Sharpe ratio")
     m2, m3, m4 = (math.fsum((c - mean) ** k for c in changes) / days for k in (2, 3, 4))
+    if math.sqrt(m2) <= 1e-9 * max(map(abs, changes)):  # differences by rounding don't count
+        raise ValueError("the account changed by the same amount every day: no Sharpe ratio")
     return Track(days, mean / math.sqrt(m2), m3 / m2**1.5, m4 / m2**2)
 
 
@@ -77,5 +82,8 @@ def expected_best(trials: int, variance: float) -> float:
 def deflated_sharpe(result: Track, trials: int, variance: float) -> float:
     """The probability, 0 to 1, that the true Sharpe ratio is above zero after so many tries."""
     sr = result.sharpe
-    error = math.sqrt(1 - result.skewness * sr + (result.kurtosis - 1) / 4 * sr**2)
-    return NORMAL.cdf((sr - expected_best(trials, variance)) * math.sqrt(result.days - 1) / error)
+    error = 1 - result.skewness * sr + (result.kurtosis - 1) / 4 * sr**2
+    if not error > 1e-9:
+        raise ValueError(f"no DSR: the error of the Sharpe ratio can't be worked out for {result}")
+    z = (sr - expected_best(trials, variance)) * math.sqrt((result.days - 1) / error)
+    return NORMAL.cdf(z)
