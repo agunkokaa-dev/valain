@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P6.5: Equity curve after real costs (Claude Code)
+- Did: merged PR #25 at the human's request; D-021 accepted: more than 5% flagged trades = FAIL. New `src/valain/costs/equity.py`: `equity(trades, config, timerange)` gives the value of the account at every midnight UTC, with the profits after real costs and the open trades at the mark price. `Repriced` now also says when a trade ended (`closed`), because a liquidated one ends earlier than the engine says. Rules: cost-overlay.md §5. Phase 6 is complete.
+- Proof: `test_trades_follow_the_spec` (integration): from the real Freqtrade trades to the curve; with Freqtrade's own profits it ends at Freqtrade's own final balance, in both runs. By hand: `test_open_trades_count_at_the_mark_price`, `test_midnight_belongs_to_the_new_day`, `test_a_part_of_a_day_at_both_ends`, `test_a_liquidated_trade_ends_when_it_was_liquidated`. `make check` green (212 tests). On the real snapshot, without a strategy or backtest: 150 made-up curves equal a slower calculation at every point. Nothing reads the curve yet; P7.2 is the first.
+- Status: Done
+- Decisions: D-021 (Accepted), D-022 (Proposed): open trades count every day at the mark price.
+- Findings: a curve of ended trades only flatters strategies that hold their losers, but not by much: about 0.03 to 0.05 in the Sharpe ratio.
+- Next: P7.1 (walk-forward slicer). Human: D-022, D-005, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P6.4: Fragile trades (Claude Code)
 - Did: merged PR #24 at the human's request; D-020 accepted. New `src/valain/costs/fragility.py`: `reprice(trades, strategy, config, margin_tiers)` gives each trade's profit after impact, real funding and liquidation, and flags the trades that would have ended another way because the real entry price moves the stop, the take-profit and the liquidation price. `score()` is the share of flagged trades, `report()` lists them. Rules: cost-overlay.md §4. No other module changed.
 - Proof: `test_report_lists_the_flagged_trades`: the report has the score and every flagged trade. By hand: `test_another_exit` (14 cases), `test_costs_turn_a_win_into_a_loss`, `test_the_liquidation_price_moves_too`. `test_trades_follow_the_spec` (integration): on the more than 900 trades of both Freqtrade runs, a separate replay flags the same ones. `make check` green (208 tests). On the real snapshot, without a strategy or backtest: 45,000 made-up trades agree with a second replay.

@@ -60,7 +60,7 @@ def one_percent(monkeypatch: pytest.MonkeyPatch) -> None:
 )
 def test_another_exit(tmp_path: Path, trade: Trade, hour: int, price: float, change: str) -> None:
     data = snapshot(tmp_path, {}, {hour * H: price})
-    assert reprice([trade], parse(TEXT), *data) == (Repriced(trade, 30, change),)
+    assert reprice([trade], parse(TEXT), *data) == (Repriced(trade, trade.close_time, 30, change),)
 
 
 def test_costs_turn_a_win_into_a_loss(tmp_path: Path) -> None:
@@ -80,17 +80,17 @@ def test_costs_turn_a_win_into_a_loss(tmp_path: Path) -> None:
 def test_the_liquidation_price_moves_too(tmp_path: Path) -> None:
     # Bought at 100, it is liquidated at 90.91 (test_liquidation.py); at 101, already at 91.82.
     (r,) = reprice([SIGNAL], parse(TEXT), *snapshot(tmp_path, {5: 91.5}, {}))
-    assert r.change == LIQUIDATED
+    assert (r.change, r.closed) == (LIQUIDATED, D + 5 * H)  # not at 09:00
     assert r.profit == pytest.approx(-1010 - 10_100 * 0.0005)  # the margin and the entry fee
 
 
 def test_report_lists_the_flagged_trades() -> None:
     trades = [
-        Repriced(SIGNAL, 30, ""),
-        Repriced(SHORT, 30, STOPPED),
-        Repriced(TARGET, -1234.5, LIQUIDATED),
-        Repriced(SIGNAL, 30, ""),
-        Repriced(TARGET, 30, STOPPED),
+        Repriced(SIGNAL, SIGNAL.close_time, 30, ""),
+        Repriced(SHORT, SHORT.close_time, 30, STOPPED),
+        Repriced(TARGET, D + 5 * H, -1234.5, LIQUIDATED),
+        Repriced(SIGNAL, SIGNAL.close_time, 30, ""),
+        Repriced(TARGET, TARGET.close_time, 30, STOPPED),
     ]
     assert score(trades) == 0.6
     text = fragility.report(trades)
