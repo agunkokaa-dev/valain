@@ -2,7 +2,7 @@
 
 This is a real session from 2026-12-23. Claude Code had only the seven Valain tools, no files and no shell. It took 4 minutes and 38 seconds. The prices are **made up** (`make demo`), so the result says nothing about the strategy, and it can't be a PASS (Rule I2).
 
-You can repeat it: [Try it without market data](../src/valain/mcp_server/README.md#try-it-without-market-data).
+You can repeat it: [Try it without market data](../src/valain/mcp_server/README.md#try-it-without-market-data). To give Claude Code only these tools, as here, add `--tools ""`.
 
 ## The question
 
@@ -32,7 +32,7 @@ You can repeat it: [Try it without market data](../src/valain/mcp_server/README.
 
 ## The answer
 
-From the report, shortened:
+From the report, shortened and rounded:
 
 | Check | Result | Needed for PASS | |
 |---|---|---|---|
@@ -50,9 +50,9 @@ From the report, shortened:
 
 How to read it:
 
-- **DSR:** taking into account that 72 combinations were tried, nothing here is better than luck.
+- **DSR:** taking into account that 72 runs were made, nothing here is better than luck.
 - **PBO:** comparing combinations takes at least 10 that earned something after costs. None of the 30 did. What can't be calculated counts as a FAIL.
-- **Costs:** fees, funding and market impact made the result worse than the engine's own figure. That gap is what a plain backtest hides.
+- **Costs:** the engine's own figure already has fees and funding in it. The gap of 36 USDT to the second row is almost only market impact, the price moved by the orders themselves. The third row charges the fees twice.
 - **72 trials:** 20 combinations and 1 backtest in each of the two windows, and 30 combinations for the PBO. They stay in the registry of that folder, and the next verdict there would be stricter for it.
 
 The report also holds what is needed to check it: the hashes of the data, the strategy and the settings, the exact version of the engine, and the seed.

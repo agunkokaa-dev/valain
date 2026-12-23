@@ -66,7 +66,7 @@ def test_the_examples_are_those_of_the_language_description() -> None:
 
 def test_no_claims_about_profit() -> None:
     """Rule S3. The words are only allowed where the text says that it makes no such promise."""
-    text = (ROOT / "README.md").read_text("utf-8").lower()
-    assert "nothing here says that a strategy will earn money" in text
+    pages = [p.read_text("utf-8").lower() for p in READMES]
+    assert any("nothing here says that a strategy will earn money" in text for text in pages)
     for word in ("profitable", "guarantee", "returns of", "make money", "beat the market"):
-        assert word not in text
+        assert not [text for text in pages if word in text], word
