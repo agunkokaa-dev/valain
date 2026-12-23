@@ -50,7 +50,6 @@ WAIT = 50.0  # seconds that get_result() waits, so that agents don't ask all the
 SHOWN = 5  # combinations listed after a hyperopt
 MAX_EPOCHS = 1000
 MAX_NAME = 60  # of a strategy: it becomes a part of file names
-NO_TRADES = "no trades; if that is a surprise, stake_amount may be below the exchange's minimum"
 
 INSTRUCTIONS = """Valain judges trading ideas for perpetual futures on past data. It answers one \
 question: was this result found honestly, or is it luck, bias or missing costs?
@@ -152,6 +151,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         try:
             check_config(config)
             log_folder(registry, path)
+            lives = universe()
+            if gone := [p for p in pairs if p in lives and lives[p][-1].delisted]:
+                raise ValueError(f"the engine can't trade delisted coins yet: leave out {gone}")
             if stake > wallet * 0.99:  # Freqtrade keeps 1% back, and would fail after the start
                 raise ValueError("stake_amount can be at most 99% of the wallet")
         except ValueError as e:
@@ -229,7 +231,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         max_open_trades: int = 3,
     ) -> str:
         """Backtest a strategy text with its default values over these days (2024-01-31), after
-        the bias checks. Counts as one trial. Returns a job for get_result."""
+        the bias checks. Every coin needs data on all these days. Counts as one trial.
+        Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
@@ -244,7 +247,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 after_costs(r, strategy, config, days, tiers)
                 for r in run.run(path, config, days, registry)
             )
-            flagged = f"{score(normal[0]):.2%}" if normal[0] else NO_TRADES
+            flagged = f"{score(normal[0]):.2%}" if normal[0] else "no trades"
             return "\n".join(
                 [
                     f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
@@ -253,6 +256,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     *cost_table(cost_stress(normal, double)),
                     "",
                     f"Trades that would have ended another way at real costs: {flagged}",
+                    *_idle(config, {t.trade.pair for t in normal[0]}),
                     _counted(registry, config),
                 ]
             )
@@ -273,7 +277,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         max_open_trades: int = 3,
     ) -> str:
         """Try combinations of the tunable values over these days, after the bias checks. Every
-        combination counts as a trial. Returns a job for get_result."""
+        coin needs data on all these days. Every combination counts as a trial.
+        Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
@@ -287,11 +292,13 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             path = write(strategy, build)
             gate(run, path, config, days, job)
             found: list[tuple[float, Mapping[str, float], int]] = []
+            traded: set[str] = set()
             job.progress, end = f"0 of {epochs} combinations", ""
             try:
                 for e in run.hyperopt(path, config, days, registry, epochs, seed):
                     trades, daily = after_costs(e.result, strategy, config, days, tiers)
                     found.append((sharpe(daily) * math.sqrt(365), e.params, len(trades)))
+                    traded |= {t.trade.pair for t in trades}
                     job.progress = f"{len(found)} of {epochs} combinations"
             except Exception as e:
                 if not found:
@@ -313,9 +320,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                         for ratio, params, trades in best
                     ),
                     "",
-                    "The best of many always looks good on the days it was picked on."
-                    if any(trades for *_, trades in found)
-                    else f"There were {NO_TRADES}.",
+                    "The best of many always looks good on the days it was picked on.",
+                    *_idle(config, traded),
                     _counted(registry, config),
                 ]
             )
@@ -347,7 +353,10 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 job.progress = line
 
             v = verdict(strategy, run, config, epochs, seed, tiers, registry, build, say=say)
-            path = save(v, home / "reports" / "verdicts")
+            try:
+                path = save(v, home / "reports" / "verdicts")
+            except OSError as e:  # hours of work: the agent gets it anyway
+                return f"{report(v)}\nIt could not be saved: {e}"
             return f"{report(v)}\nSaved as {path.relative_to(home).as_posix()}"
 
         return start(f"verdict on {strategy.name}", config, work)
@@ -373,6 +382,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
 
 def _parsed(source: str) -> Strategy:
     try:
+        source.encode("utf-8")  # or the finished report could not be saved
         strategy = parse(source)
         generate(strategy)  # finds what the text alone doesn't show, such as too long a warm-up
     except ValueError as e:
@@ -421,6 +431,12 @@ def _covered(config: Config, days: Timerange) -> None:
         first, last = _lives(config, pair)
         if days.start.date() < first or (days.end - DAY).date() > last:
             raise ToolError(f"{pair} has data from {first} to {last} only: change days or coins")
+
+
+def _idle(config: Config, traded: set[str]) -> list[str]:
+    idle = ", ".join(p for p in config.pairs if p not in traded)
+    hint = "If that is a surprise, stake_amount may be below the exchange's minimum."
+    return [f"No trades in {idle}. {hint}"] if idle else []
 
 
 def _settings(config: Config) -> str:
