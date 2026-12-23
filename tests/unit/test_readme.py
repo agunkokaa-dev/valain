@@ -1,12 +1,19 @@
 """P2.7: what the README files tell people to do exists."""
 
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from valain.dsl.parser import parse
+
 ROOT = Path(__file__).resolve().parents[2]
-READMES = [ROOT / "README.md", *sorted((ROOT / "src").rglob("README.md"))]
+EXAMPLES = ROOT / "docs" / "examples"
+READMES = [
+    *(ROOT / "README.md", EXAMPLES / "README.md"),
+    *sorted((ROOT / "src").rglob("README.md")),
+]
 MAKEFILE = (ROOT / "Makefile").read_text("utf-8")
 TARGETS = set(re.findall(r"^([a-z-]+):", MAKEFILE, re.M))
 
@@ -28,6 +35,23 @@ def test_the_one_command_runs_known_steps_in_order() -> None:
     # The delisted pairs come from the archive, and nothing is frozen before it was compared.
     order = [names.index(n) for n in ("vision-download", "ft-download", "delisted", "audit")]
     assert order == sorted(order) and names[-1] == "snapshot"
+
+
+def test_the_examples_are_those_of_the_language_description() -> None:
+    spec = (ROOT / "docs" / "spec" / "dsl.md").read_text("utf-8")
+    table = (EXAMPLES / "README.md").read_text("utf-8")
+    files = {p.stem: p.read_text("utf-8") for p in EXAMPLES.glob("*.dsl")}
+    assert len(files) == 5
+    for name, source in files.items():
+        strategy = parse(source)
+        assert strategy.name == name and f"```\n{source.strip()}\n```" in spec
+        count = 1
+        for _, tree in strategy.lets:
+            if isinstance(tree, tuple) and tree[0] == "??":
+                low, high = Decimal(str(tree[1])), Decimal(str(tree[2]))
+                count *= int((high - low).scaleb(-int(low.as_tuple().exponent))) + 1
+        row = next(ln for ln in table.splitlines() if f"({name}.dsl)" in ln)
+        assert row.endswith(f"| {strategy.timeframe} | {count} |")
 
 
 def test_no_claims_about_profit() -> None:
