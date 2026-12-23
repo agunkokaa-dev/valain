@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
@@ -21,6 +22,17 @@ def test_interval_changes_and_missing_event() -> None:
     assert ev["missing_before"].to_list() == [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
     assert ev["rate"].to_list() == pytest.approx([h * 1e-4 for h in hours])
     assert segments(ev) == [(0, 16 * H, 8, 3), (20 * H, 40 * H, 4, 5), (41 * H, 43 * H, 1, 3)]
+
+
+def test_a_pause_between_two_lives_has_no_missing_events() -> None:
+    # AERGO: delisted on 2025-03-27 at 09:00, launched again on 2025-04-16 at 11:00.
+    first = [int(datetime(2025, 3, 27, h, tzinfo=UTC).timestamp()) // 3600 for h in (0, 4, 8)]
+    second = [int(datetime(2025, 4, 16, h, tzinfo=UTC).timestamp()) // 3600 for h in (13, 15, 17)]
+    ev = events(series(first + second), None, "AERGOUSDT")
+    assert ev["interval_h"].to_list() == [4, 4, 4, 2, 2, 2]
+    assert ev["missing_before"].to_list() == [0] * 6
+    with pytest.raises(ValueError, match="unexpected interval"):  # any other pair
+        events(series(first + second), None, "XYZUSDT")
 
 
 def test_ghost_events_dropped_and_jitter_floored() -> None:

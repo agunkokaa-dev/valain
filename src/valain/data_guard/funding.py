@@ -19,13 +19,17 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import fmt
+from valain.data_guard.universe import universe
 
 HOUR = 3_600_000
 INTERVALS = {1, 2, 4, 8}  # hours Binance uses
 
 
-def events(funding: pl.DataFrame, last_trade: int | None) -> pl.DataFrame:
-    """funding: time (ms), funding_rate -> time, rate, interval_h, missing_before."""
+def events(funding: pl.DataFrame, last_trade: int | None, symbol: str = "") -> pl.DataFrame:
+    """funding: time (ms), funding_rate -> time, rate, interval_h, missing_before.
+
+    symbol: a pair that was launched again after a delisting starts anew then (universe.json).
+    """
     f = (
         funding.select((pl.col("time") // 1000 * 1000).alias("time"), pl.col("funding_rate"))
         .sort("time")
@@ -35,7 +39,10 @@ def events(funding: pl.DataFrame, last_trade: int | None) -> pl.DataFrame:
         f = f.filter(pl.col("time") <= last_trade)
     if f.height < 2:
         raise ValueError("need at least two funding events to infer the interval")
-    g = pl.col("time").diff()
+    time, again = pl.col("time"), [p.listed for p in universe().get(symbol, ())[1:]]
+    starts = [int(t.timestamp() * 1000) for t in again]
+    new = pl.any_horizontal(False, *((time >= t) & (time.shift() < t) for t in starts))
+    g = pl.when(~new).then(time.diff())
     missing = (g > g.shift(1)) & (g > g.shift(-1))
     interval = (
         pl.when(missing.fill_null(False))
@@ -129,7 +136,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             pl.col("date").cast(pl.Int64).alias("time"), "funding_rate"
         )
         traded = pl.read_ipc(cpath).filter(pl.col("volume") > 0)["date"].cast(pl.Int64)
-        ev = events(funding, int(traded.max()) if len(traded) else None)  # type: ignore[arg-type]
+        ev = events(funding, int(traded.max()) if len(traded) else None, symbol)  # type: ignore[arg-type]
         ghosts = funding.height - ev.height
         out = ev.with_columns(
             utc=pl.from_epoch("time", time_unit="ms").dt.strftime("%Y-%m-%dT%H:%M:%SZ")

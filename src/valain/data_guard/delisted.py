@@ -10,6 +10,7 @@ Run: python -m valain.data_guard.delisted --vision DIR --raw DIR
 import argparse
 from collections.abc import Sequence
 from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
 
 import polars as pl
@@ -26,12 +27,18 @@ def _ms(t: datetime) -> int:
     return int(t.timestamp() * 1000)
 
 
+def _lives(traded: list[int]) -> list[tuple[int, int]]:
+    """First and last time of each period; a day or more without a trade ends one."""
+    new = [i for i in range(1, len(traded)) if traded[i] - traded[i - 1] > DAY]
+    return [(traded[a], traded[b - 1]) for a, b in pairwise([0, *new, len(traded)]) if traded]
+
+
 def make_files(symbol: str, periods: Sequence[Period], vision: Path, raw: Path) -> list[str]:
     """Write the files of a delisted pair as Freqtrade would have, without any ghost data.
 
     Raises ValueError if the archive has trades at other times than the universe says, or if one
-    of the files doesn't reach from the start to the end of each period. Returns what is missing
-    in the holdout period, which is only a warning: no research run can read it.
+    of the files has a hole in a period. Returns the holes in the holdout period, which are only
+    a warning: no research run can read it.
     """
     lives = [(_ms(p.listed), _ms(p.delisted)) for p in periods if p.delisted is not None]
     if len(lives) < len(periods):
@@ -43,10 +50,7 @@ def make_files(symbol: str, periods: Sequence[Period], vision: Path, raw: Path) 
             raise ValueError(f"{symbol}: no {name} in {vision}: run `make vision-download`")
         rows = pl.concat([merge(years[y], dataset, columns)[0] for y in sorted(years)]).sort("time")
         if suffix == "1m-futures":
-            traded = rows.filter(pl.col("volume") > 0)["time"]
-            new = [0, *(i for i, d in enumerate(traded.diff()) if d is not None and d > DAY)]
-            ends = [*(i - 1 for i in new[1:]), len(traded) - 1]
-            found = [(traded[a], traded[b]) for a, b in zip(new, ends, strict=True) if len(traded)]
+            found = _lives(rows.filter(pl.col("volume") > 0)["time"].to_list())
             if found != lives:
                 there = ", ".join(f"{fmt(a)} to {fmt(b)}" for a, b in found) or "never"
                 raise ValueError(f"{symbol}: the archive has trades {there}, not as listed")
@@ -57,14 +61,14 @@ def make_files(symbol: str, periods: Sequence[Period], vision: Path, raw: Path) 
         frames[suffix] = rows = rows.filter(pl.any_horizontal(alive))
         step = STEP[tf] if tf else 8 * HOUR  # funding is paid at least every 8 hours
         for (start, end), here in zip(lives, alive, strict=True):
-            times = rows.filter(here)["time"].to_list()
-            if not times or times[0] - start >= (step if not tf else 1):
-                raise ValueError(f"{symbol}: {name} doesn't start by {fmt(start)}")
-            if times[-1] + step <= end:
-                text = f"{symbol}: {name} ends at {fmt(times[-1])}, not at {fmt(end)}"
-                if times[-1] + step < _ms(HOLDOUT_START):
-                    raise ValueError(text)
-                late.append(text)
+            borders = (start, end) if not tf else (start // step * step - step, end // step * step)
+            times = [t for t in rows.filter(here)["time"].to_list() if t > borders[0]]
+            for a, b in pairwise([borders[0], *times, borders[1] + (step if tf else 0)]):
+                if b - a > step:
+                    text = f"{symbol}: {name} has a hole from {fmt(a)} to {fmt(b)}"
+                    if a < _ms(HOLDOUT_START):
+                        raise ValueError(text)
+                    late.append(text)
     (raw / "futures").mkdir(parents=True, exist_ok=True)
     for suffix, rows in frames.items():
         if suffix == "1h-mark":
