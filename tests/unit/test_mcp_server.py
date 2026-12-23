@@ -217,5 +217,7 @@ def test_it_speaks_over_standard_input_and_output() -> None:
         ok, text = await call("compile_strategy", source=STRATEGY.source)
         assert ok and STRATEGY.hash() in text
 
-    command = [sys.executable, "-m", "valain.mcp_server.server"]
-    talk(StdioServerParameters(command=command[0], args=command[1:], cwd=ROOT), script)
+    # The command from .mcp.json, which Claude Code reads. uv would only find the same Python.
+    args = json.loads((ROOT / ".mcp.json").read_text("utf-8"))["mcpServers"]["valain"]["args"]
+    assert args[:3] == ["run", "--locked", "python"]
+    talk(StdioServerParameters(command=sys.executable, args=args[3:], cwd=ROOT), script)

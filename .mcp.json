@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "valain": {
+      "command": "${UV:-uv}",
+      "args": ["run", "--locked", "python", "-m", "valain.mcp_server.server"]
+    }
+  }
+}

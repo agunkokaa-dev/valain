@@ -3,7 +3,7 @@
 It has no tool that places orders or takes a key (Rule S1), and none that takes a folder: runs
 always go into the project's own registry. Backtests, hyperopts and verdicts take minutes to
 hours, so they run as jobs, one at a time, and get_result() asks how far one is.
-How to connect an agent: README.md.
+How to connect an agent: README.md in this folder.
 Run: python -m valain.mcp_server.server [--home DIR] (MCP over standard input and output)
 --home: another project folder, for made-up data. Only the real one feeds a verdict (Rule I2).
 """
