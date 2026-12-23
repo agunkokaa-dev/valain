@@ -75,7 +75,7 @@ generated config without keys, and an empty results folder. The export is parsed
 - `Result.engine` holds the image with its digest and the SHA-256 of the market list. It is also in the
   `start` line of every run in the registry, so failed runs have it too.
 - **Dropped pairs are an error.** Freqtrade only logs a warning when it skips a pair that the exchange
-  doesn't list or that has no data in the time range. The adapter compares the pairs and refuses.
+  doesn't list or that has no data in the time range. The adapter compares the pairs and refuses. The export of a hyperopt doesn't show them, so the interface refuses a pair whose data starts after the time range, before anything runs.
 - **The market list is a saved file (P3.5, D-013).** Freqtrade needs Binance's futures list at every start:
   pairs, tick sizes, order limits. `make markets` saves it once in `data/markets/`; it needs a network that
   can reach `fapi.binance.com`. Backtests then never contact Binance, and the same list gives the same result.

@@ -16,7 +16,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from threading import Event, Lock, Thread
 from typing import Any
@@ -50,6 +50,7 @@ WAIT = 50.0  # seconds that get_result() waits, so that agents don't ask all the
 SHOWN = 5  # combinations listed after a hyperopt
 MAX_EPOCHS = 1000
 MAX_NAME = 60  # of a strategy: it becomes a part of file names
+NO_TRADES = "no trades; if that is a surprise, stake_amount may be below the exchange's minimum"
 
 INSTRUCTIONS = """Valain judges trading ideas for perpetual futures on past data. It answers one \
 question: was this result found honestly, or is it luck, bias or missing costs?
@@ -179,11 +180,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             lines += [f"- {name}{made_up}"]
             for pair in sorted(record["pairs"]):
                 config = Config(home / "data" / "snapshots" / name, (pair,), "1h", 1, 1, 1)
-                hours = read(config, pair, "1h-futures", [])["time"]
-                first, last = (datetime.fromtimestamp(hours[i] / 1000, UTC) for i in (0, -1))
-                lines += [f"  - {pair}: {first:%Y-%m-%d} to {last:%Y-%m-%d}"]
+                lines += [f"  - {pair}: {' to '.join(map(str, _lives(config, pair)))}"]
         if not found:
-            lines += ["- none yet: the README says how to get one"]
+            lines += ["- none yet: make snapshot"]
         lines += ["", "All coins of the research, with the times in which they traded:"]
         for symbol, periods in universe().items():
             lives = (
@@ -206,7 +205,6 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         """Check a strategy text. Returns its hash and tunable values, or the first mistake with
         its line and column. Runs nothing and writes nothing, so it is not a trial."""
         strategy = _parsed(source)
-        generate(strategy)
         tunable = [
             f"- {name}: {tree[1]} to {tree[2]}, default {tree[3]}"
             for name, tree in _tunable(strategy).items()
@@ -236,6 +234,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
         days = _days(first_day, last_day)
+        _covered(config, days)
 
         def work(job: Job, build: Path) -> str:
             path = write(strategy, build)
@@ -245,7 +244,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 after_costs(r, strategy, config, days, tiers)
                 for r in run.run(path, config, days, registry)
             )
-            flagged = f"{score(normal[0]):.2%}" if normal[0] else "no trades"
+            flagged = f"{score(normal[0]):.2%}" if normal[0] else NO_TRADES
             return "\n".join(
                 [
                     f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
@@ -282,6 +281,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         _searchable(strategy, epochs, seed)
         if days.end - days.start < MIN_DAYS * DAY:
             raise ToolError(f"to compare combinations it takes {MIN_DAYS} days or more")
+        _covered(config, days)
 
         def work(job: Job, build: Path) -> str:
             path = write(strategy, build)
@@ -293,7 +293,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     trades, daily = after_costs(e.result, strategy, config, days, tiers)
                     found.append((sharpe(daily) * math.sqrt(365), e.params, len(trades)))
                     job.progress = f"{len(found)} of {epochs} combinations"
-            except (ValueError, RuntimeError) as e:
+            except Exception as e:
                 if not found:
                     raise
                 end = f"**It stopped before the end.** {type(e).__name__}: {e}\n"
@@ -313,7 +313,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                         for ratio, params, trades in best
                     ),
                     "",
-                    "The best of many always looks good on the days it was picked on.",
+                    "The best of many always looks good on the days it was picked on."
+                    if any(trades for *_, trades in found)
+                    else f"There were {NO_TRADES}.",
                     _counted(registry, config),
                 ]
             )
@@ -372,6 +374,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
 def _parsed(source: str) -> Strategy:
     try:
         strategy = parse(source)
+        generate(strategy)  # finds what the text alone doesn't show, such as too long a warm-up
     except ValueError as e:
         raise ToolError(f"this strategy can't be used: {e}") from e
     if len(strategy.name) > MAX_NAME:
@@ -405,12 +408,27 @@ def _days(first: str, last: str) -> Timerange:
     return Timerange(a, b + DAY)
 
 
+def _lives(config: Config, pair: str) -> tuple[date, date]:
+    """The first and last day of a coin in the snapshot."""
+    hours = read(config, pair, "1h-futures", [])["time"]
+    first, last = (datetime.fromtimestamp(hours[i] / 1000, UTC).date() for i in (0, -1))
+    return first, last
+
+
+def _covered(config: Config, days: Timerange) -> None:
+    """Freqtrade leaves out a coin without data, and a hyperopt doesn't even say so."""
+    for pair in config.pairs:
+        first, last = _lives(config, pair)
+        if days.start.date() < first or (days.end - DAY).date() > last:
+            raise ToolError(f"{pair} has data from {first} to {last} only: change days or coins")
+
+
 def _settings(config: Config) -> str:
     made_up = "**Made-up data: this says nothing about the strategy.** "
     return ("" if is_real(config.snapshot) else made_up) + (
-        f"Coins: {', '.join(config.pairs)}. Wallet {config.wallet:,g} USDT, "
-        f"{config.stake_amount:,g} USDT per trade, at most {config.max_open_trades} open trades. "
-        f"Snapshot {config.snapshot.name}."
+        f"Coins: {', '.join(config.pairs)}. Wallet {config.wallet:,.10g} USDT, "
+        f"{config.stake_amount:,.10g} USDT per trade, "
+        f"at most {config.max_open_trades} open trades. Snapshot {config.snapshot.name}."
     )
 
 
