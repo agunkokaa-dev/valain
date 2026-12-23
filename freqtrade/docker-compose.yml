@@ -20,7 +20,10 @@ services:
   offline:
     image: *freqtrade-image
     network_mode: none
-    entrypoint: ["sh", "-c", "python -m http.server -b 127.0.0.1 -d /ft/run/markets 8000 2>/dev/null & exec freqtrade \"$$@\"", "freqtrade"]
+    # Its input is a lifeline: the adapter keeps it open and never writes to it. When that process
+    # ends, also if it is killed, the input closes and Freqtrade is stopped. Otherwise it would
+    # finish its work without anybody who logs it (Rule I1).
+    entrypoint: ["sh", "-c", "exec 3<&0; python -m http.server -b 127.0.0.1 -d /ft/run/markets 8000 2>/dev/null & freqtrade \"$$@\" 3<&- & ft=$$!; (cat <&3 >/dev/null; kill -9 $$ft) 2>/dev/null & wait $$ft", "freqtrade"]
 
   # For download-data only: the one service that writes data/raw, and it sees nothing else.
   download:

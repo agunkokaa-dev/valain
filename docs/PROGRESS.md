@@ -21,6 +21,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Status: Done
 - Decisions: D-025
 - Findings: MCP clients pass on only a few environment variables. Without `PROGRAMFILES`, Docker on Windows doesn't find `docker compose`, so the server sets it. The newest SDK (2.4.1) was a few hours old, so the lock has 2.3.0 from October, without known security problems in the OSV database.
+- Review: round 1 by a new subagent: 1 critical, 3 high, 8 medium, 5 low, all fixed. Critical: a coin name with a path in it could make the verdict open a file in another folder, also the holdout (shown on made-up data only; fixed in P7.4). High: a second text of the same strategy replaced the file of a running verdict; a killed session left Freqtrade running without a log; the tests didn't check any figure.
 - Next: P8.2 (MCP as the only way in).
 
 ## 2026-12-23: P2.2: Delisted coins (Claude Code)

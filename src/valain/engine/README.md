@@ -62,7 +62,7 @@ of the trades, not the trades: the caller gets those in `Result`.
 - Keep only what you need of each epoch. The trades of thousands of epochs don't fit in memory.
 - The metric `loss` is what the optimiser minimises: the daily Sharpe ratio, negated (Freqtrade's `SharpeHyperOptLossDaily`).
 - The same seed gives the same epochs. Seed 0 is refused, because Freqtrade reads it as "any seed".
-- **Not logged:** epochs that Freqtrade finished but that were never read, because the caller stopped or the Python process was killed. Nobody has seen their results. After a kill the container also runs on until it is done.
+- **Not logged:** epochs that Freqtrade finished but that were never read, because the caller stopped or the Python process was killed. After a kill that is at most the last second or two: the container's input is a lifeline that closes with the process, and Freqtrade is stopped then (`test_a_killed_process_leaves_no_container`). The registry doesn't show such an abort, because an epoch is logged when it is read. Results of the last epochs can stay in a temporary folder. Whoever reads them there has seen a trial that isn't counted.
 
 ## Freqtrade adapter (P3.2)
 
@@ -71,7 +71,7 @@ of the trades, not the trades: the caller gets those in `Result`.
 generated config without keys, and an empty results folder. The export is parsed into `Trade`s, then deleted.
 
 - The strategy class must be named after its file.
-- The container is removed as soon as a run fails or is stopped.
+- The container is removed as soon as a run fails or is stopped, also if the Python process is killed.
 - `Result.engine` holds the image with its digest and the SHA-256 of the market list. It is also in the
   `start` line of every run in the registry, so failed runs have it too.
 - **Dropped pairs are an error.** Freqtrade only logs a warning when it skips a pair that the exchange
