@@ -2,7 +2,7 @@
 
 Code: `src/valain/costs/`. It works out the costs that the engine leaves out, trade by trade, from the exported trades and the frozen snapshot. It never changes a trade or a signal.
 
-Built so far: market impact (P6.1). To come: real funding (P6.2), liquidation (P6.3), fragile trades (P6.4) and the adjusted equity curve (P6.5).
+Built so far: market impact (P6.1) and real funding (P6.2). To come: liquidation (P6.3), fragile trades (P6.4) and the adjusted equity curve (P6.5).
 
 ## 1. Market impact (P6.1)
 
@@ -50,3 +50,29 @@ impact = Y × volatility × sqrt(amount / volume)        Y = 1 (D-018)
 - **Y isn't fitted per pair.** Only the volume and the volatility differ. We found no measurement for small coins, and a thin order book in a crash can be worse than the formula says.
 - **Very large orders.** The Bitcoin study reports that impact grows faster than the square root when an order is nearly all of the volume. The formula is too low there, and it doesn't say whether the order would have filled at all.
 - **What would have changed.** A worse entry price also moves the stop and the take-profit. The overlay doesn't replay that; P6.4 flags such trades (Rule I6).
+
+## 2. Real funding (P6.2)
+
+`real_funding(trades, config)` returns the funding of each trade in USDT, in the same order: received is positive, paid is negative. It comes from the funding events of the snapshot (`events()`, data-guard.md §8), never from a flat rate (Rule D4).
+
+```
+payment of one event = amount × rate × mark price at that moment        longs pay positive rates, shorts receive them
+```
+
+**Example:** a long of 2 coins from 07:00 to 17:00. At 08:00 the rate is 0.002 and the mark price 208: it pays 0.832. At 16:00 the rate is −0.001 and the mark price 216: it receives 0.432. Together −0.40 USDT.
+
+| Case | Rule |
+|---|---|
+| Event while the trade is open | Counts |
+| Event at the exact open or close | Counts if the trade pays, not if it receives (D-019) |
+| No mark candle at the event | The close of the mark candle before it, as Freqtrade does |
+| Event before the first mark price | An error. A frozen snapshot has none |
+| Missing event (data-guard.md §8) | Nothing: Binance skipped it, so nobody paid |
+
+**The engine is checked too.** The sum of all events, those at the open and the close included, must equal the funding the engine charged that trade. If not, there is a mistake in the data or in the engine, and `real_funding()` raises an error.
+
+**Why income at the open or close doesn't count.** A backtest fills its orders at the exact second at which funding is settled. A real order arrives a moment later. [Binance](https://www.binance.com/en/support/faq/360033525031) says the settlement can be 15 seconds off, so an order at 08:00:05 may or may not be part of it. [Bybit](https://www.bybit.com/en/help-center/article/Funding-fee-calculation) says the same for 5 seconds before and after. A strategy could aim at that second: in the research period, one payment was more than the fees of a whole trade (0.10%) 92 times in BTC, 218 times in SOL and 60 times in WIF, and up to 2% in SOL.
+
+**Checked on the real snapshot** without any strategy or backtest: 4,500 random holding periods of 0 to 300 hours in BTC, SOL and WIF. The sum of all events equals what Freqtrade's own function charges, every time. The rule for the open and the close lowered the result by 0.003% of the position on average.
+
+**What it doesn't cover.** A trade that is stopped in the same candle in which funding is settled was probably still open at that second. It gets no income for it either, because the export doesn't say when in the candle the stop was hit.

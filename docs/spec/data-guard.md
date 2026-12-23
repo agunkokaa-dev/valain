@@ -128,7 +128,7 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 |---|---|---|
 | Interval changes 8h → 4h → 1h → 8h | Every event row is charged, at any spacing (test: 2 + 6 + 24 + 2 events, exact). The real SOL Nov 2022 change (8h → 4h → 2h → 8h) is in Freqtrade's download as event rows (§3), so it is charged the same way. | **Correct** |
 | Which price | Mark price open at the event, not the last price. | **Correct** |
-| Event exactly at the open or the close | Both charged. A backtest fills at the candle open, so a trade opened on a funding hour pays that hour. Freqtrade's live code does the same on purpose: `funding_fee_cutoff` assumes Binance still charges positions opened up to 15 s after the hour. | Correct by Freqtrade's convention; the cost overlay (P6) must use the same rule |
+| Event exactly at the open or the close | Both charged. A backtest fills at the candle open, so a trade opened on a funding hour pays that hour. Freqtrade's live code does the same on purpose: `funding_fee_cutoff` assumes Binance still charges positions opened up to 15 s after the hour. | Correct by Freqtrade's convention. The cost overlay checks the engine by the same rule, but doesn't count such a payment as income (D-019) |
 | Mark candle missing at an event (inside the data) | The gap is filled with the previous mark close (`ohlcv_fill_up_missing_data`; logged only if > 1 % is missing), so the event is charged at a stale mark price. | Acceptable; L1 must report mark gaps (§4.3) |
 | Events before the first mark candle | **Silently dropped** by the inner join. Real case: Freqtrade's BTC download has funding from 2019-09-10 but mark price only from 2019-12-23 (§3.3), so a BTC backtest before 2019-12-23 pays no funding at all, with no warning. | **Wrong → workaround** |
 | `futures_funding_rate` set in the config | (Source only, not tested.) Leading hours without funding rows get the flat rate at **every mark hour**, i.e. hourly, and with no funding data at all every hour is charged. | **Never set it** (Rule D4) |
@@ -136,7 +136,7 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 **Workarounds (inputs for P2.3, P2.6, P6.2).**
 1. A snapshot must only cover the time where both funding events and mark candles exist, or the L1 check must fail loudly on any funding event without a mark candle.
 2. Mark-price gaps are reported (P2.1), never silently left to Freqtrade's fill-up.
-3. Our cost overlay re-prices funding from the real funding-events table (P2.3), with the same both-ends-included rule, and compares it with Freqtrade's `funding_fees` per trade: a difference means a data problem.
+3. Our cost overlay re-prices funding from the real funding-events table (P2.3), and compares it with Freqtrade's `funding_fees` per trade by the same both-ends-included rule: a difference means a data problem. Done in P6.2 (cost-overlay.md §2).
 4. `futures_funding_rate` stays unset in every config; the engine adapter (P3.1) should reject a config that sets it.
 
 ## 7. Quality checks (P2.1)

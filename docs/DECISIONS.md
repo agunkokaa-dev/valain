@@ -166,7 +166,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Hyperopt epochs aren't run at double fees; only backtests are. How bad the result at double fees may be is part of the verdict rule (D-005, P7.4).
 
 ## D-018: Strength of the market impact
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P6.1
 - Context: The square-root law needs one constant, Y, and a choice of what each order pays. Both are cost assumptions, so they can't be loosened later without the human (Rule I7).
@@ -174,3 +174,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) Y = 1 for every pair and every order. A little more than an order paid in either study. B) Y = 0.6, what an order paid for Bitcoin: 40% cheaper, but from an exchange that closed in 2014, and too low for small coins if they are like the Tokyo stocks. C) Y = 1.3: every order pays the worst price of the way. Safe, but more than was measured. D) Fit Y per pair: needs order-level data we don't have.
 - Decision: A.
 - Consequences: The impact depends on the size of the orders, so a verdict holds only for the stake it was tested with. The bid-ask spread is not included, because the snapshot has no order book. If P7.4 needs it, that is a new task and a new decision.
+
+## D-019: Funding at the exact open or close of a trade
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P6.2
+- Context: Backtests fill at the same second at which funding is settled. Freqtrade counts such a payment both at the open and at the close. On Binance it is uncertain: the settlement can be 15 seconds off. A strategy could collect a payment that it wouldn't get for certain in reality. One payment can be more than the fees of the whole trade (up to 2% in SOL).
+- Options: A) Count it if the trade pays, not if it receives. B) Count both, as Freqtrade does. C) Count neither, which would also drop costs that may be real.
+- Decision: A. What is uncertain counts only against the strategy.
+- Consequences: Strategies that don't aim at the settlement lose about 0.003% of the position per trade (4,500 random holding periods on real data). The engine's own profit still includes such income, so verdicts must use the overlay's figure (P6.5). Loosening it falls under Rule I7.

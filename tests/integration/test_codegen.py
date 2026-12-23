@@ -16,6 +16,7 @@ from dsl_reference import Reference, simulate
 from ft import MARKETS, ROOT, backtests
 from futures_data import H, M, lively, read
 
+from valain.costs.funding import real_funding
 from valain.costs.impact import market_impact
 from valain.data_guard.snapshot import freeze
 from valain.dsl import codegen
@@ -133,6 +134,10 @@ def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
         impacts = market_impact(result.trades, config)
         assert len(impacts) == len(result.trades)
         assert all(i.open > 0 and i.close > 0 and i.cost > 0 for i in impacts)
+        # Raises unless Freqtrade charged every trade exactly what the funding events say (P6.2).
+        funding = real_funding(result.trades, config)
+        assert all(f <= t.funding + 1e-6 for f, t in zip(funding, result.trades, strict=True))
+        assert sum(funding) < sum(t.funding for t in result.trades)  # payments at the open, close
 
 
 def test_signals_follow_the_spec_and_never_look_ahead(data: Path) -> None:
