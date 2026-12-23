@@ -215,7 +215,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Fees, impact and funding of an open trade still count on the day it ends. Changing it later falls under Rule I7.
 
 ## D-023: How long the walk-forward windows are
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23): A, 365 / 90
 - Date: 2026-12-23
 - Task: P7.1
 - Context: Parameters are tuned on a training window and judged on the test window right after it (`docs/spec/verdict-rule.md` §1). Someone has to fix both lengths once, for all strategies, before the first verdict. Trying several and keeping the best would be another way of overfitting.
@@ -230,5 +230,5 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 | 730 / 180 | 0.7 | 9, 1,470, 0.50 | 7, 1,205, 0.55 | none | 3 h |
 
 - Options: A) 365 / 90. A full year in every training, new parameters four times a year. B) 180 / 90: more days to test, above all for young coins, but it tunes on noise more often. C) 730 / 180: the steadiest tuning, but a coin needs more than two years of data. D) 365 / 30: hardly better than A on these numbers, for three times the computing.
-- Proposed: A.
+- Decision: A. 365 days of training, 90 days of test.
 - Consequences: A coin needs more than a year of data for a verdict. With WIF alone, A leaves 348 days to test: enough only for a Sharpe ratio above about 1.7 (95%, one trial), and more trials raise that. No real strategy was run for this, so it isn't known which lengths suit the examples best, and that must not decide it. Changing them later falls under Rule I7.
