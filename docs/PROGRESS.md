@@ -32,11 +32,12 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Next: P2.7 (README and one command).
 
 ## 2026-12-23: P8.2: MCP is the only way in (Claude Code)
-- Did: closed the ways around the registry. The compose service for tests no longer mounts `data/snapshots`, so `make` and copy-paste commands can't backtest real data. The engine interface refuses to log a run on real data anywhere but in the project's own registry, also when the snapshot was copied elsewhere. A backtest or hyperopt answer now ends with the trial count and the last hash of the registry.
-- Proof: `tests/unit/test_only_way_in.py`: at the moment any container starts, its registry entry is already there, for every engine call and every tool of the server. Only the adapter starts programs, and only the interface calls the adapter. `make check` green (286 tests).
+- Did: closed the ways around the registry. The compose service for tests no longer mounts `data/snapshots`, and the one for downloads can only run `download-data`, so no command in this repo starts a backtest on real data by hand. Runs on real data are refused if they would be logged anywhere but in the registry of the project folder that holds the snapshot. A backtest or hyperopt answer ends with the trial count and the last hash of the registry.
+- Proof: `tests/unit/test_only_way_in.py`: whenever the engine runs something for any tool of the server, its registry entry is already there, and a container starts only after its entry. Only the adapter starts programs, and only `run()`, `hyperopt()` and `check_bias()` call it.
 - Status: Done
+- Review: round 1 by a new subagent: 0 critical, 2 high, 6 medium, 1 low, all fixed or written down. High: code in another folder logged real runs in `dev/` (fixed in P7.4: all data is real unless it was frozen as made up), and the test stopped at the first container, so it proved less than it said.
 - Decisions: none
-- Findings: someone with write access to the computer can still start Freqtrade by hand with a command of their own. That can't be prevented here, and such a result can't become part of a verdict.
+- Findings: someone with write access to the computer can still start Freqtrade by hand with a command of their own, or use a second project folder. That can't be prevented here, and it makes a later verdict too lenient.
 - Next: P8.3 (the whole path from Claude Code and Cursor).
 
 ## 2026-12-23: P8.1: MCP server (Claude Code)
@@ -45,6 +46,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Status: Done
 - Decisions: D-025
 - Findings: MCP clients pass on only a few environment variables. Without `PROGRAMFILES`, Docker on Windows doesn't find `docker compose`, so the server sets it. The newest SDK (2.4.1) was a few hours old, so the lock has 2.3.0 from October, without known security problems in the OSV database.
+- Review: round 1 by a new subagent: 1 critical, 3 high, 8 medium, 5 low, all fixed. Critical: a coin name with a path in it could make the verdict open a file in another folder, also the holdout (shown on made-up data only; fixed in P7.4). High: a second text of the same strategy replaced the file of a running verdict; a killed session left Freqtrade running without a log; the tests didn't check any figure.
 - Next: P8.2 (MCP as the only way in).
 
 ## 2026-12-23: P2.2: Delisted coins (Claude Code)

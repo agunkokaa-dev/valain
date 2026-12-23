@@ -4,11 +4,13 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import polars as pl
 import pytest
 from fake_engine import FakeEngine
 from futures_data import clean
 from test_dsl_parser import EXAMPLES
 
+from valain.costs.data import read
 from valain.data_guard.snapshot import freeze
 from valain.dsl.codegen import write
 from valain.dsl.parser import parse
@@ -27,8 +29,15 @@ TRADE = Trade(
 @pytest.fixture
 def config(tmp_path: Path) -> Config:
     clean(tmp_path / "raw" / "futures", "XYZ_USDT_USDT", 2, int(D.timestamp() * 1000))
-    snap = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots")
+    snap = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "snapshots", made_up=True)
     return Config(snap, ("XYZUSDT",), "5m", 1, 100.0, 1000.0)
+
+
+@pytest.fixture
+def real(tmp_path: Path, config: Config) -> Config:
+    """The same data, as if it had been downloaded, in a project folder."""
+    snap = freeze(tmp_path / "raw", ["XYZUSDT"], tmp_path / "data" / "snapshots")
+    return replace(config, snapshot=snap)
 
 
 @pytest.fixture
@@ -102,7 +111,7 @@ def test_no_trade_can_outlive_a_delisting(tmp_path: Path, strategy: Path) -> Non
     # AERGO was settled on 2025-03-27 at 09:00 and launched again on 2025-04-16 at 11:00.
     start = datetime(2025, 3, 20, tzinfo=UTC)
     clean(tmp_path / "raw" / "futures", "AERGO_USDT_USDT", 2, int(start.timestamp() * 1000))
-    snap = freeze(tmp_path / "raw", ["AERGOUSDT"], tmp_path / "snapshots")
+    snap = freeze(tmp_path / "raw", ["AERGOUSDT"], tmp_path / "snapshots", made_up=True)
     config, whole = Config(snap, ("AERGOUSDT",), "1h", 1, 1, 1), Timerange(start, D)
     end, again = datetime(2025, 3, 27, 9, tzinfo=UTC), datetime(2025, 4, 16, 11, tzinfo=UTC)
     trade, minute = replace(TRADE, pair="AERGOUSDT"), timedelta(minutes=1)
@@ -248,14 +257,14 @@ def test_a_strategy_with_bias_is_blocked_for_good(config: Config, strategy: Path
 
 
 def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
-    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    real: Config, tmp_path: Path
 ) -> None:
+    config = real
+
     class Crashed(FakeEngine):
         def _check_bias(self, *_: object) -> BiasCheck:
             raise RuntimeError("too few trades")
 
-    monkeypatch.setattr(base, "REAL_SNAPSHOTS", config.snapshot.parent.resolve())
-    monkeypatch.setattr(base, "REAL_REGISTRY", (tmp_path / "registry").resolve())
     engine, registry = FakeEngine(), tmp_path / "registry"
     strategy, other = (write(parse(EXAMPLES[n]), tmp_path) for n in ("ema_cross", "funding_fade"))
 
@@ -278,12 +287,53 @@ def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
     assert [p.name for p in registry.iterdir()] == ["main"]
     assert len(Registry(registry / "main" / "trials.jsonl").verify()) == 2
 
-    # Nobody can hide a run by logging it elsewhere or by copying the snapshot.
-    copy = tmp_path / "copy" / config.snapshot.name
-    shutil.copytree(config.snapshot, copy)
-    shutil.copy(config.snapshot.with_name(f"{copy.name}.json"), copy.parent)
-    for hidden in (config, replace(config, snapshot=copy)):
+
+def test_runs_on_real_data_have_one_registry(
+    real: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever could choose the registry could start the count of trials anew."""
+    strategy = write(parse(EXAMPLES["ema_cross"]), tmp_path)
+    copy = tmp_path / "copy" / "data" / "snapshots" / real.snapshot.name
+    shutil.copytree(real.snapshot, copy)
+    shutil.copy(real.snapshot.with_name(f"{copy.name}.json"), copy.parent)
+    engine, home = FakeEngine(), tmp_path / "registry"
+
+    def refused(config: Config, registry: Path) -> None:
         for start_it in (engine.run, engine.check_bias):
-            with pytest.raises(ValueError, match="runs on real data are logged in"):
-                start_it(write(parse(EXAMPLES["ema_cross"]), tmp_path), hidden, RANGE, tmp_path)
-    assert not (tmp_path / "main").exists() and not (tmp_path / "dev").exists()
+            with pytest.raises(ValueError, match="runs on this real data are logged in"):
+                start_it(strategy, config, RANGE, registry)
+
+    refused(real, tmp_path / "other")
+    refused(replace(real, snapshot=copy), home)  # another project folder has its own registry
+    monkeypatch.setattr(base, "REAL_SNAPSHOTS", real.snapshot.parent)
+    refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")  # but not for our data
+    real.snapshot.rename(tmp_path / "moved")  # its record is still there
+    refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")
+    (tmp_path / "moved").rename(real.snapshot)
+    assert not home.exists() and not (tmp_path / "copy" / "registry").exists()
+    engine.check_bias(strategy, replace(real, snapshot=copy), RANGE, home)
+    assert [p.name for p in home.iterdir()] == ["main"]
+
+
+def test_pairs_and_money_are_checked_before_any_data_is_read(
+    config: Config, strategy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[object] = []
+    monkeypatch.setattr(pl, "read_ipc", lambda path, *_, **__: opened.append(path))
+    outside = "../../vault/XYZUSDT"
+    with pytest.raises(ValueError, match="is not a symbol"):
+        read(replace(config, pairs=(outside,)), outside, "1h-futures", [])
+    monkeypatch.setattr(base, "verify_snapshot", lambda _: None)
+    engine = FakeEngine()
+    for wrong, match in (
+        ({"pairs": (outside,)}, "are not in snapshot"),
+        ({"pairs": ("XYZUSDT", "XYZUSDT")}, "given twice"),
+        ({"pairs": ()}, "none"),
+        ({"max_open_trades": 0}, "at least 1"),
+        ({"stake_amount": 0.0}, "more than 0"),
+        ({"wallet": float("nan")}, "more than 0"),
+        ({"wallet": float("inf")}, "more than 0"),
+    ):
+        with pytest.raises(ValueError, match=match):
+            engine.run(strategy, replace(config, **wrong), RANGE, tmp_path)  # type: ignore[arg-type]
+    assert opened == [] and not (tmp_path / "dev").exists()

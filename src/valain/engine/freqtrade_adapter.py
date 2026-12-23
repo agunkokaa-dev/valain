@@ -234,14 +234,17 @@ class Freqtrade(Engine):
             cmd += ["--strategy", strategy.stem, "--strategy-path", "/ft/run/strategies"]
             cmd += ["--datadir", "/ft/run/snapshot", "--timerange", f"{start}-{end}", *args]
             with (Path(tmp) / "output.txt").open("w+b") as output:
-                # No input: the MCP server gets its messages there, and Docker would take them.
-                nothing = subprocess.DEVNULL
-                process = subprocess.Popen(cmd, stdin=nothing, stdout=output, stderr=output)
+                # The input is a lifeline, see docker-compose.yml. It must not be our own, because
+                # the MCP server gets its messages there.
+                process = subprocess.Popen(
+                    cmd, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT
+                )
                 try:
                     yield _Run(process, folder, Path(output.name))
                 finally:
                     while process.poll() is None:  # again if it was still being created
-                        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+                        rm = ["docker", "rm", "-f", name]
+                        subprocess.run(rm, stdin=subprocess.DEVNULL, capture_output=True)
                         time.sleep(0.5)
 
     def _name(self) -> str:
