@@ -22,7 +22,7 @@ def pbo(trials: Sequence[Sequence[float]], blocks: int = BLOCKS) -> float:
         raise ValueError("needs at least two trials, all over the same days")
     if blocks < 2 or blocks % 2 or days < 2 * blocks:
         raise ValueError(f"{days} days can't be cut into {blocks} blocks of 2 days or more")
-    if not all(math.isfinite(c) for t in trials for c in t):
+    if not all(c is not None and math.isfinite(c) for t in trials for c in t):
         raise ValueError("a daily change is missing or not a number")
     borders = [i * days // blocks for i in range(blocks + 1)]  # no day is dropped
     parts = [slice(a, b) for a, b in zip(borders, borders[1:], strict=False)]
@@ -31,10 +31,12 @@ def pbo(trials: Sequence[Sequence[float]], blocks: int = BLOCKS) -> float:
 
     def scores(half: Sequence[int]) -> list[float]:
         """Ranks the trials as their Sharpe ratios do; 0 for a trial that didn't trade."""
-        return [
-            sum([s[b] for b in half]) / math.sqrt(q) if (q := sum([z[b] for b in half])) else 0.0
-            for s, z in zip(sums, squares, strict=True)
-        ]
+        found = []
+        for s, z in zip(sums, squares, strict=True):
+            q = sum([z[b] for b in half])
+            # Rounded, so that equal trials are equal: the same one with another stake, for example.
+            found.append(round(sum([s[b] for b in half]) / math.sqrt(q), 12) if q else 0.0)
+        return found
 
     overfit = 0
     halves = list(combinations(range(blocks), blocks // 2))
