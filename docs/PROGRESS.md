@@ -17,8 +17,9 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ## 2026-12-23: P8.3: the whole path from an agent (Claude Code)
 - Did: `.mcp.json` connects Claude Code to the server. `make demo` makes a project folder with made-up BTC prices, so the path can be tried without a download. How to connect Claude Code, Cursor and others: `src/valain/mcp_server/README.md`.
-- Proof: a new Claude Code session (2.1.357) got an idea in plain words and only the seven MCP tools, no files and no shell. It read the language, wrote and compiled the strategy, started one verdict and reported it: FAIL, as always on made-up data. 21 turns, 5.6 minutes, 72 trials in the demo's `registry/dev/`. The project's own `.mcp.json` also connects.
+- Proof: a new Claude Code session (2.1.357) got an idea in plain words and only the seven MCP tools, no files and no shell. It read the language, wrote and compiled the strategy, started one verdict and reported it: FAIL, as always on made-up data. 21 turns, 5.6 minutes, 72 trials in the demo's `registry/dev/`. The project's own `.mcp.json` also connects. `make check` and the integration tests are green in CI.
 - Status: Blocked for Cursor only: it isn't installed on this computer. The instructions for it come from its documentation and were never tried.
+- Review: round 1 by a new subagent: 0 critical, 0 high, 5 medium, 7 low, all fixed. The demo folder now has its own `mcp.json`, so nobody has to change a tracked file, and every answer on made-up data says so.
 - Decisions: none
 - Findings: the agent noticed that the report marked "2 files passed" of the bias gates as FAIL without a reason. Fixed in P7.4. A CI run of P8.1 failed once because Gate's server sent no leverage tiers to the older funding test (P1.5), which needs the internet. The other run of the same commit passed.
 - Next: P2.7 (README and one command).

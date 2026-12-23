@@ -87,6 +87,6 @@ snapshot:
 		--snapshots data/snapshots $(SYMBOLS)
 
 # A project folder with made-up data in build/demo, to try the MCP server without a download (P8.3).
-# Start the server on it with --home build/demo. It is never written over an older one.
+# Its mcp.json connects an agent to it. An older folder is never written over.
 demo:
 	$(UV) run python tests/fixtures/make_demo.py build/demo

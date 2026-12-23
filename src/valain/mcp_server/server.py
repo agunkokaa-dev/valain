@@ -31,7 +31,7 @@ from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.universe import universe
 from valain.dsl.codegen import class_name, generate, write
 from valain.dsl.parser import Strategy, parse
-from valain.engine.base import Config, Engine, Timerange, check_config, log_folder
+from valain.engine.base import Config, Engine, Timerange, check_config, is_real, log_folder
 from valain.registry.trials import GENESIS, Registry, locked
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
@@ -406,7 +406,8 @@ def _days(first: str, last: str) -> Timerange:
 
 
 def _settings(config: Config) -> str:
-    return (
+    made_up = "**Made-up data: this says nothing about the strategy.** "
+    return ("" if is_real(config.snapshot) else made_up) + (
         f"Coins: {', '.join(config.pairs)}. Wallet {config.wallet:,g} USDT, "
         f"{config.stake_amount:,g} USDT per trade, at most {config.max_open_trades} open trades. "
         f"Snapshot {config.snapshot.name}."

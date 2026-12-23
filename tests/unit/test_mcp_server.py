@@ -126,6 +126,7 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert ok and "get_result(1)" in text
         ok, text = await call("get_result", job=1)
         assert ok and "2025-09-02 to 2025-10-20" in text and RUN["snapshot_name"] in text
+        assert "**Made-up data: this says nothing about the strategy.**" in text
         assert "Wallet 10,000 USDT, 1,000 USDT per trade, at most 3 open trades" in text
         assert rows(home, days, 9, "After real costs")[1] in text
         assert rows(home, days, 9, "After real costs, at double fees", 0.001)[1] in text
