@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot demo
+.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot data demo
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -85,6 +85,13 @@ delisted:
 snapshot:
 	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
 		--snapshots data/snapshots $(SYMBOLS)
+
+# All of the above, from nothing to a frozen snapshot (P2.7). It stops at the first error, and downloads
+# that are done aren't repeated. The quality checks run inside `snapshot`, on the days that are kept.
+data:
+	for step in margin-tiers markets vision-download ft-download delisted audit snapshot; do \
+		$(MAKE) $$step || exit 1; \
+	done
 
 # A project folder with made-up data in build/demo, to try the MCP server without a download (P8.3).
 # Start the server on it with --home build/demo. It is never written over an older one.

@@ -1,0 +1,66 @@
+# Valain
+
+Valain checks trading ideas for perpetual futures on past data, and tells you whether a result was found honestly. An AI agent writes the idea in a small language. Valain backtests it with [Freqtrade](https://www.freqtrade.io), counts every attempt, adds the real costs, and answers PASS or FAIL with the reasons.
+
+It exists because a backtest that looks good is easy to make by accident: by trying many variants, by peeking at future prices, by leaving out coins that died, or by forgetting costs. Valain is built to catch these.
+
+- **It is not a trading bot.** It places no orders and takes no API keys.
+- **A PASS is not a promise.** It only says that a result on past data survived these checks. Nothing here says that a strategy will earn money.
+
+## What it does
+
+| Part | What it guards against |
+|---|---|
+| **Data guard** | Bad or changing data. It compares two downloads row by row, checks quality, and freezes a snapshot with a hash. Delisted coins stay in. The days from 2026-01-01 on are held back and off limits. |
+| **Strategy language** | Code that looks into the future. Ideas are written in a [small language](docs/spec/dsl.md), not in Python, and every strategy must pass Freqtrade's bias checks. |
+| **Trial registry** | Forgotten attempts. Every backtest is logged in a file where changes show, failed ones included. |
+| **Costs** | Results that only exist without costs. Funding, fees, market impact and liquidations are priced per trade, and once more with double fees. |
+| **Verdict** | Luck. An idea passes only with a deflated Sharpe ratio of at least 0.95 and a probability of overfitting of at most 0.05, on days it was not tuned on. See [the rule](docs/spec/verdict-rule.md). |
+
+## Start
+
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), Git and `make`, and about 4 GB of memory for Docker. On Windows, use WSL. Or use Git Bash, and copy the commands behind each `make` target from the [Makefile](Makefile).
+
+```bash
+git clone https://github.com/agunkokaa-dev/valain.git
+cd valain
+make setup
+```
+
+### Try it without a download
+
+```bash
+make demo
+```
+
+This writes a project folder with made-up BTC prices to `build/demo`. Then [connect your agent](src/valain/mcp_server/README.md) to it and ask for a verdict on an idea in plain words. The answer takes about ten minutes. It is always FAIL there, because made-up data never counts.
+
+### With real data
+
+```bash
+make data
+```
+
+This one command runs the whole data guard. It downloads five coins from two sources, two of them delisted, compares the sources row by row, checks the quality, and freezes a snapshot in `data/snapshots/`. It needs a connection that can reach Binance, a few hours, and about 3 GB. It stops at the first error and says why. Run it again to go on. The comparison is in `reports/audit/`.
+
+The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.
+
+Then connect your agent without `--home`, and use it as before. A verdict on real data takes hours.
+
+## Known limits
+
+- Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
+- The holdout is not opened by any code yet, so no verdict has been confirmed on it.
+- Market impact is an estimate from candles, not from order books.
+- This is early software. Expect changes.
+
+## More
+
+- [docs/spec](docs/spec): how each part works, and why
+- [docs/examples](docs/examples): strategies to start from
+- [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/PROGRESS.md](docs/PROGRESS.md): what was decided and done
+- [CLAUDE.md](CLAUDE.md): the rules for everybody who changes this code, human or AI
+
+`make check` runs the tests, `make test-integration` runs those that need Docker.
+
+Licence: [GPL-3.0](LICENSE).
