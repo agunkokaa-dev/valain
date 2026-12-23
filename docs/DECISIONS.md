@@ -50,7 +50,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 ## D-005: Verdict thresholds (DSR, PBO, cost-fragile, walk-forward windows)
 - Status: Proposed (open, tasks P6.4 and P7.4)
 - Date: 2026-12-12
-- Decision: pending, the human decides before P7.4. The cost-fragile limit has its own entry, D-021. Once accepted, thresholds change only through a new entry (Rule I7).
+- Decision: pending, the human decides before P7.4. The cost-fragile limit has its own entry, D-021, and so do the walk-forward windows, D-023. Once accepted, thresholds change only through a new entry (Rule I7).
 
 ## D-006: Data sources and licensing
 - Status: Accepted
@@ -205,7 +205,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: The score depends on the size of the positions, so a strategy can fail with a large stake and pass with a small one. With few trades it is coarse: of 20 trades, one flagged trade passes and two fail. P7.4 applies the limit. Loosening it later falls under Rule I7.
 
 ## D-022: How the equity curve counts open trades
-- Status: Proposed
+- Status: Accepted (human, 2026-12-23)
 - Date: 2026-12-23
 - Task: P6.5
 - Context: The verdict needs one result per day. Freqtrade books a profit or loss on the day the trade ends, so a loss that has been growing for a week is invisible until then.
@@ -213,3 +213,22 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Measured with made-up trades on real prices, 25 runs of one year for each of two coins and three kinds of trade: the difference is small for most. The deepest fall was up to 13% of the wallet deeper with A (median of a kind). For trades that hold their losers (stop 20%, target 1%), B gave the higher Sharpe ratio in 43 of 50 runs, by about 0.03 to 0.05.
 - Decision: A. B flatters exactly the strategies that hide their risk in open trades.
 - Consequences: Fees, impact and funding of an open trade still count on the day it ends. Changing it later falls under Rule I7.
+
+## D-023: How long the walk-forward windows are
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P7.1
+- Context: Parameters are tuned on a training window and judged on the test window right after it (`docs/spec/verdict-rule.md` §1). Someone has to fix both lengths once, for all strategies, before the first verdict. Trying several and keeping the best would be another way of overfitting.
+- What the lengths change: over T days, a Sharpe ratio per year is off by about sqrt(365 / T), one standard deviation. A longer training tunes better, but leaves fewer days to test and follows a changing market more slowly. Shorter tests mean more trainings.
+- Counted for the research period, which ends on 2025-12-31. The last column is an estimate for one pair on 5m candles with 100 epochs per window, from made-up data on the developer's PC (2 s per epoch for 90 days, 7 s for a year):
+
+| Train / test (days) | Error of the training Sharpe | BTC: windows, days tested, error | SOL | WIF | Computing, BTC |
+|---|---|---|---|---|---|
+| 180 / 90 | 1.4 | 23, 2,020, 0.43 | 20, 1,755, 0.46 | 6, 533, 0.83 | 2 h |
+| 365 / 30 | 1.0 | 62, 1,835, 0.45 | 53, 1,570, 0.48 | 12, 348, 1.02 | 12 h |
+| **365 / 90** | 1.0 | 21, 1,835, 0.45 | 18, 1,570, 0.48 | 4, 348, 1.02 | 4 h |
+| 730 / 180 | 0.7 | 9, 1,470, 0.50 | 7, 1,205, 0.55 | none | 3 h |
+
+- Options: A) 365 / 90. A full year in every training, new parameters four times a year. B) 180 / 90: more days to test, above all for young coins, but it tunes on noise more often. C) 730 / 180: the steadiest tuning, but a coin needs more than two years of data. D) 365 / 30: hardly better than A on these numbers, for three times the computing.
+- Proposed: A.
+- Consequences: A coin needs more than a year of data for a verdict. With WIF alone, A leaves 348 days to test: enough only for a Sharpe ratio above about 1.7 (95%, one trial), and more trials raise that. No real strategy was run for this, so it isn't known which lengths suit the examples best, and that must not decide it. Changing them later falls under Rule I7.
