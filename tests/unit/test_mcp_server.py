@@ -7,6 +7,7 @@ import random
 import re
 import sys
 from collections.abc import Awaitable, Callable, Generator
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
@@ -224,6 +225,39 @@ def test_a_damaged_registry_is_told(home: Path) -> None:
         log.write_bytes(before) if before is not None else log.unlink()
 
 
+def test_a_job_without_a_result_says_why(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Nothing(Scripted):
+        def _trades(self, *args: Any) -> Result:
+            return replace(super()._trades(*args), trades=())
+
+        def _hyperopt(self, *args: Any) -> Generator[Epoch]:
+            if args[-1] == 7:
+                raise RuntimeError("Docker is not there")
+            yield from super()._hyperopt(*args)
+
+    async def script(call: Call) -> None:
+        for n, (tool, more, fine, why) in enumerate(
+            [
+                ("start_backtest", {"wallet": 1234567.5}, True, "real costs: no trades; if that"),
+                ("start_hyperopt", {"epochs": 2}, True, "There were no trades; if that"),
+                ("start_hyperopt", {"epochs": 2, "seed": 7}, False, "Docker is not there"),
+            ],
+            1,
+        ):
+            assert (await call(tool, **RUN, **DAYS, **more))[0]
+            ok, text = await call("get_result", job=n)
+            assert ok is fine and why in text and "holds" in text, text
+            assert "wallet" not in more or "Wallet 1,234,567.5 USDT" in text
+        markets = home / "data" / "markets"
+        for name in ("binance-2026-01-01.json", "margin-tiers.json"):
+            (markets / name).rename(home / name)
+            ok, text = await call("start_backtest", **RUN, **DAYS)
+            (home / name).rename(markets / name)
+            assert not ok and "make markets margin-tiers" in text
+
+    talk(server.create(home, Nothing()), script)
+
+
 def _short_windows(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
     border = period.start + 35 * DAY
     return (verdict.Window(Timerange(period.start, border), Timerange(border, period.end)),)
@@ -246,6 +280,13 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
             ("start_backtest", {**RUN, **DAYS, "last_day": "soon"}, "dates look like 2024-01-31"),
             ("start_backtest", {**RUN, **DAYS, "last_day": "2025-09-01"}, "before the first day"),
             ("start_backtest", {**RUN, **DAYS, "stake": 5}, "no argument ['stake'], only ["),
+            (
+                "start_backtest",
+                {**RUN, **DAYS, "last_day": "2025-11-10"},
+                "2025-09-01 to 2025-11-09",
+            ),
+            ("start_hyperopt", {**RUN, **DAYS, "first_day": "2025-08-31"}, "has data from 2025-09"),
+            ("start_verdict", {**RUN, "source": slow}, "candles of warm-up"),
             ("start_hyperopt", {**RUN, **DAYS, "seed": 2**32}, "seed 1 to 4294967295"),
             ("start_hyperopt", {**RUN, **DAYS, "source": fixed}, "has nothing to tune"),
             ("start_hyperopt", {**RUN, **DAYS, "epochs": 0}, "must be 1 to 1000"),
@@ -279,6 +320,7 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
 
     fixed = re.sub(r"\?\?\(.*?default ([-\d. ]+)\)", r"\1", STRATEGY.source)
     assert "??" not in fixed
+    slow = STRATEGY.source.replace("1h", "5m").replace("rsi(close, 5)", "rsi(close@1h, 2490)")
     long_name = STRATEGY.source.replace("strategy made_up", f"strategy {'a' * 61}")
     talk(server.create(home, Scripted()), script)
     assert trials(home) == before
