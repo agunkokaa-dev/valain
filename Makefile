@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets vision-download audit quality funding snapshot
+.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding snapshot
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -43,6 +43,14 @@ markets:
 	mkdir -p data/markets
 	curl -fsS --no-clobber https://fapi.binance.com/fapi/v1/exchangeInfo \
 		-o data/markets/binance-$$(date -u +%F).json
+
+# Binance's maintenance margin per pair and position size (P6.3), as shipped with the pinned
+# Freqtrade: Binance itself gives this table only to holders of an API key (Rule S1).
+margin-tiers:
+	mkdir -p data/markets
+	$(COMPOSE) -T --entrypoint cat offline \
+		/freqtrade/freqtrade/exchange/binance_leverage_tiers.json > data/markets/margin-tiers.part
+	mv data/markets/margin-tiers.part data/markets/margin-tiers.json
 
 # Binance Vision archive for the personal audit only (P1.3, Rule D5): never ship or host it.
 # shortcut: pair list duplicated from freqtrade/config/binance-futures.json, until the universe file (P2.2).

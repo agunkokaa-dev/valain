@@ -2,7 +2,7 @@
 
 Code: `src/valain/costs/`. It works out the costs that the engine leaves out, trade by trade, from the exported trades and the frozen snapshot. It never changes a trade or a signal.
 
-Built so far: market impact (P6.1) and real funding (P6.2). To come: liquidation (P6.3), fragile trades (P6.4) and the adjusted equity curve (P6.5).
+Built so far: market impact (P6.1), real funding (P6.2) and liquidation (P6.3). To come: fragile trades (P6.4) and the adjusted equity curve (P6.5).
 
 ## 1. Market impact (P6.1)
 
@@ -76,3 +76,42 @@ payment of one event = amount × rate × mark price at that moment        longs 
 **Checked on the real snapshot** without any strategy or backtest: 4,500 random holding periods of 0 to 300 hours in BTC, SOL and WIF. The sum of all events equals what Freqtrade's own function charges, every time. The rule for the open and the close lowered the result by 0.003% of the position on average.
 
 **What it doesn't cover.** A trade that is stopped in the same candle in which funding is settled was probably still open at that second. It gets no income for it either, because the export doesn't say when in the candle the stop was hit.
+
+## 3. Liquidation (P6.3)
+
+`liquidations(trades, config, margin_tiers)` returns one entry per trade, in the same order: `None`, or the `time`, the mark `price` that triggers it and the `profit` that replaces the trade's own. `margin_tiers` is Binance's table of maintenance margins, saved once by `make margin-tiers`.
+
+A position is liquidated when its margin, with the open profit or loss at the **mark price**, falls to the maintenance margin:
+
+```
+maintenance margin = value × rate − deduction                     rate and deduction by size of the position
+long:   price = (value at entry − margin − deduction) / (amount × (1 − rate))
+short:  price = (value at entry + margin + deduction) / (amount × (1 + rate))
+```
+
+**Example:** 100 coins bought at 100 USDT with 10x leverage have 1,000 USDT of margin. At a rate of 1%, the position is liquidated at a mark price of 9,000 / 99 = 90.91. Binance's own example ([ETH 1,153.26 and BTC 26,316.89](https://www.binance.com/en/support/faq/b3c689c1f50a44cabb3a84e663b81d93)) is a unit test.
+
+| Case | Rule |
+|---|---|
+| Loss | The whole margin and the entry fee (D-020) |
+| Funding | What the trade paid comes out of the margin, all of it from the start. What it received doesn't add to it |
+| Hours in which the trade was open all the time | The low (long) or high (short) of the 1h mark candle decides |
+| First and last hour, only partly in the trade | The traded price must have got there too, in that hour and while the trade was open |
+| The engine liquidated it (`exit_reason` is `liquidation`) | Counts, also if the mark price never got there |
+| An hour without a mark price, a pair without a margin table | An error |
+
+**What Freqtrade does differently.** All read from the source of the pinned version, and seen in `test_freqtrades_liquidations_are_reproduced`:
+- It watches the traded price. That can run far ahead of the mark price: on 2020-03-12, in the hour from 10:00, BTC traded at 5,199 while the lowest mark price was 5,621.
+- It closes 5% of the way before the liquidation price and leaves the rest of the margin in the account. It charges no liquidation fee.
+- It looks up the rate with the stake, not with the size of the position. So large positions look safer than they are: for 100,000 USDT of WIF at 10x it expects the liquidation after a fall of 8.2%, but the table says 6.8%.
+- If one candle passes both the stop and the liquidation price, it reports the stop, even if the liquidation price comes first. The overlay counts a liquidation.
+
+**Why the whole margin is lost.** What is left at that point is the maintenance margin: for small positions 0.4% (BTC), 0.5% (SOL) or 1% (WIF) of the position. Binance's liquidation fee is higher: 1.25% for BTC, 1.5% for SOL and WIF (`liquidationFee` in the market list). An isolated position can't lose more than its margin.
+
+**Checked on the real snapshot** without any strategy or backtest: 4,500 made-up positions of 1,000 to 100,000 USDT in BTC, SOL and WIF, held for up to a week with 1x to 10x leverage. The result equals that of a second calculation that goes hour by hour and picks the margin rate from the current value. 246 of them were liquidated.
+
+**What it doesn't cover.**
+- **Today's margin table is used for the whole history.** Binance changes it now and then, and gives it only to holders of an API key, so we take the copy that comes with the pinned Freqtrade.
+- **Large positions** are liquidated in steps on Binance and may keep a part of the margin. Here they lose all of it.
+- **A take-profit in the same candle** in which the mark price got to the liquidation price: the candles don't show which came first. It stays a take-profit.
+- **What would have come after.** A liquidated trade frees the pair at another time, so later trades could differ. P6.4 flags these trades (Rule I6).
