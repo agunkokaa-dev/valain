@@ -15,9 +15,9 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
-## 2026-12-23: P9.1: docs, examples and demo (Claude Code)
+## 2026-12-24: P9.1: docs, examples and demo (Claude Code)
 - Did: the five examples of dsl.md as files in `docs/examples/`, with a short guide. `docs/demo.md`: a real Claude Code session with only the Valain tools, from an idea in plain words to a verdict on made-up data. The README links both.
-- Proof: `test_the_examples_are_those_of_the_language_description` keeps the files equal to the spec, `tests/unit/test_readme.py` checks every command and link, also in the demo. `make check` green.
+- Proof: `test_the_examples_are_those_of_the_language_description` keeps the files equal to the spec, `tests/unit/test_readme.py` checks every command and link, also in the demo. `make check` green. On this computer, with the whole build: all commands of `make check` and `make test-integration` (22 passed), run by hand because there is no `make` here. Both exit 0, and both are green in CI.
 - Status: Blocked. Only the tagged release is missing, and that is for the human ("P9.1 without the release").
 - Review: round 1 by a new subagent: 0 critical, 1 high, 1 medium, 2 low, all fixed. High: the demo said that fees and funding explain the gap between the engine's figure and the one after real costs; they are in both, and the gap is market impact. Round 2: 0 critical, 0 high, 0 medium, 1 low, fixed.
 - Final audits, each by a new subagent. (1) The whole repo against CLAUDE.md §6 and §8: 0 critical, 2 high, 1 medium, 5 low. High: the new test of `make data` started the real `uv`, and so most likely the real downloads, on GitHub's machines, because `uv run` hides the test's stand-in; the README said that the holdout's days "move", but `data/raw` keeps them. (2) A newcomer with the README, a clean clone and only the seven MCP tools: a verdict (FAIL, made-up data, 72 trials) in 4 min 58 s; 0 critical, 0 high, 1 medium, 7 low. All fixed on the P2.7 branch, except the version number, which belongs to the release. Round 2 of the audit, by another new subagent: 0 critical, 0 high, 1 medium, 4 low, all fixed.
