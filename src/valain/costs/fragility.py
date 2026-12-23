@@ -6,7 +6,7 @@ Rules, sources and limits: docs/spec/cost-overlay.md §4.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import polars as pl
@@ -27,6 +27,7 @@ LOSS = "win turned into a loss"
 @dataclass(frozen=True)
 class Repriced:
     trade: Trade  # as the engine reported it
+    closed: datetime  # when it ended: earlier than the engine says if it was liquidated
     profit: float  # USDT, after market impact, real funding and liquidation
     change: str  # how it would have ended another way; "" if it isn't flagged
 
@@ -51,13 +52,13 @@ def reprice(
     result = []
     for t, i, received, f, liquidation in zip(trades, impacts, funding, filled, dead, strict=True):
         if liquidation is not None:
-            result.append(Repriced(t, liquidation.profit, LIQUIDATED))
+            result.append(Repriced(t, liquidation.time, liquidation.profit, LIQUIDATED))
             continue
         profit = t.profit - t.funding + received - i.cost
         change = _other_exit(f, strategy, candles[t.pair])
         if not change and t.profit > 0 >= profit:
             change = LOSS
-        result.append(Repriced(t, profit, change))
+        result.append(Repriced(t, t.close_time, profit, change))
     return tuple(result)
 
 

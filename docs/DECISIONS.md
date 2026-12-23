@@ -194,12 +194,22 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Slightly too strict for very large positions. The margin table is today's, for the whole history. Loosening it falls under Rule I7.
 
 ## D-021: When a strategy is cost-fragile
-- Status: Proposed (the human sets this limit, Rule I6)
+- Status: Accepted (human, 2026-12-23): A, 5%
 - Date: 2026-12-23
 - Task: P6.4
 - Context: The overlay flags trades that would have ended another way at real costs, but it can't replay them. The fragility score is the share of flagged trades. Rule I6 says that too many mean FAIL, not how many.
 - Measured on real prices with 45,000 made-up trades (`docs/spec/cost-overlay.md` §4). Positions of 10,000 USDT: at most 1.8% flagged in BTC, whatever the kind of trade. In SOL and WIF, 0% to 1.9% for trades of days, 3.0% to 4.5% with a stop of 1% and a target of 2%, and 5.2% to 11.3% with a target of 0.5% or less.
 - What the limit means: at worst, a flagged trade ends at its stop instead of its target. With a limit of 5% that is at most 5% of (stop + target) on the average trade: 0.05% of the position for a stop and target of 0.5% each, half of the normal fees; 0.15% for 1% and 2%.
 - Options: A) FAIL above 5%. Fails small targets on small coins from about 10,000 USDT on, and day trades on them at 100,000. Trades of days pass, and so does everything in BTC. B) FAIL above 2%: also fails small targets on small coins at 1,000 USDT, and day trades on them at 10,000. C) FAIL above 10%: lets nearly everything pass up to 10,000 USDT, and the worst case is twice that of A.
-- Decision: pending. Proposed: A.
+- Decision: A. FAIL if more than 5% of the trades are flagged.
 - Consequences: The score depends on the size of the positions, so a strategy can fail with a large stake and pass with a small one. With few trades it is coarse: of 20 trades, one flagged trade passes and two fail. P7.4 applies the limit. Loosening it later falls under Rule I7.
+
+## D-022: How the equity curve counts open trades
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P6.5
+- Context: The verdict needs one result per day. Freqtrade books a profit or loss on the day the trade ends, so a loss that has been growing for a week is invisible until then.
+- Options: A) Value open trades at the mark price every midnight UTC, as Binance shows them. B) Count ended trades only, as Freqtrade does.
+- Measured with made-up trades on real prices, 25 runs of one year for each of two coins and three kinds of trade: the difference is small for most. The deepest fall was up to 13% of the wallet deeper with A (median of a kind). For trades that hold their losers (stop 20%, target 1%), B gave the higher Sharpe ratio in 43 of 50 runs, by about 0.03 to 0.05.
+- Decision: A. B flatters exactly the strategies that hide their risk in open trades.
+- Consequences: Fees, impact and funding of an open trade still count on the day it ends. Changing it later falls under Rule I7.

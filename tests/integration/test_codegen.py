@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from dsl_reference import Reference, hit, simulate
 from ft import MARKETS, ROOT, backtests
 from futures_data import H, M, lively, read
 
+from valain.costs.equity import equity
 from valain.costs.fragility import LOSS, MISSED, STOPPED, reprice
 from valain.costs.funding import real_funding
 from valain.costs.impact import market_impact
@@ -170,6 +172,15 @@ def test_trades_follow_the_spec(data: Path, tmp_path: Path) -> None:
             way = replay(s, hours, r.trade, i.open)
             assert r.change == way or (way == "the same" and r.change in ("", LOSS))
             assert (r.change == LOSS) <= (r.trade.profit > 0 >= r.profit)
+        # The equity curve (P6.5) ends with all profits. With the engine's own profits instead of
+        # those after real costs, that is the engine's own final balance.
+        period = Timerange(START, end)
+        curve = equity(repriced, config, period)
+        assert curve.height == 58  # 57 days
+        assert curve["equity"][-1] == pytest.approx(1000 + sum(r.profit for r in repriced))
+        own = equity([replace(r, profit=r.trade.profit) for r in repriced], config, period)
+        assert own["equity"][-1] == pytest.approx(result.metrics["final_balance"])
+        assert curve["equity"][-1] < own["equity"][-1]
 
 
 def test_signals_follow_the_spec_and_never_look_ahead(data: Path) -> None:

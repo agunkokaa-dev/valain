@@ -2,7 +2,7 @@
 
 Code: `src/valain/costs/`. It works out the costs that the engine leaves out, trade by trade, from the exported trades and the frozen snapshot. It never changes a trade or a signal.
 
-Built so far: market impact (P6.1), real funding (P6.2), liquidation (P6.3) and fragile trades (P6.4). To come: the adjusted equity curve (P6.5).
+The parts: market impact (P6.1), real funding (P6.2), liquidation (P6.3), fragile trades (P6.4) and the equity curve (P6.5).
 
 ## 1. Market impact (P6.1)
 
@@ -125,7 +125,7 @@ profit = the engine's profit − its funding + real funding − impact         o
 score  = flagged trades / all trades
 ```
 
-`score()` gives the fragility score, and `report()` a Markdown table of the flagged trades. A strategy with a score above the limit is **cost-fragile = FAIL** (Rule I6). The limit is in D-021; P7.4 applies it.
+`score()` gives the fragility score, and `report()` a Markdown table of the flagged trades. A strategy with a score above 5% is **cost-fragile = FAIL** (Rule I6, D-021). P7.4 applies the limit.
 
 **Why trades end another way.** The entry price is worse by the impact, and the stop, the take-profit and the liquidation price are all counted from the entry price. **Example:** a long at 100 with a stop of 5% and an impact of 1% really gets in at 101. Its stop is at 95.95 instead of 95. If the price went down to 95.5 and came back, the backtest shows a win that never happened.
 
@@ -159,3 +159,29 @@ The same replay also gives the profit each trade would really have made. Average
 - **What comes after.** A trade that ends another way also frees the pair at another time, so later trades could differ.
 - **Small changes.** A win that shrinks but stays a win isn't flagged. The adjusted profit shows it.
 - **The bid-ask spread** (§1), which moves the entry price too.
+
+## 5. Equity curve (P6.5)
+
+`equity(trades, config, timerange)` takes all trades from `reprice()` and returns what the account is worth: a table with `time` (ms) and `equity` (USDT) at the start, at every midnight UTC after it and at the end. The verdict (P7.2 to P7.4) works with this curve, never with the engine's own figures.
+
+```
+equity = starting wallet + profits after real costs of the trades that have ended
+                         + amount × (mark price − entry price) of the open trades        minus that for shorts
+```
+
+**Example:** a wallet of 1,000 USDT and a long of 2 coins, bought at 100. At midnight the mark price is 90: the account is worth 980. The next day the trade ends at 110 with a profit of 17 after costs: 1,017.
+
+| Case | Rule |
+|---|---|
+| Open trades | Count every day at the mark price (D-022), so a loss shows while it grows, not only when the trade ends |
+| A day without trades | Counts, with no change. Leaving it out would raise the Sharpe ratio |
+| An order at midnight sharp | Belongs to the new day. At the very end of the curve everything has ended |
+| A liquidated trade | Ends when it was liquidated, not when the engine closed it |
+| A trade outside the timerange | An error |
+
+**Checked.** With the engine's own profits instead of those after real costs, the curve ends at Freqtrade's own final balance (`test_trades_follow_the_spec`, two runs with more than 900 trades). On the real snapshot, without any strategy or backtest, 150 curves of one year from made-up trades equal a second, slower calculation at every point.
+
+**What it doesn't cover.**
+- **Costs of open trades.** Fees, impact and funding count on the day the trade ends. The total is exact, but a trade that stays open for weeks shows its funding late.
+- **Falls within a day.** The deepest point can lie between two midnights.
+- **An empty wallet.** If real costs use up the wallet, the engine still opened the later trades. The curve then goes on, even below zero.
