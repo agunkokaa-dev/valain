@@ -40,6 +40,8 @@ def equity(trades: Sequence[Repriced], config: Config, timerange: Timerange) -> 
         # shortcut: fees, impact and funding count when the trade ends. Spread them over its days if
         # the funding of trades that stay open for weeks matters.
         for i in range(bisect_right(times, opened), done):
+            if times[i] not in marks[t.pair]:
+                raise ValueError(f"{t.pair} has no mark price at {times[i]} (ms), so no equity")
             floating[i] += side * t.amount * (marks[t.pair][times[i]] - t.open_price)
     total = [config.wallet + b + f for b, f in zip(accumulate(booked), floating, strict=True)]
     return pl.DataFrame({"time": times, "equity": total})
