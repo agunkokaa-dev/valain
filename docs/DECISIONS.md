@@ -164,3 +164,13 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) One trial with two results. B) Two trials: the count doubles for everyone, although the second run tries nothing new, and its lower Sharpe ratio widens the spread between trials, which the Deflated Sharpe Ratio also uses.
 - Decision: A. Both results are in one registry entry (Rule I1), the second under `double_fees`.
 - Consequences: Hyperopt epochs aren't run at double fees; only backtests are. How bad the result at double fees may be is part of the verdict rule (D-005, P7.4).
+
+## D-018: Strength of the market impact
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P6.1
+- Context: The square-root law needs one constant, Y, and a choice of what each order pays. Both are cost assumptions, so they can't be loosened later without the human (Rule I7).
+- Measured by others: at the end of an order the price has moved by Y ≈ 0.9 for Bitcoin and, converted to our volatility, Y ≈ 1.3 for Tokyo stocks. The order pays the average along the way, two thirds of that: about 0.6 and 0.9 (sources in `docs/spec/cost-overlay.md` §1). Nothing was found for small coins.
+- Options: A) Y = 1 for every pair and every order. A little more than an order paid in either study. B) Y = 0.6, what an order paid for Bitcoin: 40% cheaper, but from an exchange that closed in 2014, and too low for small coins if they are like the Tokyo stocks. C) Y = 1.3: every order pays the worst price of the way. Safe, but more than was measured. D) Fit Y per pair: needs order-level data we don't have.
+- Decision: A.
+- Consequences: The impact depends on the size of the orders, so a verdict holds only for the stake it was tested with. The bid-ask spread is not included, because the snapshot has no order book. If P7.4 needs it, that is a new task and a new decision.

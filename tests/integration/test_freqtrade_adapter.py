@@ -4,6 +4,7 @@ Synthetic data only (Rules D5, I2). Run: make test-integration
 """
 
 import hashlib
+import math
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 from ft import MARKETS, ROOT
 from futures_data import clean, read
 
+from valain.costs.impact import market_impact
 from valain.data_guard.snapshot import freeze
 from valain.engine.base import Config, Timerange
 from valain.engine.freqtrade_adapter import Freqtrade
@@ -30,9 +32,10 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     clean(tmp_path / "raw" / "futures", "BTC_USDT_USDT", days=4, start=ms(start))
     snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
     end = datetime(2025, 12, 31, tzinfo=UTC)  # excluded
+    config = Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0)
     result, double = Freqtrade(MARKETS).run(
         STRATEGY,
-        Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0),
+        config,
         Timerange(start, end),
         tmp_path / "registry",
     )
@@ -61,6 +64,19 @@ def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     assert (d.fee_open, d.fee_close) == pytest.approx((2 * t.fee_open, 2 * t.fee_close))
     fees = t.amount * (t.open_price * t.fee_open + t.close_price * t.fee_close)
     assert t.profit - d.profit == pytest.approx(fees, abs=1e-6)
+
+    # Market impact (P6.1) by hand: volatility * sqrt(amount / volume) of the 24 hours up to the
+    # end of the candle in which the order fills.
+    def move(at: datetime) -> float:
+        rows = read(snap / "futures" / "BTC_USDT_USDT-5m-futures.feather").rows(named=True)
+        until = ms(at) + 300_000
+        day = [r for r in rows if until - 86_400_000 <= r["date"] < until]
+        returns = [math.log(r["close"] / r["open"]) for r in day]  # each opens at the last close
+        return math.sqrt(sum(x * x for x in returns) * t.amount / sum(r["volume"] for r in day))
+
+    (i,) = market_impact(result.trades, config)
+    assert (i.open, i.close) == pytest.approx((move(opened), move(closed)))
+    assert i.cost == pytest.approx(t.amount * (t.open_price * i.open + t.close_price * i.close))
 
     assert result.metrics["total_trades"] == 1
     assert result.metrics["backtest_end_ts"] == ms(end) - 300_000  # the last 5m candle before end

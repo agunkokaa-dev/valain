@@ -1,0 +1,52 @@
+# Cost overlay (L3)
+
+Code: `src/valain/costs/`. It works out the costs that the engine leaves out, trade by trade, from the exported trades and the frozen snapshot. It never changes a trade or a signal.
+
+Built so far: market impact (P6.1). To come: real funding (P6.2), liquidation (P6.3), fragile trades (P6.4) and the adjusted equity curve (P6.5).
+
+## 1. Market impact (P6.1)
+
+An order moves the price against itself: a buyer pays more than the last price, a seller gets less. The engine fills every order at the candle's own price, whatever its size.
+
+```
+impact = Y × volatility × sqrt(amount / volume)        Y = 1 (D-018)
+```
+
+`market_impact(trades, config)` returns one `Impact` per trade, in the same order: `open` and `close` (how much worse each price is, as a fraction of it) and `cost` (USDT, both together). It works the same for the trades at normal and at double fees.
+
+**Example:** a coin trades 2,880 coins in 24 hours and has a volatility of 5%. An order of 28.8 coins is 1% of the volume, so its price is 5% × 0.1 = 0.5% worse. An order four times as big gets a price twice as bad.
+
+| Part | Rule |
+|---|---|
+| `amount` | The whole position in the base coin, leverage included |
+| `volume` | Base coins traded in the 24 hours up to the end of the candle in which the order fills |
+| `volatility` | Square root of the sum of the squared log returns, close to close, over the same 24 hours |
+| Candles | 5m from the snapshot, whatever the strategy's timeframe |
+| Less than 24 hours of data | What there is. Volume and variance shrink together, so the result keeps its scale |
+| Reversal | Closing one trade and opening the opposite one at the same time is one order of both amounts |
+| No volume in the 24 hours | An error: nobody was there to trade with |
+
+**Why the order's own candle counts.** A stop is often hit in the wildest hour of the day. In the 0.1% of hours with the largest moves, counting that hour makes the impact up to 2.5 times larger (BTC and SOL, 95th percentile; the median is 1.05 to 1.13 times). This isn't look-ahead: no signal sees it, it only sets a cost.
+
+**Measured** on the research period of the snapshot `0446ba9e…`, entry and exit together, 2,000 made-up orders of $10,000 per pair at random times. No strategy and no backtest were involved.
+
+| Pair | Median | 95% of orders below | Largest |
+|---|---|---|---|
+| BTC | 0.5 bp | 1.4 bp | 10 bp |
+| SOL | 2.8 bp | 30 bp | 68 bp |
+| WIF | 7.0 bp | 18 bp | 102 bp |
+
+1 bp is 0.01%. For comparison, the fees are 10 bp for entry and exit together. $1,000 orders have 0.32 times these values, $100,000 orders 3.2 times. SOL's high values come from its first years, when little was traded.
+
+**Sources.**
+- [Donier & Bonart](https://arxiv.org/abs/1412.4503), over a million orders on the Bitcoin exchange MtGox: exponent about 0.5, Y ≈ 0.9. More than half of the orders were single trades.
+- [Sato & Kanazawa](https://arxiv.org/abs/2411.13965), all liquid stocks in Tokyo: exponent 0.489, Y = 0.842 on average. Their volatility is the day's highest minus lowest price, which is about 1.6 times ours (for a random walk), so in our terms Y ≈ 1.3.
+- [Cho, Norman & Nunes](https://arxiv.org/abs/2305.07559), BTC futures on Binance: exponent 0.59, but for the net flow of 5 seconds, not for single orders.
+
+**Why Y = 1.** Both studies measure how far the price has moved when the order ends. The order itself pays the average price along the way, which is two thirds of that move for a square root: about 0.6 (Bitcoin) and 0.9 (Tokyo). Y = 1 is a little more than either.
+
+**What it doesn't cover.**
+- **The bid-ask spread.** The snapshot has no order book. In the Bitcoin study, the spread and the fees cost more than the impact. Half a price step is the least an order loses to it: at the median price 0.01 bp for BTC, 0.6 bp for SOL and 0.5 bp for WIF, with today's price steps. For $1,000 orders in SOL and WIF that is about as much as the impact.
+- **Y isn't fitted per pair.** Only the volume and the volatility differ. We found no measurement for small coins, and a thin order book in a crash can be worse than the formula says.
+- **Very large orders.** The Bitcoin study reports that impact grows faster than the square root when an order is nearly all of the volume. The formula is too low there, and it doesn't say whether the order would have filled at all.
+- **What would have changed.** A worse entry price also moves the stop and the take-profit. The overlay doesn't replay that; P6.4 flags such trades (Rule I6).

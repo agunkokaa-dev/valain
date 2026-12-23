@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P6.1: Market impact (Claude Code)
+- Did: merged PR #21 at the human's request. New `src/valain/costs/impact.py`: `market_impact(trades, config)` gives every exported trade the price move that its own size causes at entry and exit, and the cost in USDT, by the square-root law with the pair's own volume and volatility of 24 hours. The rules, sources and limits are in the new `docs/spec/cost-overlay.md`. No other module changed.
+- Proof: `test_strategy_to_backtest_to_registry_entry` (integration): the impact of a real Freqtrade trade equals a hand calculation. `test_trades_follow_the_spec` (integration): each of the more than 900 trades of both runs gets an impact above zero. Unit, all by hand: `test_impact_of_a_trade_by_hand`, `test_the_whole_candle_of_the_order_counts`, `test_a_reversal_is_one_order`, `test_no_price_without_trading`. `make check` green (180 tests).
+- Status: Done
+- Decisions: D-018 (Proposed): Y = 1 for every pair, a little more than orders paid in the two studies we use.
+- Findings: on real candles, a made-up $10,000 order in and out costs 0.5 bp in BTC, 2.8 in SOL and 7.0 in WIF (medians), against 10 bp of fees. In SOL's early years it can reach 68 bp. 6,000 trades take 4 seconds. The bid-ask spread isn't covered; for $1,000 orders in SOL and WIF it is about as large as the impact.
+- Next: P6.2 (real funding events). Human: D-018, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P3.5: Backtests with a saved market list, without network (Claude Code)
 - Did: merged PR #20 at the human's request. The engine now runs every backtest, hyperopt and bias check in a container without any network (new compose service `offline`). A small web server inside it gives Freqtrade the saved Binance futures list, so Freqtrade itself is unchanged (Rule F1). `Freqtrade(markets)` takes the saved file; the choice of another exchange is gone, because D-013 rejected using Gate's list. `make markets` saves the list. Its SHA-256 is part of the engine's name, which every `start` line in the registry now holds too.
 - Proof: `test_strategy_to_backtest_to_registry_entry` (integration): a synthetic backtest with `binance` settings runs in the container without network, and the list's hash is in both lines of the log. `test_the_engines_container_has_no_network`. `make check` green (173 tests). The integration tests of the engine now use a small made-up list in Binance's format. With the real list, the same end-to-end test passes, and so does the bias check of `ema_cross` on the real snapshot: `registry/main/bias.jsonl`, 7 checks, head `38795595ac663a34acbd8f6e70b23f6dfa743a6e9a6532d5b77d2b5ec47bd31b`.
