@@ -162,3 +162,19 @@ Written down on 2026-12-23, before anybody saw a result of this strategy on real
 - Where: in the project folder that holds the snapshot and `registry/main/`, with the code of this task after its last review.
 
 It runs once, and its result stands whatever it is.
+
+**Result, 2026-12-24: FAIL, not final.** It took 2 hours and 5 minutes.
+
+| Check | Result | Needed for PASS | |
+|---|---|---|---|
+| Deflated Sharpe Ratio | 0.000027 | 0.95 or more | FAIL |
+| Probability of overfitting | 0.400466 | 0.05 or less | FAIL |
+| Trades flagged by the cost stress | 0.0000% | 5% or less | ok |
+| Bias gates | 14 files passed | every file that ran | ok |
+| Nothing went wrong | no problems | no problems | ok |
+
+- 21 windows, 1,835 tested days (2020-12-23 to 2025-12-31), 920 trades. After real costs they lost 3,543.28 USDT (Sharpe ratio per year -0.32), at double fees 5,375.36 USDT.
+- 1,520 trials, all of them from this verdict: the registry was empty before. Its last hash was then `fdd9e4a4889ba6bc65ef8606f41b9e4a4e640f1f6d68d6ef876f2b846219d7fc`.
+- Not final, because SXP and AERGO traded in these days and are missing (D-026).
+- What it shows: the whole path works on real data, and picking the value that was best in the last year didn't help in the next 90 days. It says nothing about other strategies, or about the future.
+- The full report is in `reports/verdicts/` of the project folder. It isn't in the repo.
