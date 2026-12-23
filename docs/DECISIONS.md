@@ -232,3 +232,37 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) 365 / 90. A full year in every training, new parameters four times a year. B) 180 / 90: more days to test, above all for young coins, but it tunes on noise more often. C) 730 / 180: the steadiest tuning, but a coin needs more than two years of data. D) 365 / 30: hardly better than A on these numbers, for three times the computing.
 - Decision: A. 365 days of training, 90 days of test.
 - Consequences: A coin needs more than a year of data for a verdict. With WIF alone, A leaves 348 days to test: enough only for a Sharpe ratio above about 1.7 (95%, one trial), and more trials raise that. No real strategy was run for this, so it isn't known which lengths suit the examples best, and that must not decide it. Changing them later falls under Rule I7.
+
+## D-024: How trials are counted across the windows, and how their variance is measured
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P7.2
+- Context: The Deflated Sharpe Ratio (`docs/spec/verdict-rule.md` §2) needs the number of trials N and the variance V between their Sharpe ratios. The paper has a set of backtests over the same days. A walk-forward has thousands of short trainings and one long test, so both need a rule. With D-023 and 100 epochs per window, one idea in BTC is 21 × (100 + 1) = 2,121 runs.
+- Numbers below: simulated or calculated for skill-less or normal daily returns over 1,835 tested days. The 0.95 is the paper's example, used only to compare. Our limit is still open (D-005).
+
+**Question 1: what counts as a trial?**
+
+| Option | Yearly Sharpe needed for 0.95: 1 idea, 10 ideas, 50 ideas | Skill-less strategies that reach 0.95 |
+|---|---|---|
+| A) Every run in `registry/main/`: all epochs of all windows, all tests, all strategies, failed and aborted runs | 2.3, 2.5, 2.7 | 0% |
+| B) A whole walk-forward counts once, all other runs one by one | 0.7, 1.4, 1.8 | 5% or less if nobody looks at the trainings; 62% if someone does |
+| C) A, reduced to the number of independent trials (the paper's appendix A.3) | between A and B | not measured |
+
+- B is right for someone who never looks at the trainings. But the trainings of later windows contain the test days of earlier ones. Whoever keeps the best of 100 parameter sets from them and runs a second walk-forward has used the test days, and B counts 2. It would also need a mark in the registry for runs that belong together.
+- C needs the daily results of every trial to see how alike they are. The registry keeps only a hash of the trades.
+- A never needs a judgement about who looked at what, and it is what CLAUDE.md §2 says: every trial counts. Its price: an honest strategy with a true Sharpe ratio of 1 or 2 will usually not pass. Fewer epochs help only a little: with 10 instead of 100 per window, 2.0 instead of 2.3.
+
+**Question 2: how is the variance V measured?** (with option A above)
+
+| Option | V | Yearly Sharpe needed for 0.95, 10 ideas |
+|---|---|---|
+| A) Pure luck over the tested days | 1 / (T - 1), T = days tested | 2.5 |
+| B) Measured between the trials, as in the paper | Variance of the daily Sharpe ratios after real costs, each over its own 365 training days | 4.8 if the trials have nothing in common, 0.9 if they are nearly the same |
+| C) B, converted to the length of the test | B × 365 / T | not calculated |
+
+- A is how much the Sharpe ratio of a strategy without skill varies over T days. The choice of trials can't influence it, it is always known, and it has the same unit and cost basis as the result because no trial's Sharpe ratio is used. It doesn't use the paper's measured variance, but the case the paper tests against: no trial has skill.
+- B depends on how the trials were chosen. With a narrow tuning range all epochs are alike and V is close to zero: 24% of skill-less results then reach 0.95 (correlation 0.999, best of 10 ideas). A few hopeless epochs have the opposite effect. The trainings are also shorter than the test, so their ratios vary more by luck alone.
+- B and C also need the real costs for every epoch, and a place to keep the results: the registry has only the engine's own figures, in another unit and with other costs. Failed and aborted runs have none at all.
+
+- Proposed: A for both. N = every run in `registry/main/`, V = 1 / (T - 1).
+- Consequences: The count never goes back, also for other coins and later snapshots, but the bar rises slowly: 50 times as many runs need 2.7 instead of 2.3. A single young coin hardly has a chance: with WIF's 348 tested days it takes 4.8. The code takes N from the registry and V as an argument without a default, so another choice changes only P7.4. The minimum of 30 days in the code isn't a limit for PASS; below it the formula itself is off (5 days: 8% to 9% instead of 5%). Changing any of this later falls under Rule I7.

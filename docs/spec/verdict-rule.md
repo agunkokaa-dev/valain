@@ -2,7 +2,7 @@
 
 Code: `src/valain/validation/`. It decides whether a strategy was found honestly, from the results after real costs (`cost-overlay.md`).
 
-The parts: walk-forward windows (P7.1), the Deflated Sharpe Ratio (P7.2), the probability of overfitting (P7.3) and the decision (P7.4). Only the first one exists yet.
+The parts: walk-forward windows (P7.1), the Deflated Sharpe Ratio (P7.2), the probability of overfitting (P7.3) and the decision (P7.4). The first two exist so far.
 
 ## 1. Walk-forward windows (P7.1)
 
@@ -25,7 +25,7 @@ Parameters that were tuned on some days always look good on those days. So they 
 | Training | Always the same length, and ends exactly where its test starts |
 | Borders | Midnight UTC, whole days, as in the equity curve |
 | Holdout | A period that reaches into it is refused before anything runs |
-| Lengths | Not in the code. The human sets them once for all strategies: D-023 |
+| Lengths | 365 days of training and 90 days of test for all strategies (D-023). The run passes them in (P7.4) |
 
 **Why there is no gap between training and test.** A gap is needed when a result from the training reaches into the test. Here none does: the engine closes every open trade at the open of the last candle of the training. Tried in the pinned Freqtrade: a training gives the same trades and scores whether or not the data after it exists (`test_training_is_the_same_without_the_days_after_it`). The test does load candles from before its start, to warm up its averages. That is the past, so it isn't a leak.
 
@@ -34,3 +34,38 @@ Parameters that were tuned on some days always look good on those days. So they 
 **Limits**
 - At the end of each window the open trade is closed, and the next window starts without one. A strategy that holds trades for weeks pays a few more fees than it would in reality.
 - The engine refuses a window in which one of the pairs has no data at all. A period that starts before a pair was listed needs a rule for when the pair joins, which must keep pairs that are delisted later (Rule D4). Open: P7.4.
+
+## 2. Deflated Sharpe Ratio (P7.2)
+
+Try enough strategies and one of them looks good by luck. The Deflated Sharpe Ratio (DSR) is the probability, from 0 to 1, that the true Sharpe ratio of the chosen one is above zero, after taking into account how many were tried.
+
+```
+DSR = Z[ (SR - SR0) × sqrt(T - 1) / sqrt(1 - skewness × SR + (kurtosis - 1) / 4 × SR²) ]
+SR0 = sqrt(V) × ( (1 - γ) × Z⁻¹[1 - 1/N] + γ × Z⁻¹[1 - 1/(N × e)] )
+```
+
+`Z` is the normal distribution and γ = 0.5772 (Euler-Mascheroni). Source: Bailey and López de Prado (2014), "The Deflated Sharpe Ratio", equation 2, [the authors' version](https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf).
+
+**The paper's example** (pages 9 and 10, `test_the_papers_numerical_example`): a yearly Sharpe ratio of 2.5 over T = 1,250 days, N = 100 trials, V = 1/2 per year, skewness -3, kurtosis 10. With 250 days per year, SR0 = 0.1132 per day and DSR = 0.9004. After only 46 trials it would be 0.9505.
+
+| Part | Where it comes from |
+|---|---|
+| `SR`, skewness, kurtosis | `track()`, from the daily changes of the account |
+| `T` | The days of the result, days without trades included. Below 30 it is an error |
+| `N` | `count_trials()`: every `start` line of `registry/main/trials.jsonl`, failed and aborted runs included |
+| `V` | The variance between the trials' Sharpe ratios. How it is measured: D-024, open. It has no default |
+| Daily changes | `daily_changes()`, from the equity curve after real costs (cost-overlay.md §5). The curves of the test windows are put one after another |
+
+**One unit, one cost basis.** Every Sharpe ratio is per day and after real costs. If V is measured from trials, their ratios must come from `track(daily_changes(equity(...)))` too. Never use the engine's own figures for it, such as the `loss` of a hyperopt in the registry: that one is per year, takes a flat 0.05% more per trade instead of the real costs, and books a profit on the day the trade ends.
+
+**Errors, never a guess:** fewer than 30 days, a part of a day, the same change every day (for example no trades at all), no trials in the registry, and a variance that is zero, negative or not a number.
+
+With one trial there was no choice, so SR0 is 0. The daily changes are in USDT. That gives the same ratios as percent of the starting balance, because the stake is a fixed amount.
+
+**Checked:** skewness, kurtosis, SR0 and DSR equal those worked out with scipy for 300 random series (largest difference 3e-14). SR0 is an approximation: against simulated tries it is 6% too low for 2 trials and within 3% from 10 trials on.
+
+**Limits**
+- **A rare big loss that hasn't happened yet can't be seen.** A made-up strategy without skill, which wins a little on 98% of the days and loses 49 times as much on the others, scores above 0.95 in 55% of the cases after 30 days, in 16% after 90 and in 0.6% after a year. Normal returns: about 5%, as it should be.
+- The formula takes the days as independent. A strategy that holds trades for weeks has less information in its days than it seems.
+- It takes the trials as independent too. Epochs of one hyperopt are alike, so counting all of them is too strict rather than too loose, unless V is measured from them (D-024).
+- It says nothing about how much the strategy earns, and there is no limit for PASS here: D-005.
