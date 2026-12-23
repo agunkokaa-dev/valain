@@ -78,7 +78,7 @@ funding:
 # Freqtrade's files for the delisted pairs, which it can't download itself (P2.2, D-009). They come from
 # the archive that `make vision-download` put on this machine.
 delisted:
-	$(UV) run python -m valain.data_guard.universe --vision data/raw/binance_vision --raw data/raw/binance
+	$(UV) run python -m valain.data_guard.delisted --vision data/raw/binance_vision --raw data/raw/binance
 
 # Freeze the snapshot Freqtrade may read (P2.6).
 # The human cuts the holdout once by adding "--cut-holdout data/holdout" (Rule D2, §11).

@@ -25,6 +25,7 @@ OUTLIER_K = 20.0  # a move more than K times the median move of the previous day
 OUTLIER_MIN = 0.03  # ... and more than 3 % (log), so quiet markets don't flag ordinary moves
 LISTED = 10  # runs listed per issue in the report
 TRAILING = "zero-volume run of a day or more up to the end of the data"
+PAUSE = "zero-volume run of a day or more"
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,10 @@ def check_series(df: pl.DataFrame, name: str, step: int, volume: bool) -> list[I
                 "trading stopped: cut the series at the last candle with volume",
             )
         )
+    # The same between two lives of a pair that was delisted and launched again (§12)
+    if pause := tuple(r for r in zero if r[2] * step >= DAY):
+        out.append(Issue("ERROR", name, PAUSE, pause, "trading stopped: drop these candles"))
+        zero = [r for r in zero if r not in pause]
     if zero:
         out.append(Issue("WARN", name, "zero-volume candles", tuple(zero)))
     window = DAY // step
@@ -203,7 +208,7 @@ def check_pair(data: Path, symbol: str) -> list[Issue]:
             continue
         found = check_series(df, name, STEP[tf], volume=True)
         issues += found
-        if not any(i.severity == "ERROR" and i.check != TRAILING for i in found):
+        if not any(i.severity == "ERROR" and i.check not in (TRAILING, PAUSE) for i in found):
             candles[tf] = df
     mark = load(data / f"{pair}-1h-mark.feather", PRICES)
     if mark is None:

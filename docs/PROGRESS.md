@@ -16,11 +16,12 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 ---
 
 ## 2026-12-23: P2.2: Delisted coins (Claude Code)
-- Did: recorded D-009 (option A) and reworded Rule D5 as the human decided. New `src/valain/data_guard/universe.json`: all five pairs with the first and last minute they traded. New `universe.py` and `make delisted`: make Freqtrade's files for SXP and AERGO from the user's own copy of the archive, cut at their last trade. The Makefile takes its pairs from the universe file. The audit and this share one archive reader (`archive_files()`, `merge()`). Rules: data-guard.md §12.
-- Proof: `test_the_universe_lists_active_and_delisted_pairs_with_dates`, `test_a_delisted_pair_can_be_frozen` (from archive files to a snapshot, without ghost candles), `test_wrong_dates_and_missing_data_are_errors`. On the real data: both pairs pass the quality checks, and all five are in the new snapshot `57a3177f1789846f6e2cc70caf821b4a7ba897070a6b8f4b89dd1b7dd7dc60be`. No backtest was run and the holdout was not cut. `make check` green (250 tests).
+- Did: recorded D-009 (option A) and reworded Rule D5 as the human decided. New `src/valain/data_guard/universe.json`: all five pairs with the periods in which they traded. New `delisted.py` and `make delisted`: make Freqtrade's files for SXP and AERGO from the user's own copy of the archive, without ghost data. The Makefile takes its pairs from the universe file. The audit and this share one archive reader. The quality check now fails on any day without a trade, also in the middle. The engine interface refuses a trade that is open while its pair was delisted. Rules: data-guard.md §12.
+- Proof: `test_the_universe_lists_active_and_delisted_pairs_with_dates`, `test_a_delisted_pair_can_be_frozen_without_ghosts`, `test_an_incomplete_archive_is_an_error`, `test_no_trade_can_outlive_a_delisting`. On the real data: both pairs pass the quality checks, and all five are in the new snapshot `e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06`. No backtest was run and the holdout was not cut. `make check` green (260 tests).
 - Status: Done
+- Review: round 1 by a fresh agent: 0 critical, 1 high (AERGO was delisted twice, its ghost data was in the snapshot), 6 medium, 3 low; all ten fixed.
 - Decisions: D-009 (Accepted), D-026 (Proposed): backtests of delisted pairs. Until then no verdict is final.
-- Findings: Freqtrade can't backtest a delisted pair even with its data: it is missing from Binance's market list and from the margin table in the image. The table in Freqtrade 2025.10 to 2025.12 still has both. AERGO had no trades from 2025-03-27 to 2025-04-16.
+- Findings: Freqtrade can't backtest a delisted pair even with its data: it is missing from Binance's market list and from the margin table in the image. The table in Freqtrade 2025.10 to 2025.12 still has both.
 - Next: P7.4 (decision rule and first verdict). Human: D-024, D-026; cut the holdout of the new snapshot (data-guard.md §11).
 
 ## 2026-12-23: P7.3: Probability of backtest overfitting (Claude Code)

@@ -288,8 +288,8 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Task: P2.2, P7.4
 - Context: The snapshot now has the data of SXP and AERGO, but Freqtrade refuses to trade them. It needs two more things that only exist for today's pairs: an entry in Binance's market list (tick size, smallest order), and the margin table that is built into the image. Neither has a setting that would let us add a pair.
 - Options:
-  A) Leave them out of backtests. Every verdict lists the missing pairs and says that it is not final.
-  B) Add both to what Freqtrade reads. The market list is our file already (D-013); the tick size can be read from the prices. The margin table is a file inside the image, so ours would have to be laid over it. Real values exist: the table in Freqtrade 2025.10 to 2025.12 has both pairs. Open question for the human: is replacing a data file inside the container a patch of Freqtrade (Rule F1)?
+  A) Leave them out of backtests. That is survivorship bias (Rule D4): the coins that did badly are exactly the ones that are missing, so results can look better than they were. Every verdict lists the missing pairs and says that it is not final.
+  B) Add both to what Freqtrade reads. The market list is our file already (D-013); the tick size can be read from the prices. The margin table is a file inside the image, so ours would have to be laid over it. Real values exist: the table in Freqtrade 2025.10 to 2025.12 has both pairs. Open question for the human: is replacing a data file inside the container a patch of Freqtrade (Rule F1)? Trades that are open at a delisting must then be settled at the last price; today they are refused (AERGO on 2025-03-27, data-guard.md §12).
   C) Our own engine (L.5), which would need neither.
-- Proposed: A for now, because it changes nothing in Freqtrade and can't make a result look better than it is. B is the way to a final verdict.
+- Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict.
 - Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).

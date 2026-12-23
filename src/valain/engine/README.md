@@ -21,7 +21,7 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
 - On a real snapshot, the file is exactly what the compiler writes (Rules I3, I4). Edited and hand-written files are refused, also by `check_bias()`.
 
-**Checked after it:** every trade is in a given pair and inside the time range.
+**Checked after it:** every trade is in a given pair and inside the time range, and none is open while its pair was delisted (`universe.json`).
 
 **Conventions:** pairs are exchange symbols (`BTCUSDT`), times are UTC, the end of a time range is
 excluded, and funding is positive when received. `metrics` are the engine's own figures, kept for the
