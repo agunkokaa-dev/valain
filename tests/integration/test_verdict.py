@@ -35,7 +35,7 @@ max_hold 6h
 
 def test_an_idea_gets_a_verdict(tmp_path: Path) -> None:
     lively(tmp_path / "raw" / "futures", "BTC_USDT_USDT", 64, int(START.timestamp() * 1000))
-    snapshot = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
+    snapshot = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots", made_up=True)
     tiers = tmp_path / "tiers.json"
     tier = {"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}
     tiers.write_text(json.dumps({"BTC/USDT:USDT": [tier]}), encoding="utf-8")

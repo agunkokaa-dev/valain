@@ -74,7 +74,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (BASE / "strategies").mkdir(parents=True)
     raw = tmp_path_factory.mktemp("raw")
     lively(raw / "futures", "BTC_USDT_USDT", DAYS, ms(START))
-    snapshot = freeze(raw, ["BTCUSDT"], BASE / "snapshots")
+    snapshot = freeze(raw, ["BTCUSDT"], BASE / "snapshots", made_up=True)
     shutil.copytree(snapshot, BASE / "data")
     return snapshot
 

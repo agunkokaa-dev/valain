@@ -82,13 +82,25 @@ class BiasCheck:
 
 
 def is_real(snapshot: Path) -> bool:
-    """Whether it is real data. Runs on anything else never feed a verdict (Rule I2)."""
-    return snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    """Whether it is real data: all that wasn't frozen as made up, wherever it lies (Rule I2)."""
+    record = snapshot.with_name(f"{snapshot.name}.json")
+    return not (record.is_file() and json.loads(record.read_text("utf-8")).get("made_up") is True)
 
 
 def log_folder(registry: Path, snapshot: Path) -> Path:
-    """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2)."""
-    return registry / ("main" if is_real(snapshot) else "dev")
+    """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2).
+
+    Real data has one registry only, or some runs would be missing from the count: the one of the
+    project folder that holds the snapshot in data/snapshots/. A copy of one of this project's
+    snapshots belongs to this project.
+    """
+    if not is_real(snapshot):
+        return registry / "dev"
+    own = REAL_SNAPSHOTS / snapshot.name
+    home = (own if own.exists() else snapshot.resolve()).parents[2]
+    if registry.resolve() != home / "registry":
+        raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
+    return registry / "main"
 
 
 def _iso(t: datetime) -> str:
