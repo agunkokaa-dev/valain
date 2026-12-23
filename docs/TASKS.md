@@ -72,7 +72,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P6.1 | Square-root market-impact model per pair (volume, volatility) | Done | Claude Code 2026-12-23 | 9 | P3.2 | Impact added to every exported trade | L3 | Build order step 6. `costs/impact.py`, D-018. The bid-ask spread isn't covered (cost-overlay.md §1) |
 | P6.2 | Apply real funding events from the L1 table to open positions | Done | Claude Code 2026-12-23 | 9 | P2.3, P3.2 | Funding P&L matches a hand calculation | L3 | `costs/funding.py`, D-019 |
 | P6.3 | Mark-price liquidation check plus liquidation fees | Done | Claude Code 2026-12-23 | 10 | P3.2 | A known liquidation case is reproduced | L3 | `costs/liquidation.py`, D-020. Freqtrade omits liquidation fees and looks up the margin rate with the stake (upstream report, G.2) |
-| P6.4 | Flag trades whose outcome would change; set the cost-fragile threshold that counts as FAIL | To do | | 10 | P6.1, P6.2, P6.3 | Report lists flagged trades and a fragility score | L3 | Human sets the threshold (Rule I6) |
+| P6.4 | Flag trades whose outcome would change; set the cost-fragile threshold that counts as FAIL | In progress | Claude Code 2026-12-23 | 10 | P6.1, P6.2, P6.3 | Report lists flagged trades and a fragility score | L3 | Human sets the threshold (Rule I6) |
 | P6.5 | Cost-adjusted equity curve | To do | | 10 | P6.4 | Curve feeds the verdict | L3 | |
 
 ## Phase 7: Walk-forward + verdict
