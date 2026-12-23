@@ -107,11 +107,15 @@ def log_folder(registry: Path, snapshot: Path) -> Path:
     own = (REAL_SNAPSHOTS / f"{snapshot.name}.json").exists()  # its record, also if it was moved
     # Links are followed: a worktree with a linked data folder has no registry of its own.
     place = (REAL_SNAPSHOTS / snapshot.name if own else snapshot).resolve()
-    if len(place.parents) < 3:
+    if place.parent.parts[-2:] != ("data", "snapshots"):
         raise ValueError(f"{snapshot} is not in the data/snapshots folder of a project")
     home = place.parents[2]
     if registry.resolve() != (home / "registry").resolve():
-        raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
+        raise ValueError(
+            f"runs on this real data are logged in {home / 'registry'}, not elsewhere. If that is "
+            "no project folder, a link leads there: move the data back. A new registry would "
+            "forget the trials so far"
+        )
     return registry / "main"
 
 
@@ -289,6 +293,10 @@ def _checked_input(
         raise ValueError(f"no strategy file at {strategy}")
     verify_snapshot(config.snapshot)
     check_config(config)
+    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
+    starts, end = json.loads(record.read_text("utf-8"))["pairs"], f"{timerange.end:%Y-%m-%d %H:%M}"
+    if late := [f"{p} (starts {starts[p]})" for p in config.pairs if starts[p] >= end]:
+        raise ValueError(f"{', '.join(late)} has no data in these days")  # or it would be skipped
     real = is_real(config.snapshot)
     if real and not is_compiled(strategy):
         raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")

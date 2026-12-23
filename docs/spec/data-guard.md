@@ -284,7 +284,7 @@ A date is the first or last minute **with a trade in our data**. Two of them dif
 - None of the five files may have a hole inside a period, or nothing is written. A hole in the holdout period is only a warning.
 - Then the pair goes through the same quality checks, hash and freeze as the others (§7, §9, §11).
 
-The whole path, on the user's machine: `make ft-download`, `make vision-download`, `make delisted`, `make snapshot`.
+The whole path, on the user's machine: `make data`. It also saves the market list and the margin table, and runs the audit. Once there is a snapshot it refuses to run, so that nobody loses the holdout by downloading newer days (§11).
 
 **These files, and every snapshot and funding table made from them, hold archive data.** They are for the user's personal use only: never share, host or publish them (Rule D5).
 
