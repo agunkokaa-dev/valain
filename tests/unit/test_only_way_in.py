@@ -4,7 +4,7 @@ import ast
 import asyncio
 import json
 import re
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -68,18 +68,21 @@ def docker(home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Watched]:
     yield docker
 
 
-def test_every_container_starts_after_its_registry_entry(home: Path, docker: Watched) -> None:
+def test_every_container_starts_after_its_registry_entry(
+    home: Path, docker: Watched, monkeypatch: pytest.MonkeyPatch
+) -> None:
     snapshot = next(p for p in (home / "data/snapshots").iterdir() if p.is_dir())
     config = Config(snapshot, ("AUSDT",), "1h", 1, 100.0, 1000.0)
     days = Timerange(D, D.replace(day=20))
     strategy = home / "Some.py"
     strategy.touch()
     engine, registry = Freqtrade(home / "data/markets/binance-2026-01-01.json"), home / "registry"
-    for start in (
+    starts: tuple[Callable[[], object], ...] = (
         lambda: engine.run(strategy, config, days, registry),
         lambda: list(engine.hyperopt(strategy, config, days, registry, 5, 1)),
         lambda: engine.check_bias(strategy, config, days, registry),
-    ):
+    )
+    for start in starts:
         with pytest.raises(OSError, match="no Docker"):
             start()
     assert docker.started == [
@@ -89,6 +92,18 @@ def test_every_container_starts_after_its_registry_entry(home: Path, docker: Wat
     ]
     log = Registry(registry / "dev" / "trials.jsonl").verify()
     assert [e["body"].get("status") for e in log] == [None, "failed"] * 2  # they count
+
+    # No entry, no run.
+    docker.started.clear()
+
+    def full(*_: object) -> int:
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(Registry, "start", full)
+    for start in starts:
+        with pytest.raises(OSError, match="disk is full"):
+            start()
+    assert docker.started == []
 
 
 class Watching(Scripted):
@@ -160,6 +175,15 @@ def parsed() -> Iterator[tuple[str, ast.Module]]:
 STARTS = re.compile(r"system|popen|startfile|(posix_)?spawn.*|exec[lv].*|fork.*|create_sub.*")
 
 
+def where(node: ast.AST, function: str = "<module>") -> Iterator[tuple[ast.AST, str]]:
+    """Every node below, with the name of the function it is in."""
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        function = node.name
+    yield node, function
+    for child in ast.iter_child_nodes(node):
+        yield from where(child, function)
+
+
 def test_nothing_else_can_start_the_engine() -> None:
     """Only the adapter starts programs, and only the interface, which logs, calls the adapter."""
     programs, adapters, inner, sdk = set(), set(), set(), set()
@@ -182,13 +206,12 @@ def test_nothing_else_can_start_the_engine() -> None:
                     adapters.add(file)
                 if top == "mcp":
                     sdk.add(file)
-        for function in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
-            for node in ast.walk(function):
-                if isinstance(node, ast.Attribute) and node.attr in (
-                    *("_run", "_hyperopt", "_check_bias"),
-                    *("_started", "Popen"),
-                ):
-                    inner.add((file, function.name, node.attr))
+        for node, function in where(tree):
+            if isinstance(node, ast.Attribute) and (
+                node.attr in ("_run", "_hyperopt", "_check_bias", "_started")
+                or ast.unparse(node.value) == "subprocess"
+            ):
+                inner.add((file, function, node.attr))
     assert programs == {"engine/freqtrade_adapter.py"}
     assert adapters == {"engine/__init__.py"}
     assert sdk == {"mcp_server/server.py"}
@@ -201,6 +224,9 @@ def test_nothing_else_can_start_the_engine() -> None:
         (adapter, "_hyperopt", "_started"),
         (adapter, "_check_bias", "_started"),
         (adapter, "_started", "Popen"),
+        (adapter, "_started", "run"),  # removes the container
+        *((adapter, "_started", constant) for constant in ("PIPE", "STDOUT", "DEVNULL")),
+        (adapter, "<module>", "Popen"),  # the type of a field
     }
 
 
@@ -209,5 +235,8 @@ def test_the_makefile_runs_backtests_on_made_up_data_only() -> None:
     runs = [ln for ln in text.splitlines() if re.search(r"\b(backtesting|hyperopt)\b", ln)]
     assert len(runs) == 1 and "--datadir /ft/build/smoke" in runs[0]
     compose = (ROOT / "freqtrade" / "docker-compose.yml").read_text("utf-8")
-    download = compose.split("\n  download:\n")[1]  # it sees data/raw, so it must do nothing else
-    assert 'entrypoint: ["freqtrade", "download-data"]' in download
+    lines = [ln.split(" #")[0].strip() for ln in compose.splitlines()]
+    assert [ln for ln in lines if "../data" in ln and ln[0] != "#"] == ["- ../data/raw:/ft/raw"]
+    # The service that sees data/raw must do nothing else.
+    only = lines[lines.index("download:") :]
+    assert 'entrypoint: ["freqtrade", "download-data"]' in only
