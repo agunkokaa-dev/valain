@@ -82,10 +82,13 @@ class Freqtrade(Engine):
         """exchange: where Freqtrade gets its market list, fees and leverage tiers."""
         self.exchange = exchange
 
-    def _run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
+    def _run(
+        self, strategy: Path, config: Config, timerange: Timerange, fee: float | None
+    ) -> Result:
         """The strategy class must be named after its file."""
         results = "/ft/run/results"
         args = ["--backtest-directory", results, "--export", "trades", "--cache", "none"]
+        args += [] if fee is None else ["--fee", str(fee)]
         with self._started("backtesting", strategy, config, timerange, results, args) as run:
             run.process.wait()
             last = run.results / ".last_result.json"

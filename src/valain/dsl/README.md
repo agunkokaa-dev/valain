@@ -7,7 +7,7 @@ from valain.dsl import codegen
 from valain.dsl.parser import parse
 
 path = codegen.write(parse(text), Path("build/strategies"))  # raises DslError
-result = engine.run(path, config, timerange, registry)
+result, double_fees = engine.run(path, config, timerange, registry)
 ```
 
 - `parser.py` (P4.2): checks the text and returns a `Strategy`, or raises `DslError` with the place and the reason.

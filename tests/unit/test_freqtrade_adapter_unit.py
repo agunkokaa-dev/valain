@@ -87,7 +87,7 @@ def run(
     config: Config, tmp: Path, monkeypatch: pytest.MonkeyPatch, code: int, pairs: list[str]
 ) -> Result:
     strategy, timerange, registry = use(Docker(code, pairs), tmp, monkeypatch)
-    return Freqtrade().run(strategy, config, timerange, registry)
+    return Freqtrade().run(strategy, config, timerange, registry)[0]
 
 
 def tune(docker: Docker, config: Config, tmp: Path, mp: pytest.MonkeyPatch) -> Iterator[Epoch]:

@@ -85,22 +85,34 @@ def _iso(t: datetime) -> str:
 
 class Engine(ABC):
     @final
-    def run(self, strategy: Path, config: Config, timerange: Timerange, registry: Path) -> Result:
+    def run(
+        self, strategy: Path, config: Config, timerange: Timerange, registry: Path
+    ) -> tuple[Result, Result]:
         """Backtest one strategy file on a verified snapshot. Raises ValueError on any breach.
 
+        Returns the result at the engine's own fees, and that of the same backtest at double fees
+        (P5.2). Both are logged as one trial: the second one isn't another attempt.
         registry: the folder with main/ and dev/. Runs on real snapshots are logged in main, all
         others in dev. Input that is refused before the engine starts is not a trial.
         """
         log, trial = _checked_input("backtest", strategy, config, timerange, registry)
         number = log.start(trial)
         try:
-            result = self._run(strategy, config, timerange)
+            result = self._run(strategy, config, timerange, None)
             _check_trades(result, config, timerange)
+            double, fee = result, None
+            if result.trades:  # without trades there are no fees to double
+                fee = 2 * max(max(t.fee_open, t.fee_close) for t in result.trades)
+                double = self._run(strategy, config, timerange, fee)
+                _check_trades(double, config, timerange)
+                _check_fees(double, fee)
         except BaseException as e:  # Ctrl+C too: an aborted run is still a trial
             log.finish(number, "failed", _error(e))
             raise
-        log.finish(number, "ok", _summary(result))
-        return result
+        log.finish(
+            number, "ok", {**_summary(result), "double_fees": {"fee": fee, **_summary(double)}}
+        )
+        return result, double
 
     @final
     def hyperopt(
@@ -179,8 +191,14 @@ class Engine(ABC):
         return check.findings
 
     @abstractmethod
-    def _run(self, strategy: Path, config: Config, timerange: Timerange) -> Result:
-        """Run the backtest. Called only by run(), after its checks."""
+    def _run(
+        self, strategy: Path, config: Config, timerange: Timerange, fee: float | None
+    ) -> Result:
+        """Run the backtest. Called only by run(), after its checks.
+
+        fee: charged on every entry and exit, as a fraction of the traded value. None: the
+        engine's own fees.
+        """
 
     @abstractmethod
     def _hyperopt(
@@ -255,6 +273,14 @@ def _check_trades(result: Result, config: Config, timerange: Timerange) -> None:
             raise ValueError(f"{result.engine} traded a pair it was not given: {t}")
         if not timerange.start <= t.open_time <= t.close_time <= timerange.end:
             raise ValueError(f"{result.engine} traded outside {timerange}: {t}")
+
+
+def _check_fees(result: Result, fee: float) -> None:
+    if fee <= 0:
+        raise ValueError(f"{result.engine} charged no fees, so there is nothing to double")
+    for t in result.trades:
+        if not (math.isclose(t.fee_open, fee) and math.isclose(t.fee_close, fee)):
+            raise ValueError(f"{result.engine} did not charge the fee of {fee} it was given: {t}")
 
 
 def _summary(result: Result) -> dict[str, Any]:

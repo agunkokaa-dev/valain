@@ -47,7 +47,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P3.2 | Freqtrade adapter: call backtesting via CLI with `--datadir`, `--timerange`, `--export trades`; parse the output | Done | Claude Code 2026-12-23 | 5 | P3.1, P2.6 | A hand-written strategy returns parsed trades | L4 | Build order step 3. `engine/freqtrade_adapter.py`. Freqtrade needs the live market list: Binance blocked here, delisted pairs refused (engine/README.md) |
 | P3.3 | Trial registry: append-only, hash-chained log of strategy, config, data hash and result | Done | Claude Code 2026-12-23 | 5 | P2.4 | Editing any line breaks the chain check | L5 | Format frozen: `docs/spec/registry.md` (D-012) |
 | P3.4 | End-to-end test: hand-written strategy → backtest → registry entry | Done | Claude Code 2026-12-23 | 6 | P3.2, P3.3 | Test passes in CI | L4, L5 | `Engine.run()` logs every run itself. Real Binance runs wait for P3.5 |
-| P3.5 | Saved Binance market list, served to Freqtrade locally, its hash logged with every run | To do | | 7 | P3.4 | A synthetic backtest with `binance` settings runs without network access | L4 | D-013 option A. The real list must be fetched once where Binance's API is available (human) |
+| P3.5 | Saved Binance market list, served to Freqtrade locally, its hash logged with every run | To do | | 7 | P3.4 | A synthetic backtest with `binance` settings runs without network access | L4 | D-013 option A. The real list was fetched on 2026-12-23: `data/raw/binance_markets/2026-12-23/` (gitignored) |
 
 ## Phase 4: DSL compiler (L2)
 
@@ -63,7 +63,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P5.1 | Run `lookahead-analysis` and `recursive-analysis` on every compiled strategy; block on failure | Done | Claude Code 2026-12-23 | 8 | P4.3 | A deliberately biased strategy is blocked | L4 | Build order step 5 |
-| P5.2 | Re-run every backtest at 2× fees and store both results | In progress | Claude Code 2026-12-23 | 8 | P3.2 | Both results in the registry | L3, L4 | |
+| P5.2 | Re-run every backtest at 2× fees and store both results | Done | Claude Code 2026-12-23 | 8 | P3.2 | Both results in the registry | L3, L4 | |
 
 ## Phase 6: Cost overlay (L3)
 

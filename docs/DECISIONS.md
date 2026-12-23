@@ -155,3 +155,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Options: A) Limit 1%: blocks 0–2% of the fair strategies with an average around zero, and none of the others. B) Limit 0.1%: blocks up to 20% of the former. C) Only record the number and let the user judge, as Freqtrade does.
 - Decision: A. Any look-ahead, any value that is missing within the warm-up and any change above 1% blocks the file for good. Too few trades to check means not passed. The checks are logged in their own file, `bias.jsonl`, in the frozen registry format.
 - Consequences: A fair strategy is blocked now and then, and has to be changed a little. The measured changes are logged, so another limit can be judged later without new runs. Loosening it falls under Rule I7.
+
+## D-017: The run at double fees is part of its trial
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P5.2
+- Context: Every backtest now runs twice, at normal and at double fees. The trial count feeds the Deflated Sharpe Ratio, which lowers the score for every attempt at finding a good strategy.
+- Options: A) One trial with two results. B) Two trials: the count doubles for everyone, although the second run tries nothing new, and its lower Sharpe ratio widens the spread between trials, which the Deflated Sharpe Ratio also uses.
+- Decision: A. Both results are in one registry entry (Rule I1), the second under `double_fees`.
+- Consequences: Hyperopt epochs aren't run at double fees; only backtests are. How bad the result at double fees may be is part of the verdict rule (D-005, P7.4).
