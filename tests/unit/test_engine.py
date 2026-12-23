@@ -4,11 +4,13 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import polars as pl
 import pytest
 from fake_engine import FakeEngine
 from futures_data import clean
 from test_dsl_parser import EXAMPLES
 
+from valain.costs.data import read
 from valain.data_guard.snapshot import freeze
 from valain.dsl.codegen import write
 from valain.dsl.parser import parse
@@ -305,6 +307,33 @@ def test_runs_on_real_data_have_one_registry(
     refused(replace(real, snapshot=copy), home)  # another project folder has its own registry
     monkeypatch.setattr(base, "REAL_SNAPSHOTS", real.snapshot.parent)
     refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")  # but not for our data
+    real.snapshot.rename(tmp_path / "moved")  # its record is still there
+    refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")
+    (tmp_path / "moved").rename(real.snapshot)
     assert not home.exists() and not (tmp_path / "copy" / "registry").exists()
     engine.check_bias(strategy, replace(real, snapshot=copy), RANGE, home)
     assert [p.name for p in home.iterdir()] == ["main"]
+
+
+def test_pairs_and_money_are_checked_before_any_data_is_read(
+    config: Config, strategy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[object] = []
+    monkeypatch.setattr(pl, "read_ipc", lambda path, *_, **__: opened.append(path))
+    outside = "../../vault/XYZUSDT"
+    with pytest.raises(ValueError, match="is not a symbol"):
+        read(replace(config, pairs=(outside,)), outside, "1h-futures", [])
+    monkeypatch.setattr(base, "verify_snapshot", lambda _: None)
+    engine = FakeEngine()
+    for wrong, match in (
+        ({"pairs": (outside,)}, "are not in snapshot"),
+        ({"pairs": ("XYZUSDT", "XYZUSDT")}, "given twice"),
+        ({"pairs": ()}, "none"),
+        ({"max_open_trades": 0}, "at least 1"),
+        ({"stake_amount": 0.0}, "more than 0"),
+        ({"wallet": float("nan")}, "more than 0"),
+        ({"wallet": float("inf")}, "more than 0"),
+    ):
+        with pytest.raises(ValueError, match=match):
+            engine.run(strategy, replace(config, **wrong), RANGE, tmp_path)  # type: ignore[arg-type]
+    assert opened == [] and not (tmp_path / "dev").exists()

@@ -2,8 +2,9 @@
 
 import ast
 import asyncio
+import json
 import re
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -11,25 +12,19 @@ from typing import Any
 import pytest
 from futures_data import clean
 from mcp import Client
+from test_verdict import DAY, STRATEGY, Scripted
 
 from valain.data_guard.snapshot import freeze
 from valain.engine import freqtrade_adapter
-from valain.engine.base import Config, Timerange
+from valain.engine.base import BiasCheck, Config, Epoch, Result, Timerange
 from valain.engine.freqtrade_adapter import Freqtrade
 from valain.mcp_server import server
 from valain.registry.trials import Registry
+from valain.validation import verdict
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "valain"
 D = datetime(2025, 11, 1, tzinfo=UTC)
-SOURCE = """dsl 1
-strategy some
-timeframe 1h
-let n = ??(2..30, default 4)
-long when close > ema(close, n)
-exit long when close < ema(close, n)
-stoploss 5%
-"""
 
 
 class Watched:
@@ -39,15 +34,18 @@ class Watched:
         self.registry = registry
         self.started: list[tuple[str, list[str]]] = []
 
-    def __call__(self, cmd: list[str], **_: Any) -> None:
-        running: dict[int, str] = {}
+    def running(self) -> list[str]:
+        running: dict[tuple[str, int], str] = {}
         for name in ("trials", "bias"):
             for e in Registry(self.registry / "dev" / f"{name}.jsonl").verify():
                 if e["event"] == "start":
-                    running[e["seq"]] = e["body"]["kind"]
+                    running[name, e["seq"]] = e["body"]["kind"]
                 else:
-                    del running[e["body"]["trial"]]
-        self.started.append((cmd[cmd.index("offline") + 1], list(running.values())))
+                    del running[name, e["body"]["trial"]]
+        return list(running.values())
+
+    def __call__(self, cmd: list[str], **_: Any) -> None:
+        self.started.append((cmd[cmd.index("offline") + 1], self.running()))
         raise OSError("no Docker here")
 
 
@@ -57,7 +55,9 @@ def home(tmp_path: Path) -> Path:
     freeze(tmp_path / "raw", ["AUSDT"], tmp_path / "data" / "snapshots", made_up=True)
     (tmp_path / "data" / "markets").mkdir()
     (tmp_path / "data" / "markets" / "binance-2026-01-01.json").write_text("{}")
-    (tmp_path / "data" / "markets" / "margin-tiers.json").write_text("{}")
+    tier = [{"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}]
+    tiers = json.dumps({"A/USDT:USDT": tier})
+    (tmp_path / "data" / "markets" / "margin-tiers.json").write_text(tiers)
     return tmp_path
 
 
@@ -91,34 +91,73 @@ def test_every_container_starts_after_its_registry_entry(home: Path, docker: Wat
     assert [e["body"].get("status") for e in log] == [None, "failed"] * 2  # they count
 
 
-def test_every_tool_that_runs_something_logs_it_first(home: Path, docker: Watched) -> None:
+class Watching(Scripted):
+    """Notes what is logged at the moment the interface calls the engine."""
+
+    def __init__(self, registry: Path) -> None:
+        super().__init__()
+        self.logs = Watched(registry)
+        self.seen: list[tuple[str, list[str]]] = []
+
+    def _run(self, *args: Any) -> Result:
+        self.seen.append(("backtest", self.logs.running()))
+        return super()._run(*args)
+
+    def _hyperopt(self, *args: Any) -> Generator[Epoch]:
+        self.seen.append(("hyperopt", self.logs.running()))
+        yield from super()._hyperopt(*args)
+
+    def _check_bias(self, *args: Any) -> BiasCheck:
+        self.seen.append(("bias-check", self.logs.running()))
+        return super()._check_bias(*args)
+
+
+def test_every_tool_that_runs_something_logs_it_first(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def halves(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
+        middle = period.start + 30 * DAY
+        return (verdict.Window(Timerange(period.start, middle), Timerange(middle, period.end)),)
+
+    monkeypatch.setattr(verdict, "windows", halves)
     snapshot = next((home / "data/snapshots").glob("*.json")).stem
-    run = {"source": SOURCE, "snapshot_name": snapshot, "pairs": ["AUSDT"]}
-    days = {"first_day": "2025-11-01", "last_day": "2025-12-05"}
+    engine = Watching(home / "registry")
+    given = {"source": STRATEGY.source, "snapshot_name": snapshot, "pairs": ["AUSDT"], "job": 1}
+    given |= {"first_day": "2025-11-01", "last_day": "2025-12-05"}
+    ran: dict[str, list[str]] = {}
 
     async def main() -> None:
-        async with Client(server.create(home)) as client:
+        async with Client(server.create(home, engine)) as client:
             for tool in (await client.list_tools()).tools:
-                before = len(docker.started)
+                engine.seen.clear()
                 needed = set(tool.input_schema.get("required", []))
-                args = {k: v for k, v in {**run, **days, "job": 1}.items() if k in needed}
+                args = {k: v for k, v in given.items() if k in needed}
                 started = await client.call_tool(tool.name, args)
-                if tool.name.startswith("start_") and tool.name != "start_verdict":
+                if tool.name.startswith("start_"):
                     assert not started.is_error, started.content[0].text
                     number = int(started.content[0].text.split()[1])
                     result = await client.call_tool("get_result", {"job": number})
-                    assert result.is_error and "no Docker here" in result.content[0].text
-                    assert len(docker.started) == before + 1
-                else:  # a verdict needs more days than there are here
-                    assert len(docker.started) == before, tool.name
+                    assert not result.is_error, result.content[0].text
+                assert all(log == [kind] for kind, log in engine.seen), engine.seen
+                ran[tool.name] = [kind for kind, _ in engine.seen]
 
     asyncio.run(main())
-    assert docker.started and all(logged for _, logged in docker.started)
+    assert ran == {
+        **dict.fromkeys(("list_data", "strategy_language", "compile_strategy", "get_result"), []),
+        "start_backtest": ["bias-check", "backtest", "backtest"],  # the second at double fees
+        "start_hyperopt": ["bias-check", "hyperopt"],
+        "start_verdict": [
+            *("bias-check", "hyperopt", "bias-check", "backtest", "backtest", "hyperopt"),
+        ],
+    }
 
 
 def parsed() -> Iterator[tuple[str, ast.Module]]:
     for path in SRC.rglob("*.py"):
         yield path.relative_to(SRC).as_posix(), ast.parse(path.read_text("utf-8"))
+
+
+STARTS = re.compile(r"system|popen|startfile|(posix_)?spawn.*|exec[lv].*|fork.*|create_sub.*")
 
 
 def test_nothing_else_can_start_the_engine() -> None:
@@ -131,26 +170,44 @@ def test_nothing_else_can_start_the_engine() -> None:
                 names = [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom):
                 names = [str(node.module), *(f"{node.module}.{a.name}" for a in node.names)]
+            elif isinstance(node, ast.Attribute):
+                names = [f".{node.attr}"]
             for name in names:
-                top = name.split(".")[0]
+                top, last = name.split(".")[0], name.split(".")[-1]
                 if top in ("subprocess", "docker", "multiprocessing", "pty", "freqtrade"):
+                    programs.add(file)
+                if STARTS.fullmatch(last):
                     programs.add(file)
                 if "freqtrade_adapter" in name:
                     adapters.add(file)
                 if top == "mcp":
                     sdk.add(file)
-            if isinstance(node, ast.Attribute):
-                if node.attr in ("_run", "_hyperopt", "_check_bias"):
-                    inner.add(file)
-                if node.attr in ("system", "popen", "execv", "execve", "spawnv", "startfile"):
-                    programs.add(file)
+        for function in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            for node in ast.walk(function):
+                if isinstance(node, ast.Attribute) and node.attr in (
+                    *("_run", "_hyperopt", "_check_bias"),
+                    *("_started", "Popen"),
+                ):
+                    inner.add((file, function.name, node.attr))
     assert programs == {"engine/freqtrade_adapter.py"}
     assert adapters == {"engine/__init__.py"}
-    assert inner == {"engine/base.py"}
     assert sdk == {"mcp_server/server.py"}
+    base, adapter = "engine/base.py", "engine/freqtrade_adapter.py"
+    assert inner == {
+        (base, "run", "_run"),
+        (base, "hyperopt", "_hyperopt"),
+        (base, "check_bias", "_check_bias"),
+        (adapter, "_run", "_started"),
+        (adapter, "_hyperopt", "_started"),
+        (adapter, "_check_bias", "_started"),
+        (adapter, "_started", "Popen"),
+    }
 
 
 def test_the_makefile_runs_backtests_on_made_up_data_only() -> None:
     text = (ROOT / "Makefile").read_text("utf-8").replace("\\\n", " ")
     runs = [ln for ln in text.splitlines() if re.search(r"\b(backtesting|hyperopt)\b", ln)]
     assert len(runs) == 1 and "--datadir /ft/build/smoke" in runs[0]
+    compose = (ROOT / "freqtrade" / "docker-compose.yml").read_text("utf-8")
+    download = compose.split("\n  download:\n")[1]  # it sees data/raw, so it must do nothing else
+    assert 'entrypoint: ["freqtrade", "download-data"]' in download

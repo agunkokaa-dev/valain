@@ -10,6 +10,7 @@ Run: python -m valain.mcp_server.server [--home DIR] (MCP over standard input an
 
 import argparse
 import json
+import math
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -17,18 +18,20 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event, Lock, Thread
+from typing import Any
 
 from mcp.server import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
 from valain import engine
+from valain.costs.data import read
 from valain.costs.fragility import score
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.universe import universe
-from valain.dsl.codegen import class_name, write
+from valain.dsl.codegen import class_name, generate, write
 from valain.dsl.parser import Strategy, parse
-from valain.engine.base import Config, Engine, Timerange, log_folder
-from valain.registry.trials import GENESIS, Registry
+from valain.engine.base import Config, Engine, Timerange, check_config, log_folder
+from valain.registry.trials import GENESIS, Registry, locked
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
     after_costs,
@@ -42,8 +45,10 @@ from valain.validation.verdict import (
 from valain.validation.walk_forward import DAY
 
 ROOT = Path(__file__).resolve().parents[3]
-WAIT = 20.0  # seconds that get_result() waits, so that agents don't ask all the time
+WAIT = 50.0  # seconds that get_result() waits, so that agents don't ask all the time
 SHOWN = 5  # combinations listed after a hyperopt
+MAX_EPOCHS = 1000
+MAX_NAME = 60  # of a strategy: it becomes a part of file names
 
 INSTRUCTIONS = """Valain judges trading ideas for perpetual futures on past data. It answers one \
 question: was this result found honestly, or is it luck, bias or missing costs?
@@ -56,9 +61,9 @@ The way from an idea to a verdict:
 5. get_result: how far a job is, and its result.
 
 start_backtest and start_hyperopt are for looking at one period. Be sparing with them: every \
-backtest and every combination of a hyperopt is written into a registry that nobody can edit, \
-counts as a trial, and makes every later verdict stricter. Decide on an idea before you see \
-results. Changing it until it passes is exactly what the verdict is built to catch.
+backtest and every combination of a hyperopt is written into a registry that nobody can edit \
+unnoticed, counts as a trial, and makes every later verdict stricter. Decide on an idea before you \
+see results. Changing it until it passes is exactly what the verdict is built to catch.
 
 FAIL is a normal, finished answer. Report it as it is. No result here says that a strategy will \
 earn money. Never open the folder data/holdout, and never run the engine around this server.
@@ -74,28 +79,56 @@ class Job:
     done: Event = field(default_factory=Event)
 
 
+class Server(MCPServer):
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        """Tell the agent about every mistake. The SDK itself ignores unknown arguments, which can
+        cost trials, and hides the reason of unexpected errors."""
+        for tool in await self.list_tools():
+            known = tool.input_schema.get("properties", {})
+            if tool.name == name and (unknown := set(arguments) - set(known)):
+                raise ToolError(f"{name} has no argument {sorted(unknown)}, only {sorted(known)}")
+        try:
+            return await super().call_tool(name, arguments, context)
+        except UnexpectedToolError as e:
+            cause = e.__cause__ or e
+            raise ToolError(f"{name} failed. {type(cause).__name__}: {cause}") from e
+
+
 def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     """home: the project folder. tool: the engine, for tests; the pinned one if left out."""
-    server = MCPServer("valain", instructions=INSTRUCTIONS)
-    registry, build = home / "registry", home / "build" / "strategies"
+    server = Server("valain", instructions=INSTRUCTIONS)
+    registry = home / "registry"
     jobs: list[Job] = []
     one = Lock()
 
-    def start(what: str, work: Callable[[Job], str]) -> str:
-        """Run it in the background. One at a time: an engine run needs most of the memory."""
+    def start(what: str, config: Config, work: Callable[[Job, Path], str]) -> str:
+        """Run it in the background. One at a time: an engine run needs most of the memory.
+
+        work gets a folder of its own for strategy files: another text of the same strategy would
+        have the same file name, and replace a file that is in use.
+        """
+        (home / "build").mkdir(exist_ok=True)
         with one:
-            for n, job in enumerate(jobs, 1):
-                if not job.done.is_set():
-                    raise ToolError(f"job {n} ({job.what}) is still running; one at a time")
+            for n, other in enumerate(jobs, 1):
+                if not other.done.is_set():
+                    raise ToolError(f"job {n} ({other.what}) is still running; one at a time")
+            alone = locked(home / "build" / "job.lock", wait=False)
+            try:
+                alone.__enter__()
+            except OSError as e:
+                raise ToolError("another Valain server is running a job here; one at a time") from e
             jobs.append(job := Job(what))
             number = len(jobs)
 
         def run() -> None:
             try:
-                job.result = work(job)
-            except Exception as e:  # whatever it is, the agent must hear of it
-                job.error = f"{type(e).__name__}: {e}"
+                build = home / "build" / "strategies" / f"{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
+                build.mkdir(parents=True)
+                job.result = work(job, build)
+            except BaseException as e:  # whatever it is, the agent must hear of it
+                job.error = f"{type(e).__name__}: {e}\n{_counted(registry, config)}"
             finally:
+                alone.__exit__(None, None, None)
                 job.done.set()
 
         # shortcut: a job ends when the server does, and its runs stay in the registry. Move jobs
@@ -103,66 +136,54 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         Thread(target=run, daemon=True).start()
         return f"Job {number} has started: {what}. Ask for it with get_result({number})."
 
-    def snapshot(name: str) -> Path:
-        path = home / "data" / "snapshots" / name
+    def prepare(
+        source: str, name: str, pairs: Sequence[str], stake: float, wallet: float, most: int
+    ) -> tuple[Strategy, Config, Engine, Path]:
+        """What every job needs, or a ToolError. Opens no data, so a pair can't lead elsewhere."""
+        strategy = _parsed(source)
         if name not in _snapshots(home):
             raise ToolError(f"there is no snapshot {name!r}; list_data shows what there is")
-        return path
-
-    def tools() -> tuple[Engine, Path]:
-        """The engine and the margin table."""
+        path = home / "data" / "snapshots" / name
+        config = Config(path, tuple(pairs), strategy.timeframe, most, stake, wallet)
+        try:
+            check_config(config)
+            log_folder(registry, path)
+        except ValueError as e:
+            raise ToolError(str(e)) from e
         markets = sorted((home / "data" / "markets").glob("binance-*.json"))
         tiers = home / "data" / "markets" / "margin-tiers.json"
         if not markets or not tiers.is_file():
-            raise ToolError(
-                "the market list or margin table is missing: `make markets margin-tiers`"
-            )
-        return tool or engine.default(markets[-1]), tiers
-
-    def prepared(
-        source: str, name: str, pairs: Sequence[str], first: str, last: str, money: Config
-    ) -> tuple[Strategy, Path, Config, Timerange]:
-        strategy = _parsed(source)
-        config = Config(
-            *(snapshot(name), tuple(pairs), strategy.timeframe),
-            *(money.max_open_trades, money.stake_amount, money.wallet),
-        )
-        build.mkdir(parents=True, exist_ok=True)
-        try:
-            a, b = (datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=UTC) for d in (first, last))
-        except ValueError as e:
-            raise ToolError(f"dates look like 2024-01-31: {e}") from e
-        if b + DAY > HOLDOUT_START:
-            raise ToolError(f"days from {HOLDOUT_START:%Y-%m-%d} on are the holdout: off limits")
-        return strategy, write(strategy, build), config, Timerange(a, b + DAY)
+            raise ToolError("the market list or margin table is missing: make markets margin-tiers")
+        return strategy, config, tool or engine.default(markets[-1]), tiers
 
     def gate(run: Engine, path: Path, config: Config, days: Timerange, job: Job) -> None:
         job.progress = "checking for look-ahead and warm-up bias"
         if findings := run.check_bias(path, config, days, registry):
             raise ValueError(f"the bias gates block this strategy: {'; '.join(findings)}")
 
-    def counted(config: Config) -> str:
-        log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
-        return (
-            f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-            "later verdict. This is not a verdict: only start_verdict gives one. "
-            f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
-        )
-
     @server.tool()
     def list_data() -> str:
         """The frozen snapshots, their coins and days, and the coins that are missing from them."""
         found = _snapshots(home)
-        lines = ["Snapshots (times are UTC; days from 2026-01-01 on are a holdout, off limits):"]
+        lines = [
+            f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are a holdout, off "
+            "limits):"
+        ]
         for name, record in found.items():
-            lines += [f"- {name}"]
-            lines += [f"  - {pair}: from {t}" for pair, t in sorted(record["pairs"].items())]
+            made_up = " (made-up data, never gives a PASS)" if record.get("made_up") else ""
+            lines += [f"- {name}{made_up}"]
+            for pair in sorted(record["pairs"]):
+                config = Config(home / "data" / "snapshots" / name, (pair,), "1h", 1, 1, 1)
+                hours = read(config, pair, "1h-futures", [])["time"]
+                first, last = (datetime.fromtimestamp(hours[i] / 1000, UTC) for i in (0, -1))
+                lines += [f"  - {pair}: {first:%Y-%m-%d} to {last:%Y-%m-%d}"]
         if not found:
-            lines += ["- none yet: README.md says how to make one"]
+            lines += ["- none yet: make data, or make demo for made-up data"]
         lines += ["", "All coins of the research, with the times in which they traded:"]
         for symbol, periods in universe().items():
             lives = (
-                f"{p.listed:%Y-%m-%d} to {f'{p.delisted:%Y-%m-%d} (delisted)' if p.delisted else 'today'}"  # noqa: E501
+                f"{p.listed:%Y-%m-%d} to "
+                + (f"{p.delisted:%Y-%m-%d} (delisted)" if p.delisted else "today")
                 for p in periods
             )
             lines += [f"- {symbol}: {', '.join(lives)}"]
@@ -178,10 +199,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     @server.tool()
     def compile_strategy(source: str) -> str:
         """Check a strategy text. Returns its hash and tunable values, or the first mistake with
-        its line and column. Runs nothing, so it is not a trial."""
+        its line and column. Runs nothing and writes nothing, so it is not a trial."""
         strategy = _parsed(source)
-        build.mkdir(parents=True, exist_ok=True)
-        write(strategy, build)
+        generate(strategy)
         tunable = [
             f"- {name}: {tree[1]} to {tree[2]}, default {tree[3]}"
             for name, tree in strategy.lets
@@ -208,13 +228,13 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     ) -> str:
         """Backtest a strategy text with its default values over these days (2024-01-31), after
         the bias checks. Counts as one trial. Returns a job for get_result."""
-        run, tiers = tools()
-        money = Config(Path(), (), "", max_open_trades, stake_amount, wallet)
-        strategy, path, config, days = prepared(
-            source, snapshot_name, pairs, first_day, last_day, money
+        strategy, config, run, tiers = prepare(
+            source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
+        days = _days(first_day, last_day)
 
-        def work(job: Job) -> str:
+        def work(job: Job, build: Path) -> str:
+            path = write(strategy, build)
             gate(run, path, config, days, job)
             job.progress = "backtest at normal and at double fees"
             normal, double = (
@@ -224,17 +244,17 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             flagged = f"{score(normal[0]):.2%}" if normal[0] else "no trades"
             return "\n".join(
                 [
-                    f"Backtest of {class_name(strategy)} on {', '.join(pairs)}, {first_day} to "
-                    f"{last_day}",
+                    f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
+                    _settings(config),
                     "",
                     *cost_table(cost_stress(normal, double)),
                     "",
                     f"Trades that would have ended another way at real costs: {flagged}",
-                    counted(config),
+                    _counted(registry, config),
                 ]
             )
 
-        return start(f"backtest of {strategy.name}", work)
+        return start(f"backtest of {strategy.name}", config, work)
 
     @server.tool()
     def start_hyperopt(
@@ -251,29 +271,36 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     ) -> str:
         """Try combinations of the tunable values over these days, after the bias checks. Every
         combination counts as a trial. Returns a job for get_result."""
-        run, tiers = tools()
-        money = Config(Path(), (), "", max_open_trades, stake_amount, wallet)
-        strategy, path, config, days = prepared(
-            source, snapshot_name, pairs, first_day, last_day, money
+        strategy, config, run, tiers = prepare(
+            source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
-        if epochs < 1 or seed < 1:
-            raise ToolError("epochs and seed must be at least 1")
+        days = _days(first_day, last_day)
+        if not 1 <= epochs <= MAX_EPOCHS or seed < 1:
+            raise ToolError(f"epochs must be 1 to {MAX_EPOCHS}, and seed at least 1")
         if days.end - days.start < MIN_DAYS * DAY:
             raise ToolError(f"to compare combinations it takes {MIN_DAYS} days or more")
 
-        def work(job: Job) -> str:
+        def work(job: Job, build: Path) -> str:
+            path = write(strategy, build)
             gate(run, path, config, days, job)
             found: list[tuple[float, Mapping[str, float], int]] = []
-            job.progress = f"0 of {epochs} combinations"
-            for e in run.hyperopt(path, config, days, registry, epochs, seed):
-                trades, daily = after_costs(e.result, strategy, config, days, tiers)
-                found.append((sharpe(daily) * 365**0.5, e.params, len(trades)))
-                job.progress = f"{len(found)} of {epochs} combinations"
+            job.progress, end = f"0 of {epochs} combinations", ""
+            try:
+                for e in run.hyperopt(path, config, days, registry, epochs, seed):
+                    trades, daily = after_costs(e.result, strategy, config, days, tiers)
+                    found.append((sharpe(daily) * math.sqrt(365), e.params, len(trades)))
+                    job.progress = f"{len(found)} of {epochs} combinations"
+            except (ValueError, RuntimeError) as e:
+                if not found:
+                    raise
+                end = f"**It stopped before the end.** {type(e).__name__}: {e}\n"
             best = sorted(found, key=lambda f: -f[0])[:SHOWN]
             return "\n".join(
                 [
-                    f"Hyperopt of {class_name(strategy)} on {', '.join(pairs)}, {first_day} to "
-                    f"{last_day}: {len(found)} combinations. The best after real costs:",
+                    f"Hyperopt of {class_name(strategy)}, {first_day} to {last_day}: "
+                    f"{len(found)} combinations, {epochs} asked for, seed {seed}.",
+                    _settings(config),
+                    f"{end}The best after real costs:",
                     "",
                     "| Values | Trades | Sharpe ratio per year |",
                     "|---|---|---|",
@@ -284,11 +311,11 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     ),
                     "",
                     "The best of many always looks good on the days it was picked on.",
-                    counted(config),
+                    _counted(registry, config),
                 ]
             )
 
-        return start(f"hyperopt of {strategy.name}", work)
+        return start(f"hyperopt of {strategy.name}", config, work)
 
     @server.tool()
     def start_verdict(
@@ -303,15 +330,15 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     ) -> str:
         """Judge an idea on all days of a snapshot: PASS or FAIL. It is tuned on 365 days, tested on
         the next 90, and so on. Takes hours on real data and adds all its runs to the trial count,
-        so decide on everything before you start. Returns a job for get_result."""
-        run, tiers = tools()
-        strategy = _parsed(source)
-        config = Config(
-            *(snapshot(snapshot_name), tuple(pairs), strategy.timeframe),
-            *(max_open_trades, stake_amount, wallet),
+        so decide on everything before you start. epochs and seed can only be changed on made-up
+        data. Returns a job for get_result."""
+        strategy, config, run, tiers = prepare(
+            source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
+        if epochs > MAX_EPOCHS:
+            raise ToolError(f"epochs must be 1 to {MAX_EPOCHS}")
 
-        def work(job: Job) -> str:
+        def work(job: Job, build: Path) -> str:
             def say(line: str) -> None:
                 job.progress = line
 
@@ -319,11 +346,11 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             path = save(v, home / "reports" / "verdicts")
             return f"{report(v)}\nSaved as {path.relative_to(home).as_posix()}"
 
-        return start(f"verdict on {strategy.name}", work)
+        return start(f"verdict on {strategy.name}", config, work)
 
     @server.tool()
     def get_result(job: int) -> str:
-        """The result of a job, or how far it is. Waits a little while if it is still running."""
+        """The result of a job, or how far it is. Waits up to a minute if it is still running."""
         if not 1 <= job <= len(jobs):
             raise ToolError(
                 f"there is no job {job} since this server started; finished verdicts are in "
@@ -342,17 +369,57 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
 
 def _parsed(source: str) -> Strategy:
     try:
-        return parse(source)
+        strategy = parse(source)
     except ValueError as e:
         raise ToolError(f"this strategy can't be used: {e}") from e
+    if len(strategy.name) > MAX_NAME:
+        raise ToolError(f"the name of the strategy is longer than {MAX_NAME} letters")
+    return strategy
 
 
-def _snapshots(home: Path) -> dict[str, dict[str, dict[str, str]]]:
+def _days(first: str, last: str) -> Timerange:
+    """Both days included. The engine checks this again."""
+    try:
+        a, b = (datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=UTC) for d in (first, last))
+    except ValueError as e:
+        raise ToolError(f"dates look like 2024-01-31: {e}") from e
+    if b >= HOLDOUT_START:
+        raise ToolError(f"days from {HOLDOUT_START:%Y-%m-%d} on are the holdout: off limits")
+    if b < a:
+        raise ToolError(f"the last day {last} is before the first day {first}")
+    return Timerange(a, b + DAY)
+
+
+def _settings(config: Config) -> str:
+    return (
+        f"Coins: {', '.join(config.pairs)}. Wallet {config.wallet:,g} USDT, "
+        f"{config.stake_amount:,g} USDT per trade, at most {config.max_open_trades} open trades. "
+        f"Snapshot {config.snapshot.name}."
+    )
+
+
+def _counted(registry: Path, config: Config) -> str:
+    log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
+    return (
+        f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
+        "later verdict. This is not a verdict: only start_verdict gives one. "
+        f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
+    )
+
+
+def _snapshots(home: Path) -> dict[str, dict[str, Any]]:
     """The records of all frozen snapshots, newest first."""
     files = sorted(
         (home / "data" / "snapshots").glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True
     )
-    return {f.stem: json.loads(f.read_text("utf-8")) for f in files}
+    found = {}
+    for f in files:
+        try:
+            found[f.stem] = dict(json.loads(f.read_text("utf-8")))
+            found[f.stem]["pairs"]
+        except (ValueError, TypeError, KeyError) as e:
+            raise ToolError(f"{f} is not the record of a snapshot: {e!r}") from e
+    return found
 
 
 if __name__ == "__main__":
@@ -360,5 +427,6 @@ if __name__ == "__main__":
     ap.add_argument("--home", type=Path, default=ROOT, help="project folder, for made-up data")
     # MCP clients pass on few variables, and without this one Docker can't find `docker compose`.
     if sys.platform == "win32":
-        os.environ.setdefault("PROGRAMFILES", f"{os.environ['SYSTEMDRIVE']}\\Program Files")
+        drive = os.environ.get("SYSTEMDRIVE", "C:")
+        os.environ.setdefault("PROGRAMFILES", f"{drive}\\Program Files")
     create(ap.parse_args().home.resolve()).run()
