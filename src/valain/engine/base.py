@@ -25,9 +25,7 @@ from valain.data_guard.universe import universe
 from valain.dsl.codegen import is_compiled
 from valain.registry.trials import Registry
 
-ROOT = Path(__file__).resolve().parents[3]
-REAL_SNAPSHOTS = ROOT / "data" / "snapshots"
-REAL_REGISTRY = ROOT / "registry"
+REAL_SNAPSHOTS = Path(__file__).resolve().parents[3] / "data" / "snapshots"
 
 
 @dataclass(frozen=True)
@@ -84,23 +82,24 @@ class BiasCheck:
 
 
 def is_real(snapshot: Path) -> bool:
-    """Whether it is real data. Runs on anything else never feed a verdict (Rule I2).
-
-    A copy of a real snapshot is real too: its name is the hash of its data.
-    """
-    found = snapshot.resolve()
-    return found.is_relative_to(REAL_SNAPSHOTS) or (REAL_SNAPSHOTS / found.name).exists()
+    """Whether it is real data: all that wasn't frozen as made up, wherever it lies (Rule I2)."""
+    record = snapshot.with_name(f"{snapshot.name}.json")
+    return not (record.is_file() and json.loads(record.read_text("utf-8")).get("made_up") is True)
 
 
 def log_folder(registry: Path, snapshot: Path) -> Path:
     """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2).
 
-    Runs on real data have one registry only, or some of them would be missing from the count.
+    Real data has one registry only, or some runs would be missing from the count: the one of the
+    project folder that holds the snapshot in data/snapshots/. A copy of one of this project's
+    snapshots belongs to this project.
     """
     if not is_real(snapshot):
         return registry / "dev"
-    if registry.resolve() != REAL_REGISTRY:
-        raise ValueError(f"runs on real data are logged in {REAL_REGISTRY}, not in {registry}")
+    own = REAL_SNAPSHOTS / snapshot.name
+    home = (own if own.exists() else snapshot.resolve()).parents[2]
+    if registry.resolve() != home / "registry":
+        raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
     return registry / "main"
 
 

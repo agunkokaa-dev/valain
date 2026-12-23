@@ -29,7 +29,7 @@ RANGE = Timerange(datetime(2025, 10, 13, tzinfo=UTC), datetime(2025, 12, 28, tzi
 def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
     raw = tmp_path_factory.mktemp("raw")
     lively(raw / "futures", "BTC_USDT_USDT", 90, int(START.timestamp() * 1000))
-    return freeze(raw, ["BTCUSDT"], tmp_path_factory.mktemp("snapshots"))
+    return freeze(raw, ["BTCUSDT"], tmp_path_factory.mktemp("snapshots"), made_up=True)
 
 
 def compiled(example: str, snapshot: Path, folder: Path) -> tuple[Path, Config]:

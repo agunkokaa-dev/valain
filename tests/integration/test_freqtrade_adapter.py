@@ -31,7 +31,7 @@ def ms(t: datetime) -> int:
 def test_strategy_to_backtest_to_registry_entry(tmp_path: Path) -> None:
     start = datetime(2025, 12, 28, tzinfo=UTC)
     clean(tmp_path / "raw" / "futures", "BTC_USDT_USDT", days=4, start=ms(start))
-    snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots")
+    snap = freeze(tmp_path / "raw", ["BTCUSDT"], tmp_path / "snapshots", made_up=True)
     end = datetime(2025, 12, 31, tzinfo=UTC)  # excluded
     config = Config(snap, ("BTCUSDT",), "5m", 1, 100.0, 1000.0)
     result, double = Freqtrade(MARKETS).run(
