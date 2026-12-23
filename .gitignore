@@ -7,6 +7,9 @@ __pycache__/
 *.egg-info/
 dist/
 
+# Each person's own editor settings, with paths of their computer
+/.cursor/
+
 # Secrets (Rule S2)
 .env
 config.private.json

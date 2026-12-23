@@ -83,8 +83,16 @@ class BiasCheck:
 
 def is_real(snapshot: Path) -> bool:
     """Whether it is real data: all that wasn't frozen as made up, wherever it lies (Rule I2)."""
-    record = snapshot.with_name(f"{snapshot.name}.json")
-    return not (record.is_file() and json.loads(record.read_text("utf-8")).get("made_up") is True)
+    own = REAL_SNAPSHOTS / f"{snapshot.name}.json"  # knows it better than the record of a copy
+    record = own if own.exists() else snapshot.with_name(own.name)
+    return not (record.is_file() and _record(record).get("made_up") is True)
+
+
+def _record(path: Path) -> dict[str, Any]:
+    try:
+        return dict(json.loads(path.read_text("utf-8")))
+    except (OSError, ValueError, TypeError) as e:
+        raise ValueError(f"{path} is missing or not the record of a snapshot: {e!r}") from e
 
 
 def log_folder(registry: Path, snapshot: Path) -> Path:
@@ -97,7 +105,11 @@ def log_folder(registry: Path, snapshot: Path) -> Path:
     if not is_real(snapshot):
         return registry / "dev"
     own = (REAL_SNAPSHOTS / f"{snapshot.name}.json").exists()  # its record, also if it was moved
-    home = (REAL_SNAPSHOTS / snapshot.name if own else snapshot.resolve()).parents[2]
+    # Links are followed: a worktree with a linked data folder has no registry of its own.
+    place = (REAL_SNAPSHOTS / snapshot.name if own else snapshot).resolve()
+    if len(place.parents) < 3:
+        raise ValueError(f"{snapshot} is not in the data/snapshots folder of a project")
+    home = place.parents[2]
     if registry.resolve() != (home / "registry").resolve():
         raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
     return registry / "main"
@@ -108,8 +120,7 @@ def check_config(config: Config) -> None:
 
     Opens no data: a pair becomes a part of a file name, so it must be checked before that.
     """
-    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
-    known = json.loads(record.read_text("utf-8"))["pairs"]
+    known = _record(config.snapshot.with_name(f"{config.snapshot.name}.json")).get("pairs", {})
     if not config.pairs or (unknown := set(config.pairs) - set(known)):
         raise ValueError(
             f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "

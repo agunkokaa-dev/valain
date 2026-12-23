@@ -14,6 +14,7 @@ import math
 import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,7 +31,7 @@ from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.universe import universe
 from valain.dsl.codegen import class_name, generate, write
 from valain.dsl.parser import Strategy, parse
-from valain.engine.base import Config, Engine, Timerange, check_config, log_folder
+from valain.engine.base import Config, Engine, Timerange, check_config, is_real, log_folder
 from valain.registry.trials import GENESIS, Registry, locked
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
@@ -61,9 +62,9 @@ The way from an idea to a verdict:
 5. get_result: how far a job is, and its result.
 
 start_backtest and start_hyperopt are for looking at one period. Be sparing with them: every \
-backtest and every combination of a hyperopt is written into a registry that nobody can edit \
-unnoticed, counts as a trial, and makes every later verdict stricter. Decide on an idea before you \
-see results. Changing it until it passes is exactly what the verdict is built to catch.
+backtest and every combination of a hyperopt is written into a registry that is never edited, \
+counts as a trial, and makes every later verdict stricter. Decide on an idea before you see \
+results. Changing it until it passes is exactly what the verdict is built to catch.
 
 FAIL is a normal, finished answer. Report it as it is. No result here says that a strategy will \
 earn money. Never open the folder data/holdout, and never run the engine around this server.
@@ -126,7 +127,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 build.mkdir(parents=True)
                 job.result = work(job, build)
             except BaseException as e:  # whatever it is, the agent must hear of it
-                job.error = f"{type(e).__name__}: {e}\n{_counted(registry, config)}"
+                job.error = f"{type(e).__name__}: {e}"
+                with suppress(Exception):  # the registry itself may be what is broken
+                    job.error += f"\n{_counted(registry, config)}"
             finally:
                 alone.__exit__(None, None, None)
                 job.done.set()
@@ -148,6 +151,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         try:
             check_config(config)
             log_folder(registry, path)
+            if stake > wallet * 0.99:  # Freqtrade keeps 1% back, and would fail after the start
+                raise ValueError("stake_amount can be at most 99% of the wallet")
         except ValueError as e:
             raise ToolError(str(e)) from e
         markets = sorted((home / "data" / "markets").glob("binance-*.json"))
@@ -178,7 +183,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 first, last = (datetime.fromtimestamp(hours[i] / 1000, UTC) for i in (0, -1))
                 lines += [f"  - {pair}: {first:%Y-%m-%d} to {last:%Y-%m-%d}"]
         if not found:
-            lines += ["- none yet: make data, or make demo for made-up data"]
+            lines += ["- none yet: the README says how to get one"]
         lines += ["", "All coins of the research, with the times in which they traded:"]
         for symbol, periods in universe().items():
             lives = (
@@ -204,8 +209,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         generate(strategy)
         tunable = [
             f"- {name}: {tree[1]} to {tree[2]}, default {tree[3]}"
-            for name, tree in strategy.lets
-            if isinstance(tree, tuple) and tree[0] == "??"
+            for name, tree in _tunable(strategy).items()
         ]
         return "\n".join(
             [
@@ -275,8 +279,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
         days = _days(first_day, last_day)
-        if not 1 <= epochs <= MAX_EPOCHS or seed < 1:
-            raise ToolError(f"epochs must be 1 to {MAX_EPOCHS}, and seed at least 1")
+        _searchable(strategy, epochs, seed)
         if days.end - days.start < MIN_DAYS * DAY:
             raise ToolError(f"to compare combinations it takes {MIN_DAYS} days or more")
 
@@ -305,7 +308,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     "| Values | Trades | Sharpe ratio per year |",
                     "|---|---|---|",
                     *(
-                        f"| {', '.join(f'{k[2:]} = {v:g}' for k, v in params.items())} "
+                        f"| {', '.join(f'{k[2:]} = {v:.10g}' for k, v in params.items())} "
                         f"| {trades:,} | {ratio:.2f} |"
                         for ratio, params, trades in best
                     ),
@@ -335,8 +338,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
-        if epochs > MAX_EPOCHS:
-            raise ToolError(f"epochs must be 1 to {MAX_EPOCHS}")
+        _searchable(strategy, epochs, seed)
 
         def work(job: Job, build: Path) -> str:
             def say(line: str) -> None:
@@ -377,6 +379,19 @@ def _parsed(source: str) -> Strategy:
     return strategy
 
 
+def _tunable(strategy: Strategy) -> dict[str, tuple[Any, ...]]:
+    lets = strategy.lets
+    return {name: tree for name, tree in lets if isinstance(tree, tuple) and tree[0] == "??"}
+
+
+def _searchable(strategy: Strategy, epochs: int, seed: int) -> None:
+    """Refuse what would fail only after the engine has started, and cost a trial."""
+    if not _tunable(strategy):
+        raise ToolError("this strategy has nothing to tune: use ??(low..high, default x)")
+    if not 1 <= epochs <= MAX_EPOCHS or not 1 <= seed < 2**32:
+        raise ToolError(f"epochs must be 1 to {MAX_EPOCHS}, and seed 1 to {2**32 - 1}")
+
+
 def _days(first: str, last: str) -> Timerange:
     """Both days included. The engine checks this again."""
     try:
@@ -391,7 +406,8 @@ def _days(first: str, last: str) -> Timerange:
 
 
 def _settings(config: Config) -> str:
-    return (
+    made_up = "**Made-up data: this says nothing about the strategy.** "
+    return ("" if is_real(config.snapshot) else made_up) + (
         f"Coins: {', '.join(config.pairs)}. Wallet {config.wallet:,g} USDT, "
         f"{config.stake_amount:,g} USDT per trade, at most {config.max_open_trades} open trades. "
         f"Snapshot {config.snapshot.name}."
@@ -402,7 +418,7 @@ def _counted(registry: Path, config: Config) -> str:
     log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
     return (
         f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-        "later verdict. This is not a verdict: only start_verdict gives one. "
+        "later verdict. Only start_verdict gives a verdict. "
         f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
     )
 

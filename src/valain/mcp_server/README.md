@@ -16,18 +16,18 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 - **A job ends with the server.** Closing the agent's session stops it, and its container within a few seconds. Its runs stay in the registry and count. A verdict can't be resumed, so keep the session open for the hours it takes.
 - **Mistakes come back as errors the agent can read**, before anything runs where possible. Unknown arguments are refused too. Input that is refused before the engine starts is not a trial. When a job fails, the error says how many trials the registry holds now.
 - **The only way in (P8.2).** There is no command line for backtests. Only the engine adapter starts containers, and the engine interface writes the registry entry before it calls the adapter. `tests/unit/test_only_way_in.py` locks both. Runs on real data are refused if they would be logged anywhere but in the registry of the project folder that holds the snapshot, also for a copy of one of this project's snapshots.
-- **What this can't prevent.** Whoever can write files on this computer can start Freqtrade by hand with a command of their own, or work in a second project folder. No registry entry shows that here. If somebody finds good values that way and then asks for a verdict, the trial count is too low and the verdict too lenient. So don't.
+- **What this can't prevent.** Whoever can write files on this computer can start Freqtrade by hand with a command of their own, edit the record of a snapshot so that it counts as made up, or work in a second project folder. No registry entry shows that here. If somebody finds good values that way and then asks for a verdict, the trial count is too low and the verdict too lenient. So don't.
 - **No tool takes a folder, a key or an order.** Runs always go into the project's own registry. There is nothing for live trading (Rule S1).
 - **The holdout is off limits**, for every tool and by date.
 - `--home DIR` starts the server on another project folder with made-up data. Runs there are logged in that folder's `registry/dev/` and never give a PASS (Rule I2). Real data is logged only in the registry of the folder that really holds it, whatever `--home` says.
 
 ## Connect an agent (P8.3)
 
-You need Docker running, and `make setup`, `make markets` and `make margin-tiers` done once.
+Once, in the project's root folder (where `CLAUDE.md` is): `make setup`. For real data also `make data`. Docker must be running. All files below belong in that root folder too.
 
-**Claude Code** reads `.mcp.json` in this folder. Start `claude` here and approve the server `valain` when it asks. If `uv` isn't on your PATH, set the variable `UV` to its full path first.
+**Claude Code** reads `.mcp.json`, which is already there. Start `claude` in the root folder and approve the server `valain` when it asks. If `uv` isn't on your PATH, set the variable `UV` to its full path first.
 
-**Cursor** reads `.cursor/mcp.json`. Create that file in this folder (written from Cursor's documentation, not tried in Cursor yet):
+**Cursor** reads `.cursor/mcp.json`. Create it (git ignores it). This is written from Cursor's documentation and was not tried in Cursor yet:
 
 ```json
 {
@@ -40,12 +40,19 @@ You need Docker running, and `make setup`, `make markets` and `make margin-tiers
 }
 ```
 
-**Any other MCP client:** the same command, started in this folder.
+If `uv` isn't on your PATH, put its full path in `command`.
 
-## Try it without any download
+**Any other MCP client:** the command of `.mcp.json`, started in the root folder.
 
-`make demo` writes a project folder with made-up BTC prices to `build/demo`. Add `"--home", "build/demo"` (or the full path, if the agent doesn't start the server in this folder) to the end of `args` and restart the agent. Then ask, for example:
+## Try it without market data
 
-> Use the valain tools to take one trading idea to a verdict. The idea: on 1h candles, go long when the close is above a moving average of the closes, and leave when it falls below it again. Let the length be tunable. Stoploss 5%. Use BTCUSDT, 20 epochs, and start exactly one verdict.
+`make demo` writes a project folder with made-up BTC prices to `build/demo`. Without `make`: `uv run python tests/fixtures/make_demo.py build/demo`. The folder has its own `mcp.json`, so nothing else has to be changed:
 
-The verdict takes about ten minutes. It is always FAIL, because the prices are random and runs on made-up data never count.
+- Claude Code: `claude --mcp-config build/demo/mcp.json --strict-mcp-config`
+- Cursor: copy `build/demo/mcp.json` to `.cursor/mcp.json`, and put the file from above back afterwards.
+
+Then ask, for example:
+
+> Use the valain-demo tools to take one trading idea to a verdict. Use only the snapshot that list_data marks as made-up data; if there is none, stop. The idea: on 1h candles, go long when the close is above a moving average of the closes, and leave when it falls below it again. Let the length be tunable. Stoploss 5%. Use BTCUSDT, 20 epochs, and start exactly one verdict.
+
+The verdict takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is always FAIL, because runs on made-up data never count.

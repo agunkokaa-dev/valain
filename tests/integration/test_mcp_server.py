@@ -4,7 +4,7 @@ Synthetic data only (Rules D5, I2). Run: make test-integration
 """
 
 import asyncio
-import sys
+import json
 from pathlib import Path
 
 from ft import ROOT
@@ -43,11 +43,13 @@ def test_backtest_and_hyperopt_over_stdio(tmp_path: Path) -> None:
         **{"source": SOURCE, "snapshot_name": make_home(home, 34), "pairs": ["BTCUSDT"]},
         **{"first_day": "2025-12-01", "last_day": "2025-12-30"},
     }
-    args = ["-m", "valain.mcp_server.server", "--home", str(home)]
+    demo = json.loads((home / "mcp.json").read_text("utf-8"))["mcpServers"]["valain-demo"]
 
     async def main() -> tuple[str, str]:
         env = {"PYTHONPATH": str(ROOT / "src")}  # or it would test the installed copy
-        params = StdioServerParameters(command=sys.executable, args=args, env=env, cwd=ROOT)
+        params = StdioServerParameters(
+            command=demo["command"], args=demo["args"], env=env, cwd=ROOT
+        )
         async with Client(params, read_timeout_seconds=60) as client:
             return await job(client, "start_backtest", **run), await job(
                 client, "start_hyperopt", **run, epochs=3
