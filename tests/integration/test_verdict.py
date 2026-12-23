@@ -48,7 +48,7 @@ def test_an_idea_gets_a_verdict(tmp_path: Path) -> None:
     )
     text = report(v)
     print(text)
-    assert not v.passed and not v.biased and len(v.steps) == 2
+    assert not v.passed and not v.blocked and len(v.steps) == 2
     assert v.dsr is not None and v.flagged is not None
     # With so few winners there may be no PBO. Then the report says so.
     assert v.pbo is not None or "configurations earned" in text

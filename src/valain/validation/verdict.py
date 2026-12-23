@@ -23,7 +23,15 @@ from valain.data_guard.snapshot import verify_snapshot
 from valain.data_guard.universe import universe
 from valain.dsl.codegen import tuned, write
 from valain.dsl.parser import Strategy
-from valain.engine.base import Config, Engine, Result, Timerange, is_real, log_folder
+from valain.engine.base import (
+    Config,
+    Engine,
+    Result,
+    Timerange,
+    check_config,
+    is_real,
+    log_folder,
+)
 from valain.registry.trials import GENESIS, Registry
 from valain.validation.dsr import count_trials, daily_changes, deflated_sharpe, track
 from valain.validation.pbo import pbo
@@ -166,6 +174,7 @@ def verdict(
         )
     if epochs < 1 or seed < 1:
         raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
+    check_config(config)
     tunable = [(f"p_{name}", tree) for name, tree in strategy.lets if tree[0] == "??"]
     for end in (1, 2):  # setting them must work, and not only be tried after the first training
         tuned(strategy, {name: float(str(tree[end])) for name, tree in tunable})
