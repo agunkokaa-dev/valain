@@ -82,6 +82,8 @@ def test_it_shows_everything() -> None:
     text = words(page(DOC))
     for part in (
         "Verdict on made_up Tested days: 2024-12-31 to 2025-01-04",
+        "All test windows joined, at the end of each day.",
+        "Each window starts with 1,000.00 USDT again",
         "NOT PROVEN (not final) This is NOT PROVEN because of the PBO, which is 0.3",
         "SXPUSDT (delisted 2025-12-05), WIFUSDT. Leaving out coins",
         "no fair sample of all perps",
@@ -108,6 +110,7 @@ def test_it_shows_everything() -> None:
     ):
         assert part in text, part
     assert "It is no PASS and no reason to trade." in text and "Made-up" not in text
+    assert "<title>made_up, NOT PROVEN (not final)</title>" in page(DOC)
 
 
 def test_made_up_data_is_labelled() -> None:
@@ -141,6 +144,9 @@ def test_it_needs_no_network_and_cannot_be_written_into() -> None:
     assert "url(" not in html and "@import" not in html and "fetch(" not in html
     days = html.split('id="days">')[1].split("</script>")[0]
     assert json.loads(days)[1] == [bad, 1100.0, 1099.0]
+    # a lone \r ends a line in a browser but not in the language: a comment would look like a rule
+    rule = page({**DOC, "strategy": {"name": "x", "source": "dsl 1 # a\rstoploss 1%\r\n"}})
+    assert "<pre>dsl 1 # astoploss 1%</pre>" in rule and "\r" not in rule
 
 
 def test_a_walk_forward_that_broke_off() -> None:
@@ -149,10 +155,19 @@ def test_a_walk_forward_that_broke_off() -> None:
     short["problems"] = ["the engine <stopped>"]
     text = words(page(short))
     assert "Problems the engine &lt;stopped&gt;" in text and "USDT after real costs 40.00" in text
+    assert "The test broke off: only 3 of 5 days were tested." in text
+    assert "USDT at double fees not complete" in text and "All test windows" not in text
     empty = {**short, "days": [], "windows": [], "trades": [], "coins": {}}
     empty["scores"] = {"dsr": None, "pbo": None, "flagged": None}
     text = words(page(empty))
     assert "No test window was finished, so there is no balance." in text and "No trades." in text
+
+
+def test_nothing_lost_is_not_minus_nothing() -> None:
+    free = {**DOC["trades"][0], "fees": 0.0, "impact": 0.0, "profit": 79}
+    gains = [{"day": "2025-01-01", "normal": 1.0, "double": 1.0}]
+    text = words(page({**DOC, "trades": [free], "days": gains}))
+    assert "USDT, deepest fall 0.00" in text and "Fees 0.00" in text and "-0.00" not in text
 
 
 def test_the_deepest_fall() -> None:
@@ -181,3 +196,6 @@ def test_a_page_can_be_made_again(tmp_path: Path) -> None:
     assert path.with_suffix(".html").read_text("utf-8") == page(DOC)
     with pytest.raises(FileExistsError):
         main([str(path)])
+    with pytest.raises(KeyError):
+        module.write({}, tmp_path / "bad.html")
+    assert not (tmp_path / "bad.html").exists()  # or it would be in the way later

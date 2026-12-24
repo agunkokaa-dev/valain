@@ -693,9 +693,10 @@ def save(v: Verdict, folder: Path) -> Path:
     text = report(v)
     with path.open("x", encoding="utf-8", newline="\n") as f:  # never over an older one
         f.write(text)
+    found = _json(results(v))
     with path.with_suffix(".json").open("x", encoding="utf-8", newline="\n") as f:
-        f.write(_json(found := results(v)) + "\n")
-    page.write(found, path.with_suffix(".html"))
+        f.write(found + "\n")
+    page.write(json.loads(found), path.with_suffix(".html"))
     return path
 
 

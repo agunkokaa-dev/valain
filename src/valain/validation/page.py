@@ -9,6 +9,7 @@ import json
 import math
 import sys
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
 from html import escape
 from itertools import accumulate, pairwise
 from pathlib import Path
@@ -71,6 +72,7 @@ transform:translateX(-50%)}
 .part u{position:absolute;top:-4px;bottom:-4px;border-left:1px solid var(--axis)}
 pre{background:var(--card);border-radius:8px;padding:16px;overflow-x:auto;font-size:13px}
 code{overflow-wrap:anywhere;font-size:13px}summary{cursor:pointer;padding:6px 0}
+@media(max-width:480px){.meter,.roomy{display:none}}
 """
 
 SCRIPT = """{
@@ -98,11 +100,11 @@ if(s){e.preventDefault();show(at+s*(e.shiftKey?30:1))}})}}
 def page(doc: Mapping[str, Any]) -> str:
     """The HTML for what validation.verdict.results() returns."""
     name, answer = doc["strategy"]["name"], doc["answer"]
+    final = "" if doc["final"] else " (not final)"
     parts = [
         f"<h1>Verdict on {_t(name)}</h1>",
         f'<p class="soft">Tested days: {" to ".join(map(_t, doc["tested"]))}</p>',
-        f'<p class="answer {answer.split()[0]}">{MARKS[answer]} {answer}'
-        f"{'' if doc['final'] else ' (not final)'}</p>",
+        f'<p class="answer {answer.split()[0]}">{MARKS[answer]} {answer}{final}</p>',
         f'<p class="why">{_t(doc["reason"])}</p>',
         *_notes(doc),
         *_checks(doc),
@@ -119,7 +121,8 @@ def page(doc: Mapping[str, Any]) -> str:
             '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">',
             f'<meta http-equiv="Content-Security-Policy" content="{policy}">',
             '<meta name="viewport" content="width=device-width,initial-scale=1">',
-            f"<title>{'Made-up data: ' if doc['made_up'] else ''}{_t(name)}, {answer}</title>",
+            f"<title>{'Made-up data: ' if doc['made_up'] else ''}{_t(name)}, {answer}{final}"
+            "</title>",
             f"<style>{STYLE}</style>\n</head>\n<body>\n<main>",
             *parts,
             f"</main>\n<script>{SCRIPT}</script>\n</body>\n</html>\n",
@@ -180,8 +183,8 @@ def _checks(doc: Mapping[str, Any]) -> list[str]:
     problems = "".join(f"<li>{_t(p)}</li>" for p in doc["problems"])
     return [
         "<h2>The checks</h2>",
-        '<p class="soft">A PASS needs all of them, on real data. The bars run from 0 to 1, and the '
-        "upright line is the limit.</p>",
+        '<p class="soft">A PASS needs all of them, on real data. <span class="roomy">The bars run '
+        "from 0 to 1, and the upright line is the limit.</span></p>",
         _table(["Check", "Result", "", "Needed", ""], rows),
         f"<h3>Problems</h3><ul>{problems}</ul>" if problems else "",
     ]
@@ -196,6 +199,15 @@ def _balance(doc: Mapping[str, Any]) -> list[str]:
     known = [d["double"] for d in days if d["double"] is not None]
     double = list(accumulate(known, initial=wallet))
     top, low, fall = deepest_fall(normal)
+    start, end = map(date.fromisoformat, doc["tested"])
+    planned = (end - start).days + 1
+    joined = (
+        "All test windows joined"
+        if len(days) == planned
+        else f"The test broke off: only {len(days):,} of {planned:,} days were tested. They are "
+        "joined here"
+    )
+    twice = f"{double[-1] - wallet:,.2f}" if len(known) == planned else "not complete"
     dates = ["Start", *(d["day"] for d in days)]
     ticks = _ticks(min(normal + double), max(normal + double))
     bottom, height, last = ticks[0], ticks[-1] - ticks[0], len(days)
@@ -209,9 +221,9 @@ def _balance(doc: Mapping[str, Any]) -> list[str]:
     sharpe = doc["costs"][1]["sharpe"]
     tiles = [
         ("USDT after real costs", f"{normal[-1] - wallet:,.2f}"),
-        ("USDT at double fees", f"{double[-1] - wallet:,.2f}"),
+        ("USDT at double fees", twice),
         ("Sharpe ratio per year", "not calculated" if sharpe is None else f"{sharpe:.2f}"),
-        ("USDT, deepest fall", f"{-fall:,.2f}"),
+        ("USDT, deepest fall", f"{0 - fall:,.2f}"),
         ("Trades", f"{len(doc['trades']):,}"),
         ("Attempts counted", f"{doc['trials']['counted']:,}"),
     ]
@@ -228,8 +240,9 @@ def _balance(doc: Mapping[str, Any]) -> list[str]:
     marks = [0, last // 2, last] if last > 1 else [last]
     return [
         title,
-        f"<p>All test windows joined, at the end of each day. {_t(fell)} The account starts with "
-        f"{wallet:,.0f} USDT, and every trade has the same stake.</p>",
+        f"<p>{joined}, at the end of each day. {_t(fell)} Each window starts with {_usd(wallet)} "
+        "again, and every trade has the same stake. So the joined balance can even fall below "
+        "zero.</p>",
         '<div class="tiles">',
         *(f'<div><span class="soft">{a}</span><b>{_t(b)}</b></div>' for a, b in tiles),
         '</div>\n<div class="card">',
@@ -294,8 +307,8 @@ def _windows(doc: Mapping[str, Any]) -> list[str]:
     head = ["Training", "Test", "Coins", "Values found", *map(_n, ("Trades", "Result", "Balance"))]
     return [
         "<h2>The windows</h2>",
-        f"<p>In each of the {len(windows)} windows the strategy was tuned on the training days and "
-        "then traded the test days once, with the values found. In USDT, after real costs.</p>",
+        "<p>In each window the strategy was tuned on the training days and then traded the test "
+        "days once, with the values found. In USDT, after real costs.</p>",
         '<div class="card"><div class="bars" aria-hidden="true">',
         *(
             f'<div class="line" style="bottom:{100 * (v - bottom) / height:.2f}%;'
@@ -336,9 +349,9 @@ def _sources(doc: Mapping[str, Any]) -> list[str]:
 
     costs = [
         ("Before any costs", _sum(trades, "before_costs")),
-        ("Fees", -_sum(trades, "fees")),
+        ("Fees", 0 - _sum(trades, "fees")),
         ("Funding", _sum(trades, "funding")),
-        ("Market impact", -_sum(trades, "impact")),
+        ("Market impact", 0 - _sum(trades, "impact")),
         ("Liquidations", _sum(trades, "liquidation")),
         ("After real costs", _sum(trades, "profit")),
     ]
@@ -417,6 +430,8 @@ def _data(doc: Mapping[str, Any]) -> list[str]:
 
 def _record(doc: Mapping[str, Any]) -> list[str]:
     settings = json.dumps(doc["settings"], sort_keys=True)
+    # a browser would show a lone \r as a new line, and so a comment as a rule (as in report())
+    source = doc["strategy"]["source"].replace("\r", "").strip()
     rows = [
         *(
             [_t(k.replace("_", " ").capitalize()), f"<code>{_t(v)}</code>"]
@@ -431,7 +446,7 @@ def _record(doc: Mapping[str, Any]) -> list[str]:
         "day, trade and random combination.</p>",
         _table(["", ""], rows),
         "<h3>The strategy</h3>",
-        f"<pre>{_t(doc['strategy']['source'].strip())}</pre>",
+        f"<pre>{_t(source)}</pre>",
     ]
 
 
@@ -509,8 +524,9 @@ def _script(rows: object) -> str:
 
 
 def write(doc: Mapping[str, Any], path: Path) -> None:
+    text = page(doc)  # first, so that a mistake in here leaves no empty file
     with path.open("x", encoding="utf-8", newline="\n") as f:  # never over an older one
-        f.write(page(doc))
+        f.write(text)
 
 
 def main(argv: Sequence[str]) -> None:

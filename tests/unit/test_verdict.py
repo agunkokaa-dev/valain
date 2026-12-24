@@ -37,6 +37,7 @@ from valain.engine.base import (
 from valain.registry.trials import Registry
 from valain.validation import verdict as module
 from valain.validation.dsr import daily_changes, deflated_sharpe, track
+from valain.validation.page import page
 from valain.validation.pbo import pbo
 from valain.validation.verdict import Verdict, report, results, save, verdict
 
@@ -307,7 +308,9 @@ def test_the_saved_results_give_the_same_verdict_again(
     config: Config, judged: tuple[Scripted, Verdict, Path], tmp_path: Path
 ) -> None:
     _, v, tiers = judged
-    doc = json.loads(save(v, tmp_path).with_suffix(".json").read_text("utf-8"))
+    path = save(v, tmp_path)
+    doc = json.loads(path.with_suffix(".json").read_text("utf-8"))
+    assert path.with_suffix(".html").read_text("utf-8") == page(doc)
     normal, double = ([d[k] for d in doc["days"]] for k in ("normal", "double"))
     tried = [c["days"] for c in doc["configurations"]]
     trials, scores = doc["trials"], doc["scores"]

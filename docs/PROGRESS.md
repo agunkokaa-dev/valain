@@ -19,6 +19,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: every verdict now also saves a page for the browser next to its report, made from the JSON of P7.7 alone (`validation/page.py`): the answer and the reason, each check against its limit, the balance with its deepest fall, the windows, the result by coin, by long and short and by kind of cost, the attempts, the gaps in the data, the missing coins and all hashes. One file, no server, no network, no new dependency.
 - Proof: `tests/unit/test_page.py`: every part is there with numbers worked out by hand, made-up data is labelled, a hostile strategy text can't change the page, and nothing in it can load anything. The example `docs/example-report.html` is a verdict on demo data (made-up prices) through the pinned Freqtrade. Looked at in Chrome: wide and at phone width, light and dark.
 - Status: Done
+- Review: round 1 by a new subagent, who worked out the numbers of the example again from its JSON and tried 420 hostile texts: 0 critical, 0 high, 4 medium, 5 low, all fixed. Medium: a lone carriage return in a comment could look like a rule of the strategy; a mistake in the page would have cost the agent its answer after hours of work; a walk-forward that broke off was described as complete; on a phone the column "met" was outside the screen.
 - Decisions: none
 - Next: P7.6
 

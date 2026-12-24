@@ -242,7 +242,7 @@ def test_a_verdict_that_cannot_be_saved_is_told(
     home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def full(*_: object) -> Path:
-        raise OSError("No space left on device")
+        raise RuntimeError("No space left on device")
 
     monkeypatch.setattr(verdict, "CONFIGURATIONS", 2)
     monkeypatch.setattr(verdict, "windows", _short_windows)
