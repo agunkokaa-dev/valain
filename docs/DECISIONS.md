@@ -406,7 +406,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - B) Replace the PBO by the mix. Less plain luck and far more real edges would get through. But strategies with a hidden big loss would, too: the PBO stops about 97% of them, the mix 1% to 3%. And so would most attacks by somebody who doesn't shape the range: the table with 144 cells gets past the DSR and the PBO in 8%, past the DSR and the mix in 87%; 200 hidden ideas traded together in 9% and 99.5%; and whoever improves an idea step by step gets past the mix half of the time after 149 honest verdicts, while the PBO refuses variants that are all the same. That loosens the verdict (Rule I7).
   - C) Require both, the PBO and the mix. The strictest, but hardly any real edge would pass, and the table read off the tested days still would.
   - D) The DSR alone (D-030, option C). The simplest. Nothing would be left against luck that gets past the DSR.
-- Decision: A. The DSR and the PBO stay, and D-027 stays as it is. But the work goes into a research mode first (P7.9, D-033): ideas are improved freely on practice days, and judged on other days that are counted as exams. The holdout vault (L.1) and the forward test (L.2) stay `After go`, because no idea is ready for them.
+- Decision: A. The DSR and the PBO stay, and D-027 stays as it is. But the work goes into a research mode first (P7.9, D-033): ideas are improved freely on practice days, and judged on other days, in exams that are counted. The holdout vault (L.1) and the forward test (L.2) stay `After go`, because no idea is ready for them.
 - Why A was proposed: The mix is better against plain luck and keeps more real edges, but the PBO still stops most attacks by somebody who doesn't know how to shape a range. Against somebody who does, neither helps, and no check of the daily results alone can tell a fitted idea from a real one.
 - Consequences: Under A no check of a verdict changes, and D-005, D-027 and D-030 stay. A PASS remains rare for ideas that work with every value; they get NOT PROVEN (D-031). B, C and D would change the rule, so only the human can choose them.
 
@@ -414,15 +414,16 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Status: Accepted (human, 2026-12-25)
 - Date: 2026-12-25
 - Task: P7.9
-- Context: P7.6 showed that a rule read off the tested days gets past every check of the daily results, without any skill (D-032). Until now every backtest, hyperopt and verdict could use all days up to the holdout. So whoever improved an idea used up the same days that judged it.
+- Context: P7.6 showed that a rule read off the tested days can get past every check of the daily results, without any skill (D-032). Until now every backtest, hyperopt and verdict could use all days up to the holdout. So whoever improved an idea used up the same days that judged it.
 - Decision: the days of the snapshots are split by date, for all ideas and all coins:
   - **Practice days** end on 2023-12-31. Ideas may be improved on them as often as one likes. A result from them alone is never a PASS.
   - **Exam days** are 2024-01-01 to 2025-12-31. Only a full verdict that is asked for as an exam may use them, and every exam is counted.
   - The **holdout** stays as it is: from 2026-01-01 on, closed (D-011).
 - Consequences:
-  - The dates are fixed for everybody. Moving them later would be another way to choose the days that judge an idea, so it falls under Rule I7.
+  - The dates are fixed for everybody. Moving them later would be another way to choose the days that judge an idea, so it needs a new decision by the human, as for the holdout (D-011).
   - **WIF and AERGO have no practice days.** They were listed on 2024-01-18 and 2024-09-10. An idea for them can only be practised on the other coins.
   - **The exam days aren't fresh.** The first verdict on real data (2026-12-24, verdict-rule.md §4) already used them once, so it counts as exam number 1.
   - Practice still counts as trials (D-024): every run is in the registry and raises the bar of the DSR.
   - Whoever has seen prices of 2024 and 2025 elsewhere has seen the exam days. No date can prevent that.
   - Which rule decides an exam is open: P7.10 studies it, and the human decides. Until then no full verdict is final.
+  - The tools enforce this from P7.9 on, not before.
