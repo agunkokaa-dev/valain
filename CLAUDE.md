@@ -12,7 +12,7 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 
 **Freqtrade runs the trades. Our core sets the rules and the costs.**
 
-- Market: **perpetual crypto futures** (USDT-margined). Isolated margin for v0.1 (proposed, see D-003).
+- Market: **perpetual crypto futures** (USDT-margined). Isolated margin for v0.1 (D-003).
 - Business: a free open-source core now; **hosted certification** later, for people who must prove a strategy to others (signal sellers, copy-trade leaders, prop-firm applicants). Paid work starts only if the validation track passes (§11).
 
 ## 2. Aims and non-aims
@@ -122,7 +122,7 @@ Breaking any of these is a bug, even if the tests pass.
 
 **Data and holdout**
 - **D1.** Freqtrade reads only frozen snapshots (`--datadir data/snapshots/<hash>/`), never `data/raw/`.
-- **D2.** **Never read, list, load, sample or summarise `data/holdout/`.** No code may touch it except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it.
+- **D2.** **Never read, list, load, sample or summarise `data/holdout/` or `data/raw/`.** No code may touch `data/holdout/` except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it. `data/raw/` holds the same days (D-029): only the L1 tools may touch it, and only the human runs them.
 - **D3.** A snapshot is immutable once hashed. A changed snapshot is a new snapshot with a new hash.
 - **D4.** Keep delisted pairs in the universe (no survivorship bias). Use real funding events, never a flat `futures_funding_rate` guess, for any result that feeds a verdict.
 - **D5.** Binance Vision archives are downloaded by each user for personal use, never redistributed, because they are licensed non-commercial (CC BY-NC-SA 4.0). They serve the audit (P1.3) and the delisted pairs that Freqtrade can't download (P2.2, D-009). Never ship, host or redistribute that data. Hosted certification needs licensed data (V.6).

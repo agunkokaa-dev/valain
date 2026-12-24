@@ -230,7 +230,7 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
   - `check_no_holdout(datadir)` raises if any file has a row from the holdout period. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.
 - **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build and fixtures. `test_freqtrade_never_mounts_the_holdout_or_any_real_data` locks that list.
 - **The real holdout isn't cut yet.** It is cut once, from the same input as the frozen snapshot (P2.6). Rule D2 lets no code touch `data/holdout/` before the vault (L.1) exists, so the human runs that command.
-- **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy.
+- **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy. Agents never open it, and only the human runs the L1 tools (Rule D2, D-029).
 
 Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all 15 files the two halves add up exactly to the original, the research half passes `check_no_holdout`, and the unsplit folder is refused. Research data left: BTC 3.3 M, SOL 2.8 M and WIF 1.0 M 1m candles.
 
@@ -305,6 +305,6 @@ Both pairs pass the quality checks (SXP 9 warnings, AERGO 14). The new snapshot 
 - `make audit` can't check these two pairs: it would compare the archive with itself. Its report says so.
 
 **Limits**
-- **Freqtrade can't backtest them yet.** They are missing from today's market list and margin table, so a run with them is refused. Until D-026 is decided, every verdict lacks them and is not final.
+- **Freqtrade can't backtest them yet.** They are missing from today's market list and margin table, so a run with them is refused. Until that is solved (P2.8, D-026), every verdict lacks them and is not final.
 - Freqtrade fills a pause with flat candles. A strategy that holds AERGO on 2025-03-27 would therefore be refused, not settled at the last price as Binance would. D-026 has to solve that too.
 - The human picked these five pairs by hand (§1). Two of five are delisted, but the list is no fair sample of all Binance perps, of which there have been many hundreds.

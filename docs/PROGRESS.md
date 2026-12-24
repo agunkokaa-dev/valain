@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P7.4, P2.7: the human's decisions (Claude Code)
+- Did: PRs #28 to #36 are merged into `main`, in order, as the human approved. Recorded the human's decisions: D-003, D-024 and D-028 as proposed; D-027 option C for v0.1, to be reviewed after P7.5; D-029 option B. Rule D2 in CLAUDE.md now covers `data/raw/` too, with only the L1 tools, run by the human, as the exception. New task P2.8 for option B of D-026. The specs no longer call these rules "Proposed".
+- Proof: each merge left `main` with exactly the content that was tested on the branch, and `git merge-base --is-ancestor 372b93e origin/main` is true. No code changed: the verdict already used all of these options.
+- Status: Done
+- Review: round 1 by a new subagent: 0 critical, 0 high, 2 medium, 2 low, all fixed. Medium: the MCP server still told agents to run `make data`, which Rule D2 now forbids; P2.8 could have started if D-026 were accepted with option A.
+- Decisions: D-003, D-024, D-027, D-028, D-029 (Accepted by the human). D-026 stays Proposed.
+- Next: the report and the README say what the five coins are; then P7.5 (a planted edge).
+
 ## 2026-12-24: P9.1: docs, examples and demo (Claude Code)
 - Did: the five examples of dsl.md as files in `docs/examples/`, with a short guide. `docs/demo.md`: a real Claude Code session with only the Valain tools, from an idea in plain words to a verdict on made-up data. The README links both.
 - Proof: `test_the_examples_are_those_of_the_language_description` keeps the files equal to the spec, `tests/unit/test_readme.py` checks every command and link, also in the demo. `make check` green. On this computer, with the whole build: all commands of `make check` and `make test-integration` (22 passed), run by hand because there is no `make` here. Both exit 0, and both are green in CI.

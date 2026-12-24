@@ -23,7 +23,7 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 
 ## Connect an agent (P8.3)
 
-Once, in the project's root folder (where `CLAUDE.md` is): `make setup`. For real data also `make data`. Docker must be running. All files below belong in that root folder too.
+Once, in the project's root folder (where `CLAUDE.md` is): `make setup`. For real data a human also runs `make data` (Rule D2). Docker must be running. All files below belong in that root folder too.
 
 **Claude Code** reads `.mcp.json`, which is already there. Start `claude` in the root folder and approve the server `valain` when it asks. If `uv` isn't on your PATH, set the variable `UV` to its full path first.
 
