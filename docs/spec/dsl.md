@@ -48,6 +48,7 @@ Every side with an entry needs an `exit` rule or a `max_hold`. Pairs, stake size
 - When an exit rule or `max_hold` closes a position at an open, the entry rule of the other side may open a new one at that same open (D-015). The same side waits for the next candle, and after a stop or take-profit inside a candle both sides do.
 - If both sides want to enter on the same candle, or an entry and the exit of the same side are both true, nothing opens.
 - `stoploss` and `take_profit` can trigger inside a candle.
+- When the exchange delists a pair, an open position is settled at the last price: the close of the pair's last candle, unless something else ended it earlier in that candle. No position opens from that candle on. If the pair is launched again later, all values need a new warm-up first (P2.8).
 
 ## 3. Data
 

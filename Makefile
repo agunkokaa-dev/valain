@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot data uncut demo
+.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot listing data uncut demo
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -91,10 +91,16 @@ snapshot:
 	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
 		--snapshots data/snapshots $(SYMBOLS)
 
+# The market list and the margin table once more, with the delisted pairs in them, so that Freqtrade can
+# trade those too (P2.8, D-026). Their tick sizes come from the newest snapshot, or from SNAPSHOT=DIR.
+SNAPSHOT ?= $(shell ls -td data/snapshots/*/ 2>/dev/null | head -1)
+listing:
+	$(UV) run python -m valain.data_guard.listing --snapshot $(SNAPSHOT) --markets data/markets
+
 # All of the above, from nothing to a frozen snapshot (P2.7). It stops at the first error. The quality
 # checks run inside `snapshot`, on the days that are kept.
 data: uncut
-	for step in margin-tiers markets vision-download ft-download delisted audit snapshot; do \
+	for step in margin-tiers markets vision-download ft-download delisted audit snapshot listing; do \
 		$(MAKE) $$step || exit 1; \
 	done
 

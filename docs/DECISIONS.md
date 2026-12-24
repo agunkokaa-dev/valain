@@ -294,7 +294,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   B) Add both to what Freqtrade reads. The market list is our file already (D-013); the tick size can be read from the prices. The margin table is a file inside the image, so ours would have to be laid over it. Real values exist: the table in Freqtrade 2025.10 to 2025.12 has both pairs. Open question for the human: is replacing a data file inside the container a patch of Freqtrade (Rule F1)? Trades that are open at a delisting must then be settled at the last price; today they are refused (AERGO on 2025-03-27, data-guard.md §12).
   C) Our own engine (L.5), which would need neither.
 - Decision: B. Laying a data file (market list, margin table) over the one in the container is no patch of Freqtrade, as long as its hash is in every report; changing Freqtrade's code is one. Rule F1 says so now.
-- Consequences: P2.8 builds it. Until then A stays in use: the two pairs are left out, and no verdict on real data is final, whatever its numbers say. That is part of the report (P7.4).
+- Consequences: P2.8 built it (2026-12-25, data-guard.md §13). On real data it is in use once the human has run `make listing`. Until then A stays in use: the two pairs are left out, and no verdict on real data is final, whatever its numbers say. That is part of the report (P7.4).
 
 ## D-027: Which trials go into the PBO
 - Status: Accepted (human, 2026-12-24): C for v0.1, to be reviewed after P7.5

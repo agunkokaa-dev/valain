@@ -32,6 +32,7 @@ The generated file corrects these. All were seen in the pinned version. `tests/i
 | Ignores an exit signal while the entry signal of the same side is on | Clears the entry signal when the exit rule is true |
 | Can reverse a position in the candle where the stop or take-profit was hit, at that candle's open, which is already in the past | `confirm_trade_entry` refuses it |
 | Counts funding as profit for the take-profit | `custom_roi` takes it out, so the target is a price. Costs about 1 s per 17,000 candles in a position |
+| Knows no delistings: it fills a pause with flat candles, and keeps a trade open after a pair's data has ended | Settles what is open at the close of the last candle, and allows no entries until a new warm-up after a second launch is over. The adapter puts the times into the setting `delistings` (dsl.md §2) |
 | Silently lowers the leverage to the exchange's maximum, which would move the stop | Stops the run with an error |
 | Loads as many 1h candles as 5m candles before the start | Asks for enough for both (`startup_candle_count`), or refuses above 2,494 |
 

@@ -100,6 +100,18 @@ def test_the_mark_price_decides(tmp_path: Path) -> None:
     assert liquidations([LONG], *data) == (None,)
 
 
+def test_a_settled_trade_was_open_until_the_end_of_its_candle(tmp_path: Path) -> None:
+    settled = replace(LONG, exit_reason="delisted")  # in the candle from 09:00 to 09:05
+    last = {9 * H: 80.0}
+    data = snapshot(tmp_path / "hit", {9: 80}, last)
+    assert liquidations([LONG, settled], *data) == (
+        None,
+        Liquidation(LONG.close_time, pytest.approx(LONG_PRICE), pytest.approx(LOST)),
+    )
+    data = snapshot(tmp_path / "later", {9: 80}, {9 * H + M5: 80})
+    assert liquidations([settled], *data) == (None,)
+
+
 def test_hours_that_are_only_partly_in_the_trade(tmp_path: Path) -> None:
     # Open from 02:30 to 09:00. The mark price of hour 2 got there: before 02:30 or after?
     trade = replace(LONG, open_time=D + 2.5 * H)

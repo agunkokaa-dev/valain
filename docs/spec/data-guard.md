@@ -305,6 +305,35 @@ Both pairs pass the quality checks (SXP 9 warnings, AERGO 14). The new snapshot 
 - `make audit` can't check these two pairs: it would compare the archive with itself. Its report says so.
 
 **Limits**
-- **Freqtrade can't backtest them yet.** They are missing from today's market list and margin table, so a run with them is refused. Until that is solved (P2.8, D-026), every verdict lacks them and is not final.
-- Freqtrade fills a pause with flat candles. A strategy that holds AERGO on 2025-03-27 would therefore be refused, not settled at the last price as Binance would. D-026 has to solve that too.
+- Freqtrade needs more than the candles to trade them: §13.
 - The human picked these five pairs by hand (§1). Two of five are delisted, but the list is no fair sample of all Binance perps, of which there have been many hundreds.
+
+## 13. Trading delisted pairs (P2.8)
+
+Freqtrade trades only pairs that are in Binance's market list and in its own margin table. Both only have today's pairs. So we add SXP and AERGO to both, as data files (D-026). Freqtrade's code stays as it is (Rule F1), and the hash of each file is in every report and in the registry.
+
+```bash
+make listing
+```
+
+It runs `python -m valain.data_guard.listing --snapshot data/snapshots/HASH --markets data/markets`, and it is the last step of `make data`. It reads the newest `binance-DATE.json` and `margin-tiers.json`, and writes two new files beside them: `binance-DATE_with-delisted.json` and `margin-tiers_with-delisted.json`. Existing files are never changed, and neither is an entry that is already there. The MCP server takes the new files by itself.
+
+| What | Where it comes from |
+|---|---|
+| Tick size and lot size | The finest that the prices and volumes of the snapshot's 1m candles show. Binance's own values of that time aren't in our data. For the other pairs, today's values apply to old candles too |
+| Smallest order | 5 USDT, as for 973 of the 983 markets in the list of 2026-12-23 |
+| Maintenance margin and largest leverage | [`delisted_tiers.json`](../../src/valain/data_guard/delisted_tiers.json), copied from the table in the official image `freqtradeorg/freqtrade:2025.11`, digest `sha256:ea479552f58daf13bc79d236f79f975dd9d1a0a5937e152903b26cd06ed2a3b0`. That file has the SHA-256 `3429aa8ad354f7a0cb8962f32d715af3415a0ae1ea0c176ea0fc8dfddef4dc1e`. The image was built on 2025-11-30, five days before SXP was delisted, and was only used to read this file. Freqtrade is GPL-3.0, like this project |
+
+**What happens at a delisting** (dsl.md §2):
+- A trade that is open in the pair's last candle ends at the close of that candle, the last price in our data. If its stop, take-profit or `max_hold`, an exit rule or a liquidation comes earlier in that candle, that counts.
+- Its money is free from that candle on. It pays the same fee and market impact as any exit.
+- Nothing opens from the last candle on. AERGO may trade again after its second launch (2025-04-16 11:00) and a new warm-up.
+
+**Proof,** in the pinned Freqtrade with made-up prices under these names: `tests/integration/test_delisting.py`.
+
+**Limits**
+- Binance settles at a price that it works out itself, not at the last trade. That price isn't in our data.
+- Binance announces a delisting days ahead (AERGO: §12), and may refuse new positions before it. The backtest trades until the last candle, as if nobody knew.
+- The time of a result is the open of the last candle. So the money is free up to one candle too early: a minute or less for both pairs here, because both were delisted at 09:00 sharp.
+- The margin table is one from late 2025. Binance changes these values, for all pairs.
+- After an update of Freqtrade (G.1), delete `margin-tiers_with-delisted.json` and its market list, and make them again. Otherwise the old margins stay in use for all pairs.

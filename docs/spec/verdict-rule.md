@@ -150,7 +150,7 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 | Days | All whole days of the snapshot: up to the exam days in practice, up to the holdout in an exam. There is no other setting for a period. The coins do have an influence: without BTC, the first test starts in 2021 instead of 2020. The report shows the tested days and names every missing coin |
 | Windows | 365 days of training, 90 of test (D-023). On real data other lengths are refused |
 | A pair joins | With the first training that it covers from its first day. So a coin needs a year of data before it is traded |
-| A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last day (Rule D4) |
+| A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last candle, and what is open then is settled at the last price (Rule D4, dsl.md §2) |
 | Number of trials | Every run in `registry/main/`, those of this verdict included (D-024) |
 | Variance between trials | The larger of two (D-024): pure luck over the tested days, `1 / (T - 1)`, and the measured variance between the daily Sharpe ratios of the 30 configurations |
 | Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027, reviewed and kept with D-032) |
@@ -162,7 +162,7 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 
 **Why random configurations.** The PBO needs trials that nobody picked by their results. Freqtrade's search draws its first 30 at random and only then learns from what it saw. Tried in the pinned version: with the same seed, two searches over different days draw the same 30 (`test_an_idea_gets_a_verdict`).
 
-**Missing coins.** They are another reason for "not final". The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says so and names it. Today SXP and AERGO are always missing (D-026).
+**Missing coins.** They are another reason for "not final". The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says so and names it. Since P2.8 the engine can trade delisted coins, once a human has added them to the market list (data-guard.md §13).
 
 **Hand-picked coins.** The universe is five hand-picked coins, not a fair sample of all Binance perps: they were chosen by hand in 2026, when it was known what had become of them. So even a verdict without "not final" can carry selection bias. Every report on real data written after the first verdict says so.
 

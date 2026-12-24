@@ -103,11 +103,12 @@ def _other_exit(t: Trade, s: Strategy, candles: pl.DataFrame) -> str:
         return ""
     side = _side(t)
     limit = None if s.max_hold is None else timedelta(minutes=s.max_hold)
-    # "roi" is the take-profit or max_hold. Every other exit is at the open of its candle, so the
-    # rest of that candle came too late.
+    # "roi" is the take-profit or max_hold. A delisting settles at the close of its candle. Every
+    # other exit is at the open of its candle, so the rest of that candle came too late.
     at_target = t.exit_reason == "roi" and (limit is None or t.close_time - t.open_time < limit)
     opened, closed = (int(x.timestamp() * 1000) for x in (t.open_time, t.close_time))
-    end = candles["time"].search_sorted(closed, "right" if at_target else "left")
+    whole = at_target or t.exit_reason == "delisted"
+    end = candles["time"].search_sorted(closed, "right" if whole else "left")
     held = candles[candles["time"].search_sorted(opened) : end]
     against, in_favour = ("high", "low") if t.is_short else ("low", "high")
 

@@ -23,7 +23,7 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
 - On a real snapshot, the file is exactly what the compiler writes (Rules I3, I4). Edited and hand-written files are refused, also by `check_bias()`.
 
-**Checked after it:** every trade is in a given pair and inside the time range, and none is open while its pair was delisted (`universe.json`).
+**Checked after it:** every trade is in a given pair and inside the time range, and none is open while its pair was delisted (`universe.json`). Compiled strategies settle such trades themselves (Freqtrade adapter, below).
 
 **Conventions:** pairs are exchange symbols (`BTCUSDT`), times are UTC, the end of a time range is
 excluded, and funding is positive when received. `metrics` are the engine's own figures, kept for the
@@ -81,7 +81,13 @@ generated config without keys, and an empty results folder. The export is parsed
   pairs, tick sizes, order limits. `make markets` saves it once in `data/markets/`; it needs a network that
   can reach `fapi.binance.com`. Backtests then never contact Binance, and the same list gives the same result.
   Today's tick sizes and limits also apply to old candles.
-- A pair Binance has delisted isn't in the list, so it can't be backtested even when its data is in the
-  snapshot. P2.8 will change that (D-026).
+- **Delisted pairs (P2.8, D-026).** Binance's list and Freqtrade's margin table only have today's pairs.
+  `make listing` writes both files once more, with the delisted pairs added (data-guard.md §13).
+  `Freqtrade(markets, tiers)` lays that margin table over the one in the container: a data file, no change of
+  Freqtrade's code (Rule F1). Then `Result.engine` and the registry hold the hash of both files. Without `tiers`
+  the container's own table is used.
+- **Settlement.** The adapter gives the strategy the times of each delisting from `universe.json`, in the
+  setting `delistings`. The compiled strategy ends an open trade at the close of the last candle, with the exit
+  reason `delisted`, and its money is free from then on. A hand-written strategy doesn't, so its trade is refused.
 - Fees and leverage tiers aren't in the list. They are built into the pinned image: 0.05% per side, the rate
   for an account without discounts. Slippage isn't modelled; the cost overlay adds it (P6).

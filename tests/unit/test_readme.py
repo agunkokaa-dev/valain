@@ -50,7 +50,7 @@ def test_every_command_and_link_exists(path: Path) -> None:
 def test_the_one_command_runs_every_step_in_order_and_stops_at_an_error() -> None:
     recipe = MAKEFILE.split("\ndata: uncut\n")[1].split("\n\n")[0]
     # The delisted pairs come from the archive, and nothing is frozen before it was compared.
-    names = "margin-tiers markets vision-download ft-download delisted audit snapshot"
+    names = "margin-tiers markets vision-download ft-download delisted audit snapshot listing"
     loop = f"for step in {names}; do \\\n\t\t$(MAKE) $$step || exit 1; \\\n\tdone"
     assert loop in recipe and set(names.split()) <= TARGETS
     # Only the human cuts the holdout (Rule D2).
@@ -87,7 +87,8 @@ def test_make_data_with_stand_ins(tmp_path: Path) -> None:
     markets = next((tmp_path / "data" / "markets").glob("binance-*.json"))
     markets.write_text("kept")
     code, ran = make("data")  # run again to go on
-    assert code == 0 and "data_guard.snapshot" in ran[-1] and "holdout" not in ran[-1]
+    assert code == 0 and "data_guard.snapshot" in ran[-2] and "holdout" not in ran[-2]
+    assert "data_guard.listing --snapshot" in ran[-1]
     assert not [ln for ln in ran if ln.startswith("curl")] and markets.read_text() == "kept"
     # From here on, newer days in the raw files would make the holdout impossible to cut.
     for target in ("data", "ft-download"):
