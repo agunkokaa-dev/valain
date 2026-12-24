@@ -54,6 +54,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 ## Known limits
 
 - Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
+- An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). So a FAIL doesn't prove that an idea is luck.
 - The universe is five hand-picked coins, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.
 - Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.

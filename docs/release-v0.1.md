@@ -16,12 +16,13 @@ It runs the pinned Freqtrade 2026.11 in Docker, as a separate program. Start wit
 ## What we have seen so far
 
 - **One verdict on real data: FAIL, not final.** The example strategy [channel_breakout](examples/channel_breakout.dsl) lost money after real costs, and neither the DSR nor the PBO was near its limit. The numbers: [verdict-rule.md](spec/verdict-rule.md), section 4.
-@@P75@@
+- **A test with made-up prices, with and without a planted edge.** Without an edge: FAIL, as it should be. With a strong one: also FAIL. Only the PBO said no, everything else was ok. The numbers: [verdict-rule.md](spec/verdict-rule.md), section 5.
+- **No strategy has ever got a PASS**, on real data or made up. Made-up data can't give one.
 
 ## Known limits
 
 **What a verdict means**
-@@LIMIT@@
+- **An edge that works equally well with every value nearly always fails.** The PBO only accepts ideas that depend strongly on the values they tune. So a FAIL doesn't prove that an idea is luck, above all if the PBO is the only check that fails. What to do about it is open: D-030 in [DECISIONS.md](DECISIONS.md).
 - **No verdict on real data is final.** Freqtrade can't backtest the two delisted coins, and leaving them out can make a result look better than it was.
 - **The five coins are hand-picked**, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - **The holdout is still closed.** No code opens it yet, so no verdict has been confirmed on it.

@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P9.1: ready to tag v0.1 (Claude Code)
+- Did: version 0.1.0 in `pyproject.toml`, `uv.lock` and the package. `docs/release-v0.1.md`: what is in it, what we have seen so far, and the known limits. The README lists Cursor as untested, and says that an edge that works with every value fails.
+- Proof: `test_the_version_is_the_same_everywhere`; `tests/unit/test_readme.py` now also checks the commands, links and words of the release notes (Rule S3).
+- Status: Blocked: only the tag and the release are missing, and both are for the human. No tag, release or post was made.
+- Decisions: none
+- Next: human: D-030 with the review of D-027, D-026 (then P2.8), cut the holdout of the new snapshot (data-guard.md §11), try Cursor once (P8.3), and tag v0.1.0.
+
 ## 2026-12-24: P7.5: a planted edge (Claude Code)
 - Did: `tests/fixtures/planted_edge.py`: two made-up coins with the same random prices, one with trends in them, and the strategy of the first real verdict on both. The design, with the true Sharpe ratio after costs (about 4.6) and the expected result, was committed before any run (`3845686`, `9586f9f`). Then one full verdict each, in the pinned Freqtrade, with the rules for real data.
 - Proof: verdict-rule.md §5. **Strong edge: DSR 1.000000 ok, PBO 0.354468 FAIL, flagged 0.0000% ok, 16 files through the bias gates, no problems. No edge: DSR 0.000000 FAIL, no PBO because 0 of 29 configurations earned (FAIL, and the one problem), flagged 0.5102% ok, 18 files through the bias gates.** 3,040 trials, all in `registry/dev/`; `python -m valain.registry.trials` says OK. Reports in `reports/planted/`. `tests/unit/test_planted_edge.py` checks the made-up prices and the calculation of the true Sharpe ratio by hand.
