@@ -33,7 +33,6 @@ def aggregate(one: pl.DataFrame, step: int) -> pl.DataFrame:
 
 def clean(folder: Path, pair: str, days: int, start: int = 0, sigma: float = 0.001) -> Path:
     """Consistent 1m/5m/1h candles, 1h mark price, 8h funding; start in ms, sigma per minute."""
-    folder.mkdir(parents=True, exist_ok=True)
     rng = random.Random(7)
     rows, price = [], 100.0
     for i in range(days * 1440):
@@ -45,14 +44,20 @@ def clean(folder: Path, pair: str, days: int, start: int = 0, sigma: float = 0.0
     one = pl.DataFrame(
         rows, schema=["date", "open", "high", "low", "close", "volume"], orient="row"
     )
-    hour = aggregate(one, H)
     funding = pl.DataFrame({"date": list(range(start, start + days * 24 * H, 8 * H))})
+    return save(folder, pair, one, funding.with_columns(funding_rate=pl.lit(0.0001)))
+
+
+def save(folder: Path, pair: str, one: pl.DataFrame, funding: pl.DataFrame) -> Path:
+    """All five files of a pair, from its 1m candles and funding rates. Mark price = last price."""
+    folder.mkdir(parents=True, exist_ok=True)
+    hour = aggregate(one, H)
     files = {
         "1m-futures": one,
         "5m-futures": aggregate(one, 5 * M),
         "1h-futures": hour,
         "1h-mark": hour.with_columns(volume=pl.lit(0.0)),
-        "1h-funding_rate": funding.with_columns(funding_rate=pl.lit(0.0001)),
+        "1h-funding_rate": funding,
     }
     for kind, df in files.items():
         write(folder / f"{pair}-{kind}.feather", df)

@@ -180,3 +180,50 @@ It runs once, and its result stands whatever it is.
 - Not final, because SXP and AERGO traded in these days and are missing (D-026).
 - What it shows: the whole path works on real data, and picking the value that was best in the last year didn't help in the next 90 days. It says nothing about other strategies, or about the future.
 - The full report is in `reports/verdicts/` of the project folder. It isn't in the repo.
+
+## 5. Can it recognise a real edge? (P7.5)
+
+A test that says FAIL to everything would also catch every lucky strategy. So the verdict runs on two made-up coins: one with an edge that is really there, and the same one without it.
+
+### Design
+
+Written down and committed on 2026-12-24, before any run. Code: `tests/fixtures/planted_edge.py`.
+
+| Part | Both coins |
+|---|---|
+| Prices | Random steps every minute, with a volatility of 3% per day. No other pattern |
+| **The planted edge** | Trends, up and down in turn. Each lasts 10 days on average, and its length is random (exponential), so its end can't be foreseen. With the strong edge a trend moves the price by **1.75% per day** on top of the random steps, without one by **0%**. Nothing else differs: same random steps, same volume, same funding |
+| Volume | 100 million USDT per day. One hour in six, by chance, has three times the volume of the others. It says nothing about the price |
+| Funding | Every 8 hours, 0.01% on average, random. It says nothing about the price |
+| Days | 2,200, from 2019-12-24 to 2025-12-31: 365 for the first training and 1,835 tested days in 21 windows, as many as in the first verdict on real data |
+| Seed of the prices | 1 |
+| Strategy | `docs/examples/channel_breakout.dsl`, unchanged: the one of the first verdict. It follows trends, so this is the edge it is made for. 81 values of `n` |
+| Money | Wallet 10,000 USDT, 1,000 USDT per trade at leverage 2, as in the first verdict. One coin instead of three, so one trade at a time |
+| Search | As on real data: windows of 365 and 90 days, 100 epochs, seed 1, 30 configurations for the PBO, the same limits |
+| Registry | `registry/dev/` of the project folder, empty before. First the strong edge, then none, one after the other. So the second one counts the trials of both |
+| Snapshots | Strong: `709c3d93642626e74a2b5b832224df30c72d6c2bc4d130ad11dff279790b1bc9`. None: `7bffb4e04704539058899e7228402d2a14e3f543839664182fe364bd68de09fc` |
+
+**What the edge is worth.** The true Sharpe ratio after costs can't be read off the numbers above, because it depends on how much of a trend the strategy catches. `planted_edge.py truth` works it out with a second, much simpler backtest of the strategy, without Freqtrade, on 40 other histories of 2,200 days (seeds 101 to 140), after fees, market impact and mean funding:
+
+| | True Sharpe ratio per year, after costs |
+|---|---|
+| Strong edge | **4.6** (n = 40 to 100), 4.3 (n = 20). Single histories with n = 60: 3.6 to 6.0 |
+| No edge | **-0.2** (-0.3 to -0.1 for all n): only the costs are left |
+
+"Strong" means twice the 2.3 that one idea needs for a DSR of 0.95 (D-024). That goal was set first, and then the 1.75% was chosen to reach it.
+
+**What counts as recognised.** Made-up data never gives a PASS (Rule I2), so the single checks are judged. The edge is recognised if the strong one gets "ok" in all five, and if the one without gets at least one FAIL.
+
+**Expected**, from the same 40 histories and the rules of §4, with 1,520 trials:
+
+| Check | Strong edge | No edge |
+|---|---|---|
+| DSR | 1.000, **ok** (0.95 or more in 40 of 40) | 0.0001, FAIL (0 of 40) |
+| PBO | about 0.5, **FAIL** (0.05 or less in 0 of 40) | FAIL (0.05 or less in 1 of 40). In 23 of 40 fewer than 10 of the 30 configurations earn anything. Then there is no PBO, which also counts as a problem |
+| Trades flagged by the cost stress | ok, close to 0% | ok, close to 0% |
+| Bias gates | ok | ok |
+| Nothing went wrong | ok | ok, or FAIL if there is no PBO |
+
+So we expect that the verdict does **not** recognise this edge, because of the PBO. The strategy earns nearly the same with every `n`, so the best one of a half is nowhere special in the other half. D-027 describes this case: the same skill everywhere. We saw it in the calculation before the first run, and kept the design all the same: the strategy and the kind of edge were chosen for being the natural ones, and changing them now would be shaping the test to its result.
+
+**Rules for the runs.** Each runs once, and its result stands whatever it is. Only a run that crashed for a technical reason is repeated, and that is written down here.
