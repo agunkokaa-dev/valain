@@ -141,10 +141,10 @@ A new subagent who had written none of this tried to beat "spent", with a table 
 | **Few small wins:** buy a fall, take 0.3%, stop at 50%, about 5 trades in two years (`b3`) | **24.7% ± 1.4%** | **Yes** |
 | 20 such ideas in a row: at least one passes (`b7`; 5% allowed) | **46.5% ± 1.6%** | **Yes** |
 | Buy once and hold, when the market has no drift (`b6`) | 0.28% | No |
-| Sell once and hold, when the market has no drift (`b6`) | 1.5% ± 0.1%; 1.0% ± 0.1% if opened anew every 90 days, as a verdict does | Hardly |
+| Sell once and hold, when the market has no drift (`b6`) | 1.5% ± 0.1%; 1.0% ± 0.1% if opened anew every 90 days, as a verdict does | Yes, by a little |
 | Stop for good as soon as the result would pass (`b6`; the DSL can't write that) | 15.7% ± 0.4% | Only outside our language |
 
-Two more got through, but they show another weakness than luck:
+Three more got through, but they show another weakness than luck:
 
 | Idea | Passes exam number 2 under "spent" | Why it isn't luck |
 |---|---|---|
