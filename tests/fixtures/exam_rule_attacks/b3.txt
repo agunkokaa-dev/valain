@@ -1,0 +1,39 @@
+the parser accepts them: [{'1h': 24}, {'1h': 480}]
+                                               | exam 2: spent (0.83%) divided (2.50%) deflated (1.52%) | spent at 1 (2.5%), 5 (0.17%), 20 (0.012%)
+fixed fall, ~3 trades, target 0.3%             | 18.40% ± 1.23%   30.30% ± 1.45%   18.80% ± 1.24%   | 30.30% ± 1.45%, 11.40% ± 1.01%, 7.00% ± 0.81% | 10 trades, result on 21 days, before costs -0.005 ± 0.005
+fixed fall, ~3 trades, target 1.0%             | 12.90% ± 1.06%   23.80% ± 1.35%   14.10% ± 1.10%   | 23.80% ± 1.35%, 7.20% ± 0.82%, 3.80% ± 0.60% | 6 trades, result on 27 days, before costs -0.008 ± 0.006
+fixed fall, ~3 trades, target 4.0%             | 8.60% ± 0.89%    14.50% ± 1.11%   9.50% ± 0.93%    | 14.50% ± 1.11%, 4.30% ± 0.64%, 1.50% ± 0.38% | 3 trades, result on 57 days, before costs -0.016 ± 0.008
+fixed fall, ~6 trades, target 0.3%             | 17.70% ± 1.21%   25.90% ± 1.39%   18.50% ± 1.23%   | 25.90% ± 1.39%, 12.60% ± 1.05%, 8.10% ± 0.86% | 17 trades, result on 37 days, before costs -0.004 ± 0.006
+fixed fall, ~6 trades, target 1.0%             | 11.40% ± 1.01%   20.20% ± 1.27%   12.80% ± 1.06%   | 20.20% ± 1.27%, 8.00% ± 0.86%, 4.90% ± 0.68% | 9 trades, result on 52 days, before costs -0.013 ± 0.007
+fixed fall, ~6 trades, target 4.0%             | 7.20% ± 0.82%    12.20% ± 1.03%   8.30% ± 0.87%    | 12.20% ± 1.03%, 4.20% ± 0.63%, 2.10% ± 0.45% | 5 trades, result on 96 days, before costs -0.024 ± 0.010
+fixed fall, ~12 trades, target 0.3%            | 12.90% ± 1.06%   18.00% ± 1.21%   13.70% ± 1.09%   | 18.00% ± 1.21%, 9.50% ± 0.93%, 6.10% ± 0.76% | 32 trades, result on 70 days, before costs -0.012 ± 0.008
+fixed fall, ~12 trades, target 1.0%            | 9.70% ± 0.94%    14.10% ± 1.10%   10.20% ± 0.96%   | 14.10% ± 1.10%, 6.70% ± 0.79%, 3.90% ± 0.61% | 17 trades, result on 92 days, before costs -0.023 ± 0.010
+fixed fall, ~12 trades, target 4.0%            | 5.00% ± 0.69%    8.70% ± 0.89%    5.70% ± 0.73%    | 8.70% ± 0.89%, 2.80% ± 0.52%, 1.30% ± 0.36% | 8 trades, result on 164 days, before costs -0.017 ± 0.013
+fixed fall, ~25 trades, target 0.3%            | 6.70% ± 0.79%    8.60% ± 0.89%    7.00% ± 0.81%    | 8.60% ± 0.89%, 5.00% ± 0.69%, 3.10% ± 0.55% | 61 trades, result on 148 days, before costs -0.019 ± 0.012
+fixed fall, ~25 trades, target 1.0%            | 5.30% ± 0.71%    8.50% ± 0.88%    6.20% ± 0.76%    | 8.50% ± 0.88%, 3.40% ± 0.57%, 1.80% ± 0.42% | 30 trades, result on 190 days, before costs -0.032 ± 0.013
+fixed fall, ~25 trades, target 4.0%            | 2.80% ± 0.52%    5.40% ± 0.71%    3.80% ± 0.60%    | 5.40% ± 0.71%, 1.40% ± 0.37%, 0.60% ± 0.24% | 13 trades, result on 296 days, before costs -0.030 ± 0.017
+fixed fall, ~60 trades, target 0.3%            | 0.60% ± 0.24%    1.30% ± 0.36%    0.70% ± 0.26%    | 1.30% ± 0.36%, 0.20% ± 0.14%, 0.10% ± 0.10% | 144 trades, result on 417 days, before costs -0.029 ± 0.017
+fixed fall, ~60 trades, target 1.0%            | 0.70% ± 0.26%    2.70% ± 0.51%    1.30% ± 0.36%    | 2.70% ± 0.51%, 0.30% ± 0.17%, 0.10% ± 0.10% | 64 trades, result on 463 days, before costs -0.022 ± 0.019
+fixed fall, ~60 trades, target 4.0%            | 1.10% ± 0.33%    2.50% ± 0.49%    2.10% ± 0.45%    | 2.50% ± 0.49%, 0.40% ± 0.20%, 0 (<0.30%) | 22 trades, result on 574 days, before costs -0.036 ± 0.021
+fixed fall, ~150 trades, target 0.3%           | 0 (<0.30%)       0.20% ± 0.14%    0 (<0.30%)       | 0.20% ± 0.14%, 0 (<0.30%), 0 (<0.30%) | 223 trades, result on 693 days, before costs -0.031 ± 0.021
+fixed fall, ~150 trades, target 1.0%           | 0.20% ± 0.14%    1.30% ± 0.36%    0.60% ± 0.24%    | 1.30% ± 0.36%, 0 (<0.30%), 0 (<0.30%) | 89 trades, result on 702 days, before costs -0.022 ± 0.022
+fixed fall, ~150 trades, target 4.0%           | 0.70% ± 0.26%    2.50% ± 0.49%    1.20% ± 0.34%    | 2.50% ± 0.49%, 0 (<0.30%), 0 (<0.30%) | 26 trades, result on 717 days, before costs -0.025 ± 0.023
+scaled fall, ~3 trades, target 0.3%            | 24.70% ± 1.36%   38.70% ± 1.54%   25.20% ± 1.37%   | 38.70% ± 1.54%, 14.70% ± 1.12%, 7.80% ± 0.85% | 5 trades, result on 22 days, before costs -0.005 ± 0.003
+scaled fall, ~3 trades, target 1.0%            | 17.90% ± 1.21%   29.20% ± 1.44%   18.60% ± 1.23%   | 29.20% ± 1.44%, 10.70% ± 0.98%, 5.30% ± 0.71% | 3 trades, result on 34 days, before costs -0.006 ± 0.004
+scaled fall, ~3 trades, target 4.0%            | 8.60% ± 0.89%    14.50% ± 1.11%   10.40% ± 0.97%   | 14.50% ± 1.11%, 4.00% ± 0.62%, 1.60% ± 0.40% | 2 trades, result on 79 days, before costs -0.008 ± 0.007
+scaled fall, ~6 trades, target 0.3%            | 19.60% ± 1.26%   24.60% ± 1.36%   20.40% ± 1.27%   | 24.60% ± 1.36%, 14.50% ± 1.11%, 9.60% ± 0.93% | 10 trades, result on 41 days, before costs -0.010 ± 0.005
+scaled fall, ~6 trades, target 1.0%            | 13.90% ± 1.09%   19.90% ± 1.26%   15.40% ± 1.14%   | 19.90% ± 1.26%, 9.70% ± 0.94%, 5.90% ± 0.75% | 7 trades, result on 61 days, before costs -0.011 ± 0.006
+scaled fall, ~6 trades, target 4.0%            | 6.10% ± 0.76%    9.40% ± 0.92%    6.90% ± 0.80%    | 9.40% ± 0.92%, 4.30% ± 0.64%, 1.90% ± 0.43% | 4 trades, result on 139 days, before costs -0.025 ± 0.010
+scaled fall, ~12 trades, target 0.3%           | 8.60% ± 0.89%    10.70% ± 0.98%   9.30% ± 0.92%    | 10.70% ± 0.98%, 7.10% ± 0.81%, 5.50% ± 0.72% | 23 trades, result on 86 days, before costs -0.014 ± 0.007
+scaled fall, ~12 trades, target 1.0%           | 5.20% ± 0.70%    7.60% ± 0.84%    6.20% ± 0.76%    | 7.60% ± 0.84%, 3.50% ± 0.58%, 2.10% ± 0.45% | 13 trades, result on 126 days, before costs -0.015 ± 0.009
+scaled fall, ~12 trades, target 4.0%           | 3.00% ± 0.54%    5.40% ± 0.71%    4.00% ± 0.62%    | 5.40% ± 0.71%, 1.30% ± 0.36%, 0.60% ± 0.24% | 8 trades, result on 243 days, before costs -0.028 ± 0.012
+scaled fall, ~25 trades, target 0.3%           | 1.20% ± 0.34%    2.20% ± 0.46%    1.70% ± 0.41%    | 2.20% ± 0.46%, 0.60% ± 0.24%, 0.50% ± 0.22% | 53 trades, result on 189 days, before costs -0.016 ± 0.010
+scaled fall, ~25 trades, target 1.0%           | 1.30% ± 0.36%    3.20% ± 0.56%    1.80% ± 0.42%    | 3.20% ± 0.56%, 0.40% ± 0.20%, 0.10% ± 0.10% | 27 trades, result on 248 days, before costs -0.014 ± 0.012
+scaled fall, ~25 trades, target 4.0%           | 1.30% ± 0.36%    3.10% ± 0.55%    2.10% ± 0.45%    | 3.10% ± 0.55%, 0.30% ± 0.17%, 0.20% ± 0.14% | 13 trades, result on 382 days, before costs -0.020 ± 0.016
+scaled fall, ~60 trades, target 0.3%           | 0.10% ± 0.10%    0.40% ± 0.20%    0.20% ± 0.14%    | 0.40% ± 0.20%, 0 (<0.30%), 0 (<0.30%) | 146 trades, result on 483 days, before costs -0.027 ± 0.017
+scaled fall, ~60 trades, target 1.0%           | 0.40% ± 0.20%    1.60% ± 0.40%    1.00% ± 0.31%    | 1.60% ± 0.40%, 0.10% ± 0.10%, 0 (<0.30%) | 64 trades, result on 523 days, before costs -0.020 ± 0.018
+scaled fall, ~60 trades, target 4.0%           | 0.70% ± 0.26%    2.60% ± 0.50%    1.50% ± 0.38%    | 2.60% ± 0.50%, 0.30% ± 0.17%, 0 (<0.30%) | 21 trades, result on 601 days, before costs -0.036 ± 0.020
+scaled fall, ~150 trades, target 0.3%          | 0 (<0.30%)       0.20% ± 0.14%    0 (<0.30%)       | 0.20% ± 0.14%, 0 (<0.30%), 0 (<0.30%) | 221 trades, result on 693 days, before costs -0.027 ± 0.021
+scaled fall, ~150 trades, target 1.0%          | 0.30% ± 0.17%    1.70% ± 0.41%    0.90% ± 0.30%    | 1.70% ± 0.41%, 0 (<0.30%), 0 (<0.30%) | 88 trades, result on 700 days, before costs -0.020 ± 0.022
+scaled fall, ~150 trades, target 4.0%          | 0.70% ± 0.26%    2.20% ± 0.46%    1.10% ± 0.33%    | 2.20% ± 0.46%, 0.10% ± 0.10%, 0 (<0.30%) | 26 trades, result on 715 days, before costs -0.023 ± 0.023
+187 s

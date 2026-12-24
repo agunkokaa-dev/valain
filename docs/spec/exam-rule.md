@@ -1,6 +1,6 @@
 # Which rule for an exam? (P7.10)
 
-Status: **design**, written and committed on 2026-12-25 before any result. The results (§2), the attempt to beat the leading candidate (§3) and what it all can't see (§4) follow. The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this study.
+Status: **finished**, 2026-12-25. The design (§1) was written and committed before any result (commit `2d2960b`) and hasn't changed since. §2 has the results, §3 the attempt to beat the leading candidate, §4 what no rule on the exam days can see. **None of the three candidates is good enough.** What to do about it is for the human to decide (D-034). The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this study.
 
 **Question.** Ideas are improved on practice days, as often as one likes, and judged in an exam on 2024 and 2025 (D-033). All ideas share the same exam days, so each new exam is another chance for luck. Which rule on the exam days alone tells skill from luck, if each new exam raises the bar?
 
@@ -71,3 +71,58 @@ From the normal distribution alone (`expected()` in the script). In each cell: h
 The study runs once, with the code of the commit that holds this design. Candidates, limits, cases, seeds and criteria don't change after that. A run that crashed for a technical reason may be repeated, and is written down here. Before this commit only the time per exam was measured, with a seed of no case, and no result was looked at. Study and attack together get at most 2 hours of computing time.
 
 **The attack.** Then a new subagent who has written none of this tries to beat the leading candidate. It repeats the strongest trick of P7.6, a table read off the prices (second-check.md §3), but fitted on the practice days only, and then tries whatever else it can think of. The leader is **beaten** if ideas without any skill pass exam number 2 clearly more often than the rule says, by whatever way that doesn't look at the exam days. What worked is written down in §3.
+
+## 2. Results
+
+One run on 2026-12-25 with the code of the design commit `2d2960b`: 1.4 million exams without skill, 320,000 with skill, 5 minutes on 6 processes. Nothing was changed or repeated. The numbers of each exam are in `reports/exam-rule/` (local only); the seeds give the same ones again.
+
+**(a) Luck.** Of the people who take 20 exams without any skill, how many pass at least one? At most 5% is good enough (in bold). Of plain luck alone, the formula expected 16.6%, 4.7% and 8.3%.
+
+| Without skill | Divided | Spent | Deflated |
+|---|---|---|---|
+| Normal days | 16.7% ± 0.4% | **4.3%** ± 0.2% | 8.2% ± 0.3% |
+| Fat tails | 22.0% ± 0.4% | 7.2% ± 0.3% | 11.1% ± 0.3% |
+| Trades on 1 day in 10 | 22.4% ± 0.4% | 7.2% ± 0.3% | 11.4% ± 0.3% |
+| Small gains, a larger loss every 20 days | 10.9% ± 0.3% | **2.4%** ± 0.2% | 5.7% ± 0.2% |
+| Each day depends on the day before (0.3) | 53.3% ± 0.5% | 23.9% ± 0.4% | 30.9% ± 0.5% |
+| A hidden big loss, every year on average | 94.2% ± 0.2% | 93.4% ± 0.2% | 93.6% ± 0.2% |
+| A hidden big loss, every 5 years on average | 100.0% | 100.0% | 100.0% |
+
+**(b) Skill.** How often does an idea with real skill pass one exam? At least 80% is good enough (in bold). Exam number 2 is the next one. The estimates are uncertain by up to 0.3 points.
+
+| True Sharpe ratio | Exam | Divided | Spent | Deflated |
+|---|---|---|---|---|
+| 1, normal days | 2 | 29.3% | 16.4% | 22.7% |
+| | 5 | 18.2% | 6.5% | 7.7% |
+| | 10 | 12.4% | 2.8% | 3.5% |
+| 1.5, normal days | 2 | 56.8% | 39.7% | 48.7% |
+| | 5 | 42.2% | 20.8% | 23.7% |
+| | 10 | 32.8% | 11.7% | 13.7% |
+| 2, normal days | 2 | **81.1%** | 66.9% | 75.0% |
+| | 5 | 69.4% | 45.6% | 49.5% |
+| | 10 | 60.0% | 30.9% | 34.5% |
+| 2.5, normal days | 2 | **94.3%** | **87.2%** | **91.5%** |
+| | 5 | **88.5%** | 72.7% | 75.7% |
+| | 10 | **82.9%** | 58.5% | 62.2% |
+| 2, fat tails | 2 | **80.1%** | 67.8% | 74.7% |
+| | 5 | 69.9% | 48.8% | 52.4% |
+| | 10 | 61.6% | 36.1% | 39.3% |
+| 2.5, fat tails | 2 | **92.2%** | **85.0%** | **89.3%** |
+| | 5 | **86.2%** | 71.2% | 74.1% |
+| | 10 | **80.8%** | 59.5% | 62.6% |
+
+Ratios of 1 and 1.5 with fat tails pass a little more often than with normal days (at most 5 points).
+
+| Criteria met | Divided | Spent | Deflated |
+|---|---|---|---|
+| (a) luck, of 7 cases | 0 | 2 | 0 |
+| (b) skill, of 12 numbers | 8 | 2 | 2 |
+| The smaller share | 0% | **17%** | 0% |
+
+**What this says**
+- **None of the three is good enough.** Two years of daily results are too short to keep luck out over many exams and to recognise a good idea at the same time.
+- **"Spent" leads,** by the rule fixed before. It is the only one that keeps plain luck below 5% over 20 exams. The price: an idea with a true Sharpe ratio of 2 passes exam number 2 in 67% of the cases, and number 10 in 31%.
+- **Each exam costs something for all later ideas.** After ten exams, two of three ideas with a true ratio of 2 are turned away. So the number of exams is the thing to save.
+- **With fat tails or few trades the formula is too generous.** Far out in the tail it says 0.83% where 1.2% or 1.3% pass, and 0.17% where 0.3% or 0.4% do.
+- **Days that depend on each other fool all three,** as expected. Strategies that hold their trades over midnight aren't such a case by themselves: their daily results still follow the price, day by day.
+- **A hidden big loss gets past every rule** that looks at 731 days without the loss in them.
