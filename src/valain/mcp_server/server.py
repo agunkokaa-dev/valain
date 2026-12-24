@@ -32,7 +32,7 @@ from valain.data_guard.universe import universe
 from valain.dsl.codegen import class_name, generate, write
 from valain.dsl.parser import Strategy, parse
 from valain.engine.base import Config, Engine, Timerange, check_config, log_folder
-from valain.registry.trials import Registry, locked
+from valain.registry.trials import GENESIS, Registry, locked
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
     after_costs,
@@ -451,7 +451,8 @@ def _counted(registry: Path, config: Config) -> str:
     log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
     return (
         f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-        "later verdict. Only start_verdict gives a verdict."
+        "later verdict. Only start_verdict gives a verdict. "
+        f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
     )
 
 

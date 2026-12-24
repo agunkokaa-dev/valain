@@ -138,6 +138,8 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         reported = sum(t.profit for t in Scripted()._trades(9, config, days, 0.0005).trades)
         assert f"| As the engine reports it | 49 | {reported:,.2f} |" in text
         assert "holds 1 trials" in text and "Only start_verdict gives a verdict" in text
+        log = Registry(home / "registry" / "dev" / "trials.jsonl").verify()
+        assert text.endswith(f"Last hash of the registry: {log[-1]['hash']}")
 
         ok, _ = await call("start_hyperopt", **RUN, **DAYS, epochs=7, seed=2)
         assert ok

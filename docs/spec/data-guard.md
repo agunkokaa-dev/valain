@@ -227,7 +227,7 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
 - Code: `src/valain/data_guard/holdout.py`. The date is a constant, so no command can move it.
   - `split_folder(src, research, holdout)` cuts every file in two. Both target folders must be new, so a holdout is never overwritten. They get their final names only when everything is written; a crash leaves `*.part` folders.
   - `check_no_holdout(datadir)` raises if any file has a row from the holdout period. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.
-- **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build, snapshots and fixtures. `test_freqtrade_never_mounts_the_holdout_or_raw_data` locks that list.
+- **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build and fixtures. `test_freqtrade_never_mounts_the_holdout_or_any_real_data` locks that list.
 - **The real holdout isn't cut yet.** It is cut once, from the same input as the frozen snapshot (P2.6). Rule D2 lets no code touch `data/holdout/` before the vault (L.1) exists, so the human runs that command.
 - **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy.
 
@@ -241,7 +241,7 @@ Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all
   2. **Split** at the holdout date (§10).
   3. **Quality checks** (§7) on the research half. Any ERROR stops the freeze, and so does a pair without data (Rule D4).
   4. **Hash** (§9) and store as `data/snapshots/<hash>/futures/*.feather`.
-- Freqtrade gets it as `--datadir /ft/snapshots/<hash>`, mounted read-only.
+- Only the engine adapter hands it to Freqtrade, mounted read-only for one run. The compose service for tests doesn't have it, and the one for downloads only runs `download-data`. So no command in this repo starts a backtest on real data that is missing from the registry (P8.2).
 - **The record** `data/snapshots/<hash>.json` sits next to the folder: the snapshot and holdout hashes, holdout date, hash scheme, each pair's start, and the quality warnings.
 - **Made-up data** is frozen with `freeze(..., made_up=True)`, which writes `"made_up": true` into the record. Every other snapshot counts as real, wherever it lies, so its runs go to `registry/main/` of the project folder that holds it (P7.4, D-028).
 - **Freezing again** from the same download gives the same hash and changes nothing. `verify_snapshot()` recomputes the hash and checks for holdout rows. The engine adapter (P3.1) must call it before every run and accept no other `--datadir`.

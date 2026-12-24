@@ -68,7 +68,7 @@ def test_split_never_overwrites_or_nests(tmp_path: Path) -> None:
         split_folder(src, tmp_path / "same", tmp_path / "same")
 
 
-def test_freqtrade_never_mounts_the_holdout_or_raw_data() -> None:
+def test_freqtrade_never_mounts_the_holdout_or_any_real_data() -> None:
     """The container can only use a --datadir that is mounted, so this covers every one of them."""
     text = (Path(__file__).parents[2] / "freqtrade" / "docker-compose.yml").read_text("utf-8")
     services = text.split("\nservices:\n")[1].split("\n  download:\n")
@@ -80,7 +80,6 @@ def test_freqtrade_never_mounts_the_holdout_or_raw_data() -> None:
         "./config",
         "../build",
         "../build/results",
-        "../data/snapshots",
         "../tests/fixtures",
     }
     assert download == {"./config", "../data/raw"}

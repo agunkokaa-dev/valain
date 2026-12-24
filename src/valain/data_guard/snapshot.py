@@ -92,7 +92,10 @@ def freeze(
         }
         if target.exists():
             verify_snapshot(target)
-            if json.loads(record.read_text("utf-8"))["holdout"] != doc["holdout"]:
+            before = json.loads(record.read_text("utf-8"))
+            if before.get("made_up", False) != made_up:
+                raise ValueError(f"snapshot {name} exists already, but not with made_up={made_up}")
+            if before["holdout"] != doc["holdout"]:
                 raise ValueError(
                     f"{raw} has the same research data as snapshot {name}, but a "
                     "different holdout period: it changed since the freeze"

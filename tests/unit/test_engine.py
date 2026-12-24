@@ -1,6 +1,7 @@
 import hashlib
 import json
 import shutil
+import sys
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -312,10 +313,33 @@ def test_runs_on_real_data_have_one_registry(
     real.snapshot.rename(tmp_path / "moved")  # its record is still there
     refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")
     (tmp_path / "moved").rename(real.snapshot)
+    # A linked data folder, as in a worktree, belongs to the project it leads to.
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(tmp_path / "copy" / "data"), str(tree / "data"))
+    else:
+        (tree / "data").symlink_to(tmp_path / "copy" / "data")
+    linked = replace(real, snapshot=tree / "data" / "snapshots" / copy.name)
+    with monkeypatch.context() as patch:  # code from another project folder
+        patch.setattr(base, "REAL_SNAPSHOTS", tmp_path / "elsewhere")
+        refused(linked, tree / "registry")
+    with monkeypatch.context() as patch:
+        patch.setattr(base, "REAL_SNAPSHOTS", linked.snapshot.parent)
+        refused(linked, tree / "registry")
+        assert base.log_folder(tmp_path / "copy" / "registry", linked.snapshot).name == "main"
     # Our own record knows better than one that calls a copy made up.
     record = copy.with_name(f"{copy.name}.json")
     record.write_text(json.dumps({**json.loads(record.read_text()), "made_up": True}))
     refused(replace(real, snapshot=copy), tmp_path / "copy" / "registry")
+    monkeypatch.setattr(base, "REAL_SNAPSHOTS", tmp_path)
+    record.write_text("[1]")
+    with pytest.raises(ValueError, match="not the record of a snapshot"):
+        base.log_folder(home, copy)
+    shutil.copy(real.snapshot.with_name(record.name), record)
+    monkeypatch.setattr(base, "REAL_SNAPSHOTS", real.snapshot.parent)
     with pytest.raises(ValueError, match="not in the data/snapshots folder"):
         base.log_folder(home, Path(tmp_path.anchor) / "abc")
     assert not home.exists() and not (tmp_path / "copy" / "registry").exists()

@@ -5,13 +5,13 @@ x-freqtrade-image: &freqtrade-image freqtradeorg/freqtrade:2026.11@sha256:a12ed0
 services:
   freqtrade:
     image: *freqtrade-image
-    # Read-only mounts, except build/results for exported backtest results.
-    # data/raw and data/holdout are never mounted (Rules D1, D2).
+    # For tests on made-up data. Read-only mounts, except build/results for exported results.
+    # Nothing in data/ is ever mounted (Rules D1, D2). Real snapshots are only for the engine, in the
+    # service below, because a run that is started by hand isn't in the registry (Rule I1, P8.2).
     volumes:
       - ./config:/ft/config:ro
       - ../build:/ft/build:ro
       - ../build/results:/ft/results
-      - ../data/snapshots:/ft/snapshots:ro
       - ../tests/fixtures:/ft/fixtures:ro
 
   # For the engine (P3.5): no network at all. Freqtrade needs Binance's market list at every start,
@@ -25,9 +25,11 @@ services:
     # finish its work without anybody who logs it (Rule I1).
     entrypoint: ["sh", "-c", "exec 3<&0; python -m http.server -b 127.0.0.1 -d /ft/run/markets 8000 2>/dev/null & freqtrade \"$$@\" 3<&- & ft=$$!; (cat <&3 >/dev/null; kill -9 $$ft) 2>/dev/null & wait $$ft", "freqtrade"]
 
-  # For download-data only: the one service that writes data/raw, and it sees nothing else.
+  # For download-data only: the one service that writes data/raw, and it sees nothing else. It can't
+  # run a backtest, because data/raw has real prices up to today and nobody would log it (Rule I1).
   download:
     image: *freqtrade-image
+    entrypoint: ["freqtrade", "download-data"]
     volumes:
       - ./config:/ft/config:ro
       - ../data/raw:/ft/raw
