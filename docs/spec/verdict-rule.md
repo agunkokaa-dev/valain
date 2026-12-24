@@ -136,7 +136,7 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 | A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last day (Rule D4) |
 | Number of trials | Every run in `registry/main/`, those of this verdict included (D-024) |
 | Variance between trials | The larger of two (D-024): pure luck over the tested days, `1 / (T - 1)`, and the measured variance between the daily Sharpe ratios of the 30 configurations |
-| Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027: for v0.1, to be reviewed after P7.5) |
+| Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027, reviewed and kept with D-032) |
 | Seed and epochs | On real data always seed 1 and 100 epochs (D-028). Whoever could try seeds would find a lucky one. One seed serves all searches, and the same seed gives the same result |
 | Registry | On real data only the one of the project folder that holds the snapshot (D-028). The report says how many trials were there before, and since when |
 | Nothing to tune | No PBO, so FAIL. Nothing runs |
