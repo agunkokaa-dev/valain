@@ -16,6 +16,7 @@ It exists because a backtest that looks good is easy to make by accident: by try
 | **Strategy language** | Code that looks into the future. Ideas are written in a [small language](docs/spec/dsl.md), not in Python, and every strategy must pass Freqtrade's bias checks. |
 | **Trial registry** | Forgotten attempts. Every backtest is logged and counted, failed ones included. Each entry holds the hash of the one before, so an edited entry shows. |
 | **Costs** | Results that only exist without costs. Funding, fees, market impact and liquidations are priced per trade, and once more with double fees. |
+| **Practice and exam** | Fitting an idea to the days that judge it. On real data you may improve an idea freely on the days up to 2023, and a verdict on them is always titled PRACTICE. Only an exam uses 2024 and 2025. It has to be asked for, and every exam is counted. |
 | **Verdict** | Luck. An idea passes only with a deflated Sharpe ratio of at least 0.95 and a probability of overfitting of at most 0.05, on days it was not tuned on. See [the rule](docs/spec/verdict-rule.md). |
 
 ## Start
@@ -50,11 +51,13 @@ Run this yourself, not through an agent. The one command runs the whole data gua
 
 The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.
 
-Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours.
+Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours. By default it is practice: it uses the days up to 2023-12-31 and can't be a PASS. The exam on 2024 and 2025 needs the argument `open_exam`; the agent should ask you before each one.
 
 ## Known limits
 
-- Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
+- **No full verdict on real data is final yet.** The practice days in it may have been fitted, and which rule judges the exam days alone hasn't been decided.
+- **The exam days are only as fresh as you keep them.** Our own first verdict already used them once. Whoever knows the prices of 2024 and 2025, a person or an AI model, has seen them, and Valain can't tell.
+- Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them names them as missing.
 - An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). Such an idea gets NOT PROVEN, like one that was only lucky. The verdict can't tell them apart.
 - The universe is five hand-picked coins, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.

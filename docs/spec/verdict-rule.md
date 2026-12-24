@@ -101,7 +101,24 @@ Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest O
 
 ## 4. The decision (P7.4)
 
-Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, one of three answers comes out (D-031):
+**Practice and exam** (P7.9, D-033). On real data there are two kinds of verdict:
+
+| | Practice | Exam |
+|---|---|---|
+| How | `start_verdict`, the default | `start_verdict` with `open_exam` |
+| Days | Up to 2023-12-31 | All, up to the holdout. 2024-01-01 to 2025-12-31 are the exam days |
+| Title | PRACTICE, always. One sentence says what the checks found | PASS, NOT PROVEN or FAIL, and "not final" |
+| Can it be a PASS? | Never | Yes, on the conditions below. They didn't change |
+| How often | As often as you like. Every run still counts as a trial (D-024) | Every exam is counted, for all ideas together, and has a number |
+
+- `start_backtest` and `start_hyperopt` refuse the exam days of real data, and so does the engine interface for every run that belongs to no exam.
+- The first call with `open_exam` starts nothing. It says that this shows the exam days, and how many exams all ideas took before. The same call again starts it.
+- **What counts as an exam.** Every run and bias check of an exam carries its name in the registry (registry.md §3). So it counts from its first entry on, also if it crashes or is stopped. Runs from before D-033 carry no name: those that reach the exam days count as one exam as long as they follow each other as in a walk-forward. So the first verdict on real data is number 1.
+- **Not final.** The full verdict joins practice days and exam days, and the practice days may have been fitted. Which rule judges the exam days alone is open (P7.10). Until the human accepts one, every full verdict on real data says "not final".
+- A coin without practice days, today WIF and AERGO, is refused in practice. Nothing is left out silently.
+- Made-up data has neither: a verdict on it uses all days, as before, and `open_exam` is refused.
+
+Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, one of three answers comes out (D-031), or PRACTICE:
 
 | Answer | When |
 |---|---|
@@ -130,7 +147,7 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 
 | Part | Rule |
 |---|---|
-| Days | All whole days of the snapshot, up to the holdout. There is no setting for a period. The coins do have an influence: without BTC, the first test starts in 2021 instead of 2020. The report shows the tested days and names every missing coin |
+| Days | All whole days of the snapshot: up to the exam days in practice, up to the holdout in an exam. There is no other setting for a period. The coins do have an influence: without BTC, the first test starts in 2021 instead of 2020. The report shows the tested days and names every missing coin |
 | Windows | 365 days of training, 90 of test (D-023). On real data other lengths are refused |
 | A pair joins | With the first training that it covers from its first day. So a coin needs a year of data before it is traded |
 | A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last day (Rule D4) |
@@ -145,7 +162,7 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 
 **Why random configurations.** The PBO needs trials that nobody picked by their results. Freqtrade's search draws its first 30 at random and only then learns from what it saw. Tried in the pinned version: with the same seed, two searches over different days draw the same 30 (`test_an_idea_gets_a_verdict`).
 
-**Not final.** The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says "not final" and names it. Today SXP and AERGO are always missing (D-026).
+**Missing coins.** They are another reason for "not final". The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says so and names it. Today SXP and AERGO are always missing (D-026).
 
 **Hand-picked coins.** The universe is five hand-picked coins, not a fair sample of all Binance perps: they were chosen by hand in 2026, when it was known what had become of them. So even a verdict without "not final" can carry selection bias. Every report on real data written after the first verdict says so.
 
@@ -155,8 +172,9 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 
 | Key | What it holds |
 |---|---|
-| `format` | 1. It goes up if a key changes its meaning |
-| `answer`, `reason`, `final`, `made_up`, `problems`, `missing` | As in the report. `reason` is the sentence that says which check decided. `missing`: each coin with its delisting day, if it has one |
+| `format` | 2. It goes up if a key changes its meaning. In format 1, `final` meant only that no coin is missing; since D-033 it is never true on real data |
+| `practice`, `exam` | Since P7.9: whether only practice days were used, and the number of the exam or `null`. Older files have neither key |
+| `answer`, `reason`, `final`, `made_up`, `problems`, `missing` | As in the report. `answer` can also be `PRACTICE`. `reason` is the sentence that says which check decided. `missing`: each coin with its delisting day, if it has one |
 | `checks`, `scores`, `limits` | The checks as in the report, and the three scores and their limits as numbers |
 | `hashes`, `engine`, `settings`, `strategy` | Snapshot, DSL, config, margin table and last hash of the registry. `engine` has its version and the hashes of its image and market list. `strategy` has the name and the text |
 | `trials` | How many were counted, how many of them came before, since when, and the variances (§2) |
@@ -177,7 +195,10 @@ It is local only, like the report: it holds single prices from the snapshot (Rul
 - A comment inside `??( ... )` is allowed in the language, but such a strategy can't be judged. It is refused before anything runs.
 - The 30 configurations trade a new coin from its first day on, the walk-forward only after its first year of data.
 - Whoever fits a rule to the prices of the tested days, without any run, can get past the DSR and the PBO. In a simulation without any skill it worked in 22% of the cases, and in 98% if the range was shaped for it ([second-check.md](second-check.md) §3). The registry can't see it.
-- Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The holdout is there for that (L.1).
+- Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The practice days, the counted exams and the holdout (L.1) are there for that.
+- The count of exams sees only what went through Valain. The files in `data/snapshots/` hold the prices of the exam days, and the saved results of an exam in `reports/verdicts/` hold its trades there. Whoever opens them, or knows these years from elsewhere, has seen them without a trace.
+- Python code that calls the engine itself gives each exam its name. Several runs under one name count as one exam. And two exams that start at the same moment can show the same number, though both are counted. Neither can happen through the MCP server.
+- An exam can crash before it has shown anything, for example because Docker isn't running. It counts all the same: a rule about which crashes count could be used.
 
 ### The first verdict
 
@@ -206,6 +227,7 @@ It runs once, and its result stands whatever it is.
 - 21 windows, 1,835 tested days (2020-12-23 to 2025-12-31), 920 trades. After real costs they lost 3,543.28 USDT (Sharpe ratio per year -0.32), at double fees 5,375.36 USDT.
 - 1,520 trials, all of them from this verdict: the registry was empty before. Its last hash was then `fdd9e4a4889ba6bc65ef8606f41b9e4a4e640f1f6d68d6ef876f2b846219d7fc`.
 - Not final, because SXP and AERGO traded in these days and are missing (D-026).
+- It was exam number 1: it used all days, the exam days of D-033 included.
 - What it shows: the whole path works on real data, and picking the value that was best in the last year didn't help in the next 90 days. It says nothing about other strategies, or about the future.
 - The full report is in `reports/verdicts/` of the project folder. It isn't in the repo.
 

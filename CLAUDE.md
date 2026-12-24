@@ -227,6 +227,8 @@ P2.7 releases the L1 data guard early (week 4) so that test 3 has time to count.
 
 - **Trial:** one backtest run or one hyperopt epoch. All of them count.
 - **Snapshot:** frozen, hashed copy of cleaned data. The only thing Freqtrade reads.
+- **Practice days:** real data up to 2023-12-31. Ideas are improved on them; a verdict on them is titled PRACTICE and is never a PASS (D-033).
+- **Exam:** a full verdict that was asked for with `open_exam`. Only exams use the exam days, 2024-01-01 to 2025-12-31, and each one is counted (D-033).
 - **Holdout:** the last stretch of data, split off before any research and opened once at the end.
 - **DSL:** our typed, causal-only strategy language. `??` marks a tunable parameter.
 - **Bias gates:** Freqtrade's `lookahead-analysis` and `recursive-analysis`, run on every compiled strategy.

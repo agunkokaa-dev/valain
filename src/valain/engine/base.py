@@ -20,7 +20,7 @@ from itertools import zip_longest
 from pathlib import Path
 from typing import Any, final
 
-from valain.data_guard.holdout import HOLDOUT_START
+from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
 from valain.data_guard.universe import universe
 from valain.dsl.codegen import is_compiled
@@ -153,7 +153,12 @@ def _iso(t: datetime) -> str:
 class Engine(ABC):
     @final
     def run(
-        self, strategy: Path, config: Config, timerange: Timerange, registry: Path
+        self,
+        strategy: Path,
+        config: Config,
+        timerange: Timerange,
+        registry: Path,
+        exam: str | None = None,
     ) -> tuple[Result, Result]:
         """Backtest one strategy file on a verified snapshot. Raises ValueError on any breach.
 
@@ -161,8 +166,12 @@ class Engine(ABC):
         (P5.2). Both are logged as one trial: the second one isn't another attempt.
         registry: the folder with main/ and dev/. Runs on real data are logged in main, those on
         made-up data in dev. Input that is refused before the engine starts is not a trial.
+        exam: the name of the exam that this run belongs to. Without one, the exam days of real
+        data are refused (D-033).
         """
-        log, trial = _checked_input("backtest", self._name(), strategy, config, timerange, registry)
+        log, trial = _checked_input(
+            "backtest", self._name(), strategy, config, timerange, registry, exam
+        )
         number = log.start(trial)
         try:
             result = self._run(strategy, config, timerange, None)
@@ -190,6 +199,7 @@ class Engine(ABC):
         registry: Path,
         epochs: int,
         seed: int,
+        exam: str | None = None,
     ) -> Iterator[Epoch]:
         """Try up to `epochs` combinations of the tunable parameters, one trial each.
 
@@ -199,7 +209,9 @@ class Engine(ABC):
         """
         if epochs < 1 or seed < 1:
             raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
-        log, trial = _checked_input("hyperopt", self._name(), strategy, config, timerange, registry)
+        log, trial = _checked_input(
+            "hyperopt", self._name(), strategy, config, timerange, registry, exam
+        )
         found = self._hyperopt(strategy, config, timerange, epochs, seed)
         trial |= {"epochs": epochs, "seed": seed}
         return self._logged(found, log, trial, config, timerange, epochs)
@@ -237,7 +249,12 @@ class Engine(ABC):
 
     @final
     def check_bias(
-        self, strategy: Path, config: Config, timerange: Timerange, registry: Path
+        self,
+        strategy: Path,
+        config: Config,
+        timerange: Timerange,
+        registry: Path,
+        exam: str | None = None,
     ) -> tuple[str, ...]:
         """The bias gates (P5.1): what is wrong with a strategy file, or () if it passes.
 
@@ -246,7 +263,7 @@ class Engine(ABC):
         nobody sees the results of its backtests; it is logged in bias.jsonl instead.
         """
         log, entry = _checked_input(
-            "bias-check", self._name(), strategy, config, timerange, registry
+            "bias-check", self._name(), strategy, config, timerange, registry, exam
         )
         number = log.start(entry)
         try:
@@ -289,7 +306,13 @@ class Engine(ABC):
 
 
 def _checked_input(
-    kind: str, engine: str, strategy: Path, config: Config, timerange: Timerange, registry: Path
+    kind: str,
+    engine: str,
+    strategy: Path,
+    config: Config,
+    timerange: Timerange,
+    registry: Path,
+    exam: str | None,
 ) -> tuple[Registry, dict[str, Any]]:
     """The log for this run and its start entry, or ValueError if a rule is broken."""
     if not timerange.start < timerange.end <= HOLDOUT_START:
@@ -303,6 +326,11 @@ def _checked_input(
     if late := [f"{p} (starts {starts[p]})" for p in config.pairs if starts[p] >= end]:
         raise ValueError(f"{', '.join(late)} has no data in these days")  # or it would be skipped
     real = is_real(config.snapshot)
+    if real and exam is None and timerange.end > EXAM_START:
+        raise ValueError(
+            f"{timerange} reaches into the exam days (from {EXAM_START:%Y-%m-%d} on), and this run "
+            "belongs to no exam (D-033)"
+        )
     if real and not is_compiled(strategy):
         raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")
     settings = asdict(config)
@@ -317,6 +345,7 @@ def _checked_input(
         "config": settings,
         "snapshot": config.snapshot.name,
         "timerange": [_iso(timerange.start), _iso(timerange.end)],
+        **({} if exam is None else {"exam": exam}),
     }
     folder = log_folder(registry, config.snapshot)
     checks = Registry(folder / "bias.jsonl")

@@ -13,6 +13,8 @@ import polars as pl
 from valain.data_guard.dataset_hash import safe_files
 
 HOLDOUT_START = datetime(2026, 1, 1, tzinfo=UTC)  # D-011
+# Ideas are improved on the days before it. From here to the holdout are the exam days (D-033).
+EXAM_START = datetime(2024, 1, 1, tzinfo=UTC)
 _START_MS = int(HOLDOUT_START.timestamp() * 1000)
 
 

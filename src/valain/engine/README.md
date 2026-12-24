@@ -18,7 +18,7 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 - Every pair is in the snapshot, and none is given twice. Freqtrade would skip a missing pair without an error.
 - There is at least one trade slot, the wallet and the stake are more than 0, and the stake is at most 99% of the wallet: Freqtrade keeps 1% back.
 - Real data (every snapshot that wasn't frozen as made up) is logged only in the registry of the project folder that holds it.
-- The time range is not empty and ends no later than the holdout date.
+- The time range is not empty and ends no later than the holdout date. On a real snapshot it ends no later than the practice days (2023-12-31), unless the caller names the exam that the run belongs to (`exam=`, D-033). The name goes into the registry.
 - The strategy file exists.
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
 - On a real snapshot, the file is exactly what the compiler writes (Rules I3, I4). Edited and hand-written files are refused, also by `check_bias()`.

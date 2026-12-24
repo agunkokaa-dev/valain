@@ -1,5 +1,5 @@
 """The verdict (P7.4, P7.8): one idea in, PASS, NOT PROVEN or FAIL out, with all that is needed to
-check it (Rule I5).
+check it (Rule I5). On real data it is only PRACTICE unless the exam is opened (P7.9).
 
 It tunes the strategy on each training window, trades each test window once with what was found,
 and judges the joined test days after real costs. Rules and limits: docs/spec/verdict-rule.md §4.
@@ -21,7 +21,7 @@ from valain.costs.fragility import LIQUIDATED, Repriced, reprice, score
 from valain.costs.funding import real_funding
 from valain.costs.impact import market_impact
 from valain.data_guard.audit import gaps
-from valain.data_guard.holdout import HOLDOUT_START
+from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
 from valain.data_guard.quality import DAY as DAY_MS
 from valain.data_guard.quality import STEP
 from valain.data_guard.snapshot import verify_snapshot
@@ -37,6 +37,7 @@ from valain.engine.base import (
     is_real,
     log_folder,
 )
+from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry
 from valain.validation import page
 from valain.validation.dsr import MIN_DAYS, count_trials, daily_changes, deflated_sharpe, track
@@ -99,6 +100,8 @@ class Costs:
 class Verdict:
     strategy: Strategy
     real: bool  # made-up data never gives a PASS (Rule I2)
+    practice: bool  # real data, practice days only: never a PASS either (D-033)
+    exam: int | None  # its number among all exams, if it used the exam days of real data
     snapshot: str
     engine: str
     margin_tiers: str  # sha256
@@ -170,12 +173,37 @@ class Verdict:
 
     @property
     def passed(self) -> bool:
-        return self.real and all(ok for *_, ok in self.checks())
+        return not self.practice and self._judged()[0] == "PASS"
+
+    @property
+    def final(self) -> bool:
+        """Nothing on real data is, until the human has accepted a rule for exams (D-033)."""
+        return not self.real and not self.missing
 
     def decision(self) -> tuple[str, str]:
         """The answer, and a sentence that says which check decided (D-031)."""
-        if self.passed:
-            return "PASS", "This is a PASS because every check was met."
+        answer, why = self._judged()
+        because = {
+            "PASS": f"This is a PASS because {why}.",
+            "NOT PROVEN": f"This is NOT PROVEN because of {why}.",
+            "FAIL": f"This is a FAIL because {why}.",
+        }
+        if not self.practice:
+            return answer, because[answer]
+        there = {
+            "PASS": f"{why}",
+            "NOT PROVEN": f"it missed {why}",
+            "FAIL": f"it fails because {why}",
+        }
+        return "PRACTICE", (
+            f"This is PRACTICE because only days up to {_day(EXAM_START - DAY)} were used. "
+            f"On these days {there[answer]}."
+        )
+
+    def _judged(self) -> tuple[str, str]:
+        """What the checks say, and why, whatever the days were."""
+        if self.real and all(ok for *_, ok in self.checks()):
+            return "PASS", "every check was met"
         dsr, pbo, flagged, gates, _ = self.checks()
         earned = self.costs[REAL_COSTS].profit
         loss = f"the test days made no money after real costs ({earned:,.2f} USDT)"
@@ -202,11 +230,10 @@ class Verdict:
         if not why and not missed:
             why = ["made-up data never gives a PASS (Rule I2), although every check was met"]
         if why:
-            return "FAIL", f"This is a FAIL because {' and '.join(why)}."
-        what = " and ".join(
+            return "FAIL", " and ".join(why)
+        return "NOT PROVEN", " and ".join(
             f"the {name}, which is {x} and not {need}" for name, x, need, _ in missed
         )
-        return "NOT PROVEN", f"This is NOT PROVEN because of {what}."
 
 
 def verdict(
@@ -221,8 +248,12 @@ def verdict(
     train: timedelta = TRAIN,
     test: timedelta = TEST,
     say: Callable[[str], object] = print,
+    open_exam: bool = False,
 ) -> Verdict:
     """Judge one idea on all days of the snapshot. Takes hours on real data.
+
+    On real data it uses the practice days only, and the result is PRACTICE. open_exam: use the
+    exam days too. That is an exam, and it counts for all ideas, also if it crashes (D-033).
 
     config: which pairs and how much money. epochs: combinations to try in each training.
     build: the folder for generated strategy files. say: gets a line per step, never a result.
@@ -241,17 +272,30 @@ def verdict(
         )
     if epochs < 1 or seed < 1:
         raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
+    if open_exam and not real:
+        raise ValueError("made-up data has no exam days: leave open_exam out")
+    practice = real and not open_exam
+    until = EXAM_START if practice else HOLDOUT_START
     check_config(config)
     tunable = [(f"p_{name}", tree) for name, tree in strategy.lets if tree[0] == "??"]
+    if open_exam and not tunable:  # its report would show an exam number that never counts
+        raise ValueError("nothing to tune, so there is no exam: use ??(low..high, default x)")
     for end in (1, 2):  # setting them must work, and not only be tried after the first training
         tuned(strategy, {name: float(str(tree[end])) for name, tree in tunable})
     verify_snapshot(config.snapshot)
-    coins = {pair: _coin(config, pair) for pair in config.pairs}
-    registered = Registry(log_folder(registry, config.snapshot) / "trials.jsonl")
+    logs = log_folder(registry, config.snapshot)
+    registered = Registry(logs / "trials.jsonl")
     before = registered.verify()
     tiers = hashlib.sha256(margin_tiers.read_bytes()).hexdigest()
-    plan = _plan(config, train, test)
+    plan = _plan(config, train, test, until)
+    coins = {pair: _coin(config, pair, until) for pair in config.pairs}
     whole = Timerange(plan[0][0].test.start, plan[-1][0].test.end)
+    exam = number = None
+    if open_exam:
+        if whole.end <= EXAM_START:
+            raise ValueError("this snapshot has no exam days: leave open_exam out")
+        number = count_exams(before, Registry(logs / "bias.jsonl").verify()) + 1
+        exam = f"{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"  # a name of its own in the registry
     if whole.end - whole.start < MIN_DAYS * DAY:
         raise ValueError(f"only {_days(whole)} would be tested, and it takes {MIN_DAYS} days")
     pairs = tuple(p for p in config.pairs if any(p in tested for *_, tested in plan))
@@ -266,7 +310,7 @@ def verdict(
         path = write(s, build)
         if path not in checked:
             blocked = "one could not be checked"
-            if findings := engine.check_bias(path, config, days, registry):
+            if findings := engine.check_bias(path, config, days, registry, exam):
                 blocked = "one is blocked"
                 raise ValueError(f"the bias gates block {path.stem}: {'; '.join(findings)}")
             blocked = ""
@@ -291,13 +335,13 @@ def verdict(
             old, new = replace(config, pairs=known), replace(config, pairs=tested)
             found = [
                 (sharpe(price(e.result, old, window.train)[1]), e.params)
-                for e in engine.hyperopt(idea, old, window.train, registry, epochs, seed)
+                for e in engine.hyperopt(idea, old, window.train, registry, epochs, seed, exam)
             ]
             params = max(found, key=lambda f: f[0])[1]  # the first one, if several are equal
             best = tuned(strategy, params)
             path = gate(best, old, window.train)
             say(f"window {n} of {len(plan)}: test until {window.test.end - DAY:%Y-%m-%d}")
-            for double, result in enumerate(engine.run(path, new, window.test, registry)):
+            for double, result in enumerate(engine.run(path, new, window.test, registry, exam)):
                 priced, daily = price(result, new, window.test)
                 trades[bool(double)] += priced
                 changes[bool(double)] += daily
@@ -308,7 +352,7 @@ def verdict(
                     paid += _paid(n, priced, new)
         say(f"{CONFIGURATIONS} random configurations over all tested days")
         everything = replace(config, pairs=pairs)
-        for e in engine.hyperopt(idea, everything, whole, registry, CONFIGURATIONS, seed):
+        for e in engine.hyperopt(idea, everything, whole, registry, CONFIGURATIONS, seed, exam):
             tries[_json(e.params)] = price(e.result, everything, whole)[1]
     except ValueError as e:
         problems.append(str(e))
@@ -338,6 +382,8 @@ def verdict(
     return Verdict(
         strategy=strategy,
         real=real,
+        practice=practice,
+        exam=number,
         snapshot=config.snapshot.name,
         engine=engine.name(),
         margin_tiers=tiers,
@@ -352,6 +398,7 @@ def verdict(
             "epochs": epochs,
             "seed": seed,
             "configurations": CONFIGURATIONS,
+            **({"days": "practice" if practice else "practice and exam"} if real else {}),
         },
         tested=whole,
         missing=_missing(pairs, whole) if real else (),
@@ -391,11 +438,12 @@ def _paid(window: int, trades: Sequence[Repriced], config: Config) -> list[Paid]
     return found
 
 
-def _coin(config: Config, pair: str) -> dict[str, object]:
-    """What there is of a coin, and the candles that are missing in between."""
+def _coin(config: Config, pair: str, until: datetime) -> dict[str, object]:
+    """What there is of a coin before `until`, and the candles that are missing in between."""
     holes = {}
     for kind in ("1m-futures", "5m-futures", "1h-futures", "1h-mark"):
         times = read(config, pair, kind, [])["time"]
+        times = times.filter(times < int(until.timestamp() * 1000))
         found = gaps(times, STEP[kind.split("-")[0]])
         holes[kind] = [{"from": _time(a), "to": _time(b), "candles": n} for a, b, n in found]
         if kind == f"{config.timeframe}-futures":
@@ -465,9 +513,9 @@ def _overfit(earned: Sequence[Sequence[float]], tried: int) -> float:
 
 
 def _plan(
-    config: Config, train: timedelta, test: timedelta
+    config: Config, train: timedelta, test: timedelta, until: datetime
 ) -> list[tuple[Window, tuple[str, ...], tuple[str, ...]]]:
-    """The windows over all days of the snapshot, each with the pairs to train on and to test.
+    """The windows over all days before `until`, each with the pairs to train on and to test.
 
     A pair joins with the first training that it covers from the start, and stays until its data
     ends. A pair that is delisted in a training is part of that training, but not of its test.
@@ -480,8 +528,15 @@ def _plan(
     def date(ms: int) -> datetime:
         return datetime.fromtimestamp(ms / 1000, UTC)
 
+    if late := [
+        f"{p} (starts {date(a):%Y-%m-%d})" for p, (a, _) in lives.items() if date(a) >= until
+    ]:
+        raise ValueError(
+            f"no practice days for {', '.join(late)}: they end on {until - DAY:%Y-%m-%d} (D-033). "
+            "Leave it out"
+        )
     start = date(-(-min(a for a, _ in lives.values()) // DAY_MS) * DAY_MS)
-    end = min(date(max(b for _, b in lives.values()) // DAY_MS * DAY_MS), HOLDOUT_START)
+    end = min(date(max(b for _, b in lives.values()) // DAY_MS * DAY_MS), until)
     plan = []
     for window in windows(Timerange(start, end), train, test):
         known = tuple(p for p, (a, b) in lives.items() if date(a) <= window.train.start < date(b))
@@ -502,6 +557,14 @@ def _missing(tested: Iterable[str], days: Timerange) -> tuple[str, ...]:
     )
 
 
+PRACTISED = (
+    "An idea may be changed on practice days as often as one likes, until it fits them. So a good "
+    "result here proves nothing, can't be a PASS and is no reason to trade (D-033)."
+)
+NO_RULE = (
+    "The practice days in it may have been fitted, and no rule that judges the exam days alone has "
+    "been accepted yet (D-033)."
+)
 NOT_PROVEN = (
     "The test days earned money after real costs, but the evidence isn't enough to rule out luck. "
     "It is no PASS and no reason to trade."
@@ -515,11 +578,23 @@ def report(v: Verdict) -> str:
         return "not calculated" if x is None else f"{x:.3g}"
 
     answer, why = v.decision()
-    lines = [f"# Verdict on {v.strategy.name}: {answer}{' (not final)' if v.missing else ''}", ""]
+    final = "" if v.final or v.practice else " (not final)"
+    lines = [f"# Verdict on {v.strategy.name}: {answer}{final}", ""]
     lines += [why + (f" {NOT_PROVEN}" if answer == "NOT PROVEN" else ""), ""]
     if not v.real:
         lines += [
             "**A test run on made-up data. It says nothing about the strategy** (Rule I2).",
+            "",
+        ]
+    if v.practice:
+        lines += [f"**Practice.** {PRACTISED}", ""]
+    if v.exam is not None:
+        lines += [
+            f"**Exam number {v.exam}.** All ideas together took {v.exam - 1:,} before this one, "
+            "crashed ones included. It was allowed to use the exam days: "
+            f"{_day(EXAM_START)} to {_day(HOLDOUT_START - DAY)}.",
+            "",
+            f"**Not final.** {NO_RULE}",
             "",
         ]
     if v.missing:
@@ -572,6 +647,7 @@ def report(v: Verdict) -> str:
         f"| Trials counted | {v.trials:,}: every run in the registry, failed ones too |",
         f"| Before this verdict | {v.earlier[0]:,} trials"
         + (f", the first on {v.earlier[1]} |" if v.earlier[1] else ": its registry was empty |"),
+        *([] if v.exam is None else [f"| Exam number | {v.exam}, among the exams of all ideas |"]),
         f"| Registry head | `{v.registry_head}` |",
         f"| Variance used for the DSR | {number(v.variance)}: the larger one of the next two |",
         f"| - between the {v.tried} configurations | {number(v.measured)}, daily Sharpe ratios |",
@@ -624,12 +700,14 @@ def results(v: Verdict) -> dict[str, object]:
 
     answer, why = v.decision()
     return {
-        "format": 1,
+        "format": 2,  # since D-033 "final" is never true on real data
         "strategy": {"name": v.strategy.name, "source": v.strategy.source},
         "made_up": not v.real,
+        "practice": v.practice,
+        "exam": v.exam,
         "answer": answer,
         "reason": why,
-        "final": not v.missing,
+        "final": v.final,
         "checks": [
             {"name": name, "result": result, "needed": needed, "met": met}
             for name, result, needed, met in v.checks()

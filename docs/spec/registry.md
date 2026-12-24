@@ -26,7 +26,7 @@ Code: `src/valain/registry/trials.py`. Rules I1 and I2 in CLAUDE.md. **Frozen** 
 
 A run is two lines, so a crash can't hide it:
 
-- **`start`**, written before the run. Required: `kind` (e.g. `backtest`), `strategy`, `config`, `snapshot` (its hash), `timerange`. Extra keys are allowed, such as a seed, parameters or a DSL hash. Since P3.5 there is `engine`: its name and version, and the SHA-256 of the market list.
+- **`start`**, written before the run. Required: `kind` (e.g. `backtest`), `strategy`, `config`, `snapshot` (its hash), `timerange`. Extra keys are allowed, such as a seed, parameters or a DSL hash. Since P3.5 there is `engine`: its name and version, and the SHA-256 of the market list. Since P7.9 the runs and bias checks of an exam have `exam`, its name (the time it began). All others don't have the key. `count_exams()` in `src/valain/registry/exams.py` counts the exams (verdict-rule.md §4).
 - **`finish`**: `trial` (the `seq` of its start), `status` (`ok` or `failed`) and `result` (any JSON object: metrics, engine version, hash of the trades, or the error).
 
 The `result` of a finished **backtest** also holds `double_fees`: the same backtest at double fees, with the same keys plus `fee`, the fee charged per entry and exit as a fraction of the traded value (`null` if there were no trades). It isn't a trial of its own (D-017). Backtests logged before P5.2 don't have it.

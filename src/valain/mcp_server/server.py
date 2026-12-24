@@ -27,11 +27,12 @@ from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from valain import engine
 from valain.costs.data import read
 from valain.costs.fragility import score
-from valain.data_guard.holdout import HOLDOUT_START
+from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
 from valain.data_guard.universe import universe
 from valain.dsl.codegen import class_name, generate, write
 from valain.dsl.parser import Strategy, parse
 from valain.engine.base import Config, Engine, Timerange, check_config, is_real, log_folder
+from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry, locked
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
@@ -50,28 +51,39 @@ WAIT = 50.0  # seconds that get_result() waits, so that agents don't ask all the
 SHOWN = 5  # combinations listed after a hyperopt
 MAX_EPOCHS = 1000
 MAX_NAME = 60  # of a strategy: it becomes a part of file names
+_EXAM_DAYS = f"{EXAM_START:%Y-%m-%d} to {HOLDOUT_START - DAY:%Y-%m-%d}"
 
 INSTRUCTIONS = """Valain judges trading ideas for perpetual futures on past data. It answers one \
 question: was this result found honestly, or is it luck, bias or missing costs?
 
 The way from an idea to a verdict:
-1. list_data: which frozen snapshots and coins there are.
+1. list_data: which frozen snapshots and coins there are, and how many exams were taken.
 2. strategy_language: how to write an idea down. Python is not accepted.
 3. compile_strategy: checks the text.
 4. start_verdict: tunes, tests and judges the idea. Takes hours on real data.
 5. get_result: how far a job is, and its result.
 
-start_backtest and start_hyperopt are for looking at one period. Be sparing with them: every \
-backtest and every combination of a hyperopt is written into a registry that is never edited, \
-counts as a trial, and makes every later verdict stricter. Decide on an idea before you see \
-results. Changing it until it passes is exactly what the verdict is built to catch.
+Real data has two kinds of days. Practice days end on 2023-12-31: improve an idea on them as \
+often as you like, with start_backtest, start_hyperopt and start_verdict. A verdict on them is \
+titled PRACTICE. It is never a PASS and proves nothing, because an idea can be changed until it \
+fits. Exam days are 2024-01-01 to 2025-12-31. Only start_verdict with open_exam=true uses them, \
+once an idea is finished. Every exam is counted, for all ideas together and also if it crashes, \
+and makes these days worth less. So first ask the human whether to take one. Never change an idea \
+because of what an exam showed and call the next result new. Until the human has accepted a rule \
+for exams, no full verdict is final.
+
+Every backtest and every combination of a hyperopt is written into a registry that is never \
+edited, counts as a trial, and makes every later verdict a little stricter, on practice days too.
 
 There are three answers. PASS: every check was met. NOT PROVEN: the test days earned money after \
 real costs, but the evidence isn't enough to rule out luck. FAIL: everything else. NOT PROVEN and \
 FAIL are normal, finished answers. Report them as they are, with the sentence that says which \
 check decided. NOT PROVEN is no PASS and no reason to trade. No result here says that a strategy \
 will earn money. Never open the folders data/holdout and data/raw: both hold the days that are \
-held back. Never run the engine around this server.
+held back. Never open the files in data/snapshots yourself: they hold the prices of the exam days, \
+and looking at them is an exam that nobody counts. The saved results of an exam in \
+reports/verdicts hold them too: don't open those while an idea is improved. Never run the engine \
+around this server.
 """
 
 
@@ -105,6 +117,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     registry = home / "registry"
     jobs: list[Job] = []
     one = Lock()
+    told: set[object] = set()  # the exams that somebody was warned about
 
     def start(what: str, config: Config, work: Callable[[Job, Path], str]) -> str:
         """Run it in the background. One at a time: an engine run needs most of the memory.
@@ -175,6 +188,14 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     def list_data() -> str:
         """The frozen snapshots, their coins and days, and the coins that are missing from them."""
         found = _snapshots(home)
+        try:
+            exams = str(_exams(registry / "main"))
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+        ) as e:  # the coins and days are worth knowing anyway
+            exams = f"can't be counted, {e!r}"
         lines = [
             f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are a holdout, off "
             "limits):"
@@ -184,10 +205,20 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             lines += [f"- {name}{made_up}"]
             for pair in sorted(record["pairs"]):
                 config = Config(home / "data" / "snapshots" / name, (pair,), "1h", 1, 1, 1)
-                lines += [f"  - {pair}: {' to '.join(map(str, _lives(config, pair)))}"]
+                first, last = _lives(config, pair)
+                late = not made_up and first >= EXAM_START.date()
+                lines += [f"  - {pair}: {first} to {last}{', no practice days' if late else ''}"]
         if not found:
             lines += ["- none yet: a human runs make data, or anybody make demo for made-up data"]
-        lines += ["", "All coins of the research, with the times in which they traded:"]
+        lines += [
+            "",
+            f"In real snapshots the practice days end on {EXAM_START - DAY:%Y-%m-%d}: improve "
+            f"ideas on them. {_EXAM_DAYS} are exam days: only start_verdict with open_exam uses "
+            "them, and a human decides about each exam. Made-up data has neither.",
+            f"Exams taken so far, all ideas together: {exams}.",
+            "",
+            "All coins of the research, with the times in which they traded:",
+        ]
         for symbol, periods in universe().items():
             lives = (
                 f"{p.listed:%Y-%m-%d} to "
@@ -232,9 +263,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         wallet: float = 10000,
         max_open_trades: int = 3,
     ) -> str:
-        """Backtest a strategy text with its default values over these days (2024-01-31), after
-        the bias checks. Every coin needs data on all these days. Counts as one trial.
-        Returns a job for get_result."""
+        """Backtest a strategy text with its default values over these days (2023-01-31), after
+        the bias checks. Every coin needs data on all these days. On real data only practice days
+        are allowed, up to 2023-12-31. Counts as one trial. Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
@@ -279,8 +310,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         max_open_trades: int = 3,
     ) -> str:
         """Try combinations of the tunable values over these days, after the bias checks. Every
-        coin needs data on all these days. Every combination counts as a trial.
-        Returns a job for get_result."""
+        coin needs data on all these days. On real data only practice days are allowed, up to
+        2023-12-31. Every combination counts as a trial. Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
@@ -340,21 +371,51 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         stake_amount: float = 1000,
         wallet: float = 10000,
         max_open_trades: int = 3,
+        open_exam: bool = False,
     ) -> str:
-        """Judge an idea on all days of a snapshot: PASS, NOT PROVEN or FAIL. It is tuned on 365
-        days, tested on the next 90, and so on. Takes hours on real data and adds all its runs to
-        the trial count, so decide on everything before you start. epochs and seed can only be
-        changed on made-up data. Returns a job for get_result."""
+        """Judge an idea. It is tuned on 365 days, tested on the next 90, and so on. Takes hours on
+        real data and adds all its runs to the trial count. On real data it uses the practice days
+        only, up to 2023-12-31, and the result is titled PRACTICE, never PASS. open_exam=true is
+        the exam: all days up to 2025-12-31, and the answer is PASS, NOT PROVEN or FAIL. The first
+        call with it starts nothing: it says what an exam costs and how many there were. Ask the
+        human, then call again with the same arguments. epochs and seed can only be changed on
+        made-up data. Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
         _searchable(strategy, epochs, seed)
+        if open_exam:
+            if not is_real(config.snapshot):
+                raise ToolError("made-up data has no exam days: leave open_exam out")
+            taken = _exams(log_folder(registry, config.snapshot))
+            exam = (strategy.source, config, epochs, seed, taken)
+            if exam not in told:
+                told.add(exam)
+                return (
+                    f"Nothing has started yet. This is an exam: it shows how {strategy.name} does "
+                    f"on the exam days, {_EXAM_DAYS}, and nobody can unsee that. All ideas "
+                    f"together took {taken} before, crashed ones included, so this is exam number "
+                    f"{taken + 1}. It counts as soon as it starts, for every idea, and it can't be "
+                    "final yet, because no rule for exams has been accepted (D-033). Ask the human "
+                    "first. If they agree, call start_verdict again with the same arguments."
+                )
 
         def work(job: Job, build: Path) -> str:
             def say(line: str) -> None:
                 job.progress = line
 
-            v = verdict(strategy, run, config, epochs, seed, tiers, registry, build, say=say)
+            v = verdict(
+                strategy,
+                run,
+                config,
+                epochs,
+                seed,
+                tiers,
+                registry,
+                build,
+                say=say,
+                open_exam=open_exam,
+            )
             try:
                 path = save(v, home / "reports" / "verdicts")
             except Exception as e:  # hours of work: the agent gets it anyway
@@ -362,7 +423,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             also = "Beside it: a page for the browser (.html) and all daily results (.json)."
             return f"{report(v)}\nSaved as {path}\n{also}"
 
-        return start(f"verdict on {strategy.name}", config, work)
+        what = f"exam number {taken + 1}: " if open_exam else ""
+        return start(f"{what}verdict on {strategy.name}", config, work)
 
     @server.tool()
     def get_result(job: int) -> str:
@@ -429,7 +491,13 @@ def _lives(config: Config, pair: str) -> tuple[date, date]:
 
 
 def _covered(config: Config, days: Timerange) -> None:
-    """Freqtrade leaves out a coin without data, and a hyperopt doesn't even say so."""
+    """Freqtrade leaves out a coin without data, and a hyperopt doesn't even say so. The engine
+    refuses exam days as well (D-033), but only after the job has started."""
+    if is_real(config.snapshot) and days.end > EXAM_START:
+        raise ToolError(
+            f"{_EXAM_DAYS} are exam days: off limits here. Use practice days, up to "
+            f"{EXAM_START - DAY:%Y-%m-%d}. Only start_verdict with open_exam may use the others"
+        )
     for pair in config.pairs:
         first, last = _lives(config, pair)
         if days.start.date() < first or (days.end - DAY).date() > last:
@@ -451,11 +519,19 @@ def _settings(config: Config) -> str:
     )
 
 
+def _exams(logs: Path) -> int:
+    return count_exams(*(Registry(logs / f"{name}.jsonl").verify() for name in ("trials", "bias")))
+
+
 def _counted(registry: Path, config: Config) -> str:
-    log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
+    folder = log_folder(registry, config.snapshot)
+    log = Registry(folder / "trials.jsonl").verify()
+    exams = (
+        f"Exams taken, all ideas together: {_exams(folder)}. " if is_real(config.snapshot) else ""
+    )
     return (
         f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-        "later verdict. Only start_verdict gives a verdict. "
+        f"later verdict. Only start_verdict gives a verdict. {exams}"
         f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
     )
 
