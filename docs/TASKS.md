@@ -38,7 +38,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | Done | Claude Code 2026-12-22 | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Split date 2026-01-01 00:00 UTC (D-011). The real cut happens in P2.6, run by the human (Rule D2). Encryption later (L.1) |
 | P2.6 | Freeze the snapshot and hand it to Freqtrade via `--datadir` | Done | Claude Code 2026-12-22 | 4 | P2.4, P2.5 | Backtests read only the frozen snapshot | L1 | `make snapshot`; first snapshot `0446ba9e…` (BTC, SOL, WIF), not fit for a verdict until D-009. Human still has to cut the holdout (data-guard.md §11) |
 | P2.7 | Early open-source release of the data guard: README plus one command | Done | Claude Code 2026-12-23 | 4 | P2.6 | Public repo is live | — | `README.md`, `make data`. No release, tag or post: that is for the human. Starts the clock for V.5 |
-| P2.8 | Backtest delisted pairs: our own market list and margin table for them (D-026, option B) | To do | | — | P2.2, D-026 accepted with option B | SXP and AERGO are in a verdict on made-up data, and trades open at a delisting are settled at the last price | L1, L4 | Don't start before the human accepts option B of D-026: is laying our file over the one in the image a patch of Freqtrade (Rule F1)? Until then no verdict on real data is final |
+| P2.8 | Backtest delisted pairs: our own market list and margin table for them (D-026, option B) | To do | | — | P2.2, D-026 accepted with option B | SXP and AERGO are in a verdict on made-up data, and trades open at a delisting are settled at the last price | L1, L4 | Option B is accepted, and Rule F1 allows it if the hash of each file is in every report. Until this is built, no verdict on real data is final |
 
 ## Phase 3: Core + Freqtrade
 
@@ -84,7 +84,10 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.2 | Deflated Sharpe Ratio using the trial count from the registry | Done | Claude Code 2026-12-23 | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | `validation/dsr.py`. How trials are counted and their variance measured: D-024. P7.4 applies it |
 | P7.3 | PBO via combinatorially symmetric cross-validation | Done | Claude Code 2026-12-23 | 11 | P7.1 | Matches a reference on a toy example | L4 | `validation/pbo.py`. Which trials go in is part of P7.4 |
 | P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | Done | Claude Code 2026-12-24 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared, and what is fixed on real data: D-024, D-027, D-028. First verdict: FAIL, not final. Every report on real data written since then says that the coins are hand-picked |
-| P7.5 | Can the verdict recognise a real edge? Two full verdicts on made-up data: one with a planted edge, one without | Done | Claude Code 2026-12-24 | — | P7.4 | Both results are written down next to a design from before the runs | L4 | Made-up data and `registry/dev/` only. The strong edge fails the PBO and nothing else, so it isn't recognised; no edge fails too, as it should. verdict-rule.md §5. Now the human reviews D-027 and decides D-030 |
+| P7.5 | Can the verdict recognise a real edge? Two full verdicts on made-up data: one with a planted edge, one without | Done | Claude Code 2026-12-24 | — | P7.4 | Both results are written down next to a design from before the runs | L4 | Made-up data and `registry/dev/` only. The strong edge fails the PBO and nothing else, so it isn't recognised; no edge fails too, as it should. verdict-rule.md §5. Decided for v0.1: keep the rule (D-030, option A) |
+| P7.6 | Study: what does a second check add once the DSR has passed? Simulation only | To do | | — | P7.5 | Design committed before any result; results table and a D-entry (Proposed) | L4 | At most 4 candidates. "None is good enough" is a valid result. The verdict rule doesn't change |
+| P7.7 | Every verdict also saves its daily results as JSON, next to the report | To do | | — | P7.4 | The file has the daily changes at normal and double fees, the trades, the random configurations, the checks and all hashes; a test shows that no number of the verdict changed | L4, L5 | |
+| P7.8 | Three answers: PASS, NOT PROVEN, FAIL | To do | | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human, new D-entry |
 
 ## Phase 8: MCP server
 
@@ -98,8 +101,9 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | Blocked | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples, demo, version 0.1.0 and the release notes (`docs/release-v0.1.md`): done. The tagged release is for the human. No profit claims (Rule S3) |
+| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | In progress | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples, demo, version 0.1.0 and the release notes (`docs/release-v0.1.md`): done. The human accepts that Cursor is untested (P8.3) and approved the release: tag v0.1.0 follows as soon as this is on `main`. No profit claims (Rule S3) |
 | P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
+| P9.3 | Report page: one self-contained HTML file per verdict | To do | | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | No server, no network, no new dependency |
 
 ## V: Validation (human-owned)
 

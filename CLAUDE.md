@@ -115,7 +115,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 Breaking any of these is a bug, even if the tests pass.
 
 **Freqtrade and licence**
-- **F1.** Never fork Freqtrade or patch its source here. Send general bug fixes upstream as pull requests (G.2).
+- **F1.** Never fork Freqtrade or patch its source here. Send general bug fixes upstream as pull requests (G.2). Laying a **data file** of ours (market list, margin table) over the one in the container is allowed if its hash is in every report (D-026). Changing Freqtrade's code is not.
 - **F2.** Core code talks to Freqtrade only as a **separate program** (CLI or REST) through `engine/`. `src/` must not `import freqtrade` (licence is GPL-3.0 per D-004, but Rule F4 still requires this). Generated strategy files may import Freqtrade, because they run inside it.
 - **F3.** Use the Freqtrade version pinned in `freqtrade/docker-compose.yml`. Change it only after the integration tests pass on the new version (G.1), and record it in DECISIONS.
 - **F4.** Nothing outside `engine/` knows Freqtrade exists. Everything else uses the adapter interface (so L.5 can replace the engine).

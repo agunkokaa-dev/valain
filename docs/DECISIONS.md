@@ -285,7 +285,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: It is installed with P8.1, not before. Only `mcp_server/` may import it.
 
 ## D-026: Backtests of delisted pairs
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24): B
 - Date: 2026-12-23
 - Task: P2.2, P7.4, P2.8
 - Context: The snapshot now has the data of SXP and AERGO, but Freqtrade refuses to trade them. It needs two more things that only exist for today's pairs: an entry in Binance's market list (tick size, smallest order), and the margin table that is built into the image. Neither has a setting that would let us add a pair.
@@ -293,8 +293,8 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   A) Leave them out of backtests. That is survivorship bias (Rule D4): the coins that did badly are exactly the ones that are missing, so results can look better than they were. Every verdict lists the missing pairs and says that it is not final.
   B) Add both to what Freqtrade reads. The market list is our file already (D-013); the tick size can be read from the prices. The margin table is a file inside the image, so ours would have to be laid over it. Real values exist: the table in Freqtrade 2025.10 to 2025.12 has both pairs. Open question for the human: is replacing a data file inside the container a patch of Freqtrade (Rule F1)? Trades that are open at a delisting must then be settled at the last price; today they are refused (AERGO on 2025-03-27, data-guard.md §12).
   C) Our own engine (L.5), which would need neither.
-- Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict; it is task P2.8, which waits for this decision.
-- Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).
+- Decision: B. Laying a data file (market list, margin table) over the one in the container is no patch of Freqtrade, as long as its hash is in every report; changing Freqtrade's code is one. Rule F1 says so now.
+- Consequences: P2.8 builds it. Until then A stays in use: the two pairs are left out, and no verdict on real data is final, whatever its numbers say. That is part of the report (P7.4).
 
 ## D-027: Which trials go into the PBO
 - Status: Accepted (human, 2026-12-24): C for v0.1, to be reviewed after P7.5
@@ -341,7 +341,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: An agent can no longer run `make data`, `make ft-download`, `make vision-download`, `make delisted`, `make audit`, `make quality`, `make funding` or `make snapshot`; it asks the human. It is a rule, not a lock: whoever can read files can still open the folder. Funding tables written before this change (`reports/funding/`) also hold the rates from 2026 on; running `make funding` again replaces them. The reports in `reports/audit/` and `reports/quality/` cover the whole raw data, so they can name prices and times from 2026 on too.
 
 ## D-030: An edge that works with every value fails the PBO
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24): A for v0.1
 - Date: 2026-12-24
 - Task: P7.5
 - Context: P7.5 ran the whole verdict on made-up prices with a planted edge, worth a yearly Sharpe ratio of about 4.6 after costs (`docs/spec/verdict-rule.md` §5). DSR 1.000000, no trade flagged, all gates passed, no problems, and FAIL, because the PBO was 0.354468. All 29 configurations earned, so it hardly mattered which one was picked, and the PBO only sees that the pick was not reliably better than the others. D-027 (option C) named this weakness before; now it is seen in a full run. As the rule stands, an idea of realistic strength will rarely pass unless some of the values it tunes are clearly better than the others.
@@ -373,5 +373,5 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - A) Keep the rule. No luck gets through that is stopped today. But an edge that works equally well with every value will rarely pass at any realistic strength, and a FAIL because of the PBO alone doesn't say that the edge is luck.
   - B) Replace the limit on the PBO by a limit on the probability of loss, 0.05 or less over all 30 configurations. The PBO stays in the report. Such edges can pass, and the DSR still has to be met. In the second table it let through little more luck than the PBO (3% at most). What it adds to the DSR isn't known: in the first table it stopped 1 of the 126 histories that the DSR had accepted, but all of them had a real edge. Whether it stops luck that gets past the DSR wasn't measured, for the PBO neither. It is also no measure of overfitting: the paper says that a loss in the other half can have other reasons.
   - C) Only report the PBO, and leave the decision to the DSR and the other checks. The simplest, but the DSR would then be the only protection against luck.
-- Proposed: A for v0.1, because it is the strictest and nothing has to change, with the weakness written into the README and the release notes. After that a task of its own that looks for a better second check than the PBO; B is a first candidate, not a finished answer. Before any change, its limit must be fixed and somebody else must try to trick it: these tables are a first look by the one who proposes it, not a proof.
+- Decision: A for v0.1, because it is the strictest and nothing has to change, with the weakness written into the README and the release notes. D-027 stays as it is until P7.6 is decided: a study that looks for a better second check than the PBO. B is a first candidate there, not a finished answer. Before any change, its limit must be fixed and somebody else must try to trick it: these tables are a first look by the one who proposes it, not a proof.
 - Consequences: B and C loosen the verdict, so only the human can choose them (Rules I7, §9), and D-005 and D-027 would have to change with them. The first verdict on real data stays FAIL under each option, because its DSR was 0.000027.
