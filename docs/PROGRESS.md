@@ -15,6 +15,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P9.1: docs, examples and demo (Claude Code)
+- Did: the five examples of dsl.md as files in `docs/examples/`, with a short guide. `docs/demo.md`: a real Claude Code session with only the Valain tools, from an idea in plain words to a verdict on made-up data. The README links both.
+- Proof: `test_the_examples_are_those_of_the_language_description` keeps the files equal to the spec, `tests/unit/test_readme.py` checks every command and link, also in the demo. `make check` green. On this computer, with the whole build: all commands of `make check` and `make test-integration` (22 passed), run by hand because there is no `make` here. Both exit 0, and both are green in CI.
+- Status: Blocked. Only the tagged release is missing, and that is for the human ("P9.1 without the release").
+- Review: round 1 by a new subagent: 0 critical, 1 high, 1 medium, 2 low, all fixed. High: the demo said that fees and funding explain the gap between the engine's figure and the one after real costs; they are in both, and the gap is market impact. Round 2: 0 critical, 0 high, 0 medium, 1 low, fixed.
+- Final audits, each by a new subagent. (1) The whole repo against CLAUDE.md §6 and §8: 0 critical, 2 high, 1 medium, 5 low. High: the new test of `make data` started the real `uv`, and so most likely the real downloads, on GitHub's machines, because `uv run` hides the test's stand-in; the README said that the holdout's days "move", but `data/raw` keeps them. (2) A newcomer with the README, a clean clone and only the seven MCP tools: a verdict (FAIL, made-up data, 72 trials) in 4 min 58 s; 0 critical, 0 high, 1 medium, 7 low. All fixed on the P2.7 branch, except two: the version number belongs to the release, and four older entries of this log name tests that were renamed later. Round 2 of the audit, by another new subagent: 0 critical, 0 high, 1 medium, 4 low, all fixed.
+- Decisions: D-029 (Proposed)
+- Findings: the test above ran in 5 CI runs for up to 20 minutes until they were cancelled. The logs don't show how far it got, but it most likely fetched archives of Binance Vision onto GitHub's machines. These are thrown away after a run, and the workflow stores nothing.
+- Next: human: merge the pull requests in order, decide on the Proposed decisions, cut the holdout of the new snapshot (data-guard.md §11), and make the release.
+
 ## 2026-12-23: P2.7: README and one command (Claude Code)
 - Did: `README.md` for the public repo: what Valain is and isn't, how to try it with made-up data, how to use it with real data, the licence of the data, and the known limits. `make data` runs the whole data guard, from nothing to a frozen snapshot, and stops at the first error.
 - Proof: the repo is public: https://github.com/agunkokaa-dev/valain. `tests/unit/test_readme.py`: every command and every link in a README exists, and the steps of `make data` are in the right order.

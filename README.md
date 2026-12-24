@@ -62,7 +62,8 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 ## More
 
 - [docs/spec](docs/spec): how each part works, and why
-- [docs/examples](docs/examples): an example strategy
+- [docs/demo.md](docs/demo.md): one idea, from the question to the verdict
+- [docs/examples](docs/examples): example strategies
 - [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/PROGRESS.md](docs/PROGRESS.md): what was decided and done
 - [CLAUDE.md](CLAUDE.md): the rules for everybody who changes this code, human or AI
 
