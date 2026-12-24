@@ -45,11 +45,14 @@ def ms(t: datetime) -> int:
     return int(t.timestamp() * 1000)
 
 
-def prices(folder: Path, symbol: str, start: datetime, days: int, sigma: float = 0.0004) -> None:
-    """Five files of a pair. Like `make delisted`, they have no candle while it was delisted."""
+def prices(
+    folder: Path, symbol: str, start: datetime, days: int, finer: datetime | None = None
+) -> None:
+    """Five files of a pair. Like `make delisted`, they have no candle while it was delisted.
+    finer: until then SXP's prices have three decimals. Its last minute has only one price."""
     rng, price, rows = random.Random(symbol), 1.0, []
     for i in range(days * 1440):
-        new = round(price * (1 + rng.gauss(0, sigma)), 4)
+        new = round(price * (1 + rng.gauss(0, 0.0004)), 4)
         wide = 0.0002
         if symbol == "SXPUSDT" and start + timedelta(minutes=i) == GONE:  # its last minute
             new, wide = round(0.99 * price, 4), 0.03 * price
@@ -58,6 +61,12 @@ def prices(folder: Path, symbol: str, start: datetime, days: int, sigma: float =
         price = new
     names = ["date", "open", "high", "low", "close", "volume"]
     one = pl.DataFrame(rows, schema=names, orient="row")
+    if finer and symbol == "SXPUSDT":
+        early, last = pl.col("date") < ms(finer), pl.col("date") == ms(GONE)
+        one = one.with_columns(
+            pl.when(early).then(pl.col(c).round(3)).when(last).then(0.7537).otherwise(c).alias(c)
+            for c in names[1:5]
+        )
     funding = pl.DataFrame({"date": [ms(start + i * 8 * HOUR) for i in range(days * 3)]})
     lives = [(ms(p.listed), ms(p.delisted or datetime(2100, 1, 1))) for p in universe()[symbol]]
     alive = pl.any_horizontal(pl.col("date").is_between(a, b) for a, b in lives)
@@ -65,11 +74,11 @@ def prices(folder: Path, symbol: str, start: datetime, days: int, sigma: float =
     save(folder, f"{symbol[:-4]}_USDT_USDT", one.filter(alive), funding.filter(alive))
 
 
-def make(home: Path, start: datetime, days: int) -> Made:
+def make(home: Path, start: datetime, days: int, finer: datetime | None = None) -> Made:
     """A snapshot, and the market list and margin table that `make listing` makes for it."""
     pairs = ["BTCUSDT", "SXPUSDT", "AERGOUSDT"]
     for symbol in pairs:
-        prices(home / "raw" / "futures", symbol, start, days)
+        prices(home / "raw" / "futures", symbol, start, days, finer)
     snapshot = freeze(home / "raw", pairs, home / "snapshots", made_up=True)
     folder = home / "markets"
     folder.mkdir()
@@ -133,6 +142,21 @@ def test_a_trade_ends_with_the_coin_and_frees_its_money(
         assert hashlib.sha256(path.read_bytes()).hexdigest() in logged and logged == result.engine
 
 
+def test_a_loss_at_the_delisting_never_vanishes(tmp_path: Path) -> None:
+    """Freqtrade rounds an exit to the tick of the month of the entry, here 0.001. That misses the
+    only price of the last candle, 0.7537, and then the trade would never be reported."""
+    start, finer = datetime(2025, 11, 25, tzinfo=UTC), datetime(2025, 12, 1, tzinfo=UTC)
+    made = make(tmp_path, start, 14, finer)
+    text = HOLD.format(timeframe="1h", side="long") + OPEN
+    days = Timerange(finer - 2 * DAY, GONE + DAY)
+    result, config, _ = run(made, text, ("SXPUSDT",), days, tmp_path)
+    (sxp,) = result.trades
+    last = candle(config, "SXPUSDT", GONE, "1h")
+    assert last["low"] == last["high"] == 0.7537
+    assert (sxp.close_time, sxp.exit_reason, sxp.close_price) == (GONE, "delisted", 0.7537)
+    assert sxp.open_time < finer and sxp.profit < -100
+
+
 def test_after_a_second_launch_a_coin_warms_up_again(spring: Made, tmp_path: Path) -> None:
     text = HOLD.format(timeframe="1h", side="long") + OPEN
     text = text.replace("close >= close", "sma(close, 30) > 0 * close")
@@ -174,7 +198,9 @@ def test_what_comes_first_in_the_last_candle(
     assert t.close_price == pytest.approx(price, rel=1e-6 if isinstance(at, str) else 2e-3)
 
 
-def test_the_bias_gates_work_across_a_delisting(spring: Made, tmp_path: Path) -> None:
+@pytest.mark.parametrize("later", [0, 1])
+def test_the_bias_gates_work_across_a_delisting(spring: Made, tmp_path: Path, later: int) -> None:
+    """later=1: a trade opens two candles before the end, so the check cuts the last candle."""
     snapshot, markets, tiers = spring
     s = parse("""dsl 1
 strategy often
@@ -186,7 +212,7 @@ max_hold 4h
 """)
     config = Config(snapshot, ("AERGOUSDT",), "1h", 1, 100.0, 1000.0)
     # The first 20 trades are checked, and the coin is delisted on the second day.
-    days = Timerange(PAUSE - DAY, BACK + 8 * DAY)
+    days = Timerange(PAUSE - DAY + later * HOUR, BACK + 8 * DAY)
     path = write(s, tmp_path)
     engine = Freqtrade(markets, tiers)
     assert engine.check_bias(path, config, days, tmp_path / "registry") == ()

@@ -722,7 +722,7 @@ def results(v: Verdict) -> dict[str, object]:
             "margin_table": v.margin_tiers,
             "registry_head": v.registry_head,
         },
-        "engine": v.engine,  # its version, and the hashes of its image and market list
+        "engine": v.engine,  # its version, and the hashes of its image and data files
         "settings": dict(v.settings),
         "trials": {
             "counted": v.trials,

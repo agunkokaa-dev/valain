@@ -3,10 +3,11 @@
 Binance's market list and Freqtrade's margin table only have today's pairs. This adds the delisted
 ones of the universe and writes both as new files, so that the engine can trade them. What is
 there already stays as it is.
+A pair that is still listed but no longer trades gets a new entry.
 - Tick and lot size: the finest that the candles of the snapshot show.
 - Smallest order: 5 USDT, as for 973 of the 983 markets in the list of 2026-12-23.
 - Margin: delisted_tiers.json, copied from an older official Freqtrade that still had both pairs.
-Rules: docs/spec/data-guard.md §12.
+Rules: docs/spec/data-guard.md §13.
 Run: python -m valain.data_guard.listing --snapshot DIR --markets data/markets
 """
 
@@ -71,22 +72,31 @@ def write_files(snapshot: Path, folder: Path) -> tuple[Path, Path]:
         raise ValueError(f"no market list or margin table in {folder}: make markets margin-tiers")
     sources = lists[-1], folder / "margin-tiers.json"
     new = [p.with_stem(p.stem + ADDED) for p in sources]
-    if there := [str(p) for p in new if p.exists()]:
-        raise ValueError(f"{' and '.join(there)} exists already, and is never changed")
     markets, tiers = (json.loads(p.read_text("utf-8")) for p in sources)
     old = json.loads(TIERS.read_text("utf-8"))["tiers"]
     verify_snapshot(snapshot)
-    listed = {m["symbol"] for m in markets["symbols"]}
+    listed = {m["symbol"] for m in markets["symbols"] if m["status"] == "TRADING"}
     for symbol in (s for s, periods in universe().items() if periods[-1].delisted):
         name = f"{symbol.removesuffix('USDT')}/USDT:USDT"
         if symbol not in listed:
-            markets["symbols"].append(market(snapshot, symbol))
+            others = [m for m in markets["symbols"] if m["symbol"] != symbol]
+            markets["symbols"] = [*others, market(snapshot, symbol)]
         if name not in tiers:
             if name not in old:
                 raise ValueError(f"{symbol} has no maintenance margin in {TIERS.name}")
             tiers[name] = old[name]
-    for path, doc in zip(new, (markets, tiers), strict=True):
-        path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="\n")
+    texts = {p: json.dumps(d, indent=1) + "\n" for p, d in zip(new, (markets, tiers), strict=True)}
+    for path, text in texts.items():
+        if path.exists() and path.read_text("utf-8") != text:
+            raise ValueError(
+                f"{path} exists already with other content, and is never changed. "
+                "To make it again, delete it yourself first"
+            )
+    parts = [path.with_suffix(".part") for path in new]  # a full disk must not leave half a file
+    for part, text in zip(parts, texts.values(), strict=True):
+        part.write_text(text, encoding="utf-8", newline="\n")
+    for part, path in zip(parts, new, strict=True):
+        part.replace(path)
     return new[0], new[1]
 
 

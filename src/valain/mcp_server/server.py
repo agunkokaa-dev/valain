@@ -290,6 +290,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 [
                     f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
                     _settings(config),
+                    f"Engine: {run.name()}.",
                     "",
                     *cost_table(cost_stress(normal, double)),
                     "",
@@ -348,6 +349,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     f"Hyperopt of {class_name(strategy)}, {first_day} to {last_day}: "
                     f"{len(found)} combinations, {epochs} asked for, seed {seed}.",
                     _settings(config),
+                    f"Engine: {run.name()}.",
                     f"{end}The best after real costs:",
                     "",
                     "| Values | Trades | Sharpe ratio per year |",
@@ -464,7 +466,8 @@ def _listing(home: Path) -> tuple[Path, Path]:
 
 def _not_ready(markets: Path, tiers: Path) -> set[str]:
     """The delisted coins of the universe that are missing in one of these files."""
-    listed = {m["symbol"] for m in json.loads(markets.read_text("utf-8")).get("symbols", [])}
+    symbols = json.loads(markets.read_text("utf-8")).get("symbols", [])
+    listed = {m["symbol"] for m in symbols if m["status"] == "TRADING"}  # Freqtrade skips others
     known = {name.partition("/")[0] + "USDT" for name in json.loads(tiers.read_text("utf-8"))}
     return {p for p, lives in universe().items() if lives[-1].delisted} - (listed & known)
 

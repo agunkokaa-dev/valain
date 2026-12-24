@@ -316,7 +316,13 @@ Freqtrade trades only pairs that are in Binance's market list and in its own mar
 make listing
 ```
 
-It runs `python -m valain.data_guard.listing --snapshot data/snapshots/HASH --markets data/markets`, and it is the last step of `make data`. It reads the newest `binance-DATE.json` and `margin-tiers.json`, and writes two new files beside them: `binance-DATE_with-delisted.json` and `margin-tiers_with-delisted.json`. Existing files are never changed, and neither is an entry that is already there. The MCP server takes the new files by itself.
+It is the last step of `make data`, and takes the newest snapshot. For the snapshot of §12 it is this command:
+
+```bash
+uv run python -m valain.data_guard.listing --snapshot data/snapshots/e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06 --markets data/markets
+```
+
+On Windows without `make` and `uv`, write `.venv\Scripts\python` instead of `uv run python`. It reads the newest `binance-DATE.json` and `margin-tiers.json`, and writes two new files beside them: `binance-DATE_with-delisted.json` and `margin-tiers_with-delisted.json`. Existing files are never changed. Neither is the entry of a pair that still trades; one that is listed but no longer trades gets a new entry. After a newer `make markets`, run it once more. The MCP server takes the new files by itself.
 
 | What | Where it comes from |
 |---|---|
@@ -325,7 +331,7 @@ It runs `python -m valain.data_guard.listing --snapshot data/snapshots/HASH --ma
 | Maintenance margin and largest leverage | [`delisted_tiers.json`](../../src/valain/data_guard/delisted_tiers.json), copied from the table in the official image `freqtradeorg/freqtrade:2025.11`, digest `sha256:ea479552f58daf13bc79d236f79f975dd9d1a0a5937e152903b26cd06ed2a3b0`. That file has the SHA-256 `3429aa8ad354f7a0cb8962f32d715af3415a0ae1ea0c176ea0fc8dfddef4dc1e`. The image was built on 2025-11-30, five days before SXP was delisted, and was only used to read this file. Freqtrade is GPL-3.0, like this project |
 
 **What happens at a delisting** (dsl.md §2):
-- A trade that is open in the pair's last candle ends at the close of that candle, the last price in our data. If its stop, take-profit or `max_hold`, an exit rule or a liquidation comes earlier in that candle, that counts.
+- A trade that is open in the pair's last candle ends at the close of that candle, the last price in our data. That price isn't rounded to a tick size, because a settlement is no order. If its stop, take-profit or `max_hold`, an exit rule or a liquidation comes earlier in that candle, that counts.
 - Its money is free from that candle on. It pays the same fee and market impact as any exit.
 - Nothing opens from the last candle on. AERGO may trade again after its second launch (2025-04-16 11:00) and a new warm-up.
 

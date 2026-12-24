@@ -73,7 +73,7 @@ generated config without keys, and an empty results folder. The export is parsed
 
 - The strategy class must be named after its file.
 - The container is removed as soon as a run fails or is stopped, also if the Python process is killed.
-- `Result.engine` holds the image with its digest and the SHA-256 of the market list. It is also in the
+- `Result.engine` holds the image with its digest and the SHA-256 of the market list, and of the margin table if one is laid over. It is also in the
   `start` line of every run in the registry, so failed runs have it too.
 - **Dropped pairs are an error.** Freqtrade only logs a warning when it skips a pair that the exchange
   doesn't list or that has no data in the time range. The adapter compares the pairs and refuses. The export of a hyperopt doesn't show them, so the interface refuses a pair whose data starts after the time range, before anything runs.

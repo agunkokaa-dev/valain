@@ -140,7 +140,7 @@ score  = flagged trades / all trades
 - The first rule that fits counts, so no trade is flagged twice.
 - The candles are those of the strategy's timeframe, as in the backtest. If one candle reaches both the stop and the take-profit, the stop counts, as in the engine.
 - An exit rule, `max_hold` and the end of the backtest close a trade at the open of a candle. The rest of that candle doesn't count.
-- A delisting settles a trade at the close of its last candle, so that whole candle counts. It pays the fee and the impact of an ordinary exit, although Binance fills no order for it.
+- A delisting settles a trade at the close of its last candle, so that whole candle counts. It also counts if an exit rule closed the trade at the open of the last candle, because the engine reports that as `delisted` too. This can only flag more trades, never fewer. It pays the fee and the impact of an ordinary exit, although Binance fills no order for it.
 - A trade that was stopped anyway isn't flagged: the moved stop costs the same share of the position, perhaps a little earlier.
 
 **A flagged trade keeps the profit of its own exit,** minus the costs, unless it was liquidated. The overlay doesn't guess how it would have gone on. That is why too many of them make the whole result unreliable.

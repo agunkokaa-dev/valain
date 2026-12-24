@@ -153,16 +153,24 @@ DELISTING = '''
             for column in {{"enter_long", "enter_short"}} & {{*df.columns}}:
                 df.loc[off, column] = 0
             for column in {{"exit_long", "exit_short"}} - {{*df.columns}}:
-                df[column] = 0  # also without that candle: the bias check compares the columns
+                df[column] = 0
             at = filled == last
             rules = ("rule_exit_long", "rule_exit_short")
             own = [r in df and bool(np.equal(df.loc[at, r], 1).any()) for r in rules]
             for candle in df.loc[df["date"] == last, ["low", "high", "close"]].to_numpy().tolist():
                 self.last_candles[pair, last] = (*candle, *own)
-                for column in ("exit_long", "exit_short"):
-                    df.loc[at, column] = 1
-                df.loc[at, "exit_tag"] = "delisted"
+            # Also if the data ends before the last candle: the bias check cuts it and compares.
+            df.loc[at, ["exit_long", "exit_short"]] = 1
+            df.loc[at, "exit_tag"] = "delisted"
         return df
+
+    def bot_loop_start(self, current_time, **kwargs):
+        """A settlement has no tick size. Freqtrade would round it to the tick of the month of the
+        entry. If that misses the last candle, the trade never ends and is not reported."""
+        for pair, last in self.last_candles:
+            if last == current_time:
+                for trade in Trade.get_trades_proxy(pair=pair, is_open=True):
+                    trade.price_precision = None
 
     def confirm_trade_exit(self, pair, trade, exit_reason, current_time, **kwargs):
         """What ended the trade earlier in the last candle comes first."""

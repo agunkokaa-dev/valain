@@ -78,8 +78,34 @@ def test_the_delisted_pairs_are_added_and_nothing_else_changes(
     tiers = json.loads(new[1].read_text("utf-8"))
     assert tiers["AERGO/USDT:USDT"] == ["its own"] and tiers["BTC/USDT:USDT"] == []
     assert tiers["SXP/USDT:USDT"] == json.loads(TIERS.read_text("utf-8"))["tiers"]["SXP/USDT:USDT"]
-    with pytest.raises(ValueError, match="exists already, and is never changed"):
+    # Again, and with a newer market list, whose SXP is listed but no longer trades.
+    assert write_files(snapshot, folder) == new
+    old["symbols"].insert(0, {"symbol": "SXPUSDT", "status": "SETTLING"})
+    (folder / "binance-2026-03-01.json").write_text(json.dumps(old))
+    newer = json.loads(write_files(snapshot, folder)[0].read_text("utf-8"))["symbols"]
+    assert [m["status"] for m in newer if m["symbol"] == "SXPUSDT"] == ["TRADING"]
+    new[0].write_text("other")
+    (folder / "binance-2026-03-01.json").unlink()
+    with pytest.raises(ValueError, match="binance-2026-02-01_with-delisted.json exists already"):
         write_files(snapshot, folder)
+    assert new[0].read_text() == "other" and not list(folder.glob("*.part"))
+
+
+def test_a_full_disk_leaves_no_half_file(
+    snapshot: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write = Path.write_text
+
+    def full(self: Path, text: str, *args: str, **kwargs: str) -> int:
+        write(self, text[:100], *args, **kwargs)
+        raise OSError("No space left on device")
+
+    before = sorted(folder.glob("*.json"))
+    with monkeypatch.context() as m, pytest.raises(OSError, match="No space"):
+        m.setattr(Path, "write_text", full)
+        write_files(snapshot, folder)
+    assert sorted(folder.glob("*.json")) == before
+    assert len(write_files(snapshot, folder)) == 2  # and it can go on afterwards
 
 
 def test_nothing_is_written_when_something_is_wrong(snapshot: Path, folder: Path) -> None:

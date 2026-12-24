@@ -333,9 +333,11 @@ def test_delisted_coins_need_their_files(tmp_path: Path, monkeypatch: pytest.Mon
         assert not ok and "stop here" in text  # the engine has its own table: nothing is laid over
         assert given_to.pop() == (folder / "binance-2026-01-01.json", None)
 
-        doc = {"symbols": [{"symbol": "AUSDT"}, {"symbol": "BUSDT"}]}
+        doc = [{"symbol": "AUSDT", "status": s} for s in ("SETTLING", "TRADING")]
         both = [folder / f"{x}_with-delisted.json" for x in ("binance-2026-01-01", "margin-tiers")]
-        both[0].write_text(json.dumps(doc))
+        both[0].write_text(json.dumps({"symbols": doc[:1]}))
+        assert "Not yet for AUSDT: " in (await call("list_data"))[1]  # listed, but it doesn't trade
+        both[0].write_text(json.dumps({"symbols": doc[1:]}))
         assert "Not yet for" not in (await call("list_data"))[1]  # the margin table has it already
         both[1].write_text("{}")
         assert "Not yet for AUSDT: " in (await call("list_data"))[1]
