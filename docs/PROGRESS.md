@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P7.4: the report says that the coins are hand-picked (Claude Code)
+- Did: every verdict report on real data and the README now say that the universe is five hand-picked coins, not a fair sample of all Binance perps, so even a verdict without "not final" can carry selection bias. Also in verdict-rule.md §4.
+- Proof: `test_the_report_says_that_the_coins_are_hand_picked`, `test_the_readme_says_that_the_coins_are_hand_picked`. No rule or number of the verdict changed. The report of the first verdict stays as it was written.
+- Status: Done
+- Review: round 1 by a new subagent: 0 critical, 0 high, 0 medium, 2 low, both fixed: the test left out one of four kinds of report, and one sentence was too broad.
+- Decisions: none
+- Next: P7.5 (a planted edge).
+
 ## 2026-12-24: P7.4, P2.7: the human's decisions (Claude Code)
 - Did: PRs #28 to #36 are merged into `main`, in order, as the human approved. Recorded the human's decisions: D-003, D-024 and D-028 as proposed; D-027 option C for v0.1, to be reviewed after P7.5; D-029 option B. Rule D2 in CLAUDE.md now covers `data/raw/` too, with only the L1 tools, run by the human, as the exception. New task P2.8 for option B of D-026. The specs no longer call these rules "Proposed".
 - Proof: each merge left `main` with exactly the content that was tested on the branch, and `git merge-base --is-ancestor 372b93e origin/main` is true. No code changed: the verdict already used all of these options.

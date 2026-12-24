@@ -325,6 +325,20 @@ def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
     assert "SXPUSDT (delisted 2025-12-05), BTCUSDT. Leaving out" in report(open_end)
 
 
+def test_the_report_says_that_the_coins_are_hand_picked(
+    judged: tuple[Scripted, Verdict, Path],
+) -> None:
+    passed = good(judged[1])
+    failed = replace(passed, dsr=0.1)
+    for v in (passed, failed, *(replace(x, missing=("SXPUSDT",)) for x in (passed, failed))):
+        assert (
+            "The universe is 5 hand-picked coins (BTCUSDT, SOLUSDT, WIFUSDT, SXPUSDT, AERGOUSDT), "
+            "not a fair sample of all Binance perps. So even a verdict without "
+            '"not final" can carry selection bias.'
+        ) in report(v)
+    assert "hand-picked" not in report(replace(passed, real=False))  # made-up prices are no coins
+
+
 @pytest.mark.parametrize("finding", ["look-ahead in x", "too few"])
 def test_the_bias_gates_decide(
     config: Config, tiers: Path, judged: tuple[Scripted, Verdict, Path], finding: str
