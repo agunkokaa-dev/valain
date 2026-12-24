@@ -1,11 +1,12 @@
 # Valain
 
-Valain checks trading ideas for perpetual futures on past data, and tells you whether a result was found honestly. An AI agent writes the idea in a small language. Valain backtests it with [Freqtrade](https://www.freqtrade.io), counts every attempt, adds the real costs, and answers PASS or FAIL with the reasons.
+Valain checks trading ideas for perpetual futures on past data, and tells you whether a result was found honestly. An AI agent writes the idea in a small language. Valain backtests it with [Freqtrade](https://www.freqtrade.io), counts every attempt, adds the real costs, and answers PASS, NOT PROVEN or FAIL with the reasons.
 
 It exists because a backtest that looks good is easy to make by accident: by trying many variants, by peeking at future prices, by leaving out coins that died, or by forgetting costs. Valain is built to catch these.
 
 - **It is not a trading bot.** It places no orders and takes no API keys.
 - **A PASS is not a promise.** It only says that a result on past data survived these checks. Nothing here says that a strategy will earn money.
+- **NOT PROVEN is no PASS.** The idea earned money on the tested days, but the evidence isn't enough to rule out luck. That is no reason to trade it.
 
 ## What it does
 
@@ -33,7 +34,7 @@ make setup
 make demo
 ```
 
-This writes a project folder with made-up BTC prices to `build/demo`. Then [connect your agent](src/valain/mcp_server/README.md#try-it-without-market-data) to it and ask for a verdict on an idea in plain words. The answer takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is always FAIL there, because made-up data never counts.
+This writes a project folder with made-up BTC prices to `build/demo`. Then [connect your agent](src/valain/mcp_server/README.md#try-it-without-market-data) to it and ask for a verdict on an idea in plain words. The answer takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is never a PASS there, because made-up data doesn't count.
 
 ### With real data
 
@@ -54,7 +55,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 ## Known limits
 
 - Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
-- An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). So a FAIL doesn't prove that an idea is luck.
+- An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). Such an idea gets NOT PROVEN, like one that was only lucky. The verdict can't tell them apart.
 - The universe is five hand-picked coins, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.
 - Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.

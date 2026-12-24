@@ -101,9 +101,17 @@ Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest O
 
 ## 4. The decision (P7.4)
 
-Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, PASS or FAIL comes out.
+Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, one of three answers comes out (D-031):
 
-**PASS needs all of these** (D-005). Everything else is a FAIL, also if a number is missing or can't be calculated:
+| Answer | When |
+|---|---|
+| **PASS** | All five checks below are met, on real data |
+| **NOT PROVEN** | No PASS, but the joined test days earned money after real costs, the bias gates passed, at most 5% of the trades are flagged and nothing went wrong. Only the DSR, the PBO or both missed their limit |
+| **FAIL** | Everything else, also if a number is missing or can't be calculated |
+
+Under the title of the report, one sentence says which check decided. NOT PROVEN means that luck isn't ruled out. It is no weaker kind of PASS and no reason to trade: a result that was only lucky gets it as well. Made-up data can get NOT PROVEN or FAIL, never PASS (Rule I2). Reports from before D-031 know only PASS and FAIL and stay as they are.
+
+**PASS needs all of these** (D-005):
 
 | Check | Needed | From |
 |---|---|---|
@@ -118,7 +126,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 2. For each window (§1): a hyperopt on the training days. Every combination is priced with the real costs, and the one with the best daily Sharpe ratio wins. The engine's own score isn't used.
 3. The winner's values become the defaults of the strategy, which is compiled again. The new file passes the bias gates on the training days and then trades the test days, once.
 4. 30 random configurations run over all tested days, for the PBO and the variance.
-5. The trials in the registry are counted, and the four checks decide.
+5. The trials in the registry are counted, and the checks decide.
 
 | Part | Rule |
 |---|---|
@@ -148,7 +156,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 | Key | What it holds |
 |---|---|
 | `format` | 1. It goes up if a key changes its meaning |
-| `answer`, `final`, `made_up`, `problems`, `missing` | As in the report. `missing`: each coin with its delisting day, if it has one |
+| `answer`, `reason`, `final`, `made_up`, `problems`, `missing` | As in the report. `reason` is the sentence that says which check decided. `missing`: each coin with its delisting day, if it has one |
 | `checks`, `scores`, `limits` | The checks as in the report, and the three scores and their limits as numbers |
 | `hashes`, `engine`, `settings`, `strategy` | Snapshot, DSL, config, margin table and last hash of the registry. `engine` has its version and the hashes of its image and market list. `strategy` has the name and the text |
 | `trials` | How many were counted, how many of them came before, since when, and the variances (§2) |
@@ -273,5 +281,7 @@ Both reports say FAIL and "made-up data", as Rule I2 asks for. The results in US
 **What it means for a PASS.** At realistic strengths an idea will rarely pass unless some of the values it tunes are clearly better than the others. Usually one wants the opposite: an edge that doesn't depend on the exact values. A much stronger edge does help, as the simple backtest shows: with trends of 3.5% per day, a yearly Sharpe ratio of 11.5, the PBO is 0.05 or less in 18 of 40 histories. Nobody should expect such an edge in a real market. The human kept the rule for v0.1 (D-030). Whether a better second check exists is the question of P7.6.
 
 **Checked afterwards.** The simple backtest behind the "true" figures, run on the prices of these two coins, gives a walk-forward Sharpe ratio of 3.69 and -0.92, against 3.68 and -0.82 in Freqtrade.
+
+**With three answers.** These runs are from before D-031. By today's rule the strong edge gets NOT PROVEN, because of the PBO, and the coin without an edge still gets FAIL.
 
 **Limits.** One history per coin, one strategy, one kind of edge. How often the checks are met for weaker and stronger edges was only calculated with the simple backtest (D-030).

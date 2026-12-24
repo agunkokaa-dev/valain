@@ -18,7 +18,7 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 ## 2. Aims and non-aims
 
 **Aims**
-1. A strategy gets **PASS/FAIL** only through one auditable path: frozen data → DSL → bias gates → backtest → cost overlay → walk-forward → DSR + PBO → verdict.
+1. A strategy gets its answer, **PASS**, **NOT PROVEN** or **FAIL** (D-031), only through one auditable path: frozen data → DSL → bias gates → backtest → cost overlay → walk-forward → DSR + PBO → verdict.
 2. **Every trial counts.** Each backtest run and each hyperopt epoch is logged in a hash-chained registry, and that count feeds the Deflated Sharpe Ratio.
 3. The AI agent **never writes Python.** It writes DSL. The compiler writes the strategy.
 4. **Reuse Freqtrade**, don't rebuild it. Build only what Freqtrade lacks.
@@ -65,7 +65,7 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
                          holdout split ──┐        Walk-forward slices → DSR + PBO
                          (kept OUTSIDE   │               │
                           --datadir)     │               ▼
-                                         │        Verdict report: PASS / FAIL
+                                         │        Verdict report: PASS / NOT PROVEN / FAIL
                                          │               │
                                          └──► [later] Holdout vault, opened once on --go
                                                          ▼

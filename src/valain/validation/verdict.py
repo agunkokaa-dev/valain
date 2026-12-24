@@ -1,4 +1,5 @@
-"""The verdict (P7.4): one idea in, PASS or FAIL out, with all that is needed to check it (Rule I5).
+"""The verdict (P7.4, P7.8): one idea in, PASS, NOT PROVEN or FAIL out, with all that is needed to
+check it (Rule I5).
 
 It tunes the strategy on each training window, trades each test window once with what was found,
 and judges the joined test days after real costs. Rules and limits: docs/spec/verdict-rule.md §4.
@@ -51,6 +52,7 @@ CONFIGURATIONS = 30
 EPOCHS, SEED = 100, 1  # on real data, or a search for a lucky seed would stay hidden (D-028)
 MIN_EARNED = 10
 
+REAL_COSTS = "After real costs"
 
 Priced = tuple[Sequence[Repriced], list[float]]  # trades after real costs, and daily changes
 
@@ -169,9 +171,35 @@ class Verdict:
     def passed(self) -> bool:
         return self.real and all(ok for *_, ok in self.checks())
 
-    @property
-    def answer(self) -> str:
-        return "PASS" if self.passed else "FAIL"
+    def decision(self) -> tuple[str, str]:
+        """The answer, and a sentence that says which check decided (D-031)."""
+        if self.passed:
+            return "PASS", "This is a PASS because every check was met."
+        dsr, pbo, flagged, gates, right = self.checks()
+        earned = self.costs[REAL_COSTS].profit
+        why = []
+        if not gates[-1]:
+            why = ["not every strategy file passed the bias gates"]
+        elif not right[-1]:
+            why = [f"something went wrong ({len(self.problems)} found, listed below)"]
+        else:
+            if not flagged[-1]:
+                why += [
+                    f"{flagged[1]} of the trades were flagged by the cost stress, not {flagged[2]}"
+                ]
+            if not earned > 0:
+                why += [f"the test days made no money after real costs ({earned:,.2f} USDT)"]
+            if any(score is None or math.isnan(score) for score in (self.dsr, self.pbo)):
+                why += ["a score is missing"]
+        missed = [c for c in (dsr, pbo) if not c[-1]]
+        if not why and not missed:
+            why = ["made-up data never gives a PASS (Rule I2), although every check was met"]
+        if why:
+            return "FAIL", f"This is a FAIL because {' and '.join(why)}."
+        what = " and ".join(
+            f"the {name}, which is {x} and not {need}" for name, x, need, _ in missed
+        )
+        return "NOT PROVEN", f"This is NOT PROVEN because of {what}."
 
 
 def verdict(
@@ -389,7 +417,7 @@ def cost_stress(normal: Priced, double: Priced) -> dict[str, Costs]:
 
     return {
         "As the engine reports it": line((t.trade.profit for t in normal[0]), None),
-        "After real costs": line((t.profit for t in normal[0]), normal[1]),
+        REAL_COSTS: line((t.profit for t in normal[0]), normal[1]),
         "After real costs, at double fees": line((t.profit for t in double[0]), double[1]),
     }
 
@@ -467,13 +495,21 @@ def _missing(tested: Iterable[str], days: Timerange) -> tuple[str, ...]:
     )
 
 
+NOT_PROVEN = (
+    "The test days earned money after real costs, but the evidence isn't enough to rule out luck. "
+    "It is no PASS and no reason to trade."
+)
+
+
 def report(v: Verdict) -> str:
     """Everything that Rule I5 asks for, as Markdown."""
 
     def number(x: float | None) -> str:
         return "not calculated" if x is None else f"{x:.3g}"
 
-    lines = [f"# Verdict on {v.strategy.name}: {v.answer}{' (not final)' if v.missing else ''}", ""]
+    answer, why = v.decision()
+    lines = [f"# Verdict on {v.strategy.name}: {answer}{' (not final)' if v.missing else ''}", ""]
+    lines += [why + (f" {NOT_PROVEN}" if answer == "NOT PROVEN" else ""), ""]
     if not v.real:
         lines += [
             "**A test run on made-up data. It says nothing about the strategy** (Rule I2).",
@@ -579,11 +615,13 @@ def results(v: Verdict) -> dict[str, object]:
             "flag": r.change,
         }
 
+    answer, why = v.decision()
     return {
         "format": 1,
         "strategy": {"name": v.strategy.name, "source": v.strategy.source},
         "made_up": not v.real,
-        "answer": v.answer,
+        "answer": answer,
+        "reason": why,
         "final": not v.missing,
         "checks": [
             {"name": name, "result": result, "needed": needed, "met": met}

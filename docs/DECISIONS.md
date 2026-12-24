@@ -375,3 +375,16 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - C) Only report the PBO, and leave the decision to the DSR and the other checks. The simplest, but the DSR would then be the only protection against luck.
 - Decision: A for v0.1, because it is the strictest and nothing has to change, with the weakness written into the README and the release notes. D-027 stays as it is until P7.6 is decided: a study that looks for a better second check than the PBO. B is a first candidate there, not a finished answer. Before any change, its limit must be fixed and somebody else must try to trick it: these tables are a first look by the one who proposes it, not a proof.
 - Consequences: B and C loosen the verdict, so only the human can choose them (Rules I7, §9), and D-005 and D-027 would have to change with them. The first verdict on real data stays FAIL under each option, because its DSR was 0.000027.
+
+## D-031: Three answers: PASS, NOT PROVEN, FAIL
+- Status: Accepted (human, 2026-12-24)
+- Date: 2026-12-24
+- Task: P7.8
+- Context: Until now everything that wasn't a PASS was a FAIL. So an idea that lost money, one whose costs were wrong and one that earned money but may have been lucky all got the same word. In P7.5 even a strong planted edge got FAIL, only because of the PBO.
+- Decision:
+  - **PASS** keeps exactly the conditions it had.
+  - **NOT PROVEN**: no PASS, but the joined test days earned money after real costs, the bias gates passed, at most 5% of the trades are flagged, nothing went wrong, and only the DSR or the PBO missed its limit.
+  - **FAIL**: everything else.
+  - The report says in one plain sentence which check decided. Made-up data still never gives a PASS (Rule I2).
+- How the code reads it: "only the DSR or the PBO" includes both. If both miss their limit and all the rest is met, the answer is NOT PROVEN. A score that can't be calculated is a problem, so FAIL. Made-up data that meets every check is a FAIL, because then nothing missed its limit.
+- Consequences: No threshold changes, and nothing passes that didn't pass before. NOT PROVEN is no weaker kind of PASS and no reason to trade: luck gets it as well, and nobody may call it anything else in a report, the README or a tool text. Old reports stay as they are. By this rule the first verdict on real data would still be a FAIL, because its test days lost money.
