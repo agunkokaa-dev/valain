@@ -173,10 +173,21 @@ def deflated(changes: Sequence[float], runs: int, spread: float) -> float:
 
 
 @cache
-def halves(blocks: int = 16) -> pl.DataFrame:
-    ways = combinations(range(blocks), blocks // 2)
-    rows = [[float(b in way) for b in range(blocks)] for way in ways]
-    return pl.DataFrame(rows, schema=[f"b{b}" for b in range(blocks)], orient="row")
+def halves(blocks: int = 16) -> tuple[pl.Series, pl.Series]:
+    """Every choice of half of the blocks, as two binary numbers: the first 8 blocks, the others."""
+    ways = [sum(1 << b for b in way) for way in combinations(range(blocks), blocks // 2)]
+    return pl.Series([w & 255 for w in ways]), pl.Series([w >> 8 for w in ways])
+
+
+def sums(values: Sequence[float]) -> pl.Series:
+    """What the chosen blocks add up to, for each choice in halves()."""
+    added = []
+    for part, chosen in zip((values[:8], values[8:]), halves(len(values)), strict=True):
+        table = [0.0]
+        for v in part:
+            table += [x + v for x in table]
+        added.append(pl.Series(table).gather(chosen))
+    return added[0] + added[1]
 
 
 def splits(trials: Sequence[Sequence[float]], blocks: int = 16) -> tuple[float, float]:
@@ -184,21 +195,20 @@ def splits(trials: Sequence[Sequence[float]], blocks: int = 16) -> tuple[float, 
 
     The same as valain.validation.pbo.pbo() and loss() in pbo_options.py, 100 times as fast.
     """
-    days, half = len(trials[0]), halves(blocks)
+    days = len(trials[0])
     cuts = [days * i // blocks for i in range(blocks + 1)]
     parts = [[t[a:b] for a, b in zip(cuts, cuts[1:], strict=False)] for t in trials]
-
-    def inside(values: Sequence[float]) -> pl.Expr:
-        return pl.sum_horizontal(pl.col(f"b{b}") * v for b, v in enumerate(values))
 
     n = range(len(trials))
     earned = [i for i in n if math.fsum(trials[i]) > 0]
     total = [math.fsum(t) for t in trials]
     square = [math.fsum(x * x for x in t) for t in trials]
-    both = half.select(
-        inside([cuts[b + 1] - cuts[b] for b in range(blocks)]).alias("days"),
-        *(inside([math.fsum(p) for p in parts[i]]).alias(f"s{i}") for i in n),
-        *(inside([math.fsum(x * x for x in p) for p in parts[i]]).alias(f"q{i}") for i in n),
+    both = pl.DataFrame(
+        [
+            sums([cuts[b + 1] - cuts[b] for b in range(blocks)]).alias("days"),
+            *(sums([math.fsum(p) for p in parts[i]]).alias(f"s{i}") for i in n),
+            *(sums([math.fsum(x * x for x in p) for p in parts[i]]).alias(f"q{i}") for i in n),
+        ]
     )
     s, q = [pl.col(f"s{i}") for i in n], [pl.col(f"q{i}") for i in n]
     scores = both.select(
@@ -214,16 +224,21 @@ def splits(trials: Sequence[Sequence[float]], blocks: int = 16) -> tuple[float, 
         ),
         *((total[i] - s[i]).alias(f"rest{i}") for i in n),
     )  # fmt: skip
-    top = pl.max_horizontal(f"ratio{i}" for i in n)
-    rest = pl.coalesce(pl.when(pl.col(f"ratio{i}") == top).then(pl.col(f"rest{i}")) for i in n)
+    # each step is a column of its own, or it would be worked out again for every trial
+    scores = scores.with_columns(pl.max_horizontal(f"ratio{i}" for i in n).alias("top"))
+    rest = pl.coalesce(
+        pl.when(pl.col(f"ratio{i}") == pl.col("top")).then(pl.col(f"rest{i}")) for i in n
+    )
     loss = float(scores.select((rest <= 0).mean()).item())
     if len(earned) < rule.MIN_EARNED:
         return math.nan, loss
-    top = pl.max_horizontal(f"in{i}" for i in earned)
+    scores = scores.with_columns(pl.max_horizontal(f"in{i}" for i in earned).alias("top"))
     best = pl.min_horizontal(
-        pl.when(pl.col(f"in{i}") == top).then(pl.col(f"out{i}")) for i in earned
+        pl.when(pl.col(f"in{i}") == pl.col("top")).then(pl.col(f"out{i}")) for i in earned
     )
-    rank = 1 + pl.sum_horizontal((pl.col(f"out{i}") < best).cast(pl.Int32) for i in earned)
+    scores = scores.with_columns(best.alias("best"))
+    lower = ((pl.col(f"out{i}") < pl.col("best")).cast(pl.Int32) for i in earned)
+    rank = 1 + pl.sum_horizontal(lower)
     return float(scores.select((2 * rank <= len(earned) + 1).mean()).item()), loss
 
 
