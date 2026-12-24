@@ -1,6 +1,6 @@
 [project]
 name = "valain"
-version = "0.0.0"
+version = "0.1.0"
 description = "Integrity layer on top of Freqtrade: frozen data, typed DSL, real perp costs, auditable verdicts."
 readme = "README.md"
 license = "GPL-3.0-only"
