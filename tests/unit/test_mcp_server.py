@@ -1,0 +1,522 @@
+"""P8.1: every tool works from a test client, with a made-up engine."""
+
+import asyncio
+import json
+import math
+import random
+import re
+import sys
+from collections.abc import Awaitable, Callable, Generator
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from threading import Event
+from typing import Any
+
+import pytest
+from futures_data import clean
+from mcp import Client
+from mcp.client.stdio import StdioServerParameters
+from test_verdict import DAY, STRATEGY, Scripted
+
+from valain.costs.equity import equity
+from valain.costs.fragility import reprice
+from valain.data_guard.snapshot import freeze
+from valain.data_guard.universe import Period
+from valain.engine.base import Config, Epoch, Result, Timerange
+from valain.mcp_server import server
+from valain.registry.trials import Registry
+from valain.validation import verdict
+from valain.validation.dsr import daily_changes, track
+
+ROOT = Path(__file__).resolve().parents[2]
+START = datetime(2025, 9, 1, tzinfo=UTC)
+TOOLS = {
+    *("list_data", "strategy_language", "compile_strategy"),
+    *("start_backtest", "start_hyperopt", "start_verdict", "get_result"),
+}
+RUN: dict[str, Any] = {"source": STRATEGY.source, "pairs": ["AUSDT"]}
+DAYS = {"first_day": "2025-09-02", "last_day": "2025-10-20"}
+
+
+@pytest.fixture(scope="module")
+def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return project(tmp_path_factory.mktemp("home"), "A")
+
+
+def project(home: Path, *coins: str) -> Path:
+    """A project folder with one snapshot of 70 days, a market list and a margin table."""
+    for coin in coins:
+        clean(home / "raw" / "futures", f"{coin}_USDT_USDT", 70, int(START.timestamp() * 1000))
+    freeze(home / "raw", [f"{c}USDT" for c in coins], home / "data" / "snapshots", made_up=True)
+    (home / "data" / "markets").mkdir()
+    (home / "data" / "markets" / "binance-2026-01-01.json").write_text("{}")
+    tier = [{"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}]
+    (home / "data" / "markets" / "margin-tiers.json").write_text(
+        json.dumps({f"{c}/USDT:USDT": tier for c in coins})
+    )
+    return home
+
+
+@pytest.fixture(scope="module")
+def two(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Like home, with two coins."""
+    return project(tmp_path_factory.mktemp("two"), "A", "B")
+
+
+@pytest.fixture(autouse=True)
+def short(monkeypatch: pytest.MonkeyPatch, home: Path) -> None:
+    monkeypatch.setattr(server, "WAIT", 60)
+    monkeypatch.setitem(RUN, "snapshot_name", next((home / "data/snapshots").glob("*.json")).stem)
+
+
+Call = Callable[..., Awaitable[tuple[bool, str]]]
+
+
+def talk(target: Any, script: Callable[[Call], Awaitable[None]]) -> None:
+    """Connect a client and run the script with a function that calls a tool."""
+
+    async def main() -> None:
+        async with Client(target, read_timeout_seconds=120) as client:
+            assert {t.name for t in (await client.list_tools()).tools} == TOOLS
+
+            async def call(name: str, **args: object) -> tuple[bool, str]:
+                result = await client.call_tool(name, args)
+                return not result.is_error, result.content[0].text
+
+            await script(call)
+
+    asyncio.run(main())
+
+
+def trials(home: Path) -> int:
+    path = home / "registry" / "dev" / "trials.jsonl"
+    return sum(e["event"] == "start" for e in Registry(path).verify())
+
+
+def rows(home: Path, days: Timerange, n: int, name: str, fee: float = 0.0005) -> tuple[float, str]:
+    """The line of a table for one result, worked out again from the trades alone."""
+    config = Config(home / "data/snapshots" / RUN["snapshot_name"], ("AUSDT",), "1h", 3, 1e3, 1e4)
+    trades = Scripted()._trades(n, config, days, fee).trades
+    priced = reprice(trades, STRATEGY, config, home / "data/markets/margin-tiers.json")
+    sharpe = track(daily_changes(equity(priced, config, days))).sharpe * math.sqrt(365)
+    profit = "" if name.startswith("n = ") else f"{sum(t.profit for t in priced):,.2f} | "
+    return sharpe, f"| {name} | {len(priced)} | {profit}{sharpe:.2f} |"
+
+
+def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 12)
+    monkeypatch.setattr(verdict, "windows", _short_windows)
+    monkeypatch.setattr(server, "score", lambda trades: len(trades) / 1000)
+    days = Timerange(START + DAY, START + 50 * DAY)
+
+    async def script(call: Call) -> None:
+        ok, text = await call("list_data")
+        assert ok and f"- {RUN['snapshot_name']} (made-up data" in text
+        assert "  - AUSDT: 2025-09-01 to 2025-11-09" in text
+        assert "- SXPUSDT: 2020-07-21 to 2025-12-05 (delisted)" in text
+        assert "2024-09-10 to 2025-03-27 (delisted), 2025-04-16 to" in text  # AERGO's two lives
+
+        ok, text = await call("strategy_language")
+        assert ok and text.startswith("# Strategy language") and "stoploss" in text
+
+        ok, text = await call("compile_strategy", source=STRATEGY.source)
+        assert ok and STRATEGY.hash() in text and "- n: 2 to 40, default 9" in text
+        assert not (home / "build").exists()  # it writes nothing
+
+        ok, text = await call("start_backtest", **RUN, **DAYS)
+        assert ok and "get_result(1)" in text
+        ok, text = await call("get_result", job=1)
+        assert ok and "2025-09-02 to 2025-10-20" in text and RUN["snapshot_name"] in text
+        assert "Wallet 10,000 USDT, 1,000 USDT per trade, at most 3 open trades" in text
+        assert rows(home, days, 9, "After real costs")[1] in text
+        assert rows(home, days, 9, "After real costs, at double fees", 0.001)[1] in text
+        assert "ended another way at real costs: 4.90%" in text  # of the 49 trades
+        config = Config(
+            home / "data/snapshots" / RUN["snapshot_name"], ("AUSDT",), "1h", 3, 1e3, 1e4
+        )
+        reported = sum(t.profit for t in Scripted()._trades(9, config, days, 0.0005).trades)
+        assert f"| As the engine reports it | 49 | {reported:,.2f} |" in text
+        assert "holds 1 trials" in text and "Only start_verdict gives a verdict" in text
+
+        ok, _ = await call("start_hyperopt", **RUN, **DAYS, epochs=7, seed=2)
+        assert ok
+        ok, text = await call("get_result", job=2)
+        assert ok and "7 combinations, 7 asked for, seed 2" in text and "holds 8 trials" in text
+        drawn = random.Random(f"2 {days}").sample(range(2, 41), 7)
+        best = sorted((rows(home, days, n, f"n = {n}, k = 0.5") for n in drawn), reverse=True)
+        shown = [ln for ln in text.splitlines() if ln.startswith("| n = ")]
+        assert shown == [line for _, line in best[:5]]
+
+        ok, _ = await call("start_verdict", **RUN, epochs=3)
+        assert ok
+        ok, text = await call("get_result", job=3)
+        assert ok and text.startswith("# Verdict on made_up: FAIL\n") and "made-up data" in text
+        name = text.rsplit("Saved as ", 1)[1]
+        assert (home / name).read_text("utf-8") in text
+        assert f"| Trials counted | {trials(home)}:" in text
+
+    before = trials(home)
+    talk(server.create(home, Scripted()), script)
+    assert before == 0 and trials(home) == 1 + 7 + (3 + 1) + 12
+
+
+def test_the_engine_gets_what_the_agent_asked_for(
+    two: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
+    monkeypatch.setattr(verdict, "windows", _short_windows)
+    seen: list[tuple[Any, ...]] = []
+
+    class Noting(Scripted):
+        def _run(self, path: Path, config: Config, *args: Any) -> Result:
+            seen.append((config.pairs, config.max_open_trades, config.stake_amount, config.wallet))
+            return super()._run(path, config, *args)
+
+        def _hyperopt(
+            self, path: Path, config: Config, days: Timerange, epochs: int, seed: int
+        ) -> Generator[Epoch]:
+            money = (config.max_open_trades, config.stake_amount, config.wallet)
+            seen.append((config.pairs, *money, epochs, seed))
+            yield from super()._hyperopt(path, config, days, epochs, seed)
+
+    name = next((two / "data" / "snapshots").glob("*.json")).stem
+    given = {"source": STRATEGY.source, "snapshot_name": name, "pairs": ["BUSDT", "AUSDT"]}
+    given |= {"stake_amount": 700, "wallet": 5000, "max_open_trades": 2}
+    asked = (("BUSDT", "AUSDT"), 2, 700, 5000)
+
+    async def script(call: Call) -> None:
+        for n, (tool, more, expected) in enumerate(
+            [
+                ("start_backtest", DAYS, {asked}),
+                ("start_hyperopt", {**DAYS, "epochs": 2, "seed": 5}, {(*asked, 2, 5)}),
+                (
+                    "start_verdict",
+                    {"epochs": 2, "seed": 5},
+                    {asked, (*asked, 2, 5), (*asked, 3, 5)},
+                ),
+            ],
+            1,
+        ):
+            seen.clear()
+            assert (await call(tool, **given, **more))[0]
+            ok, text = await call("get_result", job=n)
+            assert ok and set(seen) == expected, (tool, text, seen)
+            if tool != "start_verdict":
+                assert "Coins: BUSDT, AUSDT. Wallet 5,000 USDT, 700 USDT per trade" in text
+
+    talk(server.create(two, Noting()), script)
+
+
+def test_a_coin_that_is_left_out_is_named(two: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class OnlyA(Scripted):
+        def _trades(self, n: float, config: Config, *args: Any) -> Result:
+            return super()._trades(n, replace(config, pairs=("AUSDT",)), *args)
+
+    name = next((two / "data" / "snapshots").glob("*.json")).stem
+    given = {**RUN, "snapshot_name": name, "pairs": ["AUSDT", "BUSDT"]}
+    whole = {"first_day": "2025-09-01", "last_day": "2025-11-09"}  # all days of the snapshot
+    lives = server._lives
+
+    async def script(call: Call) -> None:
+        for n, tool in enumerate(("start_backtest", "start_hyperopt"), 1):
+            assert (await call(tool, **given, **whole))[0]
+            ok, text = await call("get_result", job=n)
+            assert ok and "No trades in BUSDT. If that is a surprise" in text
+        late = lambda c, p: (lives(c, p)[0].replace(day=5 if p == "BUSDT" else 1), lives(c, p)[1])  # noqa: E731
+        monkeypatch.setattr(server, "_lives", late)
+        ok, text = await call("start_hyperopt", **given, **whole)
+        assert not ok and "BUSDT has data from 2025-09-05 to 2025-11-09 only" in text
+        born = datetime(2024, 1, 1, tzinfo=UTC)
+        monkeypatch.setattr(server, "universe", lambda: {"AUSDT": (Period(born, born + DAY),)})
+        ok, text = await call("start_backtest", **given, **DAYS)
+        assert not ok and "can't trade delisted coins yet: leave out ['AUSDT']" in text
+
+    talk(server.create(two, OnlyA()), script)
+
+
+def test_a_verdict_that_cannot_be_saved_is_told(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> Path:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 2)
+    monkeypatch.setattr(verdict, "windows", _short_windows)
+    monkeypatch.setattr(server, "save", full)
+
+    async def script(call: Call) -> None:
+        assert (await call("start_verdict", **RUN, epochs=1))[0]
+        ok, text = await call("get_result", job=1)
+        assert ok and text.startswith("# Verdict on made_up: FAIL")
+        assert text.endswith("It could not be saved: No space left on device")
+        ok, text = await call("compile_strategy", source=STRATEGY.source + "# \ud800")
+        assert not ok and "surrogates not allowed" in text
+
+    talk(server.create(home, Scripted()), script)
+
+
+def test_a_damaged_registry_is_told(home: Path) -> None:
+    log = home / "registry" / "dev" / "trials.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    before = log.read_bytes() if log.exists() else None
+    log.write_bytes((before or b"") + b'{"seq": 1, "ha')
+
+    async def script(call: Call) -> None:
+        for n, tool in enumerate(("start_backtest", "start_hyperopt", "start_verdict"), 1):
+            assert (await call(tool, **RUN, **({} if tool == "start_verdict" else DAYS)))[0]
+            ok, text = await call("get_result", job=n)
+            assert not ok and "failed. " in text and "trials.jsonl" in text, text
+
+    try:
+        talk(server.create(home, Scripted()), script)
+    finally:
+        log.write_bytes(before) if before is not None else log.unlink()
+
+
+def test_a_job_without_a_result_says_why(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Nothing(Scripted):
+        def _trades(self, *args: Any) -> Result:
+            return replace(super()._trades(*args), trades=())
+
+        def _hyperopt(self, *args: Any) -> Generator[Epoch]:
+            if args[-1] == 7:
+                raise RuntimeError("Docker is not there")
+            yield from super()._hyperopt(*args)
+
+    async def script(call: Call) -> None:
+        for n, (tool, more, fine, why) in enumerate(
+            [
+                ("start_backtest", {"wallet": 1234567.5}, True, "No trades in AUSDT. If that"),
+                ("start_hyperopt", {"epochs": 2}, True, "No trades in AUSDT. If that"),
+                ("start_hyperopt", {"epochs": 2, "seed": 7}, False, "Docker is not there"),
+            ],
+            1,
+        ):
+            assert (await call(tool, **RUN, **DAYS, **more))[0]
+            ok, text = await call("get_result", job=n)
+            assert ok is fine and why in text and "holds" in text, text
+            assert "wallet" not in more or "Wallet 1,234,567.5 USDT" in text
+        markets = home / "data" / "markets"
+        for name in ("binance-2026-01-01.json", "margin-tiers.json"):
+            (markets / name).rename(home / name)
+            ok, text = await call("start_backtest", **RUN, **DAYS)
+            (home / name).rename(markets / name)
+            assert not ok and "make markets margin-tiers" in text
+
+    talk(server.create(home, Nothing()), script)
+
+
+def _short_windows(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
+    border = period.start + 35 * DAY
+    return (verdict.Window(Timerange(period.start, border), Timerange(border, period.end)),)
+
+
+def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
+    before = trials(home)
+    vault = home / "data" / "vault" / "futures"
+    vault.mkdir(parents=True)
+    (vault / "A_USDT_USDT-1h-futures.feather").write_bytes(b"secret")
+
+    async def script(call: Call) -> None:
+        for name, args, why in [
+            ("compile_strategy", {"source": "import os"}, "line 1, column 1"),
+            ("compile_strategy", {"source": long_name}, "longer than 60 letters"),
+            ("start_backtest", {**RUN, **DAYS, "source": "dsl 1"}, "can't be used: line 1"),
+            ("start_backtest", {**RUN, **DAYS, "snapshot_name": "../raw"}, "no snapshot '../raw'"),
+            ("start_backtest", {**RUN, **DAYS, "last_day": "2026-01-01"}, "holdout: off limits"),
+            ("start_backtest", {**RUN, **DAYS, "last_day": "9999-12-31"}, "holdout: off limits"),
+            ("start_backtest", {**RUN, **DAYS, "last_day": "soon"}, "dates look like 2024-01-31"),
+            ("start_backtest", {**RUN, **DAYS, "last_day": "2025-09-01"}, "before the first day"),
+            ("start_backtest", {**RUN, **DAYS, "stake": 5}, "no argument ['stake'], only ["),
+            (
+                "start_backtest",
+                {**RUN, **DAYS, "last_day": "2025-11-10"},
+                "2025-09-01 to 2025-11-09",
+            ),
+            ("start_hyperopt", {**RUN, **DAYS, "first_day": "2025-08-31"}, "has data from 2025-09"),
+            ("start_verdict", {**RUN, "source": slow}, "candles of warm-up"),
+            ("start_hyperopt", {**RUN, **DAYS, "seed": 2**32}, "seed 1 to 4294967295"),
+            ("start_hyperopt", {**RUN, **DAYS, "source": fixed}, "has nothing to tune"),
+            ("start_hyperopt", {**RUN, **DAYS, "epochs": 0}, "must be 1 to 1000"),
+            ("start_verdict", {**RUN, "epochs": 0}, "must be 1 to 1000"),
+            ("start_verdict", {**RUN, "seed": 0}, "seed 1 to 4294967295"),
+            ("start_verdict", {**RUN, "source": fixed}, "has nothing to tune"),
+            ("start_hyperopt", {**RUN, **DAYS, "epochs": 1001}, "must be 1 to 1000"),
+            ("start_hyperopt", {**RUN, **DAYS, "last_day": "2025-09-30"}, "takes 30 days"),
+            ("start_verdict", {**RUN, "source": ""}, "can't be used"),
+            ("start_verdict", {**RUN, "epochs": 1001}, "must be 1 to 1000"),
+            ("get_result", {"job": 1}, "no job 1"),
+        ]:
+            ok, text = await call(name, **args)
+            assert not ok and why in text, (name, text)
+        for tool in ("start_backtest", "start_hyperopt", "start_verdict"):
+            given = {**RUN, **({} if tool == "start_verdict" else DAYS)}
+            for wrong, why in [
+                ({"pairs": ["SXPUSDT"]}, "['SXPUSDT'] are not in snapshot"),
+                ({"pairs": ["AUSDT", "../../../vault/futures/../AUSDT"]}, "are not in snapshot"),
+                ({"pairs": ["../../vault/futures/AUSDT"]}, "are not in snapshot"),
+                ({"pairs": [str(vault / "AUSDT")]}, "are not in snapshot"),
+                ({"pairs": []}, "(none)"),
+                ({"pairs": ["AUSDT", "AUSDT"]}, "given twice"),
+                ({"max_open_trades": 0}, "at least 1"),
+                ({"stake_amount": -5}, "more than 0"),
+                ({"wallet": 0}, "more than 0"),
+                ({"stake_amount": 9901}, "at most 99% of the wallet"),
+            ]:
+                ok, text = await call(tool, **{**given, **wrong})
+                assert not ok and why in text, (tool, text)
+
+    fixed = re.sub(r"\?\?\(.*?default ([-\d. ]+)\)", r"\1", STRATEGY.source)
+    assert "??" not in fixed
+    slow = STRATEGY.source.replace("1h", "5m").replace("rsi(close, 5)", "rsi(close@1h, 249)")
+    long_name = STRATEGY.source.replace("strategy made_up", f"strategy {'a' * 61}")
+    talk(server.create(home, Scripted()), script)
+    assert trials(home) == before
+
+
+def test_what_goes_wrong_in_a_job_is_told(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Panic(BaseException):
+        """Like the one that Polars raises. It is no Exception."""
+
+    class Broken(Scripted):
+        def _run(self, *_: object) -> Result:
+            raise Panic("out of memory")
+
+        def _hyperopt(self, *args: Any) -> Generator[Epoch]:
+            for n, epoch in enumerate(super()._hyperopt(*args)):
+                if n == 3:
+                    raise PermissionError("Docker has gone")
+                yield epoch
+
+    before = trials(home)
+
+    async def script(call: Call) -> None:
+        assert (await call("start_backtest", **RUN, **DAYS))[0]
+        ok, text = await call("get_result", job=1)
+        assert not ok and "Panic: out of memory" in text and f"holds {before + 1} trials" in text
+        # What a hyperopt found before it stopped was paid for, so it is shown.
+        assert (await call("start_hyperopt", **RUN, **DAYS, epochs=9))[0]
+        ok, text = await call("get_result", job=2)
+        assert ok and "3 combinations, 9 asked for" in text and text.count("| n = ") == 3
+        assert "**It stopped before the end.** PermissionError: Docker has gone" in text
+
+        (home / "data" / "snapshots" / "notes.json").write_text("[]")
+        try:
+            ok, text = await call("list_data")
+        finally:
+            (home / "data" / "snapshots" / "notes.json").unlink()
+        assert not ok and "notes.json is not the record of a snapshot" in text
+        monkeypatch.setattr(server, "universe", lambda: 1 / 0)
+        ok, text = await call("list_data")
+        assert not ok and "ZeroDivisionError: division by zero" in text
+
+    talk(server.create(home, Broken()), script)
+
+
+def test_a_second_text_of_a_strategy_disturbs_nothing(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its file has the same name, because the DSL hash leaves comments out."""
+    monkeypatch.setattr(server, "WAIT", 0.01)
+    files: list[Path] = []
+
+    class Slow(Scripted):
+        def _hyperopt(self, path: Path, *args: Any) -> Generator[Epoch]:
+            files.append(path)
+            before = path.read_bytes()
+            for epoch in super()._hyperopt(path, *args):
+                yield epoch
+                go.wait(30)
+                assert path.read_bytes() == before
+
+    go = Event()
+    other = {**RUN, "source": STRATEGY.source + "# the same rules\n"}
+
+    async def script(call: Call) -> None:
+        assert (await call("start_hyperopt", **RUN, **DAYS, epochs=2))[0]
+        while "1 of 2" not in (await call("get_result", job=1))[1]:
+            pass
+        assert (await call("compile_strategy", source=other["source"]))[0]
+        assert not (await call("start_backtest", **other, **DAYS))[0]
+        go.set()
+        while "still running" in (text := (await call("get_result", job=1))[1]):
+            pass
+        assert "2 combinations, 2 asked for" in text
+        assert (await call("start_hyperopt", **other, **DAYS, epochs=1))[0]
+        while "still running" in (await call("get_result", job=2))[1]:
+            pass
+
+    talk(server.create(home, Slow()), script)
+    assert files[0].name == files[1].name and files[0].parent != files[1].parent
+
+
+def test_the_bias_gates_come_first(home: Path) -> None:
+    engine = Scripted()
+    before = trials(home)
+
+    async def script(call: Call) -> None:
+        text = (await call("compile_strategy", source=STRATEGY.source))[1]
+        engine.findings[f"made_up_{text.split('hash ')[1][:12]}"] = "look-ahead in x"
+        for n, tool in enumerate(("start_backtest", "start_hyperopt"), 1):
+            assert (await call(tool, **RUN, **DAYS))[0]
+            ok, text = await call("get_result", job=n)
+            assert not ok and "bias gates block" in text and "look-ahead in x" in text
+
+    # Its own registry: a blocked file stays blocked.
+    other = home.parent / "blocked"
+    (other / "data").parent.mkdir()
+    (home / "data").rename(other / "data")
+    try:
+        talk(server.create(other, engine), script)
+    finally:
+        (other / "data").rename(home / "data")
+    assert trials(home) == before and not (other / "registry/dev/trials.jsonl").exists()
+
+
+def test_one_job_at_a_time_also_for_two_servers(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(server, "WAIT", 0.01)
+    go = Event()
+
+    class Slow(Scripted):
+        def _hyperopt(self, *args: Any) -> Generator[Epoch]:
+            for epoch in super()._hyperopt(*args):
+                yield epoch
+                go.wait(30)
+
+    async def script(call: Call) -> None:
+        assert (await call("start_hyperopt", **RUN, **DAYS, epochs=2))[0]
+        while "1 of 2 combinations" not in (text := (await call("get_result", job=1))[1]):
+            assert "still running (hyperopt of made_up)" in text
+        ok, text = await call("start_backtest", **RUN, **DAYS)
+        assert not ok and "job 1 (hyperopt of made_up) is still running" in text
+        async with Client(server.create(home, Slow())) as second:
+            result = await second.call_tool("start_backtest", {**RUN, **DAYS})
+            assert result.is_error and "another Valain server" in result.content[0].text
+            go.set()
+            while "still running" in (text := (await call("get_result", job=1))[1]):
+                pass
+            assert "2 combinations" in text
+            assert not (await second.call_tool("start_backtest", {**RUN, **DAYS})).is_error
+            while "still" in (await second.call_tool("get_result", {"job": 1})).content[0].text:
+                pass
+
+    talk(server.create(home, Slow()), script)
+
+
+def test_it_speaks_over_standard_input_and_output(home: Path) -> None:
+    async def script(call: Call) -> None:
+        ok, text = await call("compile_strategy", source=STRATEGY.source)
+        assert ok and STRATEGY.hash() in text
+        ok, text = await call("list_data")
+        assert ok and RUN["snapshot_name"] in text
+
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "valain.mcp_server.server", "--home", str(home)],
+        env={"PYTHONPATH": str(ROOT / "src")},  # or it would test the installed copy
+        cwd=ROOT,
+    )
+    talk(params, script)

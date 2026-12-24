@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P8.1: MCP server (Claude Code)
+- Did: new `src/valain/mcp_server/server.py` with seven tools: list the data, read the strategy language, compile a strategy, start a backtest, a hyperopt or a verdict, and get the result. Long runs are jobs, one at a time. Added the approved SDK `mcp`, locked at 2.3.0 (D-025). The adapter no longer lets Docker read the server's input, where the MCP messages arrive. What each tool does: `src/valain/mcp_server/README.md`.
+- Proof: `test_every_tool_works` (a client calls every tool, with a made-up engine), `test_it_speaks_over_standard_input_and_output`, and `test_backtest_and_hyperopt_over_stdio` with the pinned Freqtrade. `make check` green (296 tests).
+- Status: Done
+- Decisions: D-025
+- Findings: MCP clients pass on only a few environment variables. Without `PROGRAMFILES`, Docker on Windows doesn't find `docker compose`, so the server sets it. The newest SDK (2.4.1) was a few hours old, so the lock has 2.3.0 from October, without known security problems in the OSV database.
+- Review: round 1 by a new subagent: 1 critical, 3 high, 8 medium, 5 low, all fixed. Critical: a coin name with a path in it could make the verdict open a file in another folder, also the holdout (shown on made-up data only; fixed in P7.4). High: a second text of the same strategy replaced the file of a running verdict; a killed session left Freqtrade running without a log; the tests didn't check any figure. Round 2: 0 critical, 1 high, 5 medium, 3 low, all fixed. High: with a damaged registry, a job ended as an empty success instead of an error. Round 3: 0 critical, 1 high, 4 medium, 4 low, all fixed. High: a hyperopt silently left out a coin that had no data in the chosen days, and still named it. Round 4: 0 critical, 0 high, 4 medium, 2 low, all fixed.
+- Next: P8.2 (MCP as the only way in).
+
 ## 2026-12-24: P7.4: Verdict, and the first one on real data (Claude Code)
 - Did: `src/valain/validation/verdict.py`: `verdict()` runs the walk-forward (search on 365 days, test on the next 90), prices every trade with real costs, counts the trials, works out the DSR and the PBO, and decides. `report()` writes all of it down, `save()` keeps it in `reports/verdicts/`. PASS needs everything; anything missing or not computable is FAIL. Rules: verdict-rule.md §4.
 - Proof: the first full verdict on a real strategy: `docs/examples/channel_breakout.dsl` on snapshot `e54bb926…51f06`, with everything written down before any result was known. **FAIL, not final**: DSR 0.000027 (0.95 needed), PBO 0.400466 (0.05 or less needed), no trade flagged by the cost stress, 1,520 trials, 21 windows. Report: `reports/verdicts/channel_breakout-f1d01b12316b-3a67a771-20261223T161545Z.md`, summary in verdict-rule.md. It ran once, through the MCP server, with the code of `81e1cdf`. `tests/unit/test_verdict.py` watches every input of the decision, `tests/integration/test_verdict.py` runs a verdict in the pinned Freqtrade on made-up data.
