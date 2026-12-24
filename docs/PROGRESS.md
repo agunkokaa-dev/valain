@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P7.3: Probability of backtest overfitting (Claude Code)
+- Did: new `src/valain/validation/pbo.py`: `pbo(trials, blocks=16)` splits the days in all ways into two halves and counts how often the best trial of one half is no better than the middle one in the other. Rules: verdict-rule.md §3. Recorded the human's decisions D-005 (thresholds) and D-025 (MCP SDK). No other module changed.
+- Proof: `test_same_as_the_r_package`: the same values as the published R package `pbo` on three toy examples, run in R itself. `test_by_hand`, `test_equal_trials_never_help`, `test_noise_and_skill` (noise about 0.5, one real edge 0). `make check` green (247 tests).
+- Status: Done
+- Decisions: D-005 (Accepted), D-025 (Accepted)
+- Findings: the paper warns against passing the steps of a guided search as trials. Freqtrade's hyperopt is one, so P7.4 must choose the trials for the PBO with care. 100 trials over five years take 2.5 s.
+- Review: round 1 by a fresh agent: 0 critical, 0 high, 5 medium, 4 low; all nine fixed.
+- Next: P2.2 (delisted coins), then P7.4. Human: D-024.
+
 ## 2026-12-23: P7.2: Deflated Sharpe Ratio (Claude Code)
 - Did: merged PR #27 at the human's request; D-023 accepted (365 days of training, 90 of test). New `src/valain/validation/dsr.py`, pure functions only: `count_trials()` counts every run in the registry, `daily_changes()` and `track()` turn the equity curve after real costs into a daily Sharpe ratio, skewness and kurtosis, and `deflated_sharpe()` gives the probability that it isn't luck. Rules: verdict-rule.md §2. No other module changed.
 - Proof: `test_the_papers_numerical_example`: the example of Bailey and López de Prado (2014), pages 9 and 10: SR0 0.1132, DSR 0.9004, and 0.9505 in both variants. `test_more_trials_lower_the_score`, `test_errors` (too few days, no variance, no trial count), `test_every_run_in_the_registry_counts` (failed and aborted runs too), `test_every_sharpe_ratio_is_per_day_and_after_real_costs`, `test_track_by_hand`. A separate calculation with scipy gives the same for 300 random series. `make check` green (230 tests).
