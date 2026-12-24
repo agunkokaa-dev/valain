@@ -151,7 +151,7 @@ A new subagent, who had written none of this, tried to get ideas without any ski
 | A loss of everything every 20 years | 73.8% ± 2.2% | 72.0% ± 2.2% | 2% |
 | Results that depend on the day before (correlation 0.8) | 4.8% | 2.1% | not simulated |
 
-200 to 600 histories per row, 1,000 for the changes. We repeated three rows with other seeds (numbers from 5000 on): the first (40 histories), the 200 hidden ideas (60) and the 300 (40). 100%, 100% and 88% got past the DSR and the mix, 98%, 8% and 88% past the DSR and today's rule. **So today's PBO rule stops most of these attacks as long as nobody shapes the range, and the mix doesn't.**
+200 to 600 histories per row, 1,000 for the changes, 8,000 weighted ones for the last row. We repeated three rows with other seeds (numbers from 5000 on): the first (40 histories), the 200 hidden ideas (60) and the 300 (40). 100%, 100% and 88% got past the DSR and the mix, 98%, 8% and 88% past the DSR and today's rule. **So today's PBO rule stops most of these attacks as long as nobody shapes the range, and the mix doesn't.**
 
 What matters most:
 
