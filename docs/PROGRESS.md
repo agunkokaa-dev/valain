@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P7.2: Deflated Sharpe Ratio (Claude Code)
+- Did: merged PR #27 at the human's request; D-023 accepted (365 days of training, 90 of test). New `src/valain/validation/dsr.py`, pure functions only: `count_trials()` counts every run in the registry, `daily_changes()` and `track()` turn the equity curve after real costs into a daily Sharpe ratio, skewness and kurtosis, and `deflated_sharpe()` gives the probability that it isn't luck. Rules: verdict-rule.md §2. No other module changed.
+- Proof: `test_the_papers_numerical_example`: the example of Bailey and López de Prado (2014), pages 9 and 10: SR0 0.1132, DSR 0.9004, and 0.9505 in both variants. `test_more_trials_lower_the_score`, `test_errors` (too few days, no variance, no trial count), `test_every_run_in_the_registry_counts` (failed and aborted runs too), `test_every_sharpe_ratio_is_per_day_and_after_real_costs`, `test_track_by_hand`. A separate calculation with scipy gives the same for 300 random series. `make check` green (230 tests).
+- Status: Done
+- Decisions: D-023 (Accepted), D-024 (Proposed): every run counts, and the variance is that of pure luck over the tested days. The human decides.
+- Review: round 1 by a fresh agent: 0 critical, 0 high, 4 medium, 4 low; all eight fixed.
+- Findings: Freqtrade's hyperopt score is a yearly Sharpe ratio with other costs, so it must not be used for the variance. A walk-forward can't be counted as one trial: whoever looks at the trainings of the later windows has seen the test days of the earlier ones. If every run counts, one idea with 100 epochs per window needs a yearly Sharpe ratio of about 2.3 for a DSR of 0.95.
+- Next: P7.3 (PBO). Human: D-024, the rest of D-005, D-009; cut the holdout (data-guard.md §11).
+
 ## 2026-12-23: P7.1: Walk-forward windows (Claude Code)
 - Did: merged PR #26 at the human's request; D-022 accepted. New `src/valain/validation/walk_forward.py`: `windows(period, train, test)` cuts a period into training and test time ranges for the engine. Each day after the first training is tested once, and the last test takes what is left. Rules: the new `docs/spec/verdict-rule.md` §1. No other module changed.
 - Proof: cover the period: `test_windows_by_hand`, `test_windows_cover_the_period_without_leakage` (about 10,000 combinations of lengths). No leakage: `test_training_is_the_same_without_the_days_after_it` (integration): a hyperopt in the pinned Freqtrade gives the same epochs, trades and scores whether or not the data after the training exists. Given one hour too much, that test fails, as it should. `make check` green (223 tests).
