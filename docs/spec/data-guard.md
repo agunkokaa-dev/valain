@@ -230,7 +230,7 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
   - `check_no_holdout(datadir)` raises if any file has a row from the holdout period. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.
 - **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build and fixtures. `test_freqtrade_never_mounts_the_holdout_or_any_real_data` locks that list.
 - **The real holdout isn't cut yet.** It is cut once, from the same input as the frozen snapshot (P2.6). Rule D2 lets no code touch `data/holdout/` before the vault (L.1) exists, so the human runs that command.
-- **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy.
+- **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy. Agents never open it, and only the human runs the L1 tools (Rule D2, D-029).
 
 Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all 15 files the two halves add up exactly to the original, the research half passes `check_no_holdout`, and the unsplit folder is refused. Research data left: BTC 3.3 M, SOL 2.8 M and WIF 1.0 M 1m candles.
 

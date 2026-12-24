@@ -53,7 +53,7 @@ SR0 = sqrt(V) × ( (1 - γ) × Z⁻¹[1 - 1/N] + γ × Z⁻¹[1 - 1/(N × e)] )
 | `SR`, skewness, kurtosis | `track()`, from the daily changes of the account |
 | `T` | The days of the result, days without trades included. Below 30 it is an error |
 | `N` | `count_trials()`: every `start` line of `registry/main/trials.jsonl`, failed and aborted runs included |
-| `V` | The variance between the trials' Sharpe ratios. How it is measured: D-024 (Proposed), §4. It has no default |
+| `V` | The variance between the trials' Sharpe ratios. How it is measured: D-024, §4. It has no default |
 | Daily changes | `daily_changes()`, from the equity curve after real costs (cost-overlay.md §5). For several test windows the lists of changes are joined, never the curves: each curve starts at the wallet again |
 
 **One unit, one cost basis.** Every Sharpe ratio is per day and after real costs. If V is measured from trials, their ratios must come from `track(daily_changes(equity(...)))` too. Never use the engine's own figures for it, such as the `loss` of a hyperopt in the registry: that one is per year, takes a flat 0.05% more per trade instead of the real costs, and books a profit on the day the trade ends.
@@ -126,11 +126,11 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 | Windows | 365 days of training, 90 of test (D-023). On real data other lengths are refused |
 | A pair joins | With the first training that it covers from its first day. So a coin needs a year of data before it is traded |
 | A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last day (Rule D4) |
-| Number of trials | Every run in `registry/main/`, those of this verdict included (D-024, Proposed) |
-| Variance between trials | The larger of two (D-024, Proposed): pure luck over the tested days, `1 / (T - 1)`, and the measured variance between the daily Sharpe ratios of the 30 configurations |
-| Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027, Proposed) |
-| Seed and epochs | On real data always seed 1 and 100 epochs (D-028, Proposed). Whoever could try seeds would find a lucky one. One seed serves all searches, and the same seed gives the same result |
-| Registry | On real data only the one of the project folder that holds the snapshot (D-028, Proposed). The report says how many trials were there before, and since when |
+| Number of trials | Every run in `registry/main/`, those of this verdict included (D-024) |
+| Variance between trials | The larger of two (D-024): pure luck over the tested days, `1 / (T - 1)`, and the measured variance between the daily Sharpe ratios of the 30 configurations |
+| Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027: for v0.1, to be reviewed after P7.5) |
+| Seed and epochs | On real data always seed 1 and 100 epochs (D-028). Whoever could try seeds would find a lucky one. One seed serves all searches, and the same seed gives the same result |
+| Registry | On real data only the one of the project folder that holds the snapshot (D-028). The report says how many trials were there before, and since when |
 | Nothing to tune | No PBO, so FAIL. Nothing runs |
 | A technical problem | For example a coin that isn't in the market list. It is FAIL too, because a number is missing (D-005), and the report names it. After the cause is fixed, the same idea with the same settings may be judged again. The runs of both count. Too few trades, or too few configurations that earned something, is not a technical problem but a result, and stands |
 | Test data | A run on made-up data says so and never passes (Rule I2) |

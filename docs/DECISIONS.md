@@ -33,7 +33,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: Clean licence boundary and easy upgrades. The engine can be swapped later (L.5).
 
 ## D-003: Perpetual futures, isolated margin for v0.1
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24)
 - Date: 2026-12-12
 - Context: Freqtrade does not fully simulate cross-margin effects in backtests.
 - Decision: v0.1 supports USDT-margined perpetual futures with isolated margin only.
@@ -241,7 +241,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: A coin needs more than a year of data for a verdict. With WIF alone, A leaves 348 days to test: enough only for a Sharpe ratio above about 1.7 (95%, one trial), and more trials raise that. No real strategy was run for this, so it isn't known which lengths suit the examples best, and that must not decide it. Changing them later falls under Rule I7.
 
 ## D-024: How trials are counted across the windows, and how their variance is measured
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24): A for question 1, D for question 2
 - Date: 2026-12-23
 - Task: P7.2
 - Context: The Deflated Sharpe Ratio (`docs/spec/verdict-rule.md` §2) needs the number of trials N and the variance V between their Sharpe ratios. The paper has a set of backtests over the same days. A walk-forward has thousands of short trainings and one long test, so both need a rule. With D-023 and 100 epochs per window, one idea in BTC is 21 × (100 + 1) = 2,121 runs.
@@ -273,7 +273,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - B and C also need the real costs for every epoch, and a place to keep the results: the registry has only the engine's own figures, in another unit and with other costs. Failed and aborted runs have none at all.
 
 - D can only be stricter than A. It has the paper's measured variance, in the same unit, over the same days and with the same costs, and without the weakness of B: a narrow tuning range can't push it below pure luck. It also answers a trick against the PBO (D-027): a range full of hopeless values raises the variance.
-- Proposed: A for question 1 and D for question 2. N = every run in `registry/main/`, V = max(1 / (T - 1), measured). This is the strictest pair, and P7.4 uses it until the human decides.
+- Decision: A for question 1 and D for question 2. N = every run in `registry/main/`, V = max(1 / (T - 1), measured). This is the strictest pair, and what P7.4 already uses.
 - Consequences: The count never goes back, also for other coins and later snapshots, but the bar rises slowly: 50 times as many runs need 2.7 instead of 2.3. A single young coin hardly has a chance: with WIF's 348 tested days it takes 4.8. The code takes N from the registry and V as an argument without a default, so another choice changes only P7.4. The minimum of 30 days in the code isn't a limit for PASS; below it the formula itself is off (5 days: 8% to 9% instead of 5%). Changing any of this later falls under Rule I7.
 
 ## D-025: The official MCP SDK as the second runtime dependency
@@ -287,17 +287,17 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 ## D-026: Backtests of delisted pairs
 - Status: Proposed
 - Date: 2026-12-23
-- Task: P2.2, P7.4
+- Task: P2.2, P7.4, P2.8
 - Context: The snapshot now has the data of SXP and AERGO, but Freqtrade refuses to trade them. It needs two more things that only exist for today's pairs: an entry in Binance's market list (tick size, smallest order), and the margin table that is built into the image. Neither has a setting that would let us add a pair.
 - Options:
   A) Leave them out of backtests. That is survivorship bias (Rule D4): the coins that did badly are exactly the ones that are missing, so results can look better than they were. Every verdict lists the missing pairs and says that it is not final.
   B) Add both to what Freqtrade reads. The market list is our file already (D-013); the tick size can be read from the prices. The margin table is a file inside the image, so ours would have to be laid over it. Real values exist: the table in Freqtrade 2025.10 to 2025.12 has both pairs. Open question for the human: is replacing a data file inside the container a patch of Freqtrade (Rule F1)? Trades that are open at a delisting must then be settled at the last price; today they are refused (AERGO on 2025-03-27, data-guard.md §12).
   C) Our own engine (L.5), which would need neither.
-- Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict.
+- Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict; it is task P2.8, which waits for this decision.
 - Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).
 
 ## D-027: Which trials go into the PBO
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24): C for v0.1, to be reviewed after P7.5
 - Date: 2026-12-23
 - Task: P7.4
 - Context: The PBO compares configurations over the same days. D-005 sets its limit at 0.05, but not which configurations. The paper asks for all that were tried, and for the final result only if a search was guided by results. A walk-forward has 21 guided searches, one per window.
@@ -313,11 +313,11 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - A is the strictest, but it is no test: real skill passes as rarely as luck, because the winners are nearly the same configuration. B can be tricked: whoever adds hopeless values to a range gets a low PBO. D can be tricked too.
 - C has a weak spot too, found in review: 81 configurations that are nearly the same (correlation 0.999 instead of 0.92) and differ only in how much costs they cause. Without any skill, the PBO is then 0.05 or less in 17% of all cases, and in 75% of those with 10 or more earners. In a second set-up of this kind it was 35%, and all of those with 10 or more earners, so these are no upper limits. The Deflated Sharpe Ratio is then the only protection. Both are needed for a PASS.
 - Options for the smallest number of configurations that earned: 10 (the paper: far more than 10 to tell low values apart), or fewer.
-- Proposed: C, with at least 10 of the 30, otherwise FAIL. It is the strictest option that can still tell skill from luck. P7.4 uses it until the human decides.
+- Decision: C for v0.1, with at least 10 of the 30, otherwise FAIL. It is the strictest option that can still tell skill from luck, and what P7.4 already uses. The human reviews it after P7.5, which tests the verdict on made-up data with a planted edge.
 - Consequences: Each verdict adds 30 runs to the trial count. A strategy that works equally well with every value fails the PBO, as the last column shows: picking the best of equals is luck. That is a property of the PBO, not of this choice. Changing any of this later falls under Rule I7.
 
 ## D-028: What nobody can choose in a verdict on real data
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24): A
 - Date: 2026-12-23
 - Task: P7.4
 - Context: A review of P7.4 showed ways to try again until the answer is PASS. Measured with made-up results: with skill in the middle of the range, the PBO was 0.05 or less for the first seed in 43% of the cases, and for one of 10 seeds in 64%. Without skill it was 0% and 0.7%. In a second test, seeds 2 to 12 all failed with one shared registry, but 7 of these 11 passed with a new, empty registry for each. A copy of the snapshot, or code in another folder, made real data count as made up.
@@ -325,11 +325,11 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - A) Fix it: on real data always seed 1 and 100 epochs. Every snapshot is real unless it was frozen as made up. Its runs are logged only in the registry of the project folder that holds it.
   - B) Leave the seed and the epochs free, and list all earlier verdicts on the same idea in the report.
   - C) Leave all of it free. The trial count alone makes later tries stricter, but only a little (D-024).
-- Proposed: A. It is the strictest. P7.4 uses it until the human decides. Seed 1 and 100 epochs are what the first verdict was set up with, before any result.
+- Decision: A. It is the strictest, and what P7.4 already uses. Seed 1 and 100 epochs are what the first verdict was set up with, before any result.
 - Consequences: A verdict can be repeated and gives the same result, but with a higher trial count. Whoever has write access can still cheat, for example by copying the project folder. The report shows how many trials the registry had before and since when.
 
 ## D-029: The holdout's days in data/raw
-- Status: Proposed
+- Status: Accepted (human, 2026-12-24): B
 - Date: 2026-12-23
 - Task: P2.7
 - Context: Cutting the holdout copies the days from 2026-01-01 on to `data/holdout/`. The same days stay in `data/raw/`, because the raw files are the input of the snapshot. Rule D2 only names `data/holdout/`, so an agent with access to files could look at them there without breaking a rule.
@@ -337,5 +337,5 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - A) Say it: the README and the instructions of the MCP server tell agents never to open `data/raw/`, and people to move it away from their agent if they want to be sure. Nothing else changes.
   - B) Add `data/raw/` to Rule D2 in CLAUDE.md, with the L1 tools as the only exception.
   - C) Delete those rows from `data/raw/` when the holdout is cut. Then the raw files no longer match the sources, and can't be checked or frozen again.
-- Proposed: A now, because it can be undone, and B by the human, who owns the hard rules.
-- Consequences: Until the human decides, only the texts keep an agent out of `data/raw/`. Funding tables written before this change (`reports/funding/`) also hold the rates from 2026 on; running `make funding` again replaces them.
+- Decision: B. Rule D2 now covers `data/raw/` too. The only exception is the L1 tools, and the human runs them. The texts of A stay.
+- Consequences: An agent can no longer run `make data`, `make ft-download`, `make vision-download`, `make delisted`, `make audit`, `make quality`, `make funding` or `make snapshot`; it asks the human. It is a rule, not a lock: whoever can read files can still open the folder. Funding tables written before this change (`reports/funding/`) also hold the rates from 2026 on; running `make funding` again replaces them.

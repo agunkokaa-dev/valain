@@ -38,6 +38,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P2.5 | Holdout split: cut off the last period and keep it outside Freqtrade's data folder | Done | Claude Code 2026-12-22 | 4 | P2.4 | Holdout absent from every `--datadir` | L1, L5 | Split date 2026-01-01 00:00 UTC (D-011). The real cut happens in P2.6, run by the human (Rule D2). Encryption later (L.1) |
 | P2.6 | Freeze the snapshot and hand it to Freqtrade via `--datadir` | Done | Claude Code 2026-12-22 | 4 | P2.4, P2.5 | Backtests read only the frozen snapshot | L1 | `make snapshot`; first snapshot `0446ba9e…` (BTC, SOL, WIF), not fit for a verdict until D-009. Human still has to cut the holdout (data-guard.md §11) |
 | P2.7 | Early open-source release of the data guard: README plus one command | Done | Claude Code 2026-12-23 | 4 | P2.6 | Public repo is live | — | `README.md`, `make data`. No release, tag or post: that is for the human. Starts the clock for V.5 |
+| P2.8 | Backtest delisted pairs: our own market list and margin table for them (D-026, option B) | To do | | — | P2.2, D-026 accepted | SXP and AERGO are in a verdict on made-up data, and trades open at a delisting are settled at the last price | L1, L4 | Don't start before the human accepts D-026: is laying our file over the one in the image a patch of Freqtrade (Rule F1)? Until then no verdict on real data is final |
 
 ## Phase 3: Core + Freqtrade
 
@@ -80,9 +81,9 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P7.1 | Walk-forward slicer using `--timerange` (train and test windows) | Done | Claude Code 2026-12-23 | 11 | P3.2 | Windows cover the period with no leakage | L4 | Build order step 7. `validation/walk_forward.py`. The human sets the lengths: D-023. P7.4 runs the windows |
-| P7.2 | Deflated Sharpe Ratio using the trial count from the registry | Done | Claude Code 2026-12-23 | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | `validation/dsr.py`. How trials are counted and their variance measured: D-024, the human decides. P7.4 applies it |
+| P7.2 | Deflated Sharpe Ratio using the trial count from the registry | Done | Claude Code 2026-12-23 | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | `validation/dsr.py`. How trials are counted and their variance measured: D-024. P7.4 applies it |
 | P7.3 | PBO via combinatorially symmetric cross-validation | Done | Claude Code 2026-12-23 | 11 | P7.1 | Matches a reference on a toy example | L4 | `validation/pbo.py`. Which trials go in is part of P7.4 |
-| P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | Done | Claude Code 2026-12-24 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared, and what is fixed on real data: D-024, D-027, D-028, the human decides. First verdict: FAIL, not final |
+| P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | Done | Claude Code 2026-12-24 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared, and what is fixed on real data: D-024, D-027, D-028. First verdict: FAIL, not final |
 
 ## Phase 8: MCP server
 
