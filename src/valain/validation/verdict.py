@@ -278,6 +278,8 @@ def verdict(
     until = EXAM_START if practice else HOLDOUT_START
     check_config(config)
     tunable = [(f"p_{name}", tree) for name, tree in strategy.lets if tree[0] == "??"]
+    if open_exam and not tunable:  # its report would show an exam number that never counts
+        raise ValueError("nothing to tune, so there is no exam: use ??(low..high, default x)")
     for end in (1, 2):  # setting them must work, and not only be tried after the first training
         tuned(strategy, {name: float(str(tree[end])) for name, tree in tunable})
     verify_snapshot(config.snapshot)
@@ -589,7 +591,7 @@ def report(v: Verdict) -> str:
     if v.exam is not None:
         lines += [
             f"**Exam number {v.exam}.** All ideas together took {v.exam - 1:,} before this one, "
-            "crashed ones included. It used the exam days: from "
+            "crashed ones included. It was allowed to use the exam days: "
             f"{_day(EXAM_START)} to {_day(HOLDOUT_START - DAY)}.",
             "",
             f"**Not final.** {NO_RULE}",
@@ -698,7 +700,7 @@ def results(v: Verdict) -> dict[str, object]:
 
     answer, why = v.decision()
     return {
-        "format": 1,
+        "format": 2,  # since D-033 "final" is never true on real data
         "strategy": {"name": v.strategy.name, "source": v.strategy.source},
         "made_up": not v.real,
         "practice": v.practice,

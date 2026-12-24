@@ -16,7 +16,7 @@ It exists because a backtest that looks good is easy to make by accident: by try
 | **Strategy language** | Code that looks into the future. Ideas are written in a [small language](docs/spec/dsl.md), not in Python, and every strategy must pass Freqtrade's bias checks. |
 | **Trial registry** | Forgotten attempts. Every backtest is logged and counted, failed ones included. Each entry holds the hash of the one before, so an edited entry shows. |
 | **Costs** | Results that only exist without costs. Funding, fees, market impact and liquidations are priced per trade, and once more with double fees. |
-| **Practice and exam** | Fitting an idea to the days that judge it. On real data you may improve an idea freely on the days up to 2023, and the result is always titled PRACTICE. Only an exam uses 2024 and 2025. It has to be asked for, and every exam is counted. |
+| **Practice and exam** | Fitting an idea to the days that judge it. On real data you may improve an idea freely on the days up to 2023, and a verdict on them is always titled PRACTICE. Only an exam uses 2024 and 2025. It has to be asked for, and every exam is counted. |
 | **Verdict** | Luck. An idea passes only with a deflated Sharpe ratio of at least 0.95 and a probability of overfitting of at most 0.05, on days it was not tuned on. See [the rule](docs/spec/verdict-rule.md). |
 
 ## Start

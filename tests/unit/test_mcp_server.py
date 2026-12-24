@@ -248,7 +248,8 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         days = {"first_day": "2023-11-05", "last_day": "2023-12-31"}
         for n, tool in enumerate(("start_backtest", "start_hyperopt"), 1):
             assert (await call(tool, **given, **days))[0]
-            assert (await call("get_result", job=n))[0]
+            ok, text = await call("get_result", job=n)
+            assert ok and "Exams taken, all ideas together: 0." in text
 
         assert (await call("start_verdict", **given, epochs=2))[0]
         ok, text = await call("get_result", job=3)
@@ -273,6 +274,14 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         ok, text = await call("start_verdict", **asked)  # it counts now, so it is another one
         assert ok and "Nothing has started yet." in text and "took 1 before" in text
         assert "all ideas together: 1." in (await call("list_data"))[1]
+        with log.path.open(
+            "a", encoding="utf-8"
+        ) as f:  # a torn line hides the count, not the coins
+            f.write("{")
+        ok, text = await call("list_data")
+        assert (
+            ok and "all ideas together: can't be counted, " in text and "AUSDT: 2023-11-01" in text
+        )
 
     talk(server.create(tmp_path, engine), script)
 
