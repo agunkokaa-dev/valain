@@ -51,6 +51,7 @@ WAIT = 50.0  # seconds that get_result() waits, so that agents don't ask all the
 SHOWN = 5  # combinations listed after a hyperopt
 MAX_EPOCHS = 1000
 MAX_NAME = 60  # of a strategy: it becomes a part of file names
+_LISTING = "a human has to add the delisted coins to the market list first (make listing)"
 _EXAM_DAYS = f"{EXAM_START:%Y-%m-%d} to {HOLDOUT_START - DAY:%Y-%m-%d}"
 
 INSTRUCTIONS = """Valain judges trading ideas for perpetual futures on past data. It answers one \
@@ -168,16 +169,14 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         try:
             check_config(config)
             log_folder(registry, path)
-            lives = universe()
-            if gone := [p for p in pairs if p in lives and lives[p][-1].delisted]:
-                raise ValueError(f"the engine can't trade delisted coins yet: leave out {gone}")
         except ValueError as e:
             raise ToolError(str(e)) from e
-        markets = sorted((home / "data" / "markets").glob("binance-*.json"))
-        tiers = home / "data" / "markets" / "margin-tiers.json"
-        if not markets or not tiers.is_file():
-            raise ToolError("the market list or margin table is missing: make markets margin-tiers")
-        return strategy, config, tool or engine.default(markets[-1]), tiers
+        markets, tiers = _listing(home)
+        if gone := sorted(_not_ready(markets, tiers) & set(pairs)):
+            raise ToolError(f"the engine can't trade {gone} yet: {_LISTING}, or leave them out")
+        # A table with delisted coins isn't the engine's own, so it is laid over that one (D-026).
+        ours = tiers if tiers.name != "margin-tiers.json" else None
+        return strategy, config, tool or engine.default(markets, ours), tiers
 
     def gate(run: Engine, path: Path, config: Config, days: Timerange, job: Job) -> None:
         job.progress = "checking for look-ahead and warm-up bias"
@@ -226,8 +225,14 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 for p in periods
             )
             lines += [f"- {symbol}: {', '.join(lives)}"]
-        lines += ["", "The engine can't trade delisted coins yet (D-026). Leave them out of the"]
-        lines += ["pairs; a verdict without them says that it is not final."]
+        lines += [
+            "",
+            "Take the delisted coins too: a verdict without them says that it is not final. A "
+            "trade that is open when its coin is delisted is settled at the last price.",
+        ]
+        with suppress(ToolError):  # no market list yet: any run says so
+            if gone := sorted(_not_ready(*_listing(home))):
+                lines += [f"Not yet for {', '.join(gone)}: {_LISTING}. Leave them out until then."]
         return "\n".join(lines)
 
     @server.tool()
@@ -285,6 +290,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 [
                     f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
                     _settings(config),
+                    f"Engine: {run.name()}.",
                     "",
                     *cost_table(cost_stress(normal, double)),
                     "",
@@ -343,6 +349,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     f"Hyperopt of {class_name(strategy)}, {first_day} to {last_day}: "
                     f"{len(found)} combinations, {epochs} asked for, seed {seed}.",
                     _settings(config),
+                    f"Engine: {run.name()}.",
                     f"{end}The best after real costs:",
                     "",
                     "| Values | Trades | Sharpe ratio per year |",
@@ -443,6 +450,26 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         return found.result
 
     return server
+
+
+def _listing(home: Path) -> tuple[Path, Path]:
+    """The newest market list and margin table; those with delisted coins sort after the others."""
+    folder = home / "data" / "markets"
+    markets, tiers = (
+        sorted(folder.glob("binance-*.json")),
+        sorted(folder.glob("margin-tiers*.json")),
+    )
+    if not markets or not tiers:
+        raise ToolError("the market list or margin table is missing: make markets margin-tiers")
+    return markets[-1], tiers[-1]
+
+
+def _not_ready(markets: Path, tiers: Path) -> set[str]:
+    """The delisted coins of the universe that are missing in one of these files."""
+    symbols = json.loads(markets.read_text("utf-8")).get("symbols", [])
+    listed = {m["symbol"] for m in symbols if m["status"] == "TRADING"}  # Freqtrade skips others
+    known = {name.partition("/")[0] + "USDT" for name in json.loads(tiers.read_text("utf-8"))}
+    return {p for p, lives in universe().items() if lives[-1].delisted} - (listed & known)
 
 
 def _parsed(source: str) -> Strategy:

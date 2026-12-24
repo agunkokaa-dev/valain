@@ -45,7 +45,7 @@ make data
 
 Run this yourself, not through an agent. The one command runs the whole data guard, and freezes a snapshot of five coins in `data/snapshots/`. Three of them come from two sources, which are compared row by row. The other two are delisted and exist only in Binance's archive, so nothing confirms those. It needs a connection that can reach Binance, a few hours, and about 3 GB.
 
-- It stops at the first error. Run it again to go on, until the snapshot is there.
+- It stops at the first error. Run it again to go on, until the snapshot is there. Its last step, `make listing`, adds the delisted coins to the market list, so that Freqtrade can trade them. If only that failed, run it alone.
 - After that, cut the holdout yourself, once: the days from 2026-01-01 on are copied into a folder that no agent may open. They are also still in `data/raw`, so no agent may open that either. Move it to a place that your agent can't read if you want to be sure. The command is in [data-guard.md](docs/spec/data-guard.md#11-frozen-snapshot-p26), section 11. Until then, `make data` refuses to download newer days.
 - Differences between the sources and smaller gaps don't stop it. Read `reports/audit/`, and `warnings` in the snapshot's `.json` file.
 
@@ -57,7 +57,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 
 - **No full verdict on real data is final yet.** The practice days in it may have been fitted, and which rule judges the exam days alone hasn't been decided.
 - **The exam days are only as fresh as you keep them.** Our own first verdict already used them once. Whoever knows the prices of 2024 and 2025, a person or an AI model, has seen them, and Valain can't tell.
-- Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them names them as missing.
+- Delisted coins need the last step of `make data` ([data-guard.md](docs/spec/data-guard.md#13-trading-delisted-pairs-p28), section 13). A verdict on real data without them names them as missing. What was open when a coin was delisted is settled at its last price in our data, which isn't exactly what Binance paid.
 - An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). Such an idea gets NOT PROVEN, like one that was only lucky. The verdict can't tell them apart.
 - The universe is five hand-picked coins, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.

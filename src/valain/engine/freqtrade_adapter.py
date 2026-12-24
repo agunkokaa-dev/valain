@@ -1,8 +1,8 @@
 """Freqtrade adapter (P3.2): runs the pinned Freqtrade in Docker through its CLI (Rules F2, F4).
 
 Each run gets its own container without network (P3.5) that sees only the strategy file, the
-verified snapshot, the saved market list, a generated config without keys (Rule S1) and an empty
-results folder. It is stopped if the run is.
+verified snapshot, the saved market list, a margin table if one is given (D-026), a generated config
+without keys (Rule S1) and an empty results folder. It is stopped if the run is.
 """
 
 import csv
@@ -18,10 +18,13 @@ from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from valain.data_guard.quality import STEP
+from valain.data_guard.universe import universe
 from valain.engine.base import BiasCheck, Config, Engine, Epoch, Result, Timerange, Trade
 
 # What a hyperopt optimises: the Sharpe ratio of the daily results, like the verdict (P7.2)
@@ -29,10 +32,32 @@ LOSS = "SharpeHyperOptLossDaily"
 # How much a value may change when only the strategy's own warm-up is loaded (D-016)
 MAX_DRIFT = 0.01
 COMPOSE = Path(__file__).resolve().parents[3] / "freqtrade" / "docker-compose.yml"
+# Freqtrade's margin table: a data file, so ours may be laid over it (Rule F1)
+TIERS = "/freqtrade/freqtrade/exchange/binance_leverage_tiers.json"
+NEVER = 4_102_444_800_000  # the year 2100, in ms
 
 
 def _pair(symbol: str) -> str:
     return symbol.removesuffix("USDT") + "/USDT:USDT"
+
+
+def _delistings(config: Config) -> dict[str, list[list[int]]]:
+    """What a generated strategy needs (dsl/codegen.py): when the last candle before each delisting
+    opens, and the first one after the next launch."""
+    lives, step = universe(), STEP[config.timeframe]
+
+    def candle(t: datetime) -> int:
+        return int(t.timestamp()) * 1000 // step * step
+
+    return {
+        _pair(p): [
+            [candle(a.delisted), candle(b.listed) if b else NEVER]
+            for a, b in zip_longest(lives[p], lives[p][1:])
+            if a.delisted
+        ]
+        for p in config.pairs
+        if p in lives
+    }
 
 
 def _trade(t: dict[str, Any]) -> Trade:
@@ -85,9 +110,13 @@ class _Run:
 
 
 class Freqtrade(Engine):
-    def __init__(self, markets: Path) -> None:
-        """markets: Binance's futures market list, as saved by `make markets` (D-013)."""
+    def __init__(self, markets: Path, tiers: Path | None = None) -> None:
+        """markets: Binance's futures market list, as saved by `make markets` (D-013).
+
+        tiers: a margin table to lay over the one in the image, which has no delisted pairs (D-026).
+        """
         self.markets = markets.read_bytes()
+        self.tiers = None if tiers is None else tiers.read_bytes()
 
     def _run(
         self, strategy: Path, config: Config, timerange: Timerange, fee: float | None
@@ -214,6 +243,7 @@ class Freqtrade(Engine):
             "pairlists": [{"method": "StaticPairList"}],
             "entry_pricing": price,
             "exit_pricing": price,
+            "delistings": _delistings(config),  # not Freqtrade's: read by the generated strategy
         }
         # Freqtrade includes the candle at the end of its range; ours is excluded.
         start, end = int(timerange.start.timestamp()), int(timerange.end.timestamp()) - 1
@@ -224,6 +254,10 @@ class Freqtrade(Engine):
             markets = Path(tmp) / "markets"
             markets.mkdir()
             (markets / "exchangeInfo").write_bytes(self.markets)
+            extra = []
+            if self.tiers is not None:
+                (Path(tmp) / "tiers.json").write_bytes(self.tiers)
+                extra = [(Path(tmp) / "tiers.json", f"{TIERS}:ro")]
             folder.mkdir()
             folder.chmod(0o777)  # the container runs as another user
             name = f"valain-{uuid4().hex}"
@@ -234,6 +268,7 @@ class Freqtrade(Engine):
                 (config.snapshot.resolve(), "/ft/run/snapshot:ro"),
                 (markets, "/ft/run/markets:ro"),
                 (folder, results),
+                *extra,
             ]:
                 cmd += ["-v", f"{source}:{target}"]
             cmd += ["offline", command, "--config", "/ft/run/config.json"]
@@ -262,7 +297,10 @@ class Freqtrade(Engine):
     def _name(self) -> str:
         image = re.search(r"freqtradeorg/freqtrade:\S+", COMPOSE.read_text("utf-8"))
         assert image is not None
-        return f"{image[0]} on binance, market list {hashlib.sha256(self.markets).hexdigest()}"
+        name = f"{image[0]} on binance, market list {hashlib.sha256(self.markets).hexdigest()}"
+        if self.tiers is not None:
+            name += f", margin table {hashlib.sha256(self.tiers).hexdigest()}"
+        return name
 
     def _result(self, stats: dict[str, Any], config: Config, how: str = "") -> Result:
         # Freqtrade only logs a warning when it drops a pair (not listed, or no data in the range).

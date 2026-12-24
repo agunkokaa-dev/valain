@@ -40,6 +40,16 @@ def test_every_tunable_value_becomes_a_hyperopt_parameter() -> None:
     )
 
 
+def test_after_a_second_launch_all_values_warm_up_again() -> None:
+    """In minutes: 100 candles of 5m, and 202 hours until the 1h average is there (dsl.md §2)."""
+    for source, minutes in (
+        (strategy("close > sma(close, 100) and funding_rate > 0"), 108 * 60),
+        (strategy("close > sma(close, 100)", tf="5m"), 100 * 5),
+        (strategy("sma(close, 100) > sma(close@1h, 200)", tf="5m"), 100 * 5 + 202 * 60),
+    ):
+        assert f"filled < back + Timedelta(minutes={minutes})" in generate(parse(source))
+
+
 @pytest.mark.parametrize(
     ("source", "candles"),
     [

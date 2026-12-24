@@ -48,6 +48,8 @@ def one_percent(monkeypatch: pytest.MonkeyPatch) -> None:
         (SIGNAL, 1, 95.9, ""),  # before it opened
         (SIGNAL, 2, 95.9, STOPPED),  # its first candle
         (SIGNAL, 9, 95.9, ""),  # it closed at the open of this candle
+        (replace(SIGNAL, exit_reason="delisted"), 9, 95.9, STOPPED),  # settled at its close
+        (replace(SIGNAL, exit_reason="delisted"), 10, 95.9, ""),
         (replace(SIGNAL, exit_reason="stop_loss", close_price=95), 5, 95.9, ""),  # the same loss
         (TARGET, 9, 106.1, MISSED),
         (TARGET, 9, 106.2, ""),

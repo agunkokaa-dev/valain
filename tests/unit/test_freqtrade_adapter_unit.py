@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import zipfile
@@ -10,9 +11,10 @@ import pytest
 from futures_data import clean
 
 from valain.data_guard.snapshot import freeze
+from valain.data_guard.universe import Period
 from valain.engine import freqtrade_adapter
 from valain.engine.base import Config, Epoch, Result, Timerange
-from valain.engine.freqtrade_adapter import Freqtrade
+from valain.engine.freqtrade_adapter import NEVER, TIERS, Freqtrade
 from valain.registry.trials import Registry
 
 START, END = datetime(2025, 12, 1, tzinfo=UTC), datetime(2025, 12, 3, tzinfo=UTC)
@@ -37,13 +39,15 @@ class Docker:
         for m in mounts:
             source, _, target = m.replace(":ro", "").rpartition(":")
             host[target] = Path(source)
+        self.tiers = host.pop(TIERS).read_bytes() if TIERS in host else None
         inputs = {"config.json", "strategies/Some.py", "snapshot", "markets"}
         self.results = next(p for t, p in host.items() if t in ("/ft/run/results", RESULTS))
         assert {t.removeprefix("/ft/run/") for t in host if host[t] != self.results} == inputs
-        assert len([m for m in mounts if m.endswith(":ro")]) == 4
+        assert len([m for m in mounts if m.endswith(":ro")]) == 4 + (self.tiers is not None)
         assert (host["/ft/run/markets"] / "exchangeInfo").read_bytes() == MARKETS
         conf = json.loads(host["/ft/run/config.json"].read_text())
         assert conf["dry_run"] is True and set(conf["exchange"]) == EXCHANGE
+        self.delistings = conf["delistings"]
         assert "futures_funding_rate" not in conf  # Rule D4
         assert conf["entry_pricing"]["use_order_book"] is True  # Binance futures needs it
         stdout.write(b"some Freqtrade error")
@@ -206,6 +210,38 @@ def test_a_run_without_trades_is_a_valid_result(
 ) -> None:
     result = run(config, tmp_path, monkeypatch, 0, PAIRS)
     assert result.trades == () and result.metrics == {"total_trades": 0}
+
+
+def test_delisted_pairs_get_their_times_and_margin_table(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-026: our table is laid over the one in the container, and its hash is on record."""
+    docker = Docker(0, PAIRS)
+    strategy, timerange, registry = use(docker, tmp_path, monkeypatch)
+    plain = Freqtrade(tmp_path / "markets.json")
+    plain.run(strategy, config, timerange, registry)
+    assert docker.tiers is None and docker.delistings == {}
+
+    def at(day: int, hour: int, minute: int) -> datetime:
+        return datetime(2025, 12, day, hour, minute, tzinfo=UTC)
+
+    lives = (Period(at(1, 0, 0), at(2, 9, 7)), Period(at(5, 11, 3), at(9, 1, 0)))
+    monkeypatch.setattr(freqtrade_adapter, "universe", lambda: {"XYZUSDT": lives, "BTCUSDT": lives})
+    (tmp_path / "tiers.json").write_bytes(b"a margin table")
+    engine = Freqtrade(tmp_path / "markets.json", tmp_path / "tiers.json")
+    result, _ = engine.run(strategy, config, timerange, registry)
+    assert docker.tiers == b"a margin table"
+    table = hashlib.sha256(b"a margin table").hexdigest()
+    assert result.engine == f"{plain.name()}, margin table {table}"
+    logged = [e["body"]["engine"] for e in Registry(registry / "dev/trials.jsonl").verify()[::2]]
+    assert logged == [plain.name(), result.engine]
+    # The 5m candle that holds the last trade, and the first one after the next launch
+    assert docker.delistings == {
+        PAIRS[0]: [
+            [int(t.timestamp()) * 1000 for t in (at(2, 9, 5), at(5, 11, 0))],
+            [int(at(9, 1, 0).timestamp()) * 1000, NEVER],
+        ]
+    }
 
 
 def test_a_dropped_pair_is_an_error(

@@ -6,8 +6,8 @@ Rules, sources and limits: docs/spec/cost-overlay.md §3.
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ import polars as pl
 
 from valain.costs.data import read
 from valain.costs.funding import real_funding
+from valain.data_guard.quality import STEP
 from valain.engine.base import Config, Trade
 
 HOUR = 3_600_000
@@ -65,7 +66,11 @@ def liquidations(
         # Funding comes out of the margin. All that the trade paid counts from its start.
         left = margin + min(0.0, received)
         price = liquidation_price(t.open_price, t.amount, left, t.is_short, tiers[t.pair])
-        time = _reached(t, price, marks[t.pair], prices[t.pair])
+        held = t
+        if t.exit_reason == "delisted":  # settled at the close of this candle, not at its open
+            candle = timedelta(milliseconds=STEP[config.timeframe])
+            held = replace(t, close_time=t.close_time + candle)
+        time = _reached(held, price, marks[t.pair], prices[t.pair])
         if time is None and t.exit_reason == "liquidation":  # the engine's own, on traded prices
             time = t.close_time
         loss = margin + t.amount * t.open_price * t.fee_open

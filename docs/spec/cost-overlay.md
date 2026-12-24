@@ -97,6 +97,7 @@ short:  price = (value at entry + margin + deduction) / (amount × (1 + rate))
 | Funding | What the trade paid comes out of the margin, all of it from the start. What it received doesn't add to it |
 | Hours in which the trade was open all the time | The low (long) or high (short) of the 1h mark candle decides |
 | First and last hour, only partly in the trade | The traded price must have got there too, in that hour and while the trade was open |
+| Settled at a delisting (`exit_reason` is `delisted`) | It was open until the end of its last candle, so that candle counts too |
 | The engine liquidated it (`exit_reason` is `liquidation`) | Counts, also if the mark price never got there |
 | An hour without a mark price, a pair without a margin table | An error |
 
@@ -139,6 +140,7 @@ score  = flagged trades / all trades
 - The first rule that fits counts, so no trade is flagged twice.
 - The candles are those of the strategy's timeframe, as in the backtest. If one candle reaches both the stop and the take-profit, the stop counts, as in the engine.
 - An exit rule, `max_hold` and the end of the backtest close a trade at the open of a candle. The rest of that candle doesn't count.
+- A delisting settles a trade at the close of its last candle, so that whole candle counts. It also counts if an exit rule closed the trade at the open of the last candle, because the engine reports that as `delisted` too. This can only flag more trades, never fewer. It pays the fee and the impact of an ordinary exit, although Binance fills no order for it.
 - A trade that was stopped anyway isn't flagged: the moved stop costs the same share of the position, perhaps a little earlier.
 
 **A flagged trade keeps the profit of its own exit,** minus the costs, unless it was liquidated. The overlay doesn't guess how it would have gone on. That is why too many of them make the whole result unreliable.

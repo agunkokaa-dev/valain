@@ -116,6 +116,7 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert "  - AUSDT: 2025-09-01 to 2025-11-09" in text
         assert "- SXPUSDT: 2020-07-21 to 2025-12-05 (delisted)" in text
         assert "2024-09-10 to 2025-03-27 (delisted), 2025-04-16 to" in text  # AERGO's two lives
+        assert "is settled at the last price.\nNot yet for AERGOUSDT, SXPUSDT: a human has" in text
 
         ok, text = await call("strategy_language")
         assert ok and text.startswith("# Strategy language") and "stoploss" in text
@@ -305,12 +306,46 @@ def test_a_coin_that_is_left_out_is_named(two: Path, monkeypatch: pytest.MonkeyP
         monkeypatch.setattr(server, "_lives", late)
         ok, text = await call("start_hyperopt", **given, **whole)
         assert not ok and "BUSDT has data from 2025-09-05 to 2025-11-09 only" in text
-        born = datetime(2024, 1, 1, tzinfo=UTC)
-        monkeypatch.setattr(server, "universe", lambda: {"AUSDT": (Period(born, born + DAY),)})
-        ok, text = await call("start_backtest", **given, **DAYS)
-        assert not ok and "can't trade delisted coins yet: leave out ['AUSDT']" in text
 
     talk(server.create(two, OnlyA()), script)
+
+
+def test_delisted_coins_need_their_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = project(tmp_path, "A", "B") / "data" / "markets"
+    name = next((tmp_path / "data" / "snapshots").glob("*.json")).stem
+    given = {**RUN, **DAYS, "snapshot_name": name, "pairs": ["BUSDT", "AUSDT"]}
+    born = datetime(2024, 1, 1, tzinfo=UTC)
+    monkeypatch.setattr(server, "universe", lambda: {"AUSDT": (Period(born, born + DAY),)})
+    given_to: list[tuple[Path, Path | None]] = []
+
+    def default(markets: Path, tiers: Path | None) -> None:
+        given_to.append((markets, tiers))
+        raise RuntimeError("stop here")
+
+    monkeypatch.setattr(server.engine, "default", default)
+
+    async def script(call: Call) -> None:
+        ok, text = await call("start_backtest", **given)
+        assert not ok and "can't trade ['AUSDT'] yet: a human has to add the delisted coins" in text
+        assert "make listing" in text
+        assert "Not yet for AUSDT: " in (await call("list_data"))[1]
+        ok, text = await call("start_backtest", **{**given, "pairs": ["BUSDT"]})
+        assert not ok and "stop here" in text  # the engine has its own table: nothing is laid over
+        assert given_to.pop() == (folder / "binance-2026-01-01.json", None)
+
+        doc = [{"symbol": "AUSDT", "status": s} for s in ("SETTLING", "TRADING")]
+        both = [folder / f"{x}_with-delisted.json" for x in ("binance-2026-01-01", "margin-tiers")]
+        both[0].write_text(json.dumps({"symbols": doc[:1]}))
+        assert "Not yet for AUSDT: " in (await call("list_data"))[1]  # listed, but it doesn't trade
+        both[0].write_text(json.dumps({"symbols": doc[1:]}))
+        assert "Not yet for" not in (await call("list_data"))[1]  # the margin table has it already
+        both[1].write_text("{}")
+        assert "Not yet for AUSDT: " in (await call("list_data"))[1]
+        both[1].write_bytes((folder / "margin-tiers.json").read_bytes())
+        ok, text = await call("start_backtest", **given)
+        assert not ok and "stop here" in text and given_to.pop() == tuple(both)
+
+    talk(server.create(tmp_path), script)
 
 
 def test_a_verdict_that_cannot_be_saved_is_told(
