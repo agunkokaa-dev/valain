@@ -16,9 +16,10 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 ---
 
 ## 2026-12-24: P7.8: three answers (Claude Code)
-- Did: a verdict now answers PASS, NOT PROVEN or FAIL (D-031), and one sentence under the title says which check decided. Also in the JSON (`answer`, `reason`), in the texts for the agent, in the README and in Rule texts of CLAUDE.md that named only two answers.
-- Proof: `test_the_three_answers` goes through every way to miss a check. PASS has its old conditions: `passed` wasn't touched, and `test_the_decision` still holds on every limit. Apart from the title and that sentence, today's report equals the one that v0.1.0 wrote.
+- Did: a verdict now answers PASS, NOT PROVEN or FAIL (D-031), and one sentence under the title says which check decided. Also in the JSON (`answer`, `reason`), in the texts for the agent, in the README, and in CLAUDE.md where its aims (§2) and its pipeline (§4) named only two answers.
+- Proof: `test_the_three_answers` goes through the ways to miss each check. PASS has its old conditions: `passed` wasn't touched, and `test_the_decision` still holds on every limit. Apart from the title and that sentence, today's report equals the one that v0.1.0 wrote.
 - Status: Done
+- Review: round 1 by a new subagent, who compared the answers with a version of the rule of their own in 12,000 combinations: 0 critical, 0 high, 2 medium, 3 low. Medium: in two cases the sentence hid the real reason behind "something went wrong" or named the bias gates although nothing had run; it now quotes the problem, and names the loss too. Not fixed, because it is rare and harmless: a DSR that misses its limit by less than 0.0000005 is shown rounded to the limit.
 - Decisions: D-031 accepted
 - Next: P9.3
 
