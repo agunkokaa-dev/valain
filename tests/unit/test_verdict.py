@@ -533,6 +533,12 @@ def test_what_cannot_be_calculated_fails(
     v = judge(engine, config, tiers, strategy=fixed)
     assert engine.calls == [] and "nothing to tune" in v.problems[0] and v.trials == 0
     assert not v.passed and "nothing to tune" in report(v)
+    with monkeypatch.context() as m:  # an exam number that never counts would be shown
+        m.setattr(module, "is_real", lambda _: True)
+        m.setattr(module, "log_folder", lambda registry, _: registry / "main")
+        with pytest.raises(ValueError, match="so there is no exam"):
+            judge(engine, config, tiers, strategy=fixed, open_exam=True, epochs=100, seed=1,
+                  train=module.TRAIN, test=module.TEST)  # fmt: skip
     empty = json.loads(json.dumps(results(v)))
     assert empty["problems"] == list(v.problems) and empty["scores"]["dsr"] is None
     assert empty["days"] == empty["trades"] == empty["windows"] == empty["configurations"] == []

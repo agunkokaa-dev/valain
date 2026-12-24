@@ -82,7 +82,9 @@ FAIL are normal, finished answers. Report them as they are, with the sentence th
 check decided. NOT PROVEN is no PASS and no reason to trade. No result here says that a strategy \
 will earn money. Never open the folders data/holdout and data/raw: both hold the days that are \
 held back. Never open the files in data/snapshots yourself: they hold the prices of the exam days, \
-and looking at them is an exam that nobody counts. Never run the engine around this server.
+and looking at them is an exam that nobody counts. The saved results of an exam in \
+reports/verdicts hold them too: don't open those while an idea is improved. Never run the engine \
+around this server.
 """
 
 
@@ -185,6 +187,14 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     def list_data() -> str:
         """The frozen snapshots, their coins and days, and the coins that are missing from them."""
         found = _snapshots(home)
+        try:
+            exams = str(_exams(registry / "main"))
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+        ) as e:  # the coins and days are worth knowing anyway
+            exams = f"can't be counted, {e!r}"
         lines = [
             f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are a holdout, off "
             "limits):"
@@ -204,7 +214,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             f"In real snapshots the practice days end on {EXAM_START - DAY:%Y-%m-%d}: improve "
             f"ideas on them. {_EXAM_DAYS} are exam days: only start_verdict with open_exam uses "
             "them, and a human decides about each exam. Made-up data has neither.",
-            f"Exams taken so far, all ideas together: {_exams(registry / 'main')}.",
+            f"Exams taken so far, all ideas together: {exams}.",
             "",
             "All coins of the research, with the times in which they traded:",
         ]
@@ -538,10 +548,14 @@ def _exams(logs: Path) -> int:
 
 
 def _counted(registry: Path, config: Config) -> str:
-    log = Registry(log_folder(registry, config.snapshot) / "trials.jsonl").verify()
+    folder = log_folder(registry, config.snapshot)
+    log = Registry(folder / "trials.jsonl").verify()
+    exams = (
+        f"Exams taken, all ideas together: {_exams(folder)}. " if is_real(config.snapshot) else ""
+    )
     return (
         f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-        "later verdict. Only start_verdict gives a verdict. "
+        f"later verdict. Only start_verdict gives a verdict. {exams}"
         f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
     )
 

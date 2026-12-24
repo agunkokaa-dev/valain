@@ -172,7 +172,7 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 
 | Key | What it holds |
 |---|---|
-| `format` | 1. It goes up if a key changes its meaning |
+| `format` | 2. It goes up if a key changes its meaning. In format 1, `final` meant only that no coin is missing; since D-033 it is never true on real data |
 | `practice`, `exam` | Since P7.9: whether only practice days were used, and the number of the exam or `null`. Older files have neither key |
 | `answer`, `reason`, `final`, `made_up`, `problems`, `missing` | As in the report. `answer` can also be `PRACTICE`. `reason` is the sentence that says which check decided. `missing`: each coin with its delisting day, if it has one |
 | `checks`, `scores`, `limits` | The checks as in the report, and the three scores and their limits as numbers |
@@ -196,7 +196,8 @@ It is local only, like the report: it holds single prices from the snapshot (Rul
 - The 30 configurations trade a new coin from its first day on, the walk-forward only after its first year of data.
 - Whoever fits a rule to the prices of the tested days, without any run, can get past the DSR and the PBO. In a simulation without any skill it worked in 22% of the cases, and in 98% if the range was shaped for it ([second-check.md](second-check.md) §3). The registry can't see it.
 - Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The practice days, the counted exams and the holdout (L.1) are there for that.
-- The count of exams sees only what went through Valain. The files in `data/snapshots/` hold the prices of the exam days, and whoever opens them, or knows these years from elsewhere, has seen them without a trace.
+- The count of exams sees only what went through Valain. The files in `data/snapshots/` hold the prices of the exam days, and the saved results of an exam in `reports/verdicts/` hold its trades there. Whoever opens them, or knows these years from elsewhere, has seen them without a trace.
+- Python code that calls the engine itself gives each exam its name. Several runs under one name count as one exam. And two exams that start at the same moment can show the same number, though both are counted. Neither can happen through the MCP server.
 - An exam can crash before it has shown anything, for example because Docker isn't running. It counts all the same: a rule about which crashes count could be used.
 
 ### The first verdict
