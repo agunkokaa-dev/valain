@@ -183,7 +183,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 config = Config(home / "data" / "snapshots" / name, (pair,), "1h", 1, 1, 1)
                 lines += [f"  - {pair}: {' to '.join(map(str, _lives(config, pair)))}"]
         if not found:
-            lines += ["- none yet: make data, or make demo for made-up data"]
+            lines += ["- none yet: a human runs make data, or anybody make demo for made-up data"]
         lines += ["", "All coins of the research, with the times in which they traded:"]
         for symbol, periods in universe().items():
             lives = (

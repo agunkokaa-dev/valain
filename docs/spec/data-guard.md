@@ -305,6 +305,6 @@ Both pairs pass the quality checks (SXP 9 warnings, AERGO 14). The new snapshot 
 - `make audit` can't check these two pairs: it would compare the archive with itself. Its report says so.
 
 **Limits**
-- **Freqtrade can't backtest them yet.** They are missing from today's market list and margin table, so a run with them is refused. Until D-026 is decided, every verdict lacks them and is not final.
+- **Freqtrade can't backtest them yet.** They are missing from today's market list and margin table, so a run with them is refused. Until that is solved (P2.8, D-026), every verdict lacks them and is not final.
 - Freqtrade fills a pause with flat candles. A strategy that holds AERGO on 2025-03-27 would therefore be refused, not settled at the last price as Binance would. D-026 has to solve that too.
 - The human picked these five pairs by hand (§1). Two of five are delisted, but the list is no fair sample of all Binance perps, of which there have been many hundreds.
