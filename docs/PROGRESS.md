@@ -19,7 +19,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: version 0.1.0 in `pyproject.toml`, `uv.lock` and the package. `docs/release-v0.1.md`: what is in it, what we have seen so far, and the known limits. The README lists Cursor as untested, and says that an edge that works with every value fails.
 - Proof: `test_the_version_is_the_same_everywhere`; `tests/unit/test_readme.py` now also checks the commands, links and words of the release notes (Rule S3).
 - Status: Blocked: only the tag and the release are missing, and both are for the human. No tag, release or post was made.
-- Review: round 1 by a new subagent: 0 critical, 0 high, 4 medium, 3 low, all fixed or noted. Medium: three known limits were missing in the release notes, and one sentence repeated advice that an earlier review had removed from the README.
+- Review: round 1 by a new subagent: 0 critical, 0 high, 4 medium, 3 low, all fixed or noted. Medium: three known limits were missing in the release notes, and one sentence repeated advice that an earlier review had removed from the README. Round 2 by another one: 0 critical, 0 high, 0 medium, 4 low, all fixed.
 - Decisions: none
 - Next: human: D-030 with the review of D-027, D-026 (then P2.8), cut the holdout of the new snapshot (data-guard.md §11), try Cursor once (P8.3), and tag v0.1.0. In the text of the GitHub release, link to `docs/release-v0.1.md` instead of pasting it: its links only work inside the repo.
 
