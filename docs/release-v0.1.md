@@ -22,10 +22,14 @@ It runs the pinned Freqtrade 2026.11 in Docker, as a separate program. Start wit
 ## Known limits
 
 **What a verdict means**
-- **An edge that works equally well with every value nearly always fails.** The PBO only accepts ideas that depend strongly on the values they tune. So a FAIL doesn't prove that an idea is luck, above all if the PBO is the only check that fails. What to do about it is open: D-030 in [DECISIONS.md](DECISIONS.md).
+- **An edge that works equally well with every value nearly always fails.** At realistic strengths the PBO rarely accepts an idea unless some of the values it tunes are clearly better than the others. So a FAIL doesn't prove that an idea is luck, above all if the PBO is the only check that fails. What to do about it is open: D-030 in [DECISIONS.md](DECISIONS.md).
+- **The PBO alone is no protection either.** If all variants of an idea are nearly the same, luck can get past it (D-027). That is why the DSR is needed as well.
+- **The bar is high.** Every attempt counts, so over five years of tested days even a single idea needs a yearly Sharpe ratio of about 2.3 after costs. An honest strategy with a true one of 1 or 2 will usually fail (D-024).
+- **An idea needs something to tune.** Without a `??` it always fails, and also if fewer than 10 of the 30 random variants earn anything after costs.
 - **No verdict on real data is final.** Freqtrade can't backtest the two delisted coins, and leaving them out can make a result look better than it was.
 - **The five coins are hand-picked**, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
-- **The holdout is still closed.** No code opens it yet, so no verdict has been confirmed on it.
+- **Changing an idea after its verdict uses up the test days.** The count of attempts makes the next verdict stricter, but only a little. The holdout is meant for that.
+- **The holdout is still closed.** No code opens it yet, so no verdict has been confirmed on it. You cut it yourself, once, and its days stay in `data/raw`, where an agent could read them: see [With real data](../README.md#with-real-data).
 - **Only what runs through Valain is counted**, in one project folder. Attempts made elsewhere, in a new clone or before a log was cut off make a verdict too lenient.
 
 **Costs**
@@ -36,7 +40,7 @@ It runs the pinned Freqtrade 2026.11 in Docker, as a separate program. Start wit
 - **Cursor is untested.** Only Claude Code has driven Valain so far.
 - `make data` was never run as one command from start to end, only step by step. It needs a few hours, about 3 GB and a connection that can reach Binance.
 - A verdict on real data takes hours and can't be resumed.
-- On Windows, use WSL and a short path. Without `make`, run the commands of the Makefile by hand.
+- On Windows, use WSL and a short path.
 - Isolated margin and USDT-margined perps on Binance only.
 
 **What it doesn't do:** it places no orders, gives no signals and takes no API keys.
