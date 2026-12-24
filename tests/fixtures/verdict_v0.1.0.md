@@ -42,7 +42,7 @@ All test windows together:
 | - from luck alone | 0.0169, over the tested days |
 | Configurations that earned | 23 of 30 |
 | Tested days | 2025-10-01 to 2025-11-29 |
-| Snapshot | `25af1b977608f950f25437f079dc06765cf4101185fb17316f71e531e4efcdbb` |
+| Snapshot | `SNAPSHOT` |
 | DSL hash | `7cba0347ff2de2e6173d5397f3134475c01c9f9a044411d99932772b054fed34` |
 | Config hash | `bd94546767f711fed13602508860e9002df9e2bbf78433de42225a54bc1583a9` |
 | Config | `{"configurations":30,"epochs":4,"max_open_trades":2,"pairs":["AUSDT","BUSDT"],"seed":3,"stake_amount":1.0,"test_days":20,"timeframe":"1h","train_days":30,"wallet":1000.0}` |

@@ -252,7 +252,7 @@ def test_a_verdict_that_cannot_be_saved_is_told(
         assert (await call("start_verdict", **RUN, epochs=1))[0]
         ok, text = await call("get_result", job=1)
         assert ok and text.startswith("# Verdict on made_up: FAIL")
-        assert text.endswith("It could not be saved: No space left on device")
+        assert text.endswith("Not everything could be saved: No space left on device")
         ok, text = await call("compile_strategy", source=STRATEGY.source + "# \ud800")
         assert not ok and "surrogates not allowed" in text
 

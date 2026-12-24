@@ -17,8 +17,9 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ## 2026-12-24: P7.7: the daily results of every verdict (Claude Code)
 - Did: every verdict now also saves a JSON file next to its report: the daily changes of the account at normal and at double fees, each trade with its costs split up, the random configurations day by day, the checks with their limits, the gaps in the data, and all hashes. The keys are in verdict-rule.md §4.
-- Proof: no number changed: `tests/fixtures/verdict_v0.1.0.md` was written by the code of the tag v0.1.0, and today's report must equal it (`test_the_report_has_all_that_rule_i5_asks_for`). The file is complete: DSR, PBO, variance and costs worked out from the JSON alone are the same to the last digit (`test_the_saved_results_give_the_same_verdict_again`).
+- Proof: no number changed: `tests/fixtures/verdict_v0.1.0.md` was written by the code of the tag v0.1.0, and today's report must equal it (`test_the_report_has_all_that_rule_i5_asks_for`). The file is complete: DSR, PBO, variance and Sharpe ratios worked out from the JSON alone are the same to the last digit (`test_the_saved_results_give_the_same_verdict_again`). In the pinned Freqtrade the parts of each trade lead back to its two prices (`tests/integration/test_verdict.py`, run on this PC and in CI).
 - Status: Done
+- Review: round 1 by a new subagent: 0 critical, 1 high, 0 medium, 5 low, all fixed. High: the new test failed in CI, because the hash of the made-up prices is another one on Linux; it is now left out of the comparison, like the hash of the log. The numbers are the same there.
 - Decisions: none
 - Next: P7.8
 

@@ -355,7 +355,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             try:
                 path = save(v, home / "reports" / "verdicts")
             except OSError as e:  # hours of work: the agent gets it anyway
-                return f"{report(v)}\nIt could not be saved: {e}"
+                return f"{report(v)}\nNot everything could be saved: {e}"
             return f"{report(v)}\nSaved as {path}, with the daily results beside it as .json"
 
         return start(f"verdict on {strategy.name}", config, work)

@@ -293,9 +293,10 @@ def test_the_report_has_all_that_rule_i5_asks_for(
     assert text.startswith("# Verdict on made_up: FAIL\n")
     path = save(v, tmp_path / "reports" / "verdicts")
     assert path.read_text("utf-8") == text and v.config_hash[:8] in path.name
-    # The code of v0.1.0 wrote this file. Only the hash of the log changes, with the time in it.
+    # The code of v0.1.0 wrote this file. Two hashes are left out: that of the log has the time in
+    # it, and that of the made-up prices depends on how a computer rounds their last digit.
     before = Path(futures_data.__file__).with_name("verdict_v0.1.0.md").read_text("utf-8")
-    assert text.replace(v.registry_head, "HEAD") == before
+    assert text.replace(v.registry_head, "HEAD").replace(v.snapshot, "SNAPSHOT") == before
 
 
 def test_the_saved_results_give_the_same_verdict_again(
@@ -348,15 +349,19 @@ def test_where_the_result_of_a_trade_comes_from(
 ) -> None:
     # 2 coins from 100 to 110, fees of 0.1%: 20 - 0.42. The engine took 0.5 for funding, really it
     # was 0.7, and the impact is 0.3. If it was liquidated, 100 are lost instead.
+    # A short of the same size loses the 20. Leverage changes the margin, not the size.
     end = START + 5 * H
+    short = Trade("AUSDT", True, START, end, 100, 110, 2, 5, 0.001, 0.001, -0.5, -20.92, "roi")
     long = Trade("AUSDT", False, START, end, 100, 110, 2, 1, 0.001, 0.001, -0.5, 19.08, "roi")
-    monkeypatch.setattr(module, "real_funding", lambda *_: [-0.7, -0.7])
-    monkeypatch.setattr(module, "market_impact", lambda *_: [impact.Impact(0, 0, 0.3)] * 2)
+    monkeypatch.setattr(module, "real_funding", lambda *_: [-0.7] * 3)
+    monkeypatch.setattr(module, "market_impact", lambda *_: [impact.Impact(0, 0, 0.3)] * 3)
     found = module._paid(4, [Repriced(long, end, 18.58, ""),
-                             Repriced(long, START + H, -100, "liquidated")], config)  # fmt: skip
+                             Repriced(long, START + H, -100, "liquidated"),
+                             Repriced(short, end, -21.42, "")], config)  # fmt: skip
     parts = [(p.window, p.before, p.fees, p.funding, p.impact, p.liquidation) for p in found]
     assert parts[0] == pytest.approx((4, 20, 0.42, -0.7, 0.3, 0))
     assert parts[1] == pytest.approx((4, 20, 0.42, -0.7, 0.3, -118.58))
+    assert parts[2] == pytest.approx((4, -20, 0.42, -0.7, 0.3, 0))
 
 
 def test_the_gaps_of_a_coin(config: Config, tmp_path: Path) -> None:
@@ -439,6 +444,18 @@ def test_the_bias_gates_decide(
         assert f"| {v.checked} files passed, one {word} |" in report(v)
         assert ("more than 10 trades" if finding == "too few" else finding) in report(v)
         assert "could not be calculated" in report(v) and not replace(v, real=True).passed
+
+
+def test_the_results_of_a_walk_forward_that_breaks_off(
+    config: Config, tiers: Path, judged: tuple[Scripted, Verdict, Path]
+) -> None:
+    engine = Scripted()
+    engine.findings[[name for kind, name, *_ in judged[0].calls if kind == "bias"][2]] = "bad"
+    doc = json.loads(json.dumps(results(judge(engine, config, tiers))))
+    whole = json.loads(json.dumps(results(judged[1])))
+    assert doc["days"] == whole["days"][:20] and doc["windows"] == whole["windows"][:1]
+    assert doc["trades"] == whole["trades"][:20] and doc["configurations"] == []
+    assert doc["tested"] == whole["tested"] and "bad" in doc["problems"][0]
 
 
 def test_what_cannot_be_calculated_fails(
