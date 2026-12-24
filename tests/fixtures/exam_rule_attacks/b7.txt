@@ -1,0 +1,3 @@
+At least one of 20 exams passed (criterion (a) allows 5%):
+average      divided 1.60% ± 0.40%, spent 0.20% ± 0.14%, deflated 0.60% ± 0.24% | 12 s
+small wins   divided 50.80% ± 1.58%, spent 46.50% ± 1.58%, deflated 48.30% ± 1.58% | 74 s
