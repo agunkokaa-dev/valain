@@ -180,3 +180,81 @@ It runs once, and its result stands whatever it is.
 - Not final, because SXP and AERGO traded in these days and are missing (D-026).
 - What it shows: the whole path works on real data, and picking the value that was best in the last year didn't help in the next 90 days. It says nothing about other strategies, or about the future.
 - The full report is in `reports/verdicts/` of the project folder. It isn't in the repo.
+
+## 5. Can it recognise a real edge? (P7.5)
+
+A test that says FAIL to everything would also catch every lucky strategy. So the verdict runs on two made-up coins: one with an edge that is really there, and the same one without it.
+
+### Design
+
+Written down and committed on 2026-12-24, before any run. Code: `tests/fixtures/planted_edge.py`.
+
+| Part | Both coins |
+|---|---|
+| Prices | Random steps every minute, with a volatility of 3% per day. No other pattern |
+| **The planted edge** | Trends, up and down in turn. Each lasts 10 days on average, and its length is random (exponential), so its end can't be foreseen. With the strong edge a trend moves the price by **1.75% per day** on top of the random steps, without one by **0%**. Nothing else differs: same random steps, same volume, same funding |
+| Volume | 100 million USDT per day. One hour in six, by chance, has three times the volume of the others. It says nothing about the price |
+| Funding | Every 8 hours, 0.01% on average, random. It says nothing about the price |
+| Days | 2,200, from 2019-12-24 to 2025-12-31: 365 for the first training and 1,835 tested days in 21 windows, as many as in the first verdict on real data |
+| Seed of the prices | 1 |
+| Strategy | `docs/examples/channel_breakout.dsl`, unchanged: the one of the first verdict. It follows trends, so this is the edge it is made for. 81 values of `n` |
+| Money | Wallet 10,000 USDT, 1,000 USDT per trade at leverage 2, as in the first verdict. One coin instead of three, so one trade at a time |
+| Search | As on real data: windows of 365 and 90 days, 100 epochs, seed 1, 30 configurations for the PBO, the same limits |
+| Market list and margin table | Made up too, with this one coin: `tests/fixtures/binance_markets.json` (SHA-256 `1842590cf0719ff9019a6f0247fdec52bf3c11b06b270bf8a87d090e2803b3d1`), and one margin rate of 0.4% (SHA-256 `00fc7683ec3d19effe888935d1d9bef56cf6fdd3548ca60ec1e1ee5bedb0ec18`) |
+| Registry | `registry/dev/` of the project folder, empty before. First the strong edge, then none, one after the other. So the second one counts the trials of both |
+| Snapshots | Strong: `709c3d93642626e74a2b5b832224df30c72d6c2bc4d130ad11dff279790b1bc9`. None: `7bffb4e04704539058899e7228402d2a14e3f543839664182fe364bd68de09fc` |
+
+**What the edge is worth.** The true Sharpe ratio after costs can't be read off the numbers above, because it depends on how much of a trend the strategy catches. `planted_edge.py truth` works it out with a second, much simpler backtest of the strategy, without Freqtrade, on 40 other histories of 2,200 days (seeds 101 to 140), after fees, market impact and mean funding:
+
+| | True Sharpe ratio per year, after costs |
+|---|---|
+| Strong edge | **4.6** (n = 40 to 100), 4.3 (n = 20). Single histories with n = 60: 3.6 to 6.0 |
+| No edge | **-0.2** (-0.3 to -0.1 for all n): only the costs are left |
+
+"Strong" means twice the 2.3 that one idea needs for a DSR of 0.95 (D-024). That goal was set first, and then the 1.75% was chosen to reach it.
+
+**What counts as recognised.** Made-up data never gives a PASS (Rule I2), so the single checks are judged. The edge is recognised if the strong one gets "ok" in all five, and if the one without gets at least one FAIL.
+
+**Expected**, from the same 40 histories and the rules of §4, with 1,520 trials. The second run will count about twice as many, which can only lower its DSR:
+
+| Check | Strong edge | No edge |
+|---|---|---|
+| DSR | 1.000, **ok** (0.95 or more in 40 of 40) | 0.0001, FAIL (0 of 40) |
+| PBO | about 0.5, **FAIL** (0.05 or less in 0 of 40) | FAIL (0.05 or less in 1 of 40). In 23 of 40 fewer than 10 of the 30 configurations earn anything. Then there is no PBO, which also counts as a problem |
+| Trades flagged by the cost stress | ok, close to 0% | ok, close to 0% |
+| Bias gates | ok | ok |
+| Nothing went wrong | ok | ok, or FAIL if there is no PBO |
+
+So we expect that the verdict does **not** recognise this edge, because of the PBO. The strategy earns nearly the same with every `n`, so the best one of a half is nowhere special in the other half. D-027 describes this case: the same skill everywhere. We saw it in the calculation before the first run, and kept the design all the same: the strategy and the kind of edge were chosen for being the natural ones, and changing them now would be shaping the test to its result.
+
+**Rules for the runs.** Each runs once, and its result stands whatever it is. Only a run that crashed for a technical reason is repeated, and that is written down here.
+
+### Result
+
+Both runs were on 2026-12-24, with the code of `9586f9f`, which holds the design above. Each ran once, neither crashed, and nothing was changed in between.
+
+| | Needed | Strong edge | No edge |
+|---|---|---|---|
+| Deflated Sharpe Ratio | 0.95 or more | 1.000000, ok | 0.000000, **FAIL** |
+| Probability of overfitting | 0.05 or less | 0.354468, **FAIL** | Could not be calculated: 0 of 29 configurations earned anything. **FAIL** |
+| Trades flagged by the cost stress | 5% or less | 0.0000%, ok | 0.5102%, ok |
+| Bias gates | every file that ran | 16 files passed, ok | 18 files passed, ok |
+| Nothing went wrong | no problems | no problems, ok | 1 problem (no PBO), **FAIL** |
+| *For information:* | | | |
+| Trades in the 21 tests | | 375 | 392 |
+| Sharpe ratio per year after real costs | | 3.68 | -0.82 |
+| Result after real costs, at double fees (USDT) | | 16,259.33, 15,508.91 | -2,835.63, -3,618.98 |
+| Trials counted | | 1,520 | 3,040 |
+| Time | | 56 minutes | 42 minutes |
+
+Both reports say FAIL and "made-up data", as Rule I2 asks for. The results in USDT are on made-up prices and say nothing about any market. Last hash of `registry/dev/trials.jsonl`: `c71ee290f9d0e7aae3ada918bdc1a10e0963158cbbbe03773d4d62a4b5faa853`. The reports are in `reports/planted/`, local only.
+
+**Answer: no, not this edge.** Without an edge the verdict says FAIL, as it should. With a strong one it also says FAIL, although four of the five checks are ok and the DSR is as high as it can be. The PBO is the only reason.
+
+**Why the PBO fails.** It asks whether the best configuration of one half of the days is above the middle in the other half. Here all 29 configurations earned, and their Sharpe ratios over all tested days differ about as much as on the coin without an edge, where nearly every difference is luck (variance 0.000045 against 0.000043). So the ranking among them is largely chance, and the PBO reports that, correctly. But choosing badly costs nothing here, because every choice is good. The PBO can't tell "nothing to choose, all good" from "nothing to choose, all luck".
+
+**What it means for a PASS.** At realistic strengths an idea will rarely pass unless some of the values it tunes are clearly better than the others. Usually one wants the opposite: an edge that doesn't depend on the exact values. A much stronger edge does help, as the simple backtest shows: with trends of 3.5% per day, a yearly Sharpe ratio of 11.5, the PBO is 0.05 or less in 18 of 40 histories. Nobody should expect such an edge in a real market. Whether to change this is for the human: D-030, together with the review of D-027.
+
+**Checked afterwards.** The simple backtest behind the "true" figures, run on the prices of these two coins, gives a walk-forward Sharpe ratio of 3.69 and -0.92, against 3.68 and -0.82 in Freqtrade.
+
+**Limits.** One history per coin, one strategy, one kind of edge. How often the checks are met for weaker and stronger edges was only calculated with the simple backtest (D-030).

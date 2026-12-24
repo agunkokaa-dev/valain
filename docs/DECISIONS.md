@@ -339,3 +339,39 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - C) Delete those rows from `data/raw/` when the holdout is cut. Then the raw files no longer match the sources, and can't be checked or frozen again.
 - Decision: B. Rule D2 now covers `data/raw/` too. The only exception is the L1 tools, and the human runs them. The texts of A stay.
 - Consequences: An agent can no longer run `make data`, `make ft-download`, `make vision-download`, `make delisted`, `make audit`, `make quality`, `make funding` or `make snapshot`; it asks the human. It is a rule, not a lock: whoever can read files can still open the folder. Funding tables written before this change (`reports/funding/`) also hold the rates from 2026 on; running `make funding` again replaces them. The reports in `reports/audit/` and `reports/quality/` cover the whole raw data, so they can name prices and times from 2026 on too.
+
+## D-030: An edge that works with every value fails the PBO
+- Status: Proposed
+- Date: 2026-12-24
+- Task: P7.5
+- Context: P7.5 ran the whole verdict on made-up prices with a planted edge, worth a yearly Sharpe ratio of about 4.6 after costs (`docs/spec/verdict-rule.md` §5). DSR 1.000000, no trade flagged, all gates passed, no problems, and FAIL, because the PBO was 0.354468. All 29 configurations earned, so it hardly mattered which one was picked, and the PBO only sees that the pick was not reliably better than the others. D-027 (option C) named this weakness before; now it is seen in a full run. As the rule stands, an idea of realistic strength will rarely pass unless some of the values it tunes are clearly better than the others.
+- The paper behind the PBO has a second measure from the same splits (section 3.2): the **probability of loss**, the share of the splits in which the configuration that was best in one half has a Sharpe ratio of 0 or less in the other half. It asks whether the pick loses, not whether it beats the others.
+- Measured with `tests/fixtures/pbo_options.py`. First, the simple backtest of P7.5 on 40 histories of 2,200 days, with 1,520 trials. How many of the 40 meet a check:
+
+| Trend per day | True yearly Sharpe ratio (n = 60) | DSR 0.95 or more | PBO 0.05 or less (today's rule) | Probability of loss 0.05 or less (all 30) | DSR and PBO | DSR and probability of loss |
+|---|---|---|---|---|---|---|
+| 0% (no edge) | -0.2 | 0 | 1 | 0 | 0 | 0 |
+| 0.6% | 0.6 | 0 | 0 | 11 | 0 | 0 |
+| 1.0% | 1.7 | 6 | 2 | 38 | 1 | 6 |
+| 1.75% (P7.5) | 4.6 | 40 | 0 | 40 | 0 | 40 |
+| 3.5% | 11.5 | 40 | 18 | 40 | 18 | 40 |
+| 7% | 5.1 | 40 | 28 | 39 | 28 | 39 |
+
+  The last two rows are far from any real market. They only show that differences between the configurations must be large before the PBO accepts an idea. The 5.1 is distorted: such trends make prices explode, and a few huge days count most. The single histories have a Sharpe ratio of about 9 on average.
+- Second, made-up daily returns: 81 configurations, 1,835 days, 30 drawn, 100 runs per case. The cases are like those of D-027, but not set up in the same way, so the numbers differ. Above all "all nearly the same": here the PBO lets through 4%, in D-027 it was 17%, and 35% in a second set-up. How far the costs of the configurations differ decides that, so take the higher numbers as the known weak spot of the PBO.
+
+| Case | PBO 0.05 or less (today's rule) | Probability of loss 0.05 or less (all 30) |
+|---|---|---|
+| No skill | 0% | 1% |
+| No skill, half of the range loses | 0% | 3% |
+| No skill, 9 in 10 lose | 0% | 3% |
+| No skill, all nearly the same | 4% | 3% |
+| Skill (yearly Sharpe ratio of 2.5) in the middle, less to both sides | 45% | 99% |
+| The same skill (2.5) everywhere | 0% | 100% |
+
+- Options:
+  - A) Keep the rule. No luck gets through that is stopped today. But an edge that works equally well with every value will rarely pass at any realistic strength, and a FAIL because of the PBO alone doesn't say that the edge is luck.
+  - B) Replace the limit on the PBO by a limit on the probability of loss, 0.05 or less over all 30 configurations. The PBO stays in the report. Such edges can pass, and the DSR still has to be met. In the second table it let through little more luck than the PBO (3% at most). What it adds to the DSR isn't known: in the first table it stopped 1 of the 126 histories that the DSR had accepted, but all of them had a real edge. Whether it stops luck that gets past the DSR wasn't measured, for the PBO neither. It is also no measure of overfitting: the paper says that a loss in the other half can have other reasons.
+  - C) Only report the PBO, and leave the decision to the DSR and the other checks. The simplest, but the DSR would then be the only protection against luck.
+- Proposed: A for v0.1, because it is the strictest and nothing has to change, with the weakness written into the README and the release notes. After that a task of its own that looks for a better second check than the PBO; B is a first candidate, not a finished answer. Before any change, its limit must be fixed and somebody else must try to trick it: these tables are a first look by the one who proposes it, not a proof.
+- Consequences: B and C loosen the verdict, so only the human can choose them (Rules I7, §9), and D-005 and D-027 would have to change with them. The first verdict on real data stays FAIL under each option, because its DSR was 0.000027.
