@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "docs" / "examples"
 READMES = [
     ROOT / "docs" / "demo.md",
+    *sorted((ROOT / "docs").glob("release-*.md")),
     *(ROOT / "README.md", EXAMPLES / "README.md"),
     *sorted((ROOT / "src").rglob("README.md")),
 ]

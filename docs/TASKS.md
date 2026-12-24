@@ -98,7 +98,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | Blocked | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples and demo: done. The tagged release is for the human. No profit claims (Rule S3) |
+| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | Blocked | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples, demo, version 0.1.0 and the release notes (`docs/release-v0.1.md`): done. The tagged release is for the human. No profit claims (Rule S3) |
 | P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
 
 ## V: Validation (human-owned)
