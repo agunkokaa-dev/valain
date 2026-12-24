@@ -22,7 +22,7 @@ It runs the pinned Freqtrade 2026.11 in Docker, as a separate program. Start wit
 ## Known limits
 
 **What a verdict means**
-- **An edge that works equally well with every value nearly always fails.** At realistic strengths the PBO rarely accepts an idea unless some of the values it tunes are clearly better than the others. So a FAIL doesn't prove that an idea is luck, above all if the PBO is the only check that fails. What to do about it is open: D-030 in [DECISIONS.md](DECISIONS.md).
+- **An edge that works equally well with every value nearly always fails.** At realistic strengths the PBO rarely accepts an idea unless some of the values it tunes are clearly better than the others. So a FAIL doesn't prove that an idea is luck, above all if the PBO is the only check that fails. The rule stays as it is for v0.1, because it is the strictest (D-030 in [DECISIONS.md](DECISIONS.md)). The next version looks for a better second check.
 - **The PBO alone is no protection either.** If all variants of an idea are nearly the same, luck can get past it (D-027). That is why the DSR is needed as well.
 - **The bar is high.** Every attempt counts, so over five years of tested days even a single idea needs a yearly Sharpe ratio of about 2.3 after costs. An honest strategy with a true one of 1 or 2 will usually fail (D-024).
 - **An idea needs something to tune.** Without a `??` (a value to tune) it always fails. It also fails if fewer than 10 of the up to 30 random variants earn anything after costs.

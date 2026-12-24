@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P9.1: decisions for the release (Claude Code)
+- Did: recorded two decisions of the human. D-030: option A for v0.1, the rule stays; D-027 stays as it is until P7.6 is decided. D-026: option B, and Rule F1 now allows laying a data file (market list, margin table) over the one in the container if its hash is in every report. New tasks for v0.2: P7.6, P7.7, P7.8 and P9.3.
+- Proof: docs/DECISIONS.md, Rule F1 in CLAUDE.md. Only texts changed.
+- Status: In progress: the tag v0.1.0 and the GitHub release follow on the merge commit. The human approved both and accepts that Cursor is untested.
+- Decisions: D-026 and D-030 accepted
+- Next: tag and release, then P7.7
+
 ## 2026-12-24: P9.1: ready to tag v0.1 (Claude Code)
 - Did: version 0.1.0 in `pyproject.toml`, `uv.lock` and the package. `docs/release-v0.1.md`: what is in it, what we have seen so far, and the known limits. The README lists Cursor as untested, and says that an edge that works with every value fails.
 - Proof: `test_the_version_is_the_same_everywhere`; `tests/unit/test_readme.py` now also checks the commands, links and words of the release notes (Rule S3).

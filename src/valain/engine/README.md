@@ -82,6 +82,6 @@ generated config without keys, and an empty results folder. The export is parsed
   can reach `fapi.binance.com`. Backtests then never contact Binance, and the same list gives the same result.
   Today's tick sizes and limits also apply to old candles.
 - A pair Binance has delisted isn't in the list, so it can't be backtested even when its data is in the
-  snapshot. Open: D-026.
+  snapshot. P2.8 will change that (D-026).
 - Fees and leverage tiers aren't in the list. They are built into the pinned image: 0.05% per side, the rate
   for an account without discounts. Slippage isn't modelled; the cost overlay adds it (P6).
