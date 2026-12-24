@@ -123,7 +123,7 @@ Breaking any of these is a bug, even if the tests pass.
 - **D2.** **Never read, list, load, sample or summarise `data/holdout/`.** No code may touch it except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it.
 - **D3.** A snapshot is immutable once hashed. A changed snapshot is a new snapshot with a new hash.
 - **D4.** Keep delisted pairs in the universe (no survivorship bias). Use real funding events, never a flat `futures_funding_rate` guess, for any result that feeds a verdict.
-- **D5.** Binance Vision archives are for the personal audit only (P1.3), because they are licensed non-commercial (CC BY-NC-SA 4.0). Never ship, host or redistribute that data. Hosted certification needs licensed data (V.6).
+- **D5.** Binance Vision archives are downloaded by each user for personal use, never redistributed, because they are licensed non-commercial (CC BY-NC-SA 4.0). They serve the audit (P1.3) and the delisted pairs that Freqtrade can't download (P2.2, D-009). Never ship, host or redistribute that data. Hosted certification needs licensed data (V.6).
 
 **Integrity**
 - **I1.** Every backtest and every hyperopt epoch on a real snapshot is logged in `registry/main/`, failed and aborted runs included. **Never delete or rewrite registry entries.**

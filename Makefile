@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding snapshot
+.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -52,9 +52,10 @@ margin-tiers:
 		/freqtrade/freqtrade/exchange/binance_leverage_tiers.json > data/markets/margin-tiers.part
 	mv data/markets/margin-tiers.part data/markets/margin-tiers.json
 
-# Binance Vision archive for the personal audit only (P1.3, Rule D5): never ship or host it.
-# shortcut: pair list duplicated from freqtrade/config/binance-futures.json, until the universe file (P2.2).
-SYMBOLS = BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
+# Every pair of the universe, delisted ones included (P2.2, src/valain/data_guard/universe.json).
+SYMBOLS = $(shell $(UV) run python -m valain.data_guard.universe)
+
+# Binance Vision archive, for personal, non-commercial use only (Rule D5): never ship or host it.
 vision-download:
 	$(UV) run python -m valain.data_guard.vision --out data/raw/binance_vision $(SYMBOLS)
 
@@ -74,8 +75,13 @@ funding:
 	$(UV) run python -m valain.data_guard.funding --data data/raw/binance/futures \
 		--out reports/funding $(SYMBOLS)
 
-# Freeze the snapshot Freqtrade may read (P2.6). Without SXP and AERGO until D-009 is decided.
+# Freqtrade's files for the delisted pairs, which it can't download itself (P2.2, D-009). They come from
+# the archive that `make vision-download` put on this machine.
+delisted:
+	$(UV) run python -m valain.data_guard.delisted --vision data/raw/binance_vision --raw data/raw/binance
+
+# Freeze the snapshot Freqtrade may read (P2.6).
 # The human cuts the holdout once by adding "--cut-holdout data/holdout" (Rule D2, §11).
 snapshot:
 	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
-		--snapshots data/snapshots BTCUSDT SOLUSDT WIFUSDT
+		--snapshots data/snapshots $(SYMBOLS)

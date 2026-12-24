@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from futures_data import H, M, read, write
 
-from valain.data_guard.quality import TRAILING, check_pair, main
+from valain.data_guard.quality import PAUSE, TRAILING, check_pair, main
 
 DAYS = 3
 P = "XYZ_USDT_USDT"
@@ -90,6 +90,19 @@ def test_ghost_candles_after_delisting_fail(tmp_path: Path) -> None:
     assert ("funding", "event after the last traded candle (ghost funding, §2.7)") in checks(
         tmp_path, "WARN"
     )
+
+
+def test_a_day_without_a_trade_in_the_middle_fails(tmp_path: Path) -> None:
+    """A pair that was delisted and launched again: the candles in between are ghosts too."""
+    clean(tmp_path)
+    for minutes, fails in ((1439, False), (1440, True)):
+        dead = pl.col("date").is_between(1000 * M, (1000 + minutes - 1) * M)
+        volume = pl.when(dead).then(0.0).otherwise(pl.col("volume") + 1.0).alias("volume")
+        corrupt(tmp_path, "1m-futures", lambda d, v=volume: d.with_columns(v))  # type: ignore[misc]
+        assert (("candles 1m", PAUSE) in checks(tmp_path, "ERROR")) is fails
+        # The other checks of this file still run.
+        rebuilt = ("candles 1h", "differs from the aggregate of the 1m candles")
+        assert rebuilt in checks(tmp_path, "WARN")
 
 
 def test_warnings(tmp_path: Path) -> None:

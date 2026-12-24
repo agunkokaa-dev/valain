@@ -14,15 +14,15 @@ Later tasks add sections here (quality checks P2.1, hashing P2.4, holdout split 
 | `SOL/USDT:USDT` | SOLUSDT | Large cap with a real interval change (P1.5) | 2020-09-14 07:00 | active | 8h → 4h on 2022-11-09 20:00 → 2h on 2022-11-10 06:00 → 8h on 2022-11-18 16:00 |
 | `WIF/USDT:USDT` | WIFUSDT | Small-cap meme, thin order book (impact model, P6.1), listed in the middle of the period | 2024-01-18 14:15 | active | 4h since listing ² |
 | `SXP/USDT:USDT` | SXPUSDT | **Delisted** after 5.4 years, still liquid to the end (≈ US$30M quote volume on its last day) | 2020-07-21 | **2025-12-05 09:00** | 8h throughout |
-| `AERGO/USDT:USDT` | AERGOUSDT | **Delisted**, listed *and* delisted inside the period, small cap | 2024-09-10 | **2026-07-23 23:59** in the archive; ≈ 2026-07-24 08:00 per the API ³ | 4h → 2h on 2025-04-16 18:00 → 4h on 2025-04-25 16:00 ² |
+| `AERGO/USDT:USDT` | AERGOUSDT | **Delisted**, listed *and* delisted inside the period, small cap | 2024-09-10 | 2025-03-27 09:00, launched again on 2025-04-16 11:00 (§12), then **2026-07-23 23:59** in the archive ³ | 4h → 2h on 2025-04-16 18:00 → 4h on 2025-04-25 16:00 ² |
 
 ¹ The exchange's `onboardDate`. The Binance Vision archive only starts on 2020-01-01, so 2019-09-08 → 2019-12-31 has to come from the API (P1.2).
 ² Plus one missing funding row on 2026-06-24 (see §2).
-³ The archive's last 1m candle is 2026-07-23 23:59 and it has no file for 07-24. The API's funding history still has varying rates at 07-24 00:00 and 04:00, and the 08:00 event is missing. So trading probably continued until about 07-24 08:00 and the archive lacks the last hours. P1.4 resolves this.
+³ The archive's last 1m candle is 2026-07-23 23:59 and it has no file for 07-24. The API's funding history still has varying rates at 07-24 00:00 and 04:00, and the 08:00 event is missing. So trading went on after the archive's end. Binance's notice gives the settlement: 07-24 06:30 (§12).
 
 ### How the dates were measured (2026-12-13)
 
-Two sources, both read-only lookups. No data is stored in this repo, and archive use is personal audit only (Rule D5, D-006).
+Two sources, both read-only lookups. No data is stored in this repo, and archive use is personal only (Rule D5, D-009).
 
 - **Listed, active pairs:** `onboardDate` from `fapi.binance.com/fapi/v1/exchangeInfo`. It matches the first archive candle for SOL and WIF.
 - **Listed, delisted pairs:** first candle in the Binance Vision archive (`data/futures/um/{monthly,daily}/klines/<SYMBOL>/1d/`), because delisted symbols are removed from `exchangeInfo` (§2.6).
@@ -65,7 +65,7 @@ Two sources, both read-only lookups. No data is stored in this repo, and archive
 
 ## 4. Binance Vision archive (P1.3)
 
-Personal audit use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistribute these files.
+Personal, non-commercial use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistribute these files.
 
 - Command: `make vision-download`, which runs `python -m valain.data_guard.vision --out data/raw/binance_vision <symbols>`. Pure stdlib, no new dependency.
 - Datasets: `klines` 1m / 5m / 1h, `markPriceKlines` 1h, `fundingRate` (monthly only, the archive has no daily funding files).
@@ -86,9 +86,9 @@ Personal audit use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistri
 
 ### Findings
 
-1. **The archive is the only source for delisted pairs.** SXP and AERGO are complete here (apart from the AERGO gap) and absent from the API (§3.1). Who may use this data is D-009.
+1. **The archive is the only source for delisted pairs.** SXP and AERGO are complete here (apart from the AERGO gap) and absent from the API (§3.1). Each user may download it for personal use (D-009).
 2. **Monthly files can be incomplete; daily files can too.** SOL 2022-02 monthly is truncated (36,000 rows missing); SXP 1m has one day only in daily and another only in monthly. Never trust one granularity alone.
-3. **Whole-day gaps remain** after the union: BTC mark price 2019-12-25 … 12-30, AERGO everything 2025-04-16 00:00 … 10:59 (the day its funding interval changed to 2h, §1). P1.4 checks whether the API has them.
+3. **Whole-day gaps remain** after the union: BTC mark price 2019-12-25 … 12-30, AERGO everything 2025-04-16 00:00 … 10:59 (the end of a pause: it was delisted since 2025-03-27, §12). P1.4 checks whether the API has them.
 4. **Funding lags.** Funding exists only as monthly files, so it ends at the last full month (2026-11-30), while candles reach 2026-12-20. Recent funding must come from the API.
 5. **The archive starts later than the API for BTC.** Candles start 2019-12-31, funding 2020-01-01; the API has both from 2019-09. Funding counts match the API's (§3) once the different date ranges are allowed for (BTC: 7,954 − ≈338 before 2020 − ≈39 after 11-30 ≈ 7,578); P1.4 compares them event by event.
 
@@ -115,8 +115,8 @@ Personal audit use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistri
 1. **The two sources agree almost everywhere.** Mark price and funding are identical wherever both exist; SOL and WIF 1m and 5m candles are identical over 3.3 M and 1.5 M candles.
 2. **1h candles differ at the same hours for every pair**: 2024-03-27 12:00, 2024-03-28 10:00–11:00 (BTC to 12:00), 2024-10-28 20:00–21:00, 2025-01-14 13:00 and 15:00. These are exchange-wide events, not one coin's problem. At 2024-10-28 20:00 the SOL and WIF 1m candles are flat with zero volume until 21:13 in both sources (BTC: only in Vision; Freqtrade's BTC 1m candles have trades, found by P2.1), yet Freqtrade's (the API's) 1h candle shows a full hour of trading (BTC volume 5,537), and Vision's 21:00 1h open is not its own first 1m open. So **1h candles are not always the aggregate of the 1m candles**, in either source. P2.1 must check that higher timeframes match the 1m aggregation, and the cost overlay must not mix timeframes blindly (`--timeframe-detail` 1m would see a flat hour where the 1h candle shows trading).
 3. **BTC 1m differs in 11 short runs** (2023-11-14 11:38–11:42, 2024-03-27 12:26–12:32, 2024-10-28 20:00–21:14, 2025-01-29 01:22–01:37, …). In some, one side is flat at one price with volume 0 while the other has trades (2023-11-14: Vision flat; see also the monthly filler above); in others both have trades with different values (2024-03-27). Without a third source we can't say which is right. P2.1 flags flat zero-volume runs inside otherwise active trading.
-4. **No unexplained missing data.** Every "only in one source" run is explained by the different date ranges (archive starts 2019-12-31 for BTC; Freqtrade download ends 2026-12-13; archive funding ends 2026-11-30), except the BTC mark-price days 2019-12-25 … 12-30, which only Freqtrade has. The one 1m candle missing in both (BTC 2019-09-08 19:00) and AERGO's 2025-04-16 gap are real gaps.
-5. **Delisted pairs exist only in the archive.** For SXP and AERGO the report can only describe the archive; nothing confirms it. D-009 is still open.
+4. **No unexplained missing data.** Every "only in one source" run is explained by the different date ranges (archive starts 2019-12-31 for BTC; Freqtrade download ends 2026-12-13; archive funding ends 2026-11-30), except the BTC mark-price days 2019-12-25 … 12-30, which only Freqtrade has. The one 1m candle missing in both (BTC 2019-09-08 19:00) and AERGO's 2025-04-16 gap (its relaunch, §12) are real gaps.
+5. **Delisted pairs exist only in the archive.** For SXP and AERGO the report can only describe the archive; nothing confirms it. They are used all the same (D-009, §12), because leaving them out would be worse.
 
 ## 6. Funding in Freqtrade backtests (P1.5)
 
@@ -150,7 +150,7 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 | ERROR | missing or non-finite value; price ≤ 0; negative volume | candles, mark (volume: candles) |
 | ERROR | high below max(open, close) or low above min(open, close) | candles, mark |
 | ERROR | timestamp off the candle grid; duplicate timestamp; not sorted | candles, mark, funding |
-| ERROR | zero-volume run of **a day or more up to the end of the data**: ghost candles after a delisting (§2.1) | candles |
+| ERROR | zero-volume run of **a day or more**: ghost candles after a delisting (§2.1), also in the middle of the data, when the pair was launched again later (§12) | candles |
 | ERROR | funding event not on a full hour (after Freqtrade's flooring to the second), or **outside the mark-price data**: Freqtrade drops both silently (§6) | funding |
 | WARN | gap (missing candles), listed as runs | candles, mark |
 | WARN | zero-volume candles (all other runs) | candles |
@@ -160,7 +160,7 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 | WARN | funding event after the last candle with volume > 0 (ghost funding, §2.7) | funding |
 | WARN | funding gap longer than both neighbouring gaps: a likely missing event (§2.3). A change of interval is a step, so it is not flagged | funding |
 
-- The structural ERROR checks run first. If one fails, the WARN checks of that file are skipped, because they assume clean, sorted data. The trailing zero-volume ERROR doesn't stop them.
+- The structural ERROR checks run first. If one fails, the WARN checks of that file are skipped, because they assume clean, sorted data. The zero-volume ERRORs don't stop them.
 - The outlier and zero-volume thresholds are heuristics for WARN only. They don't feed a verdict, so changing them needs no DECISIONS entry. Verdict thresholds stay under Rule I7.
 
 ### Results on Freqtrade's download (2026-12-22, 7 s)
@@ -170,14 +170,14 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 | BTC | **FAIL** (1 error, 10 warnings) | ERROR: 313 funding events 2019-09-10 08:00 … 2019-12-23 08:00 lie before the first mark candle. WARN: 1m gap 2019-09-08 19:00; zero-volume runs (longest 171 min on 2019-09-09, the second day of trading); outliers on known crash days (2020-03-12, 2021-05-19, 2025-10-10, …); 1h/5m candles that differ from the 1m aggregate (19 / 30) |
 | SOL | PASS (8 warnings) | zero-volume run 2024-10-28 20:00–21:13; outliers; 1h/5m aggregate differences (19 / 38). The real interval changes of Nov 2022 are not flagged |
 | WIF | PASS (9 warnings) | same 2024-10-28 run; the missing funding event before 2026-06-24 08:00 is flagged |
-| SXP, AERGO | **FAIL** (5 errors) | no files (§3.1, D-009) |
+| SXP, AERGO | **FAIL** (5 errors) | no files (§3.1). Since P2.2 they have files and pass (§12) |
 
 Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36 (BTC, SOL, WIF) and 2024-10-28 20:00–21:13 (SOL, WIF). A snapshot of BTC must start at 2019-12-23 11:00 or later (P2.6), or it fails.
 
 ## 8. Funding-events table (P2.3)
 
 - Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4).
-- Built only from Freqtrade's download, so it holds no archive data (Rule D5). The cost overlay (P6.2) uses the same function, `events()`, on the snapshot's funding file.
+- Built from the funding file in `data/raw`. For a delisted pair that file comes from the archive (§12), so its table is for personal use only, too (Rule D5). The cost overlay (P6.2) uses the same function, `events()`, on the snapshot's funding file.
 
 | Column | Meaning |
 |---|---|
@@ -187,7 +187,7 @@ Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36
 | `missing_before` | events that should have come between the previous event and this one, else 0 |
 
 - **Missing event or interval change?** A gap longer than both neighbouring gaps is a missing event; a lasting step is an interval change. Limit: a missing event right next to an interval change, or at the very end of the data, can't be told apart from the change.
-- Missing events are **counted, never filled**: Binance skipped them (§3.2), so nothing was paid.
+- Missing events are **counted, never filled**: Binance skipped them (§3.2), so nothing was paid. The time between a delisting and a relaunch (§12) has no missing events.
 - Events after the last candle with volume > 0 are ghosts and dropped (§2.2, §2.7).
 - An interval other than 1, 2, 4 or 8 h raises an error.
 
@@ -249,7 +249,7 @@ Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all
 **Cutting the real holdout (human only, Rule D2).** The record already holds the holdout's hash, fixed before any research. The human runs this once, before downloading raw data again:
 
 ```
-python -m uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT
+python -m uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
 ```
 
 It writes `data/holdout/<snapshot hash>/`. It stops if that folder exists, or if the raw holdout period no longer matches the recorded hash. A new snapshot (for example with delisted pairs) gets its own cut, at the same date.
@@ -264,4 +264,43 @@ It writes `data/holdout/<snapshot hash>/`. It stops if that folder exists, or if
 | SOL | 2,785,980, 2020-09-14 07:00 → 2025-12-31 23:59 | 5,881 |
 | WIF | 1,027,305, 2024-01-18 14:15 → 2025-12-31 23:59 | 4,280 |
 
-**It isn't fit for a verdict yet:** SXP and AERGO are missing until D-009 is decided, so it has survivorship bias (Rule D4). Use it to build and test the pipeline.
+**It isn't fit for a verdict:** SXP and AERGO are missing, so it has survivorship bias (Rule D4). The snapshot of §12 replaces it. It stays, because a snapshot is never changed (Rule D3) and its bias checks are in the registry.
+
+## 12. Universe with delisted pairs (P2.2)
+
+`src/valain/data_guard/universe.json` lists every pair of the research with the periods in which it traded: BTC, SOL and WIF, which still trade, and SXP and AERGO, which don't (§1). It is the only list of pairs: the Makefile reads it, and a test compares it with the config of the raw download.
+
+A date is the first or last minute **with a trade in our data**. Two of them differ a little from the exchange's own:
+- BTC: 2019-09-08 17:57. Binance gives 17:55 as the time of listing.
+- AERGO: 2026-07-23 23:59, because the archive ends there. Binance settled it on [2026-07-24 at 06:30](https://www.binance.com/id/square/post/347397269696433), so the last hours are missing. They are in the holdout period.
+
+**AERGO was delisted twice.** Its last trade before a long pause was on 2025-03-27 at 09:00, and the next one on 2025-04-16 at 11:00, at five times the price (0.067 and 0.328). In between, the archive has the same ghost data as after any delisting: 28,259 flat candles without volume and a funding rate that no longer changes. Press reports of the time confirm the settlement on March 27 at 09:00 UTC ([one](https://nairametrics.com/2025/03/21/binance-delists-five-cryptocurrencies-following-routine-assessment), [two](https://coingape.com/binance-to-delist-these-5-major-crypto-price-crash-imminent)). So it has two periods in the list, and a trade that is open after a delisting is refused by the engine interface (`src/valain/engine/README.md`). Without that, a long position over the pause would show a gain of 390% that nobody could have made.
+
+**Files for delisted pairs** (`make delisted`, `src/valain/data_guard/delisted.py`). Freqtrade can't download them, so we make the same five files from the user's own copy of the Binance Vision archive (§4, D-009):
+- Daily and monthly files are merged as in the audit: the daily file wins (§5).
+- Everything after a delisting is dropped, until the next launch if there is one: ghost candles, mark prices and ghost funding (§2). What the archive has from before the first listing stays, as in Freqtrade's own files: a few hours of mark prices, and one funding event of SXP.
+- The periods with trades in the archive must be exactly those in `universe.json`, or nothing is written. A day or more without a trade ends a period.
+- None of the five files may have a hole inside a period, or nothing is written. A hole in the holdout period is only a warning.
+- Then the pair goes through the same quality checks, hash and freeze as the others (§7, §9, §11).
+
+The whole path, on the user's machine: `make ft-download`, `make vision-download`, `make delisted`, `make snapshot`.
+
+**These files, and every snapshot and funding table made from them, hold archive data.** They are for the user's personal use only: never share, host or publish them (Rule D5).
+
+### Result (2026-12-23)
+
+Both pairs pass the quality checks (SXP 9 warnings, AERGO 14). The new snapshot with all five pairs is `e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06`, holdout hash `2659ad554b4eff92d4a25caba77354238b711f8776b5c3d96c4c811a9e855e1e`. The human cuts its holdout with the command in §11.
+
+| Pair | 1m candles | Funding events |
+|---|---|---|
+| SXP | 2,826,721, 2020-07-21 09:00 → 2025-12-05 09:00 | 5,890 |
+| AERGO | 658,666, 2024-09-10 12:15 → 2025-12-31 23:59, without the pause | 2,797 |
+
+- The snapshot `57a3177f…` from earlier the same day still has AERGO's ghost data. Don't use it. No run ever used it.
+- AERGO's archive has no funding for July 2026 (§4). `make delisted` warns about it. It only concerns the holdout, but whoever opens that must know: AERGO's last three weeks there would look free of funding.
+- `make audit` can't check these two pairs: it would compare the archive with itself. Its report says so.
+
+**Limits**
+- **Freqtrade can't backtest them yet.** They are missing from today's market list and margin table, so a run with them is refused. Until D-026 is decided, every verdict lacks them and is not final.
+- Freqtrade fills a pause with flat candles. A strategy that holds AERGO on 2025-03-27 would therefore be refused, not settled at the last price as Binance would. D-026 has to solve that too.
+- The human picked these five pairs by hand (§1). Two of five are delisted, but the list is no fair sample of all Binance perps, of which there have been many hundreds.

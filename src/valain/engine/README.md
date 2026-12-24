@@ -21,7 +21,7 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
 - On a real snapshot, the file is exactly what the compiler writes (Rules I3, I4). Edited and hand-written files are refused, also by `check_bias()`.
 
-**Checked after it:** every trade is in a given pair and inside the time range.
+**Checked after it:** every trade is in a given pair and inside the time range, and none is open while its pair was delisted (`universe.json`).
 
 **Conventions:** pairs are exchange symbols (`BTCUSDT`), times are UTC, the end of a time range is
 excluded, and funding is positive when received. `metrics` are the engine's own figures, kept for the
@@ -80,6 +80,6 @@ generated config without keys, and an empty results folder. The export is parsed
   can reach `fapi.binance.com`. Backtests then never contact Binance, and the same list gives the same result.
   Today's tick sizes and limits also apply to old candles.
 - A pair Binance has delisted isn't in the list, so it can't be backtested even when its data is in the
-  snapshot. Open: D-009.
+  snapshot. Open: D-026.
 - Fees and leverage tiers aren't in the list. They are built into the pinned image: 0.05% per side, the rate
   for an account without discounts. Slippage isn't modelled; the cost overlay adds it (P6).

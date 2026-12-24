@@ -97,6 +97,40 @@ def test_impossible_trades_are_refused(
         FakeEngine(trade).run(strategy, config, RANGE, strategy.parent / "registry")
 
 
+def test_no_trade_can_outlive_a_delisting(tmp_path: Path, strategy: Path) -> None:
+    # AERGO was settled on 2025-03-27 at 09:00 and launched again on 2025-04-16 at 11:00.
+    start = datetime(2025, 3, 20, tzinfo=UTC)
+    clean(tmp_path / "raw" / "futures", "AERGO_USDT_USDT", 2, int(start.timestamp() * 1000))
+    snap = freeze(tmp_path / "raw", ["AERGOUSDT"], tmp_path / "snapshots")
+    config, whole = Config(snap, ("AERGOUSDT",), "1h", 1, 1, 1), Timerange(start, D)
+    end, again = datetime(2025, 3, 27, 9, tzinfo=UTC), datetime(2025, 4, 16, 11, tzinfo=UTC)
+    trade, minute = replace(TRADE, pair="AERGOUSDT"), timedelta(minutes=1)
+    for opened, closed, fine in [
+        (end - DAY, end, True),
+        (again, again + DAY, True),
+        (end - DAY, end + minute, False),
+        (again - minute, again + DAY, False),
+        (end - DAY, again + DAY, False),
+        (end + DAY, again - DAY, False),
+    ]:
+        engine = FakeEngine(replace(trade, open_time=opened, close_time=closed))
+        if fine:
+            engine.run(strategy, config, whole, tmp_path / "registry")
+            continue
+        with pytest.raises(ValueError, match="was delisted on 2025-03-27 09:00"):
+            engine.run(strategy, config, whole, tmp_path / "registry")
+
+    # SXP, for good
+    end, sxp = datetime(2025, 12, 5, 9, tzinfo=UTC), replace(config, pairs=("SXPUSDT",))
+    for closed in (end, end + minute):
+        result = Result("fake 1", (replace(TRADE, pair="SXPUSDT", close_time=closed),), {})
+        if closed == end:
+            base._check_trades(result, sxp, Timerange(start, end + DAY))
+            continue
+        with pytest.raises(ValueError, match="was delisted on 2025-12-05 09:00"):
+            base._check_trades(result, sxp, Timerange(start, end + DAY))
+
+
 def test_every_run_is_logged(config: Config, strategy: Path) -> None:
     registry = strategy.parent / "registry"
     FakeEngine(TRADE).run(strategy, config, RANGE, registry)

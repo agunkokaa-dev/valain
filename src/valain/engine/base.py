@@ -15,11 +15,13 @@ from collections.abc import Generator, Iterator, Mapping
 from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, final
 
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
+from valain.data_guard.universe import universe
 from valain.dsl.codegen import is_compiled
 from valain.registry.trials import Registry
 
@@ -275,11 +277,17 @@ def _check_gates(checks: Registry, trial: dict[str, Any], must_pass: bool) -> No
 
 
 def _check_trades(result: Result, config: Config, timerange: Timerange) -> None:
+    lives = universe()
     for t in result.trades:
         if t.pair not in config.pairs:
             raise ValueError(f"{result.engine} traded a pair it was not given: {t}")
         if not timerange.start <= t.open_time <= t.close_time <= timerange.end:
             raise ValueError(f"{result.engine} traded outside {timerange}: {t}")
+        # Nobody can hold a position after a delisting, also if the perp is launched again later.
+        periods = lives.get(t.pair, ())
+        for a, b in zip_longest(periods, periods[1:]):
+            if a.delisted and t.close_time > a.delisted and (b is None or t.open_time < b.listed):
+                raise ValueError(f"{t.pair} was delisted on {a.delisted}: {t}")
 
 
 def _check_fees(result: Result, fee: float) -> None:
