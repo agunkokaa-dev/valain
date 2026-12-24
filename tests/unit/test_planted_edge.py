@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 import pytest
+from pbo_options import loss
 from planted_edge import DRIFT, FUNDING, NOISE, TURNOVER, Candle, earned, make, minutes
 
 from valain.engine.base import is_real, log_folder
@@ -53,3 +54,10 @@ def test_a_short_that_is_reversed_by_hand() -> None:
     assert earned(hours, 20) == pytest.approx(  # the short receives funding, the long pays it
         [0, -COST + 2 * FUNDING, -5 / 90 - 2 * COST + (2 - 1) * FUNDING, -3 * FUNDING], abs=1e-8
     )
+
+
+def test_the_probability_of_loss_by_hand() -> None:
+    steady, first, second = [1, 1.5, 1, 1.5], [1, 1.1, -1, -2], [-1, -2, 1, 1.1]
+    assert loss([steady, [0.1, -0.1, 0.1, -0.1]], blocks=2) == 0  # wins both halves, earns in both
+    assert loss([steady, first], blocks=2) == 0.5  # `first` wins the first half and then loses
+    assert loss([first, second], blocks=2) == 1
