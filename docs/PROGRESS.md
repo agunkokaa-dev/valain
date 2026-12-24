@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P7.9: practice and exam (Claude Code)
+- Did: on real data ideas are now improved on practice days (up to 2023-12-31) and judged in exams. `start_backtest` and `start_hyperopt` refuse exam days, and the engine interface refuses every run on them that belongs to no exam. `start_verdict` uses practice days only, and its result is titled PRACTICE and is never a PASS. With `open_exam` it is an exam: the first call starts nothing and says what it costs and how many exams there were. The report, the JSON and the page show the exam number, and every full verdict on real data is "not final" until a rule for exams is accepted. The instructions for the agent and `list_data` explain it. No check, limit or cost changed.
+- Proof: `test_exam_days_need_an_exam` (through the MCP server: each refusal, PRACTICE by default, the warning before the exam), `test_practice_and_exam` (no run of a practice verdict sees an exam day; a crashed exam counts), `test_exam_days_of_real_data_need_an_exam` (the engine interface), `test_the_three_answers` (the same results on practice days are never a PASS), `tests/unit/test_exams.py` (the count, and the format `valain-registry-v1` holds it). `count_exams()` on `registry/main` gives 1: the first verdict. Nothing ran on real data.
+- Status: Done
+- Decisions: none new; D-033 is built
+- Next: P7.10
+
 ## 2026-12-25: P7.9: decisions for the research mode (Claude Code)
 - Did: recorded three decisions of the human. D-032: option A, the DSR and the PBO stay, D-027 is unchanged, and research mode comes before L.1 and L.2, which stay `After go`. D-031: if both the DSR and the PBO miss their limit and all the rest is met, the answer is NOT PROVEN; the code already did that. D-033 (new): practice days end on 2023-12-31, exam days are 2024 and 2025, the holdout stays. New tasks P7.9 and P7.10. The finding of P7.6, that a rule read off the tested days can pass, is now in the release notes of v0.1.0 too; the GitHub release gets it as one paragraph after the merge. The tag isn't moved.
 - Proof: docs/DECISIONS.md, docs/release-v0.1.md. Only texts changed. `test_the_three_answers` has covered the case of two missed limits since P7.8.

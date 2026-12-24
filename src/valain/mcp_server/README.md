@@ -4,14 +4,15 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 
 | Tool | What it does | Trials |
 |---|---|---|
-| `list_data` | Frozen snapshots, their coins with first and last day, and the whole universe with its delisted coins | none |
+| `list_data` | Frozen snapshots, their coins with first and last day, the practice and exam days, how many exams were taken, and the whole universe with its delisted coins | none |
 | `strategy_language` | The description of the strategy language (`docs/spec/dsl.md`) | none |
 | `compile_strategy` | Checks a strategy text: its hash and tunable values, or the first mistake with line and column | none |
 | `start_backtest` | Bias checks, then one backtest at normal and at double fees, priced with the real costs | 1 |
 | `start_hyperopt` | Bias checks, then many combinations of the tunable values, priced with the real costs | 1 per combination |
-| `start_verdict` | The whole path to PASS, NOT PROVEN or FAIL (`docs/spec/verdict-rule.md` §4) | all its runs |
+| `start_verdict` | The whole path. On real data it uses practice days only, and the result is titled PRACTICE. With `open_exam` it is an exam: PASS, NOT PROVEN or FAIL (`docs/spec/verdict-rule.md` §4) | all its runs |
 | `get_result` | The result of a job, or how far it is | none |
 
+- **Practice and exam (P7.9).** On real data an idea is improved on the days up to 2023-12-31, as often as one likes. `start_backtest` and `start_hyperopt` refuse later days. 2024 and 2025 are for exams only: `start_verdict` with `open_exam=true`. The first such call starts nothing; it says that this shows the exam days, and how many exams all ideas took before. The agent should ask you, and the same call again starts it. Every exam counts, crashed ones too.
 - **Jobs.** Backtests, hyperopts and verdicts take minutes to hours, longer than most clients wait for an answer. So they start a job and return at once; `get_result` waits up to 50 seconds and then says how far it is. One job runs at a time in a project folder, also if several agents have started their own server, because an engine run needs most of the memory.
 - **A verdict is saved as three files** in `reports/verdicts/`: the report (`.md`), a page for the browser (`.html`), and all daily results (`.json`).
 - **A job ends with the server.** Closing the agent's session stops it, and its container within a few seconds. Its runs stay in the registry and count. A verdict can't be resumed, so keep the session open for the hours it takes.

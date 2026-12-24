@@ -376,7 +376,8 @@ def test_the_gaps_of_a_coin(config: Config, tmp_path: Path) -> None:
     path = tmp_path / "s" / "futures" / "A_USDT_USDT-1h-futures.feather"
     hour = (pl.col("date").cast(pl.Int64) - int(START.timestamp() * 1000)) // 3_600_000
     futures_data.write(path, futures_data.read(path).filter(~hour.is_in([5, 6, 7, 30])))
-    coin = module._coin(replace(config, snapshot=tmp_path / "s"), "AUSDT")
+    config = replace(config, snapshot=tmp_path / "s")
+    coin = module._coin(config, "AUSDT", module.HOLDOUT_START)
     none: list[object] = []
     assert coin == {
         "first": "2025-09-01T00:00Z",
@@ -389,15 +390,18 @@ def test_the_gaps_of_a_coin(config: Config, tmp_path: Path) -> None:
             ],
         },
     }
+    early = module._coin(config, "AUSDT", START + 5 * H)  # what comes later stays unsaid
+    assert early["last"] == "2025-09-01T04:00Z" and not any(dict(early["gaps"]).values())
 
 
 def good(v: Verdict) -> Verdict:
-    return replace(v, real=True, problems=(), dsr=0.95, pbo=0.05, flagged=0.05, blocked="")
+    """As if it was the second exam on real data, exactly on every limit."""
+    return replace(v, real=True, exam=2, problems=(), dsr=0.95, pbo=0.05, flagged=0.05, blocked="")
 
 
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
     v = good(judged[1])
-    assert v.passed and "made_up: PASS\n" in report(v)  # exactly on every limit
+    assert v.passed and "made_up: PASS (not final)\n" in report(v)  # exactly on every limit
     for change, line in (
         ({"dsr": 0.9499999}, "DSR"),
         ({"dsr": None}, "DSR"),
@@ -411,6 +415,7 @@ def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
         ({"checked": 0}, "Bias gates"),
         ({"problems": ("something is missing",)}, "Nothing went wrong"),
         ({"real": False}, ""),
+        ({"practice": True, "exam": None}, ""),
     ):
         worse = replace(v, **change)  # type: ignore[arg-type]
         text = report(worse)
@@ -457,7 +462,20 @@ def test_the_three_answers(judged: tuple[Scripted, Verdict, Path]) -> None:
         other = replace(v, **change)  # type: ignore[arg-type]
         text, doc = report(other), results(other)
         assert other.decision()[0] == answer and why in other.decision()[1], change
-        assert text.startswith(f"# Verdict on made_up: {answer}\n\n{other.decision()[1]}")
+        final = "" if change.get("real") is False else " (not final)"  # none is on real data
+        assert text.startswith(f"# Verdict on made_up: {answer}{final}\n\n{other.decision()[1]}")
+        assert doc["final"] == (final == "")
+        # The same on practice days: the checks still say what they found, but it is never a PASS.
+        tried = replace(other, real=True, practice=True, exam=None)
+        text, doc = report(tried), results(tried)
+        assert text.startswith("# Verdict on made_up: PRACTICE\n\nThis is PRACTICE because only ")
+        assert doc["answer"] == "PRACTICE" and not doc["final"] and not tried.passed
+        assert why.split("because of ")[-1].split("This is a PASS because ")[-1] in text or (
+            change.get("real") is False
+        )
+        html = page(json.loads(json.dumps(doc)))
+        assert "PRACTICE</p>" in html and "PASS</p>" not in html and "PASS</title>" not in html
+        text, doc = report(other), results(other)
         assert (doc["answer"], doc["reason"]) == other.decision()
         assert ("no PASS and no reason to trade" in text) == (answer == "NOT PROVEN")
         assert "almost" not in text and other.passed == (answer == "PASS")
@@ -590,6 +608,7 @@ def test_input_that_cannot_be_judged(config: Config, tiers: Path) -> None:
         ({"train": 65 * DAY}, "it takes 30 days"),
         ({"epochs": 0}, "at least 1"),
         ({"seed": 0}, "at least 1"),
+        ({"open_exam": True}, "made-up data has no exam days"),
         ({"strategy": commented}, "can't set the tunable values"),
     ):
         given = {"config": config, **wrong}
@@ -603,12 +622,14 @@ def test_real_data_has_fixed_windows_and_names_the_missing_coins(
 ) -> None:
     config = real(config, tiers.parent)
     fixed = {"train": module.TRAIN, "test": module.TEST, "epochs": 100, "seed": 1}
+    fixed |= {"open_exam": True}  # the days of this snapshot are in 2025
     for change in ({"train": TRAIN}, {"test": TEST}, {"epochs": 99}, {"seed": 2}):
         with pytest.raises(ValueError, match="windows of 365 and 90 days .*100 epochs and seed 1"):
             judge(Scripted(), config, tiers, **{**fixed, **change})
     given = {"train": 50 * DAY, "test": 40 * DAY}
     for name, value in ((k.upper(), v) for k, v in {**given, "epochs": 4, "seed": 3}.items()):
         monkeypatch.setattr(module, name, value)
+    given["open_exam"] = True
     with pytest.raises(ValueError, match="runs on this real data are logged in"):
         judge(Scripted(), config, tiers, registry=tiers.parent / "new", **given)
     # B was listed on day 10, so it is too young for the only training. The report must name it.
@@ -638,6 +659,65 @@ def test_real_data_has_fixed_windows_and_names_the_missing_coins(
     assert "SXPUSDT" not in at(gone, y[-1]) and "SXPUSDT" in at(gone - H, y[-1])
     pause = datetime(2025, 4, 1, tzinfo=UTC)  # between AERGO's two lives
     assert "AERGOUSDT" not in at(pause, pause + 5 * DAY)
+
+
+def test_practice_and_exam(
+    config: Config, tiers: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real data, as far as the code can tell: A has 92 practice days, C is listed after them."""
+    october, border = datetime(2023, 10, 1, tzinfo=UTC), datetime(2024, 1, 1, tzinfo=UTC)
+    raw, first = tmp_path / "raw", int(october.timestamp() * 1000)
+    futures_data.clean(raw / "futures", "A_USDT_USDT", 120, first)
+    futures_data.clean(raw / "futures", "C_USDT_USDT", 25, first + 96 * DAY_MS)
+    snapshot = freeze(raw, ["AUSDT", "CUSDT"], tmp_path / "data" / "snapshots")
+    config = replace(config, snapshot=snapshot, pairs=("AUSDT",))
+    given = {"train": 30 * DAY, "test": 35 * DAY, "epochs": 4, "seed": 3}
+    for name, value in given.items():
+        monkeypatch.setattr(module, name.upper(), value)
+    main = tmp_path / "registry" / "main"
+
+    def exams() -> int:
+        logs = (Registry(main / f"{name}.jsonl").verify() for name in ("trials", "bias"))
+        return module.count_exams(*logs)
+
+    # Without asking for more, no run sees an exam day, and the result is no verdict.
+    v = judge(engine := Scripted(), config, tiers, **given)
+    assert v.problems == ()
+    assert engine.calls and max(days.end for *_, days in engine.calls) == border
+    assert v.tested == Timerange(october + 30 * DAY, border) and v.practice and v.exam is None
+    text, doc = report(v), json.loads(json.dumps(results(v)))
+    assert text.startswith("# Verdict on made_up: PRACTICE\n") and "**Practice.** An idea" in text
+    assert "only days up to 2023-12-31 were used" in text and "Exam number" not in text
+    assert (doc["answer"], doc["practice"], doc["exam"], doc["final"]) == (
+        *("PRACTICE", True, None, False),
+    )
+    assert doc["coins"]["AUSDT"]["last"] == "2023-12-31T23:00Z" and doc["tested"][1] == "2023-12-31"
+    assert '"days":"practice"' in text and exams() == 0
+
+    with pytest.raises(ValueError, match=r"no practice days for CUSDT \(starts 2024-01-05\)"):
+        judge(Scripted(), replace(config, pairs=("AUSDT", "CUSDT")), tiers, **given)
+
+    # The exam. The next one crashes at once and counts all the same.
+    given["open_exam"] = True
+    v = judge(engine := Scripted(), config, tiers, **given)
+    assert max(days.end for *_, days in engine.calls) == october + 120 * DAY == v.tested.end
+    text = report(v)
+    assert (v.exam, v.practice, v.final, exams()) == (1, False, False, 1)
+    assert "**Exam number 1.** All ideas together took 0 before this one" in text
+    assert " (not final)\n" in text and "practice days in it may have been fitted" in text
+    with monkeypatch.context() as patch, pytest.raises(ZeroDivisionError):
+        patch.setattr(Scripted, "_check_bias", lambda *_: 1 / 0)
+        judge(Scripted(), config, tiers, **given)
+    v = judge(Scripted(), config, tiers, **given)
+    doc = json.loads(json.dumps(results(v)))
+    assert v.exam == doc["exam"] == exams() == 3 and "took 2 before this one" in report(v)
+    assert "| Exam number | 3, among the exams of all ideas |" in report(v)
+    assert "<b>Exam number 3.</b> All ideas together took 2 before" in page(doc)
+
+    monkeypatch.setattr(module, "EXAM_START", datetime(2024, 6, 1, tzinfo=UTC))
+    with pytest.raises(ValueError, match="this snapshot has no exam days"):
+        judge(Scripted(), config, tiers, **given)
+    assert exams() == 3
 
 
 def test_a_strategy_cannot_write_into_the_report(judged: tuple[Scripted, Verdict, Path]) -> None:

@@ -211,6 +211,72 @@ def test_the_engine_gets_what_the_agent_asked_for(
     talk(server.create(two, Noting()), script)
 
 
+def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On real data, as far as the code can tell: 61 practice days for A, and none for C."""
+    november = int(datetime(2023, 11, 1, tzinfo=UTC).timestamp() * 1000)
+    raw, data = tmp_path / "raw" / "futures", tmp_path / "data"
+    clean(raw, "A_USDT_USDT", 95, november)
+    clean(raw, "C_USDT_USDT", 25, november + 70 * 86_400_000)
+    name = freeze(tmp_path / "raw", ["AUSDT", "CUSDT"], data / "snapshots").name
+    (data / "markets").mkdir()
+    (data / "markets" / "binance-2026-01-01.json").write_text("{}")
+    tier = [{"maintenanceMarginRate": 0.004, "info": {"cum": "0"}}]
+    (data / "markets" / "margin-tiers.json").write_text(json.dumps({"A/USDT:USDT": tier}))
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
+    monkeypatch.setattr(verdict, "EPOCHS", 2)
+    monkeypatch.setattr(verdict, "windows", lambda period, *_: _short_windows(period, 30))
+    given = {"source": STRATEGY.source, "snapshot_name": name, "pairs": ["AUSDT"]}
+    log = Registry(tmp_path / "registry" / "main" / "trials.jsonl")
+    engine = Scripted()
+
+    def last_day() -> datetime:
+        return max(days.end for *_, days in engine.calls) - DAY
+
+    async def script(call: Call) -> None:
+        ok, text = await call("list_data")
+        assert ok and "practice days end on 2023-12-31: improve ideas" in text
+        assert "2024-01-01 to 2025-12-31 are exam days" in text
+        assert "  - CUSDT: 2024-01-10 to 2024-02-03, no practice days" in text
+        assert "  - AUSDT: 2023-11-01 to 2024-02-03\n" in text
+        assert "Exams taken so far, all ideas together: 0." in text
+
+        for tool in ("start_backtest", "start_hyperopt"):
+            for first, last in (("2023-12-01", "2024-01-01"), ("2024-01-01", "2024-02-01")):
+                ok, text = await call(tool, **given, first_day=first, last_day=last)
+                assert not ok and "2024-01-01 to 2025-12-31 are exam days: off limits" in text
+        assert engine.calls == [] and not log.path.exists()
+        days = {"first_day": "2023-11-05", "last_day": "2023-12-31"}
+        for n, tool in enumerate(("start_backtest", "start_hyperopt"), 1):
+            assert (await call(tool, **given, **days))[0]
+            assert (await call("get_result", job=n))[0]
+
+        assert (await call("start_verdict", **given, epochs=2))[0]
+        ok, text = await call("get_result", job=3)
+        assert ok and text.startswith("# Verdict on made_up: PRACTICE\n"), text
+        assert last_day() == datetime(2023, 12, 31, tzinfo=UTC)
+
+        # The exam says first what it is, and starts only when it is asked for again.
+        before = len(log.verify())
+        asked = {**given, "epochs": 2, "open_exam": True}
+        for args in (asked, {**asked, "stake_amount": 500}):  # another exam, another warning
+            ok, text = await call("start_verdict", **args)
+            assert ok and text.startswith("Nothing has started yet. This is an exam: it shows")
+            assert "the exam days, 2024-01-01 to 2025-12-31, and nobody can unsee that" in text
+            assert "took 0 before, crashed ones included, so this is exam number 1." in text
+        assert len(log.verify()) == before and last_day() < datetime(2024, 1, 1, tzinfo=UTC)
+        ok, text = await call("start_verdict", **asked)
+        assert ok and "Job 4 has started: exam number 1: verdict on made_up" in text
+        ok, text = await call("get_result", job=4)
+        assert ok and "**Exam number 1.** All ideas together took 0" in text, text
+        assert " (not final)\n" in text.split("\n\n")[0] + "\n"
+        assert last_day() == datetime(2024, 2, 3, tzinfo=UTC)
+        ok, text = await call("start_verdict", **asked)  # it counts now, so it is another one
+        assert ok and "Nothing has started yet." in text and "took 1 before" in text
+        assert "all ideas together: 1." in (await call("list_data"))[1]
+
+    talk(server.create(tmp_path, engine), script)
+
+
 def test_a_coin_that_is_left_out_is_named(two: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     class OnlyA(Scripted):
         def _trades(self, n: float, config: Config, *args: Any) -> Result:
@@ -310,8 +376,8 @@ def test_a_job_without_a_result_says_why(home: Path, monkeypatch: pytest.MonkeyP
     talk(server.create(home, Nothing()), script)
 
 
-def _short_windows(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
-    border = period.start + 35 * DAY
+def _short_windows(period: Timerange, train: object, *_: object) -> tuple[verdict.Window, ...]:
+    border = period.start + (train if isinstance(train, int) else 35) * DAY
     return (verdict.Window(Timerange(period.start, border), Timerange(border, period.end)),)
 
 
@@ -344,6 +410,7 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
             ("start_hyperopt", {**RUN, **DAYS, "epochs": 0}, "must be 1 to 1000"),
             ("start_verdict", {**RUN, "epochs": 0}, "must be 1 to 1000"),
             ("start_verdict", {**RUN, "seed": 0}, "seed 1 to 4294967295"),
+            ("start_verdict", {**RUN, "open_exam": True}, "made-up data has no exam days"),
             ("start_verdict", {**RUN, "source": fixed}, "has nothing to tune"),
             ("start_hyperopt", {**RUN, **DAYS, "epochs": 1001}, "must be 1 to 1000"),
             ("start_hyperopt", {**RUN, **DAYS, "last_day": "2025-09-30"}, "takes 30 days"),

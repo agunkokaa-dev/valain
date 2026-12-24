@@ -2,6 +2,7 @@ import hashlib
 import json
 import shutil
 import sys
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -24,6 +25,8 @@ from valain.registry.trials import Registry
 D = datetime(2025, 12, 1, tzinfo=UTC)
 DAY = timedelta(days=1)
 RANGE = Timerange(D, D + 2 * DAY)
+EXAM = "a test"  # these are exam days, and real data needs one for them (D-033)
+NEW_YEAR = int(datetime(2024, 1, 1, tzinfo=UTC).timestamp() * 1000)
 TRADE = Trade(
     "XYZUSDT", False, D, D + DAY, 100.0, 110.0, 1.0, 1.0, 0.0005, 0.0005, -0.01, 9.88, "x"
 )
@@ -259,6 +262,38 @@ def test_a_strategy_with_bias_is_blocked_for_good(config: Config, strategy: Path
     engine.run(strategy, config, RANGE, registry)
 
 
+def test_exam_days_of_real_data_need_an_exam(real: Config, config: Config, tmp_path: Path) -> None:
+    clean(tmp_path / "raw2" / "futures", "XYZ_USDT_USDT", 4, NEW_YEAR - 2 * 86_400_000)
+    snap = freeze(tmp_path / "raw2", ["XYZUSDT"], tmp_path / "data" / "snapshots")
+    border = datetime(2024, 1, 1, tzinfo=UTC)
+    config, days = replace(real, snapshot=snap), Timerange(border - DAY, border)
+    strategy = write(parse(EXAMPLES["ema_cross"]), tmp_path)
+    engine, registry = FakeEngine(TRADE), tmp_path / "registry"
+
+    def start_all(days: Timerange, exam: str | None) -> list[Callable[[], object]]:
+        given = strategy, config, days, registry
+        return [
+            lambda: engine.check_bias(*given, exam),
+            lambda: engine.run(*given, exam),
+            lambda: list(engine.hyperopt(*given, 1, 1, exam)),
+        ]
+
+    for late in (Timerange(border - DAY, border + DAY), Timerange(border, border + DAY)):
+        for start_it in start_all(late, None):
+            with pytest.raises(ValueError, match="reaches into the exam days .from 2024-01-01"):
+                start_it()
+    assert engine.calls == [] and not registry.exists()
+    engine.trades = ()
+    for start_it in start_all(days, None)[:2]:
+        start_it()  # practice days need nothing
+    engine.trades = (replace(TRADE, open_time=border, close_time=border + DAY),)
+    for start_it in start_all(late, "first"):
+        start_it()
+    logs = [Registry(registry / "main" / f"{n}.jsonl").verify() for n in ("bias", "trials")]
+    names = [[e["body"].get("exam") for e in log if e["event"] == "start"] for log in logs]
+    assert names == [[None, "first"], [None, "first", "first"]]
+
+
 def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
     real: Config, tmp_path: Path
 ) -> None:
@@ -273,20 +308,20 @@ def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(
 
     def refused(config: Config, strategy: Path = strategy) -> None:
         with pytest.raises(ValueError, match="not passed the bias gates"):
-            engine.run(strategy, config, RANGE, registry)
+            engine.run(strategy, config, RANGE, registry, EXAM)
 
     refused(config)
     with pytest.raises(RuntimeError, match="too few trades"):
-        Crashed().check_bias(strategy, config, RANGE, registry)
+        Crashed().check_bias(strategy, config, RANGE, registry, EXAM)
     refused(config)  # a check that didn't finish is not a pass
-    assert engine.check_bias(strategy, config, RANGE, registry) == ()
+    assert engine.check_bias(strategy, config, RANGE, registry, EXAM) == ()
     refused(replace(config, timeframe="1h"))  # passed on 5m candles only
     refused(config, other)
-    engine.run(strategy, config, RANGE, registry)
+    engine.run(strategy, config, RANGE, registry, EXAM)
     strategy.write_text(strategy.read_text("utf-8") + "# edited", encoding="utf-8")
     for start_it in (engine.run, engine.check_bias):
         with pytest.raises(ValueError, match="not exactly what the compiler writes"):
-            start_it(strategy, config, RANGE, registry)
+            start_it(strategy, config, RANGE, registry, EXAM)
     assert [p.name for p in registry.iterdir()] == ["main"]
     assert len(Registry(registry / "main" / "trials.jsonl").verify()) == 2
 
@@ -304,7 +339,7 @@ def test_runs_on_real_data_have_one_registry(
     def refused(config: Config, registry: Path) -> None:
         for start_it in (engine.run, engine.check_bias):
             with pytest.raises(ValueError, match="runs on this real data are logged in"):
-                start_it(strategy, config, RANGE, registry)
+                start_it(strategy, config, RANGE, registry, EXAM)
 
     refused(real, tmp_path / "other")
     refused(replace(real, snapshot=copy), home)  # another project folder has its own registry
@@ -343,7 +378,7 @@ def test_runs_on_real_data_have_one_registry(
     with pytest.raises(ValueError, match="not in the data/snapshots folder"):
         base.log_folder(home, Path(tmp_path.anchor) / "abc")
     assert not home.exists() and not (tmp_path / "copy" / "registry").exists()
-    engine.check_bias(strategy, replace(real, snapshot=copy), RANGE, home)
+    engine.check_bias(strategy, replace(real, snapshot=copy), RANGE, home, EXAM)
     assert [p.name for p in home.iterdir()] == ["main"]
 
 

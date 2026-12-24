@@ -190,7 +190,11 @@ class Verdict:
         }
         if not self.practice:
             return answer, because[answer]
-        there = {"PASS": f"{why}", "NOT PROVEN": f"it missed {why}", "FAIL": f"it fails because {why}"}
+        there = {
+            "PASS": f"{why}",
+            "NOT PROVEN": f"it missed {why}",
+            "FAIL": f"it fails because {why}",
+        }
         return "PRACTICE", (
             f"This is PRACTICE because only days up to {_day(EXAM_START - DAY)} were used. "
             f"On these days {there[answer]}."
@@ -522,7 +526,9 @@ def _plan(
     def date(ms: int) -> datetime:
         return datetime.fromtimestamp(ms / 1000, UTC)
 
-    if late := [f"{p} (starts {date(a):%Y-%m-%d})" for p, (a, _) in lives.items() if date(a) >= until]:
+    if late := [
+        f"{p} (starts {date(a):%Y-%m-%d})" for p, (a, _) in lives.items() if date(a) >= until
+    ]:
         raise ValueError(
             f"no practice days for {', '.join(late)}: they end on {until - DAY:%Y-%m-%d} (D-033). "
             "Leave it out"

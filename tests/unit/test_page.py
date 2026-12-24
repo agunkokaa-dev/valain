@@ -121,6 +121,16 @@ def test_made_up_data_is_labelled() -> None:
     assert "not final" not in text and "reason to trade" not in text and "fair sample" not in text
 
 
+def test_practice_and_exams_are_labelled() -> None:
+    assert "Exam number" not in page(DOC) and "Practice." not in page(DOC)  # an older file
+    html = page({**DOC, "practice": True, "exam": None, "answer": "PRACTICE"})
+    assert "<title>made_up, PRACTICE</title>" in html and '"answer PRACTICE"' in html
+    assert "can't be a PASS and is no reason to trade" in words(html)
+    text = words(page({**DOC, "practice": False, "exam": 1234}))
+    assert "Exam number 1,234. All ideas together took 1,233 before this one" in text
+    assert "NOT PROVEN (not final)" in text and "no rule that judges the exam days alone" in text
+
+
 def test_it_needs_no_network_and_cannot_be_written_into() -> None:
     bad = '</script><script>alert(1)</script><img src="https://x.org/a.png">'
     sly = copy.deepcopy(DOC)
