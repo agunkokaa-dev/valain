@@ -339,3 +339,36 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - C) Delete those rows from `data/raw/` when the holdout is cut. Then the raw files no longer match the sources, and can't be checked or frozen again.
 - Decision: B. Rule D2 now covers `data/raw/` too. The only exception is the L1 tools, and the human runs them. The texts of A stay.
 - Consequences: An agent can no longer run `make data`, `make ft-download`, `make vision-download`, `make delisted`, `make audit`, `make quality`, `make funding` or `make snapshot`; it asks the human. It is a rule, not a lock: whoever can read files can still open the folder. Funding tables written before this change (`reports/funding/`) also hold the rates from 2026 on; running `make funding` again replaces them. The reports in `reports/audit/` and `reports/quality/` cover the whole raw data, so they can name prices and times from 2026 on too.
+
+## D-030: An edge that works with every value fails the PBO
+- Status: Proposed
+- Date: 2026-12-24
+- Task: P7.5
+- Context: P7.5 ran the whole verdict on made-up prices with a planted edge, worth a yearly Sharpe ratio of about 4.6 after costs (`docs/spec/verdict-rule.md` §5). DSR 1.000000, no trade flagged, all gates passed, no problems, and FAIL, because the PBO was 0.354468. All 29 configurations earned, so it didn't matter which one was picked, and the PBO only sees that the pick was no better than the others. D-027 (option C) named this weakness before; now it is seen in a full run. As the rule stands, an idea passes only if its edge depends strongly on the values it tunes.
+- The paper behind the PBO has a second measure from the same splits (section 3.2): the **probability of loss**, the share of the splits in which the configuration that was best in one half has a Sharpe ratio of 0 or less in the other half. It asks whether the pick loses, not whether it beats the others.
+- Measured with the simple backtest of P7.5, 40 histories of 2,200 days each, 1,520 trials. How often a check is met:
+
+| Trend per day | Yearly Sharpe ratio of the walk-forward (median) | DSR 0.95 or more | PBO 0.05 or less (today's rule) | Probability of loss 0.05 or less (all 30) | DSR and probability of loss |
+|---|---|---|---|---|---|
+| 0% (no edge) | -0.20 | 0 of 40 | 1 | 0 | 0 |
+| 0.6% | 0.42 | 0 | 0 | 11 | 0 |
+| 1.0% | 1.66 | 6 | 2 | 38 | 6 |
+| 1.75% (P7.5) | 4.39 | 40 | 0 | 40 | 40 |
+
+- Measured with made-up daily returns, set up like the cases in D-027 (81 configurations, 1,835 days, 30 drawn, 100 runs):
+
+| Case | PBO 0.05 or less (today's rule) | Probability of loss 0.05 or less (all 30) |
+|---|---|---|
+| No skill | 0% | 1% |
+| No skill, half of the range loses | 0% | 3% |
+| No skill, 9 in 10 lose | 0% | 3% |
+| No skill, all nearly the same | 4% | 3% |
+| Skill (yearly Sharpe ratio up to 2.5) in the middle of the range | 89% | 99% |
+| The same skill (2.5) everywhere | 1% | 100% |
+
+- Options:
+  - A) Keep the rule. No luck gets through that is stopped today. But an edge that works with every value can't pass, however strong it is, and a FAIL because of the PBO alone doesn't say that the edge is luck.
+  - B) Replace the limit on the PBO by a limit on the probability of loss, 0.05 or less over all 30 configurations. The PBO stays in the report. Such edges can pass, and the DSR still has to be met. In these tests it let through little more luck than the PBO (3% at most in the second table), and none of the 40 histories without an edge met both it and the DSR.
+  - C) Only report the PBO, and leave the decision to the DSR and the other checks. The simplest, but the DSR would then be the only protection against luck.
+- Proposed: A for v0.1, because it is the strictest and nothing has to change, with the weakness written into the README and the release notes. B as a task of its own after that. Before it is used, its limit must be fixed and somebody else must try to trick it: the tables above are a first look by the one who proposes it, not a proof.
+- Consequences: B and C loosen the verdict, so only the human can choose them (Rules I7, §9), and D-005 and D-027 would have to change with them. The first verdict on real data stays FAIL under each option, because its DSR was 0.000027.

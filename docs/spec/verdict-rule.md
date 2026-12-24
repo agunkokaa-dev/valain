@@ -139,7 +139,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 **Not final.** The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says "not final" and names it. Today SXP and AERGO are always missing (D-026).
 
-**Hand-picked coins.** The universe is five hand-picked coins, not a fair sample of all Binance perps: they were chosen by hand in 2026, when it was known what had become of them. So even a verdict without "not final" can carry selection bias. Every report on real data says so.
+**Hand-picked coins.** The universe is five hand-picked coins, not a fair sample of all Binance perps: they were chosen by hand in 2026, when it was known what had become of them. So even a verdict without "not final" can carry selection bias. Every report on real data written after the first verdict says so.
 
 **The report** (`reports/verdicts/`, local only) has all that Rule I5 asks for: trial count, snapshot, DSL hash, config hash, engine version, seed, DSR, PBO and cost stress. It also has the hash of the margin table, the last hash of the registry, every window with the values found, and the strategy itself. The result at double fees is in the report but isn't a check of its own (D-005).
 
@@ -228,3 +228,33 @@ Written down and committed on 2026-12-24, before any run. Code: `tests/fixtures/
 So we expect that the verdict does **not** recognise this edge, because of the PBO. The strategy earns nearly the same with every `n`, so the best one of a half is nowhere special in the other half. D-027 describes this case: the same skill everywhere. We saw it in the calculation before the first run, and kept the design all the same: the strategy and the kind of edge were chosen for being the natural ones, and changing them now would be shaping the test to its result.
 
 **Rules for the runs.** Each runs once, and its result stands whatever it is. Only a run that crashed for a technical reason is repeated, and that is written down here.
+
+### Result
+
+Both runs were on 2026-12-24, with the code of `9586f9f`, which holds the design above. Each ran once, neither crashed, and nothing was changed in between.
+
+| | Needed | Strong edge | No edge |
+|---|---|---|---|
+| Deflated Sharpe Ratio | 0.95 or more | 1.000000, ok | 0.000000, **FAIL** |
+| Probability of overfitting | 0.05 or less | 0.354468, **FAIL** | Could not be calculated: 0 of 29 configurations earned anything. **FAIL** |
+| Trades flagged by the cost stress | 5% or less | 0.0000%, ok | 0.5102%, ok |
+| Bias gates | every file that ran | 16 files passed, ok | 18 files passed, ok |
+| Nothing went wrong | no problems | no problems, ok | 1 problem (no PBO), **FAIL** |
+| *For information:* | | | |
+| Trades in the 21 tests | | 375 | 392 |
+| Sharpe ratio per year after real costs | | 3.68 | -0.82 |
+| Result after real costs, at double fees (USDT) | | 16,259.33, 15,508.91 | -2,835.63, -3,618.98 |
+| Trials counted | | 1,520 | 3,040 |
+| Time | | 56 minutes | 42 minutes |
+
+Both reports say FAIL and "made-up data", as Rule I2 asks for. The results in USDT are on made-up prices and say nothing about any market. Last hash of `registry/dev/trials.jsonl`: `c71ee290f9d0e7aae3ada918bdc1a10e0963158cbbbe03773d4d62a4b5faa853`. The reports are in `reports/planted/`, local only.
+
+**Answer: no, not this edge.** Without an edge the verdict says FAIL, as it should. With a strong one it also says FAIL, although four of the five checks are ok and the DSR is as high as it can be. The PBO is the only reason. A stronger edge of the same kind wouldn't help, because it lifts all configurations alike.
+
+**Why the PBO fails.** It asks whether the best configuration of one half of the days is above the middle in the other half. Here all 29 configurations earned, and their Sharpe ratios over all tested days differ by less than luck alone would make them differ (variance 0.000045 against 0.000545). So the ranking among them is mostly chance, and the PBO reports that, correctly. But choosing badly costs nothing here, because every choice is good. The PBO can't tell "nothing to choose, all good" from "nothing to choose, all luck".
+
+**What it means for a PASS.** An idea can pass only if its edge depends strongly on the values it tunes. Usually one wants the opposite: an edge that doesn't depend on the exact values. Whether to change this is for the human: D-030, together with the review of D-027.
+
+**Checked afterwards.** The simple backtest behind the "true" figures, run on the prices of these two coins, gives a walk-forward Sharpe ratio of 3.69 and -0.92, against 3.68 and -0.82 in Freqtrade.
+
+**Limits.** One history per coin, one strategy, one kind of edge. How often the checks are met for weaker edges was only calculated with the simple backtest (D-030).
