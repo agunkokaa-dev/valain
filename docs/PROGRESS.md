@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P7.9: decisions for the research mode (Claude Code)
+- Did: recorded three decisions of the human. D-032: option A, the DSR and the PBO stay, D-027 is unchanged, and research mode comes before L.1 and L.2, which stay `After go`. D-031: if both the DSR and the PBO miss their limit and all the rest is met, the answer is NOT PROVEN; the code already did that. D-033 (new): practice days end on 2023-12-31, exam days are 2024 and 2025, the holdout stays. New tasks P7.9 and P7.10. The finding of P7.6, that a rule read off the tested days can pass, is now in the release notes of v0.1.0 too; the GitHub release gets it as one paragraph after the merge. The tag isn't moved.
+- Proof: docs/DECISIONS.md, docs/release-v0.1.md. Only texts changed. `test_the_three_answers` has covered the case of two missed limits since P7.8.
+- Status: Done
+- Review: round 1 by a new subagent: 0 critical, 0 high, 4 medium, 6 low, all fixed. Medium: this entry said that the GitHub release was changed already; D-033 named Rule I7 for moving the dates, which the human hadn't decided; the task of P7.9 left out some of what it needs; and D-033 didn't say that the tools don't enforce it yet.
+- Decisions: D-031 (one case confirmed), D-032 and D-033 accepted
+- Next: P7.9, the code
+
 ## 2026-12-24: P7.6: no second check is good enough yet (Claude Code)
 - Did: a study, simulation only: what does a second check add once the DSR has passed? Four candidates, 17 cases, 718,000 made-up histories. None is good enough. Today's PBO lets through most of the luck in padded ranges and rejects nearly all edges that work with every value. The mix (the average of the 30 random configurations must pass a stricter DSR) stops luck best. Then a new subagent tricked it: a rule read off the tested days gets past the DSR and the mix every time, and past the DSR and today's PBO rule in 98% if the range is shaped for it (22% if not), without any skill. README and verdict-rule.md §4 now say so.
 - Proof: design committed before any result (`1c03f36`, corrected after a review in `4f1ac84`, made faster in `b357016`); results, attack and seeds in `docs/spec/second-check.md`; `tests/unit/test_second_check.py` checks the simulation against brute force and against the real `pbo()`, and repeats one history of the strongest attack. The study was stopped once for speed and interrupted once by a restart of the PC; both are written down there.
