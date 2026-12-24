@@ -1,8 +1,10 @@
 """P7.6: the simulation behind docs/spec/second-check.md does what it says."""
 
+import importlib
 import math
 import random
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 import second_check as study
@@ -120,6 +122,15 @@ def test_who_meets_what() -> None:
     assert study.tally(table, True) == [(2, 0), (2, 0), (0, 1), (0, 1)]
     assert study.cell(row[0]) == "0% (below 0.3%)" and study.cell(row[1]) == "2.0% ± 0.0%"
     assert study.cell(study.share([(1, None)], 0)) == "none passed"
+
+
+def test_a_table_fitted_in_hindsight_gets_past_every_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The strongest attack: prices without any pattern, and a rule read off the tested days."""
+    monkeypatch.syspath_prepend(str(Path(study.__file__).parent / "second_check_attacks"))
+    attack = importlib.import_module("a2_market")
+    dsr, mix, pbo_rule, *_, tested, untouched = attack.one(((3, 5, 5, 4), "shaped", 0))
+    assert dsr and mix and pbo_rule
+    assert tested > 3 and untouched < 1  # yearly Sharpe ratios: the days it was read off, others
 
 
 def test_the_design_and_the_code_agree() -> None:
