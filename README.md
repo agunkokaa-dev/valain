@@ -67,6 +67,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 
 - [docs/spec](docs/spec): how each part works, and why
 - [docs/demo.md](docs/demo.md): one idea, from the question to the verdict
+- [docs/example-report.html](docs/example-report.html): the page that comes with every verdict, here with made-up prices. GitHub shows only its text, so download it and open it in a browser
 - [docs/examples](docs/examples): example strategies
 - [docs/release-v0.1.md](docs/release-v0.1.md): what is in version 0.1, and its known limits
 - [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/PROGRESS.md](docs/PROGRESS.md): what was decided and done

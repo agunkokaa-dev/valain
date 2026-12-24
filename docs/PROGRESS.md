@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P9.3: the report page (Claude Code)
+- Did: every verdict now also saves a page for the browser next to its report, made from the JSON of P7.7 alone (`validation/page.py`): the answer and the reason, each check against its limit, the balance with its deepest fall, the windows, the result by coin, by long and short and by kind of cost, the attempts, the gaps in the data, the missing coins and all hashes. One file, no server, no network, no new dependency.
+- Proof: `tests/unit/test_page.py`: every part is there with numbers worked out by hand, made-up data is labelled, a hostile strategy text can't change the page, and nothing in it can load anything. The example `docs/example-report.html` is a verdict on demo data (made-up prices) through the pinned Freqtrade. Looked at in Chrome: wide and at phone width, light and dark.
+- Status: Done
+- Decisions: none
+- Next: P7.6
+
 ## 2026-12-24: P7.8: three answers (Claude Code)
 - Did: a verdict now answers PASS, NOT PROVEN or FAIL (D-031), and one sentence under the title says which check decided. Also in the JSON (`answer`, `reason`), in the texts for the agent, in the README, and in CLAUDE.md where its aims (§2) and its pipeline (§4) named only two answers.
 - Proof: `test_the_three_answers` goes through the ways to miss each check. PASS has its old conditions: `passed` wasn't touched, and `test_the_decision` still holds on every limit. Apart from the title and that sentence, today's report equals the one that v0.1.0 wrote.

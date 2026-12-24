@@ -168,6 +168,8 @@ Under the title of the report, one sentence says which check decided. NOT PROVEN
 
 It is local only, like the report: it holds single prices from the snapshot (Rule D5).
 
+**The page** (P9.3). The third file of a verdict has the same name and `.html`: one page to open in a browser, made from the JSON alone. It needs no server and no network, and its own policy forbids any. It shows the answer and the reason, each check against its limit, the balance with its deepest fall, the windows, the result by coin, by long and short and by kind of cost, the attempts, the gaps in the data, the missing coins and all hashes. Made-up data is labelled at the top and in the title. Text from a strategy is escaped, so it can't change the page. An example with made-up prices: [example-report.html](../example-report.html) (download it and open it). To make the page of a verdict again, delete the old one and run `python -m uv run python -m valain.validation.page reports/verdicts/NAME.json`.
+
 **Limits**
 - A verdict on real data takes hours and can't be resumed. After an interruption it starts again, and the runs so far stay in the count.
 - A crash of the engine gives no verdict at all, because it says nothing about the strategy. Its runs stay in the count.

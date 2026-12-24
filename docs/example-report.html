@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Made-up data: channel_breakout, FAIL</title>
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f9f9f9,#0b0b0b);--card:light-dark(#fff,#191919);
+--ink:light-dark(#191919,#efefef);--soft:light-dark(#666,#9c9c9c);--grid:light-dark(#e7e7e7,#303030);
+--axis:light-dark(#c2c2c2,#474747);
+--one:light-dark(#257de0,#338ced);--two:light-dark(#f47230,#e76624);
+--minus:light-dark(#ec4647,#eb6263);--ok:light-dark(#006c10,#53c556);--bad:light-dark(#b92527,#f08182)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 16px 64px}
+h1{font-size:18px;font-weight:600;margin:0;overflow-wrap:anywhere}
+h2{font-size:20px;margin:40px 0 4px}
+h3{font-size:16px;margin:24px 0 4px}p{margin:8px 0;max-width:75ch}.soft{color:var(--soft)}
+.answer{font-size:clamp(40px,9vw,72px);font-weight:700;line-height:1.1;margin:8px 0}
+.answer.PASS{color:var(--ok)}.answer.FAIL{color:var(--bad)}
+.why{font-size:20px;max-width:60ch}
+.note{border:2px solid var(--ink);border-radius:6px;padding:10px 14px;margin:12px 0;max-width:none}
+.card{background:var(--card);border-radius:8px;padding:16px;margin:12px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.tiles div{background:var(--card);border-radius:8px;padding:12px 16px}
+.tiles b{display:block;font-size:24px;font-weight:600;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--soft);font-weight:500}.wide td{white-space:nowrap}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.yes{color:var(--ok);white-space:nowrap}.no{color:var(--bad);font-weight:600;white-space:nowrap}
+.meter{position:relative;height:8px;min-width:110px;margin-top:7px;border-radius:4px;
+background:var(--grid)}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--one)}
+.meter u{position:absolute;top:-4px;bottom:-4px;border-left:2px solid var(--ink)}
+.plot{position:relative;height:300px;margin:12px 0 28px 64px}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plot path{fill:none;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.plot span{position:absolute;font-size:12px;color:var(--soft);white-space:nowrap}
+.tick{right:100%;transform:translate(-8px,-50%)}.day{top:100%;padding-top:6px}
+.line{position:absolute;left:0;right:0;border-top:1px solid var(--grid)}
+.start{border-top:1.5px dashed var(--soft)}
+.fall{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--minus) 12%,transparent)}
+.cross{position:absolute;top:0;bottom:0;border-left:1px solid var(--soft);pointer-events:none}
+.tip{position:absolute;top:0;z-index:1;background:var(--card);
+border:1px solid var(--axis);border-radius:6px;
+padding:6px 10px;font-size:13px;pointer-events:none;white-space:pre}
+.key::before{content:"";display:inline-block;width:18px;border-top:3px solid var(--k);
+margin-right:6px;vertical-align:middle}.key{margin-right:18px;font-size:14px;color:var(--soft)}
+.bars{display:flex;gap:2px;height:200px;margin:12px 0 4px 64px;position:relative}
+.bars>i{flex:1;position:relative}.bars i b{position:absolute;left:50%;width:min(24px,100%);
+transform:translateX(-50%)}
+.up{background:var(--one);border-radius:4px 4px 0 0}
+.down{background:var(--minus);border-radius:0 0 4px 4px}
+.part{position:relative;height:14px;min-width:120px;margin-top:4px}
+.part b{position:absolute;top:0;bottom:0}.part .up{border-radius:0 4px 4px 0}
+.part .down{border-radius:4px 0 0 4px}
+.part u{position:absolute;top:-4px;bottom:-4px;border-left:1px solid var(--axis)}
+pre{background:var(--card);border-radius:8px;padding:16px;overflow-x:auto;font-size:13px}
+code{overflow-wrap:anywhere;font-size:13px}summary{cursor:pointer;padding:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Verdict on channel_breakout</h1>
+<p class="soft">Tested days: 2025-09-08 to 2025-12-31</p>
+<p class="answer FAIL">&#10005; FAIL</p>
+<p class="why">This is a FAIL because there was a problem (PBO: only 0 of 29 configurations earned anything after real costs, and it takes 10 to compare them) and the test days made no money after real costs (-481.02 USDT).</p>
+<p class="note"><b>Made-up data.</b> A test run. It says nothing about the strategy (Rule I2).</p>
+<p>This judges how honestly the strategy was found, on past data. It says nothing about what it will earn.</p>
+<h2>The checks</h2>
+<p class="soft">A PASS needs all of them, on real data. The bars run from 0 to 1, and the upright line is the limit.</p>
+<div class="scroll"><table><thead><tr><th>Check</th><th>Result</th><th></th><th>Needed</th><th></th></tr></thead><tbody><tr><td>Deflated Sharpe Ratio (DSR)</td><td>0.000000</td><td><div class="meter"><i style="width:0.00%"></i><u style="left:95.00%"></u></div></td><td>0.95 or more</td><td><span class="no">&#10005; not met</span></td></tr><tr><td>Probability of overfitting (PBO)</td><td>could not be calculated</td><td></td><td>0.05 or less</td><td><span class="no">&#10005; not met</span></td></tr><tr><td>Trades flagged by the cost stress</td><td>5.2632%</td><td><div class="meter"><i style="width:5.26%"></i><u style="left:5.00%"></u></div></td><td>5% or less</td><td><span class="no">&#10005; not met</span></td></tr><tr><td>Bias gates</td><td>3 files passed</td><td></td><td>every file that ran</td><td><span class="yes">&#10003; met</span></td></tr><tr><td>Nothing went wrong</td><td>1 found, see below</td><td></td><td>no problems</td><td><span class="no">&#10005; not met</span></td></tr></tbody></table></div>
+<h3>Problems</h3><ul><li>PBO: only 0 of 29 configurations earned anything after real costs, and it takes 10 to compare them</li></ul>
+<h2>The account over the tested days</h2>
+<p>All test windows joined, at the end of each day. The deepest fall was 529.73 USDT, or 5.3% of the highest balance before it: from 2025-10-01 to 2025-12-25 (shaded). The account starts with 10,000 USDT, and every trade has the same stake.</p>
+<div class="tiles">
+<div><span class="soft">USDT after real costs</span><b>-481.02</b></div>
+<div><span class="soft">USDT at double fees</span><b>-519.06</b></div>
+<div><span class="soft">Sharpe ratio per year</span><b>-3.56</b></div>
+<div><span class="soft">USDT, deepest fall</span><b>-529.73</b></div>
+<div><span class="soft">Trades</span><b>19</b></div>
+<div><span class="soft">Attempts counted</span><b>171</b></div>
+</div>
+<div class="card">
+<span class="key" style="--k:var(--one)">After real costs</span><span class="key" style="--k:var(--two)">After real costs, at double fees</span>
+<div class="plot" tabindex="0" role="img" aria-label="Balance of the account over the tested days. The deepest fall was 529.73 USDT, or 5.3% of the highest balance before it: from 2025-10-01 to 2025-12-25 (shaded). The table of the windows has the balance after each one. Arrow keys move through the days.">
+<div class="line" style="top:100.00%"></div><span class="tick" style="top:100.00%">9,400</span>
+<div class="line" style="top:75.00%"></div><span class="tick" style="top:75.00%">9,600</span>
+<div class="line" style="top:50.00%"></div><span class="tick" style="top:50.00%">9,800</span>
+<div class="line" style="top:25.00%"></div><span class="tick" style="top:25.00%">10,000</span>
+<div class="line" style="top:0.00%"></div><span class="tick" style="top:0.00%">10,200</span>
+<div class="fall" style="left:20.87%;width:73.91%"></div>
+<div class="line start" style="top:25.00%"></div>
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0.000 25.000L0.870 25.000L1.739 25.396L2.609 30.311L3.478 30.311L4.348 30.311L5.217 30.311L6.087 30.311L6.957 30.311L7.826 30.311L8.696 30.311L9.565 30.311L10.435 30.311L11.304 30.311L12.174 30.311L13.043 30.311L13.913 30.311L14.783 30.311L15.652 30.311L16.522 30.073L17.391 30.054L18.261 26.452L19.130 29.628L20.000 28.669L20.870 19.409L21.739 29.625L22.609 29.625L23.478 29.625L24.348 29.625L25.217 36.868L26.087 40.044L26.957 40.044L27.826 38.123L28.696 49.473L29.565 49.473L30.435 49.473L31.304 49.473L32.174 49.473L33.043 49.473L33.913 49.473L34.783 49.473L35.652 49.473L36.522 49.473L37.391 49.473L38.261 53.957L39.130 57.246L40.000 57.246L40.870 57.246L41.739 57.246L42.609 57.246L43.478 57.246L44.348 57.246L45.217 57.246L46.087 55.908L46.957 60.587L47.826 60.587L48.696 60.587L49.565 59.287L50.435 56.819L51.304 61.153L52.174 63.961L53.043 59.213L53.913 56.693L54.783 57.584L55.652 56.530L56.522 53.286L57.391 55.287L58.261 50.722L59.130 56.880L60.000 56.880L60.870 56.880L61.739 56.880L62.609 56.880L63.478 56.880L64.348 56.880L65.217 56.880L66.087 56.880L66.957 59.639L67.826 61.631L68.696 60.797L69.565 67.645L70.435 67.645L71.304 66.127L72.174 67.905L73.043 67.905L73.913 67.905L74.783 67.905L75.652 67.905L76.522 65.006L77.391 65.875L78.261 62.407L79.130 62.334L80.000 58.327L80.870 65.225L81.739 73.548L82.609 76.058L83.478 76.058L84.348 76.058L85.217 76.058L86.087 81.300L86.957 81.300L87.826 81.300L88.696 81.300L89.565 81.300L90.435 81.300L91.304 77.478L92.174 81.977L93.043 81.977L93.913 81.672L94.783 89.883L95.652 89.883L96.522 89.883L97.391 89.883L98.261 89.883L99.130 89.883L100.000 89.883" stroke="var(--two)"/><path d="M0.000 25.000L0.870 25.000L1.739 25.396L2.609 30.063L3.478 30.063L4.348 30.063L5.217 30.063L6.087 30.063L6.957 30.063L7.826 30.063L8.696 30.063L9.565 30.063L10.435 30.063L11.304 30.063L12.174 30.063L13.043 30.063L13.913 30.063L14.783 30.063L15.652 30.063L16.522 29.825L17.391 29.806L18.261 26.204L19.130 29.130L20.000 28.172L20.870 18.912L21.739 28.877L22.609 28.877L23.478 28.877L24.348 28.877L25.217 36.119L26.087 39.041L26.957 39.041L27.826 37.120L28.696 48.215L29.565 48.215L30.435 48.215L31.304 48.215L32.174 48.215L33.043 48.215L33.913 48.215L34.783 48.215L35.652 48.215L36.522 48.215L37.391 48.215L38.261 52.699L39.130 55.742L40.000 55.742L40.870 55.742L41.739 55.742L42.609 55.742L43.478 55.742L44.348 55.742L45.217 55.742L46.087 54.403L46.957 58.833L47.826 58.833L48.696 58.833L49.565 57.533L50.435 55.066L51.304 59.150L52.174 61.958L53.043 57.209L53.913 54.689L54.783 55.332L55.652 54.278L56.522 51.034L57.391 53.035L58.261 48.470L59.130 54.377L60.000 54.377L60.870 54.377L61.739 54.377L62.609 54.377L63.478 54.377L64.348 54.377L65.217 54.377L66.087 54.377L66.957 57.136L67.826 58.875L68.696 58.041L69.565 64.643L70.435 64.643L71.304 63.125L72.174 64.652L73.043 64.652L73.913 64.652L74.783 64.652L75.652 64.652L76.522 61.754L77.391 62.622L78.261 58.907L79.130 58.835L80.000 54.828L80.870 61.474L81.739 69.796L82.609 72.052L83.478 72.052L84.348 72.052L85.217 72.052L86.087 77.042L86.957 77.042L87.826 77.042L88.696 77.042L89.565 77.042L90.435 77.042L91.304 73.219L92.174 77.468L93.043 77.468L93.913 77.163L94.783 85.127L95.652 85.127L96.522 85.127L97.391 85.127L98.261 85.127L99.130 85.127L100.000 85.127" stroke="var(--one)"/></svg>
+<span class="day" style="left:0.00%;transform:translateX(-0%)">Start</span>
+<span class="day" style="left:49.57%;transform:translateX(-50%)">2025-11-03</span>
+<span class="day" style="left:100.00%;transform:translateX(-100%)">2025-12-31</span>
+</div>
+</div>
+<script type="application/json" id="days">[["Start",10000.0,10000.0],["2025-09-08",10000.0,10000.0],["2025-09-09",9996.829352,9996.829352],["2025-09-10",9959.497979798447,9957.515624308448],["2025-09-11",9959.497979798447,9957.515624308448],["2025-09-12",9959.497979798447,9957.515624308448],["2025-09-13",9959.497979798447,9957.515624308448],["2025-09-14",9959.497979798447,9957.515624308448],["2025-09-15",9959.497979798447,9957.515624308448],["2025-09-16",9959.497979798447,9957.515624308448],["2025-09-17",9959.497979798447,9957.515624308448],["2025-09-18",9959.497979798447,9957.515624308448],["2025-09-19",9959.497979798447,9957.515624308448],["2025-09-20",9959.497979798447,9957.515624308448],["2025-09-21",9959.497979798447,9957.515624308448],["2025-09-22",9959.497979798447,9957.515624308448],["2025-09-23",9959.497979798447,9957.515624308448],["2025-09-24",9959.497979798447,9957.515624308448],["2025-09-25",9959.497979798447,9957.515624308448],["2025-09-26",9961.400255798448,9959.417900308448],["2025-09-27",9961.552796798447,9959.570441308448],["2025-09-28",9990.365099798448,9988.382744308448],["2025-09-29",9966.958079576307,9962.977064606308],["2025-09-30",9974.627495576307,9970.646480606309],["2025-10-01",10048.707863576306,10044.726848606308],["2025-10-02",9968.985873994801,9962.998958514801],["2025-10-03",9968.985873994801,9962.998958514801],["2025-10-04",9968.985873994801,9962.998958514801],["2025-10-05",9968.985873994801,9962.998958514801],["2025-10-06",9911.045297994802,9905.058382514802],["2025-10-07",9887.671480261992,9879.64439511199],["2025-10-08",9887.671480261992,9879.64439511199],["2025-10-09",9903.042836261991,9895.01575111199],["2025-10-10",9814.280701674077,9804.217778424078],["2025-10-11",9814.280701674077,9804.217778424078],["2025-10-12",9814.280701674077,9804.217778424078],["2025-10-13",9814.280701674077,9804.217778424078],["2025-10-14",9814.280701674077,9804.217778424078],["2025-10-15",9814.280701674077,9804.217778424078],["2025-10-16",9814.280701674077,9804.217778424078],["2025-10-17",9814.280701674077,9804.217778424078],["2025-10-18",9814.280701674077,9804.217778424078],["2025-10-19",9814.280701674077,9804.217778424078],["2025-10-20",9814.280701674077,9804.217778424078],["2025-10-21",9778.409473674077,9768.346550424078],["2025-10-22",9754.067829207617,9742.032583837617],["2025-10-23",9754.067829207617,9742.032583837617],["2025-10-24",9754.067829207617,9742.032583837617],["2025-10-25",9754.067829207617,9742.032583837617],["2025-10-26",9754.067829207617,9742.032583837617],["2025-10-27",9754.067829207617,9742.032583837617],["2025-10-28",9754.067829207617,9742.032583837617],["2025-10-29",9754.067829207617,9742.032583837617],["2025-10-30",9764.774537207617,9752.739291837617],["2025-10-31",9729.33265990352,9715.30458344352],["2025-11-01",9729.33265990352,9715.30458344352],["2025-11-02",9729.33265990352,9715.30458344352],["2025-11-03",9739.73333590352,9725.705259443519],["2025-11-04",9759.47505790352,9745.44698144352],["2025-11-05",9726.802272930643,9710.773456090643],["2025-11-06",9704.338173930642,9688.309357090642],["2025-11-07",9742.328559930644,9726.299743090643],["2025-11-08",9762.488433930643,9746.459617090642],["2025-11-09",9757.345849656725,9739.331230766726],["2025-11-10",9765.775305656725,9747.760686766725],["2025-11-11",9791.725929656726,9773.711310766726],["2025-11-12",9775.717321656726,9757.702702766726],["2025-11-13",9812.239513656725,9794.224894766725],["2025-11-14",9764.98485693698,9744.959563416982],["2025-11-15",9764.98485693698,9744.959563416982],["2025-11-16",9764.98485693698,9744.959563416982],["2025-11-17",9764.98485693698,9744.959563416982],["2025-11-18",9764.98485693698,9744.959563416982],["2025-11-19",9764.98485693698,9744.959563416982],["2025-11-20",9764.98485693698,9744.959563416982],["2025-11-21",9764.98485693698,9744.959563416982],["2025-11-22",9764.98485693698,9744.959563416982],["2025-11-23",9742.91167493698,9722.886381416982],["2025-11-24",9728.996177481684,9706.952794811683],["2025-11-25",9735.669281481683,9713.625898811682],["2025-11-26",9682.859236946246,9658.837242356245],["2025-11-27",9682.859236946246,9658.837242356245],["2025-11-28",9695.002328946246,9670.980334356245],["2025-11-29",9682.782990114105,9656.761670474107],["2025-11-30",9682.782990114105,9656.761670474107],["2025-12-01",9682.782990114105,9656.761670474107],["2025-12-02",9682.782990114105,9656.761670474107],["2025-12-03",9682.782990114105,9656.761670474107],["2025-12-04",9705.970990114105,9679.949670474107],["2025-12-05",9699.023022114105,9673.001702474106],["2025-12-06",9728.745954102695,9700.747950212693],["2025-12-07",9729.323154102694,9701.325150212693],["2025-12-08",9761.379954102695,9733.381950212693],["2025-12-09",9708.21193044576,9678.202824115759],["2025-12-10",9641.62880544576,9611.61969911576],["2025-12-11",9623.586992377774,9591.535891407773],["2025-12-12",9623.586992377774,9591.535891407773],["2025-12-13",9623.586992377774,9591.535891407773],["2025-12-14",9623.586992377774,9591.535891407773],["2025-12-15",9583.666891605317,9549.597085185316],["2025-12-16",9583.666891605317,9549.597085185316],["2025-12-17",9583.666891605317,9549.597085185316],["2025-12-18",9583.666891605317,9549.597085185316],["2025-12-19",9583.666891605317,9549.597085185316],["2025-12-20",9583.666891605317,9549.597085185316],["2025-12-21",9614.244043605317,9580.174237185316],["2025-12-22",9580.253663574189,9544.181508044188],["2025-12-23",9580.253663574189,9544.181508044188],["2025-12-24",9582.695551574188,9546.623396044188],["2025-12-25",9518.980892908363,9480.935687418363],["2025-12-26",9518.980892908363,9480.935687418363],["2025-12-27",9518.980892908363,9480.935687418363],["2025-12-28",9518.980892908363,9480.935687418363],["2025-12-29",9518.980892908363,9480.935687418363],["2025-12-30",9518.980892908363,9480.935687418363],["2025-12-31",9518.980892908363,9480.935687418363]]</script>
+<h2>The windows</h2>
+<p>In each of the 2 windows the strategy was tuned on the training days and then traded the test days once, with the values found. In USDT, after real costs.</p>
+<div class="card"><div class="bars" aria-hidden="true">
+<div class="line" style="bottom:0.00%;border-color:var(--grid)"></div><span class="tick soft" style="position:absolute;font-size:12px;transform:translate(-8px,50%);bottom:0.00%">-300</span>
+<div class="line" style="bottom:33.33%;border-color:var(--grid)"></div><span class="tick soft" style="position:absolute;font-size:12px;transform:translate(-8px,50%);bottom:33.33%">-200</span>
+<div class="line" style="bottom:66.67%;border-color:var(--grid)"></div><span class="tick soft" style="position:absolute;font-size:12px;transform:translate(-8px,50%);bottom:66.67%">-100</span>
+<div class="line" style="bottom:100.00%;border-color:var(--axis)"></div><span class="tick soft" style="position:absolute;font-size:12px;transform:translate(-8px,50%);bottom:100.00%">0</span>
+<i title="2025-09-08 to 2025-12-06: -271.25 USDT"><b class="down" style="bottom:9.58%;height:90.42%"></b></i>
+<i title="2025-12-07 to 2025-12-31: -209.77 USDT"><b class="down" style="bottom:30.08%;height:69.92%"></b></i>
+</div></div>
+<div class="wide">
+<div class="scroll"><table><thead><tr><th>Training</th><th>Test</th><th>Coins</th><th>Values found</th><th class="n">Trades</th><th class="n">Result</th><th class="n">Balance</th></tr></thead><tbody><tr><td>2024-09-08 to 2025-09-07</td><td>2025-09-08 to 2025-12-06</td><td>BTCUSDT</td><td>n = 83</td><td class="n">14</td><td class="n">-271.25</td><td class="n">9,728.75</td></tr><tr><td>2024-12-07 to 2025-12-06</td><td>2025-12-07 to 2025-12-31</td><td>BTCUSDT</td><td>n = 80</td><td class="n">5</td><td class="n">-209.77</td><td class="n">9,518.98</td></tr></tbody></table></div>
+</div>
+<h2>Where the result comes from</h2>
+<p class="soft">All trades of the test windows, at normal fees.</p>
+<h3>By coin</h3>
+<div class="scroll"><table><thead><tr><th></th><th></th><th class="n">Result (USDT)</th><th class="n">Trades</th><th class="n">Earned</th><th class="n">Flagged</th></tr></thead><tbody><tr><td>BTCUSDT</td><td><div class="part"><b class="down" style="right:50%;width:50.00%"></b><u style="left:50%"></u></div></td><td class="n">-481.02</td><td class="n">19</td><td class="n">5</td><td class="n">1</td></tr></tbody></table></div>
+<h3>Long and short</h3>
+<div class="scroll"><table><thead><tr><th></th><th></th><th class="n">Result (USDT)</th><th class="n">Trades</th><th class="n">Earned</th><th class="n">Flagged</th></tr></thead><tbody><tr><td>long</td><td><div class="part"><b class="down" style="right:50%;width:43.28%"></b><u style="left:50%"></u></div></td><td class="n">-223.19</td><td class="n">7</td><td class="n">2</td><td class="n">0</td></tr><tr><td>short</td><td><div class="part"><b class="down" style="right:50%;width:50.00%"></b><u style="left:50%"></u></div></td><td class="n">-257.83</td><td class="n">12</td><td class="n">3</td><td class="n">1</td></tr></tbody></table></div>
+<h3>By kind of cost</h3>
+<div class="scroll"><table><thead><tr><th></th><th></th><th class="n">USDT</th></tr></thead><tbody><tr><td>Before any costs</td><td><div class="part"><b class="down" style="right:50%;width:44.50%"></b><u style="left:50%"></u></div></td><td class="n">-428.10</td></tr><tr><td>Fees</td><td><div class="part"><b class="down" style="right:50%;width:3.95%"></b><u style="left:50%"></u></div></td><td class="n">-38.05</td></tr><tr><td>Funding</td><td><div class="part"><b class="up" style="left:50%;width:0.89%"></b><u style="left:50%"></u></div></td><td class="n">8.54</td></tr><tr><td>Market impact</td><td><div class="part"><b class="down" style="right:50%;width:2.43%"></b><u style="left:50%"></u></div></td><td class="n">-23.41</td></tr><tr><td>Liquidations</td><td><div class="part"><b class="up" style="left:50%;width:0.00%"></b><u style="left:50%"></u></div></td><td class="n">0.00</td></tr><tr><td>After real costs</td><td><div class="part"><b class="down" style="right:50%;width:50.00%"></b><u style="left:50%"></u></div></td><td class="n">-481.02</td></tr></tbody></table></div>
+<h2>The attempts</h2>
+<p><b>171 attempts</b> are in the registry, failed ones too. The registry was empty before this verdict. The more there are, the higher the bar for the DSR. Attempts made elsewhere aren't counted, and then a verdict is too lenient.</p>
+<p>Of 29 random combinations of values over all tested days, 0 earned something after real costs.</p>
+<h2>The data</h2>
+<p class="soft">Gaps are candles that are missing in the snapshot. They are for information; no check uses them.</p>
+<div class="scroll"><table><thead><tr><th>Coin</th><th>First day</th><th>Last day</th><th>Gaps per file</th></tr></thead><tbody><tr><td>BTCUSDT</td><td>2024-09-08</td><td>2025-12-31</td><td>none</td></tr></tbody></table></div>
+<h3>Missing coins</h3>
+<p>Made-up coins, so none can be missing.</p>
+<h2>To check it</h2>
+<p>The hashes of everything that went in. The JSON file next to this page holds every day, trade and random combination.</p>
+<div class="scroll"><table><tbody><tr><td>Snapshot</td><td><code>c5e32724e41c9a6aaba64d70f4f74d7be6c2f93ba54f4042f96716294243fcc6</code></td></tr><tr><td>Strategy</td><td><code>f1d01b12316b7a958fe0861d8060a6091ffd16c0294113a63c169631f4e7a26d</code></td></tr><tr><td>Config</td><td><code>a1d52170bbaab48c449e3ae78670b7a897797e818f0711b4da3b44ad44483066</code></td></tr><tr><td>Margin table</td><td><code>00fc7683ec3d19effe888935d1d9bef56cf6fdd3548ca60ec1e1ee5bedb0ec18</code></td></tr><tr><td>Registry head</td><td><code>5d3e5af968eb916c4b8eafd030309854adb2dcd12b89b62a6b4c07e803860fd9</code></td></tr><tr><td>Engine</td><td><code>freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837 on binance, market list 1842590cf0719ff9019a6f0247fdec52bf3c11b06b270bf8a87d090e2803b3d1</code></td></tr><tr><td>Settings</td><td><code>{&quot;configurations&quot;: 30, &quot;epochs&quot;: 100, &quot;max_open_trades&quot;: 3, &quot;pairs&quot;: [&quot;BTCUSDT&quot;], &quot;seed&quot;: 1, &quot;stake_amount&quot;: 1000.0, &quot;test_days&quot;: 90, &quot;timeframe&quot;: &quot;1h&quot;, &quot;train_days&quot;: 365, &quot;wallet&quot;: 10000.0}</code></td></tr></tbody></table></div>
+<h3>The strategy</h3>
+<pre>dsl 1
+strategy channel_breakout
+timeframe 1h
+
+let n    = ??(20..100, default 55)
+let busy = volume &gt; 1.5 * sma(volume, 24)
+
+long when close &gt; ago(highest(high, n), 1) and busy
+short when close &lt; ago(lowest(low, n), 1) and busy
+exit long when close &lt; ago(lowest(low, 20), 1)
+exit short when close &gt; ago(highest(high, 20), 1)
+
+stoploss 8%
+leverage 2</pre>
+</main>
+<script>{
+const plot=document.querySelector('.plot'),data=document.getElementById('days');
+if(plot&&data){const rows=JSON.parse(data.textContent),cross=document.createElement('div'),
+tip=document.createElement('div');cross.className='cross';tip.className='tip';
+cross.hidden=tip.hidden=true;plot.append(cross,tip);let at=rows.length-1;
+const two={minimumFractionDigits:2,maximumFractionDigits:2};
+const usd=x=>x==null?'not run':x.toLocaleString('en',two)+' USDT';
+const show=i=>{at=Math.max(0,Math.min(rows.length-1,i));
+const[d,a,b]=rows[at],x=at/Math.max(1,rows.length-1);
+cross.hidden=tip.hidden=false;cross.style.left=x*100+'%';
+tip.textContent=d+'\n'+usd(a)+'  after real costs\n'+usd(b)+'  at double fees';
+tip.style.left=x<.5?x*100+'%':'auto';tip.style.right=x<.5?'auto':(1-x)*100+'%'};
+const hide=()=>{cross.hidden=tip.hidden=true};
+plot.addEventListener('pointermove',e=>{const r=plot.getBoundingClientRect();
+show(Math.round((e.clientX-r.left)/r.width*(rows.length-1)))});
+plot.addEventListener('pointerleave',hide);plot.addEventListener('blur',hide);
+plot.addEventListener('focus',()=>show(at));
+plot.addEventListener('keydown',e=>{const s={ArrowLeft:-1,ArrowRight:1}[e.key];
+if(s){e.preventDefault();show(at+s*(e.shiftKey?30:1))}})}}
+</script>
+</body>
+</html>
