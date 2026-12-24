@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P7.10: no exam rule is good enough yet (Claude Code)
+- Did: compared three rules that judge the 731 exam days alone, on simulated daily results only (docs/spec/exam-rule.md, `tests/fixtures/exam_rule.py`). The design was committed and pushed first (`2d2960b`), and the study ran once. Then a fresh subagent tried to beat the leading rule (`tests/fixtures/exam_rule_attacks/`).
+- Result: none is good enough. "Spent", 5% / (k × (k + 1)) at exam number k, leads. It keeps plain luck at 4.3% over 20 exams, but an idea with a true Sharpe ratio of 2 passes exam number 2 in only 67% of the cases. A hidden big loss gets past all three.
+- The attack beat it: ideas without skill with about 5 trades in two years pass exam number 2 in 25% of the cases instead of 0.83%. Checked again with a small calculation of its own (61% for 5 trades on a fair coin with a wide stop). The table of P7.6, fitted on practice days only, does not beat it: 0.05% to 0.22%.
+- Proof: 19 unit tests on the rules, the seeds and the cases (`tests/unit/test_exam_rule.py`); each result can be made again from its seed. About 27 minutes of computing for study and attack, of the 2 hours allowed.
+- Status: Done. No check of a verdict changed.
+- Decisions: D-034 (Proposed): accept no rule now, and test a repaired one before the next exam
+- Next: the human decides on D-034
+
 ## 2026-12-25: P7.9: practice and exam (Claude Code)
 - Did: on real data ideas are now improved on practice days (up to 2023-12-31) and judged in exams. `start_backtest` and `start_hyperopt` refuse exam days, and the engine interface refuses every run on them that belongs to no exam. `start_verdict` uses practice days only, and its result is titled PRACTICE and is never a PASS. With `open_exam` it is an exam: the first call starts nothing and says what it costs and how many exams there were. The report, the JSON and the page show the exam number, and every full verdict on real data is "not final" until a rule for exams is accepted. The instructions for the agent and `list_data` explain it. No check, limit or cost changed.
 - Proof: `test_exam_days_need_an_exam` (through the MCP server: each refusal, PRACTICE by default, the warning before the exam), `test_practice_and_exam` (no run of a practice verdict sees an exam day; a crashed exam counts), `test_exam_days_of_real_data_need_an_exam` (the engine interface), `test_the_three_answers` (the same results on practice days are never a PASS), `tests/unit/test_exams.py` (the count, and the format `valain-registry-v1` holds it). `count_exams()` on `registry/main` gives 1: the first verdict. Nothing ran on real data.

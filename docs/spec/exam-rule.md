@@ -126,3 +126,44 @@ Ratios of 1 and 1.5 with fat tails pass a little more often than with normal day
 - **With fat tails or few trades the formula is too generous.** Far out in the tail it says 0.83% where 1.2% or 1.3% pass, and 0.17% where 0.3% or 0.4% do.
 - **Days that depend on each other fool all three,** as expected. Strategies that hold their trades over midnight aren't such a case by themselves: their daily results still follow the price, day by day.
 - **A hidden big loss gets past every rule** that looks at 731 days without the loss in them.
+
+## 3. The attack
+
+A new subagent who had written none of this tried to beat "spent", with a table fitted on the practice days and with ideas of its own. Its scripts and their results are in `tests/fixtures/exam_rule_attacks/`. Everything ran on made-up prices. Where nothing else is said, they give no idea an edge, and the results are after costs.
+
+**"Spent" is beaten, and so are the other two.** Exam number 2 should let luck through in 0.83% of the cases:
+
+| Idea without skill | Passes exam number 2 under "spent" | Beaten? |
+|---|---|---|
+| A table read off the **practice days**, 54 / 144 / 300 groups of hours (`b1`) | 0.22% / 0.08% / 0.05% | No |
+| The same table read off the exam days, to check the test itself | 100% | It has seen the answers |
+| **Few small wins:** buy a fall, take 0.3%, stop at 50%, about 5 trades in two years (`b3`) | **24.7% ± 1.4%** | **Yes** |
+| 20 such ideas in a row: at least one passes (`b7`; 5% allowed) | **46.5% ± 1.6%** | **Yes** |
+| The best of the 30 configurations that an earlier exam's report shows, or its mirror (`b5`) | 0.4% to **3.2%** | Yes, with a wide range |
+| Long only, when the market itself rises with a Sharpe ratio of 1 (`b6`) | **4.5%** | Yes |
+| In the direction in which the practice days went, when each market has its own drift (`b6`) | **10.0%** | Yes |
+| Long only, when the market has no drift (`b6`) | 0.28% | No |
+
+- **The trick that beat every other check now fails.** A table that is fitted on other days than those that judge it earns nothing there: before costs -0.010 to +0.012 per USDT of stake, ± 0.011. That is what the split into practice and exam is for.
+- **Few trades are the weak spot.** Two equal wins give a "chance of luck" of 0.24%, and four give 0.003%, although a coin does that one time in 4 and 16. A small target with a wide stop nearly always wins, and with a handful of trades the rare large loss is mostly missing. The study didn't show this, because even its rarest case has about 73 days with trades. With 60 trades or more, this trick got at most 1.1% (± 0.3 points). We checked it without the attacker's code: with 5 trades on a fair coin (win 2%, lose 20%), 61% pass.
+- **The other checks stop the plain version, but not a patient attacker.** Of 3,600 settings of the plain idea none passed the DSR on the practice days (`b4b`). With 52 hours looked up in the practice prices in its rules as well, the idea satisfied the gate, the DSR, the PBO and "spent" in 16.1% ± 1.8% of the cases in which it was handed in (`b4`). Freqtrade and the cost stress weren't part of that.
+- **An exam's report helps the next exam.** Its JSON file holds the daily results of 30 configurations on the exam days. Knowing only whether the first exam passed didn't help.
+- **"Earned money" isn't "better than holding the coin".** No check compares an idea with the market.
+
+Study and attack together took about 27 minutes of computing.
+
+## 4. What no rule on the exam days can see
+
+- **Somebody who saw the exam days elsewhere:** in a chart, in another tool, in another clone of this project, or in the report of an earlier exam. Then the exam days are practice days, and the answer is worth nothing.
+- **An AI model that was trained on those years.** It may know how the coins moved in 2024 and 2025, and nobody can check what it knows. The agents that propose ideas here are such models.
+- **A big loss that didn't happen in those two years.** Two thirds of the ideas that lose everything every 5 years pass exam number 2, under each of the rules.
+- **Days that depend on each other** make every rule here too generous.
+- **Exams that weren't counted:** those taken in another project folder.
+
+Only days that nobody has seen help against the first two: the holdout, as far as it is still unseen, and a forward test (L.1, L.2).
+
+**What a better rule needs.** None of this is tested:
+- A minimum number of trades, or of days with trades. That alone may not be enough, because many trades can fall on the same few days.
+- A result that counts a large loss that a wide stop allows, even if it didn't happen.
+- A comparison with simply holding the same coins.
+- Exam reports that don't show the results of single configurations.

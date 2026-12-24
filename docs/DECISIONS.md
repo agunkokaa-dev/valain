@@ -427,3 +427,17 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - Whoever has seen prices of 2024 and 2025 elsewhere has seen the exam days. No date can prevent that.
   - Which rule decides an exam is open: P7.10 studies it, and the human decides. Until then no full verdict is final.
   - The tools enforce this from P7.9 on, not before.
+
+## D-034: No exam rule is good enough yet; full verdicts stay "not final"
+- Status: Proposed
+- Date: 2026-12-25
+- Task: P7.10
+- Context: Which rule on the exam days alone tells skill from luck, if each new exam raises the bar? The study compared three (docs/spec/exam-rule.md): a one-sided 5% test divided by the exam number ("divided"), 5% / (k × (k + 1)) ("spent"), and our DSR formula with the number of exams ("deflated"). The design was committed before any result. None is good enough. "Spent" leads: it alone keeps plain luck below 5% over 20 exams, but then an idea with a true Sharpe ratio of 2 passes exam number 2 in only 67% of the cases, and number 10 in 31%. Then a fresh subagent beat it: ideas without skill that make about 5 trades in two years pass exam number 2 in 25% of the cases instead of 0.83%. The table that beat every check in P7.6 fails if it is fitted on the practice days only.
+- Options:
+  - A) Accept no rule now. Every full verdict stays marked "not final". Before any further exam, a second study tests a repaired rule: "spent", a minimum number of trades, a count of the loss that the stop allows, and a comparison with holding the coins. Its design is committed first too
+  - B) Accept "spent" as one more condition of a full verdict, next to all present ones. That is stricter than today and stops most luck. But the verdict must still be "not final", because few trades and a hidden loss get past it
+  - C) Accept "divided" as one more condition. It keeps more good ideas (81% at exam number 2), but over 20 exams 17% of the people without any skill pass one
+  - D) No rule on the exam days, ever. Only the holdout and the forward test (L.1, L.2) would make a verdict final
+- Decision: open, for the human. Proposed: A
+- Why A: each exam uses up some of the only fresh days, so it is better to have the rule first. Nothing is lost by waiting, because practice stays free
+- Consequences: nothing changes until the human decides. The verdict rule, its limits and "not final" stay as they are (D-005, D-027, D-033)
