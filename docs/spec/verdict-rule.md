@@ -139,7 +139,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 **Not final.** The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says "not final" and names it. Today SXP and AERGO are always missing (D-026).
 
-**Hand-picked coins.** The universe is five hand-picked coins, not a fair sample of all Binance perps: they were chosen by hand in 2026, when it was known what had become of them. So even a verdict without "not final" can carry selection bias. Every report on real data says so.
+**Hand-picked coins.** The universe is five hand-picked coins, not a fair sample of all Binance perps: they were chosen by hand in 2026, when it was known what had become of them. So even a verdict without "not final" can carry selection bias. Every report on real data written after the first verdict says so.
 
 **The report** (`reports/verdicts/`, local only) has all that Rule I5 asks for: trial count, snapshot, DSL hash, config hash, engine version, seed, DSR, PBO and cost stress. It also has the hash of the margin table, the last hash of the registry, every window with the values found, and the strategy itself. The result at double fees is in the report but isn't a check of its own (D-005).
 

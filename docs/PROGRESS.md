@@ -19,6 +19,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: every verdict report on real data and the README now say that the universe is five hand-picked coins, not a fair sample of all Binance perps, so even a verdict without "not final" can carry selection bias. Also in verdict-rule.md §4.
 - Proof: `test_the_report_says_that_the_coins_are_hand_picked`, `test_the_readme_says_that_the_coins_are_hand_picked`. No rule or number of the verdict changed. The report of the first verdict stays as it was written.
 - Status: Done
+- Review: round 1 by a new subagent: 0 critical, 0 high, 0 medium, 2 low, both fixed: the test left out one of four kinds of report, and one sentence was too broad.
 - Decisions: none
 - Next: P7.5 (a planted edge).
 

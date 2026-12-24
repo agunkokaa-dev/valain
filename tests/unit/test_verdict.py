@@ -329,7 +329,8 @@ def test_the_report_says_that_the_coins_are_hand_picked(
     judged: tuple[Scripted, Verdict, Path],
 ) -> None:
     passed = good(judged[1])
-    for v in (passed, replace(passed, dsr=0.1), replace(passed, missing=("SXPUSDT",))):
+    failed = replace(passed, dsr=0.1)
+    for v in (passed, failed, *(replace(x, missing=("SXPUSDT",)) for x in (passed, failed))):
         assert (
             "The universe is 5 hand-picked coins (BTCUSDT, SOLUSDT, WIFUSDT, SXPUSDT, AERGOUSDT), "
             "not a fair sample of all Binance perps. So even a verdict without "
