@@ -87,7 +87,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.5 | Can the verdict recognise a real edge? Two full verdicts on made-up data: one with a planted edge, one without | Done | Claude Code 2026-12-24 | — | P7.4 | Both results are written down next to a design from before the runs | L4 | Made-up data and `registry/dev/` only. The strong edge fails the PBO and nothing else, so it isn't recognised; no edge fails too, as it should. verdict-rule.md §5. Decided for v0.1: keep the rule (D-030, option A) |
 | P7.6 | Study: what does a second check add once the DSR has passed? Simulation only | To do | | — | P7.5 | Design committed before any result; results table and a D-entry (Proposed) | L4 | At most 4 candidates. "None is good enough" is a valid result. The verdict rule doesn't change |
 | P7.7 | Every verdict also saves its daily results as JSON, next to the report | Done | Claude Code 2026-12-24 | — | P7.4 | The file has the daily changes at normal and double fees, the trades, the random configurations, the checks and all hashes; a test shows that no number of the verdict changed | L4, L5 | `results()` in `validation/verdict.py`, keys in verdict-rule.md §4 |
-| P7.8 | Three answers: PASS, NOT PROVEN, FAIL | To do | | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human, new D-entry |
+| P7.8 | Three answers: PASS, NOT PROVEN, FAIL | Done | Claude Code 2026-12-24 | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human: D-031. `decision()` in `validation/verdict.py` |
 
 ## Phase 8: MCP server
 

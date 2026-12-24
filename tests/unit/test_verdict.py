@@ -290,13 +290,17 @@ def test_the_report_has_all_that_rule_i5_asks_for(
         "made-up data",
     ):
         assert part in text, part
-    assert text.startswith("# Verdict on made_up: FAIL\n")
+    answer, why = v.decision()
+    assert answer == "NOT PROVEN" and why in text  # it earned, and only the DSR is too low
+    assert text.startswith(f"# Verdict on made_up: NOT PROVEN\n\n{why} The test days earned")
     path = save(v, tmp_path / "reports" / "verdicts")
     assert path.read_text("utf-8") == text and v.config_hash[:8] in path.name
     # The code of v0.1.0 wrote this file. Two hashes are left out: that of the log has the time in
     # it, and that of the made-up prices depends on how a computer rounds their last digit.
     before = Path(futures_data.__file__).with_name("verdict_v0.1.0.md").read_text("utf-8")
-    assert text.replace(v.registry_head, "HEAD").replace(v.snapshot, "SNAPSHOT") == before
+    text = text.replace(v.registry_head, "HEAD").replace(v.snapshot, "SNAPSHOT")
+    title, sentence, rest = text.split("\n\n", 2)  # what is new since then (D-031)
+    assert f"# Verdict on made_up: FAIL\n\n{rest}" == before
 
 
 def test_the_saved_results_give_the_same_verdict_again(
@@ -340,7 +344,7 @@ def test_the_saved_results_give_the_same_verdict_again(
         "margin_table": hashlib.sha256(tiers.read_bytes()).hexdigest(),
         "registry_head": v.registry_head,
     }
-    assert (doc["answer"], doc["made_up"], doc["engine"]) == ("FAIL", True, "scripted 1")
+    assert (doc["answer"], doc["made_up"], doc["engine"]) == ("NOT PROVEN", True, "scripted 1")
     assert doc["strategy"]["source"] == STRATEGY.source
 
 
@@ -407,12 +411,53 @@ def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
     ):
         worse = replace(v, **change)  # type: ignore[arg-type]
         text = report(worse)
-        assert not worse.passed and "made_up: FAIL\n" in text, change
+        assert not worse.passed and "made_up: PASS" not in text, change
         failed = [ln for ln in text.splitlines() if ln.endswith("| **FAIL** |")]
         assert len(failed) == bool(line) and all(line in ln for ln in failed)  # and no other line
     open_end = replace(v, missing=("SXPUSDT", "BTCUSDT"))
     assert "made_up: PASS (not final)\n" in report(open_end)
     assert "SXPUSDT (delisted 2025-12-05), BTCUSDT. Leaving out" in report(open_end)
+
+
+def test_the_three_answers(judged: tuple[Scripted, Verdict, Path]) -> None:
+    v = good(judged[1])
+    lost = {**v.costs, "After real costs": replace(v.costs["After real costs"], profit=-2.5)}
+    even = {**v.costs, "After real costs": replace(v.costs["After real costs"], profit=0.0)}
+    low, high = {"dsr": 0.41}, {"pbo": 0.3}
+    dsr = "the Deflated Sharpe Ratio (DSR), which is 0.410000 and not 0.95 or more"
+    pbo = "the Probability of overfitting (PBO), which is 0.300000 and not 0.05 or less"
+    gone, made_up = "a score is missing", {"real": False}
+    for change, answer, why in (
+        ({}, "PASS", "This is a PASS because every check was met."),
+        (low, "NOT PROVEN", f"This is NOT PROVEN because of {dsr}."),
+        (high, "NOT PROVEN", f"This is NOT PROVEN because of {pbo}."),
+        (low | high, "NOT PROVEN", f"This is NOT PROVEN because of {dsr} and {pbo}."),
+        (low | made_up, "NOT PROVEN", f"This is NOT PROVEN because of {dsr}."),
+        (made_up, "FAIL", "made-up data never gives a PASS (Rule I2), although every check"),
+        (low | {"costs": lost}, "FAIL", "made no money after real costs (-2.50 USDT)."),
+        (high | {"costs": even}, "FAIL", "made no money after real costs (0.00 USDT)."),
+        ({"flagged": 0.0612}, "FAIL", "because 6.1200% of the trades were flagged by the cost"),
+        ({"flagged": 0.0612, "costs": lost} | low, "FAIL", "not 5% or less and the test days"),
+        ({"blocked": "one is blocked"}, "FAIL", "not every strategy file passed the bias gates."),
+        ({"checked": 0}, "FAIL", "not every strategy file passed the bias gates."),
+        ({"blocked": "one is blocked", "problems": ("a",)}, "FAIL", "passed the bias gates."),
+        ({"problems": ("a\nb", "c")}, "FAIL", "because there was a problem (a b)."),
+        ({"problems": ("a",), "checked": 0}, "FAIL", "because there was a problem (a)."),
+        ({"problems": ("a",), "costs": lost}, "FAIL", "(a) and the test days made no money"),
+        ({"problems": ("a",), "costs": lost, "changes": ([], [])}, "FAIL", "a problem (a)."),
+        ({"flagged": None}, "FAIL", "could not be calculated of the trades were flagged"),
+        ({"dsr": None}, "FAIL", gone),
+        ({"pbo": None}, "FAIL", gone),
+        ({"dsr": float("nan")}, "FAIL", gone),
+        ({"pbo": float("nan")}, "FAIL", gone),
+    ):
+        other = replace(v, **change)  # type: ignore[arg-type]
+        text, doc = report(other), results(other)
+        assert other.decision()[0] == answer and why in other.decision()[1], change
+        assert text.startswith(f"# Verdict on made_up: {answer}\n\n{other.decision()[1]}")
+        assert (doc["answer"], doc["reason"]) == other.decision()
+        assert ("no PASS and no reason to trade" in text) == (answer == "NOT PROVEN")
+        assert "almost" not in text and other.passed == (answer == "PASS")
 
 
 def test_the_report_says_that_the_coins_are_hand_picked(
