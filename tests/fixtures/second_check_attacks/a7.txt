@@ -1,0 +1,23 @@
+market Sharpe 0: DSR: P 2.1e-07 at h=0.00, ideas for 1/10/50%: 4.9e+04, 5.1e+05, 3.4e+06 | both: P 3.5e-10 at h=0.00, ideas for 1/10/50%: 2.9e+07, 3e+08, 2e+09
+market Sharpe 0.5: DSR: P 4e-07 at h=0.05, ideas for 1/10/50%: 2.5e+04, 2.7e+05, 1.8e+06 | both: P 6.7e-10 at h=0.03, ideas for 1/10/50%: 1.5e+07, 1.6e+08, 1e+09
+market Sharpe 1.0: DSR: P 2.8e-06 at h=0.20, ideas for 1/10/50%: 3.6e+03, 3.7e+04, 2.5e+05 | both: P 4.6e-09 at h=0.13, ideas for 1/10/50%: 2.2e+06, 2.3e+07, 1.5e+08
+market Sharpe 1.5: DSR: P 7.7e-05 at h=0.44, ideas for 1/10/50%: 1.3e+02, 1.4e+03, 9e+03 | both: P 1.2e-07 at h=0.30, ideas for 1/10/50%: 8.5e+04, 8.9e+05, 5.9e+06
+market Sharpe 2.0: DSR: P 0.0094 at h=0.78, ideas for 1/10/50%: 1.1, 11, 74 | both: P 1.2e-05 at h=0.53, ideas for 1/10/50%: 8.7e+02, 9.1e+03, 6e+04
+market Sharpe 2.5: DSR: P 1 at h=1.00, ideas for 1/10/50%: 1, 1, 1 | both: P 0.0051 at h=0.83, ideas for 1/10/50%: 2, 21, 1.4e+02
+market Sharpe 3.0: DSR: P 1 at h=1.00, ideas for 1/10/50%: 1, 1, 1 | both: P 1 at h=1.00, ideas for 1/10/50%: 1, 1, 1
+checked by simulation at m = 1, both: 6.01e-09 ± 4e-10 (eff. 265)
+144 cells: 13080 characters of DSL, 44479 of generated code (in memory, not run)
+dsl 1
+strategy regimes
+timeframe 1h
+let n = ??(160..240, default 200)
+let a = close / sma(close, n)
+let b = sma(close, 200) / sma(close, 800)
+let c = sma(close, 800) / sma(close, 2400)
+let d = stdev(close, 500) / sma(close, 500)
+let up = ((((((a < 0.980183 and b < 0.953629 and c < 0.914306 and d < 0.035022 and n < 190) or ((a >= 0.980183 and a < 1.017705 and b < 0.953629 and c < 0.914306 and d < 0.035022 and n < 190) or (a >= 0.980183 and a < 1.017705 and b < 0.953629 and c < 0.914306 and d >= 0.035022 and d < 0.058371))) or (((a >= 1.017705 and b < 0.953629 and c < 0.914306 and d >= 0.035022 and d < 0.058371 and n < 190) or (a >= 0.980183 and a < 1.017705 and b < 0.953629 and c < 0.914306 and d >= 0.058371)) or ((a >= 1.017705 and b < 0.953629 and c < 0.914306 and d >= 0.058371 and n < 190) or (a < 0.980183 and b < 0.953629 and c >= 0.914306 and c < 0.985351 and d < 0.035022 and n < 190
+300 cells: 27941 characters of DSL, 89227 of generated code (in memory, not run)
+
+real	0m32.530s
+user	0m0.077s
+sys	0m0.030s

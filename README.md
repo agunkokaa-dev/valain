@@ -59,6 +59,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 - The universe is five hand-picked coins, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.
 - Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.
+- **It can't see that somebody looked at the prices first.** In our simulations a rule read off the tested days, without any skill, could get past both the Sharpe and the overfitting check: in 98% of the cases if the range of its values was shaped for that ([the study](docs/spec/second-check.md#3-the-attempt-to-trick-the-leading-candidate)). Only days that nobody has looked at can tell.
 - Market impact is an estimate from candles, not from order books. The spread between bid and ask isn't charged.
 - **Cursor is untested.** So far only Claude Code has driven Valain. The instructions for Cursor come from its documentation.
 - This is early software. Expect changes.

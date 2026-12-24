@@ -1,0 +1,6 @@
+the parser accepts it: regimes, 12372 characters, warm-up {'1h': 2400}, shaped False
+the parser accepts it: regimes, 13080 characters, warm-up {'1h': 2400}, shaped True
+plain, 54 cells                              n=200 DSR  19.0% ± 2.8% | both   3.5% ± 1.3% | mix of DSR  18.4% ± 6.3% | PBO of DSR   2.6% ± 2.6% | DSR+mix+PBO 0 (<1.5%) | cells used 48, trades 1451, SR 2.02, on untouched days -0.39, 42 s
+plain, 64 cells                              n=200 DSR  42.5% ± 3.5% | both   6.5% ± 1.7% | mix of DSR  15.3% ± 3.9% | PBO of DSR   1.2% ± 1.2% | DSR+mix+PBO 0 (<1.5%) | cells used 58, trades 1440, SR 2.20, on untouched days -0.39, 42 s
+plain, 96 cells                              n=200 DSR  73.5% ± 3.1% | both  23.5% ± 3.0% | mix of DSR  32.0% ± 3.8% | PBO of DSR   6.8% ± 2.1% | DSR+mix+PBO   0.5% ± 0.5% | cells used 83, trades 2565, SR 2.48, on untouched days -0.79, 63 s
+plain, 144 cells                             n=200 DSR  99.0% ± 0.7% | both  87.0% ± 2.4% | mix of DSR  87.9% ± 2.3% | PBO of DSR   8.1% ± 1.9% | DSR+mix+PBO   7.5% ± 1.9% | cells used 122, trades 2586, SR 3.01, on untouched days -0.87, 47 s

@@ -176,6 +176,7 @@ It is local only, like the report: it holds single prices from the snapshot (Rul
 - The trial count is only as good as the registry. A second computer or a new clone starts an empty one, and the report then says that it was empty.
 - A comment inside `??( ... )` is allowed in the language, but such a strategy can't be judged. It is refused before anything runs.
 - The 30 configurations trade a new coin from its first day on, the walk-forward only after its first year of data.
+- Whoever fits a rule to the prices of the tested days, without any run, can get past the DSR and the PBO. In a simulation without any skill it worked in 22% of the cases, and in 98% if the range was shaped for it ([second-check.md](second-check.md) §3). The registry can't see it.
 - Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The holdout is there for that (L.1).
 
 ### The first verdict
