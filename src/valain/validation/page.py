@@ -15,7 +15,7 @@ from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
-MARKS = {"PASS": "&#10003;", "NOT PROVEN": "&#8211;", "FAIL": "&#10005;"}
+MARKS = {"PASS": "&#10003;", "NOT PROVEN": "&#8211;", "FAIL": "&#10005;", "PRACTICE": "&#8211;"}
 GAPS = 10  # listed per coin and file
 
 STYLE = """
@@ -100,7 +100,7 @@ if(s){e.preventDefault();show(at+s*(e.shiftKey?30:1))}})}}
 def page(doc: Mapping[str, Any]) -> str:
     """The HTML for what validation.verdict.results() returns."""
     name, answer = doc["strategy"]["name"], doc["answer"]
-    final = "" if doc["final"] else " (not final)"
+    final = "" if doc["final"] or doc.get("practice") else " (not final)"
     parts = [
         f"<h1>Verdict on {_t(name)}</h1>",
         f'<p class="soft">Tested days: {" to ".join(map(_t, doc["tested"]))}</p>',
@@ -138,6 +138,19 @@ def _notes(doc: Mapping[str, Any]) -> list[str]:
         notes += [
             "The test days earned money after real costs, but the evidence isn't enough to rule "
             "out luck. It is no PASS and no reason to trade."
+        ]
+    if doc.get("practice"):  # neither key is in a file from before P7.9
+        notes += [
+            "<b>Practice.</b> An idea may be changed on practice days as often as one likes, until "
+            "it fits them. So a good result here proves nothing, can't be a PASS and is no reason "
+            "to trade."
+        ]
+    if (exam := doc.get("exam")) is not None:
+        notes += [
+            f"<b>Exam number {exam:,}.</b> All ideas together took {exam - 1:,} before this one, "
+            "crashed ones included.",
+            "<b>Not final.</b> The practice days in it may have been fitted, and no rule that "
+            "judges the exam days alone has been accepted yet.",
         ]
     if doc["missing"]:
         coins = ", ".join(f"{k} (delisted {v})" if v else k for k, v in doc["missing"].items())
