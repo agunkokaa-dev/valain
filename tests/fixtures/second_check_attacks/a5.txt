@@ -1,0 +1,18 @@
+normal days                  DSR 2.29e-07 ± 8e-09 (eff. 676) | both 4.01e-10 ± 2e-11 (eff. 653) | mix of DSR 0.17% ± 0.01% | 25 s
+fat tails, Student t 3       DSR 2.13e-07 ± 2e-08 (eff. 167) | both 4.79e-10 ± 1e-10 (eff. 19) | mix of DSR 0.22% ± 0.05% | 34 s
+volatility in long clusters  DSR 2.8e-07 ± 2e-08 (eff. 253) | both 4.51e-10 ± 3e-11 (eff. 237) | mix of DSR 0.16% ± 0.01% | 22 s
+autocorrelation 0.1          DSR 2.45e-06 ± 7e-08 (eff. 948) | both 1.47e-08 ± 5e-10 (eff. 790) | mix of DSR 0.60% ± 0.03% | 17 s
+autocorrelation 0.3          DSR 0.000104 ± 3e-06 (eff. 1282) | both 3.34e-06 ± 1e-07 (eff. 1031) | mix of DSR 3.22% ± 0.13% | 23 s
+autocorrelation 0.5          DSR 0.00176 ± 4e-05 (eff. 1746) | both 0.0002 ± 5e-06 (eff. 1408) | mix of DSR 11.37% ± 0.38% | 22 s
+autocorrelation 0.8          DSR 0.0476 ± 0.0007 (eff. 2755) | both 0.0212 ± 0.0004 (eff. 2281) | mix of DSR 44.58% ± 0.90% | 22 s
+skewness +2                  DSR 7.62e-08 ± 5e-09 (eff. 276) | both 4.16e-11 ± 2e-12 (eff. 397) | mix of DSR 0.05% ± 0.00% | 17 s
+skewness +9                  DSR 7.27e-10 ± 1e-10 (eff. 32) | both 3.14e-15 ± 2e-15 (eff. 4) | mix of DSR 0.00% ± 0.00% | 13 s
+skewness -2                  DSR 6.45e-07 ± 3e-08 (eff. 576) | both 3.82e-09 ± 2e-10 (eff. 583) | mix of DSR 0.59% ± 0.03% | 18 s
+skewness -4                  DSR 1.97e-06 ± 8e-08 (eff. 540) | both 2.83e-08 ± 1e-09 (eff. 536) | mix of DSR 1.44% ± 0.09% | 21 s
+skewness -9                  DSR 2.03e-05 ± 1e-06 (eff. 218) | both 1.22e-06 ± 7e-08 (eff. 278) | mix of DSR 6.01% ± 0.53% | 20 s
+skewness -20                 DSR 0.000417 ± 2e-05 (eff. 363) | both 0.000124 ± 6e-06 (eff. 362) | mix of DSR 29.82% ± 1.85% | 20 s
+best of 231 periods          DSR 2.88e-05 ± 4e-06 (eff. 54) | both 6.39e-08 ± 7e-09 (eff. 72) | mix of DSR 0.22% ± 0.04% | 48 s
+
+real	5m25.177s
+user	0m0.075s
+sys	0m0.061s

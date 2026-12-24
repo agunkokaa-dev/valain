@@ -52,11 +52,11 @@ def test_lucky_histories_are_like_those_one_would_wait_for(small: None, hidden: 
         total = sum(w for w, _ in found)
         return total / n, sum(w * x for w, x in found) / total
 
-    often, others = figures(plain)
     lucky = figures(replace(plain, tilt=2.0, hidden=hidden))
     exact = 1 - study.NORMAL.cdf(limit) ** hidden
     assert lucky[0] == pytest.approx(exact, rel=0.08)
     if hidden == 1:
+        often, others = figures(plain)
         assert often == pytest.approx(exact, rel=0.25)
         assert lucky[1] == pytest.approx(others, abs=0.15) and others > 1
 

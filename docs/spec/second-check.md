@@ -83,7 +83,7 @@ The study runs once, with the code of the commit that holds this design. Candida
 
 **Restarted once.** The first start (14:35, commit `4f1ac84`) was stopped after 24 minutes, because the calculation of the 12,870 splits was so slow that the study would have taken more than ten hours. No case was finished by then, and the program had printed and saved nothing, so nobody had seen a result. Only that calculation was made faster: old and new gave exactly the same numbers in 40 of 40 comparisons on made-up results that belong to no case. Seeds, cases, candidates, limits and criteria are the same.
 
-**Interrupted once.** The second start (15:03, commit `b357016`) had finished and saved 16 of the 17 cases when the PC restarted at 21:01. Only the last one, skill of 3.5 in the middle, loosely related, was run again from its first history, with the same seeds and the same code; the program now takes finished cases from their files. The results of those 16 had been looked at by then, to see which candidate leads, so that the attempt to trick it could start.
+**Interrupted once.** The second start (15:03, commit `b357016`) had finished and saved 16 of the 17 cases when the PC restarted at 21:01. Only the last one, skill of 3.5 in the middle, loosely related, was run again from its first history, with the same seeds and the same code; the program now takes finished cases from their files. The results had been looked at while the study was still running: after 14 cases, to see which candidate leads. No remaining case could change that, so the attempt to trick it started then.
 
 ## 2. Results
 
@@ -124,7 +124,7 @@ Without the two cases of big losses, the mix meets (a) in all 7 that are left, t
 
 **What this says:**
 
-- **The PBO is weaker than we thought, and it stops the wrong things.** Of the luck that gets past the DSR it accepts about 1 in 9 in the plain cases, and nearly all if somebody adds hopeless values to a range or if the variants differ only in their costs. D-027 had measured 0% for hopeless values, but over all histories. Those that get past the DSR are special: luck then lifts all values at once, so the hopeless ones earn something too, and they stay the worst in every half. That is all the PBO asks for. And of real edges that work with every value it accepts 1% to 3%. So today's second check mostly asks whether some values of the range are much worse than others. That can be true for luck and false for skill.
+- **The PBO is weaker than we thought, and it stops the wrong things.** Of the luck that gets past the DSR it accepts about 1 in 9 if the variants are closely related (0.8% if loosely, the one case where it meets (a)), and nearly all if somebody adds hopeless values to a range or if the variants differ only in their costs. D-027 had measured 0% for hopeless values, but over all histories. Those that get past the DSR are special: luck then lifts all values at once, so the hopeless ones earn something too, and they stay the worst in every half. That is all the PBO asks for. And of real edges that work with every value it accepts 1% to 3%. So today's second check mostly asks whether some values of the range are much worse than others. That can be true for luck and false for skill.
 - **The probability of loss adds nothing** for closely related variants: it accepts all that the DSR accepts, real or not.
 - **The mix stops luck best:** at most 0.2% in the seven cases without big losses. It keeps all loosely related edges that work everywhere, and 51% (2.5) and 98% (3.5) of the closely related ones. But of the closely related ideas that only work in the middle of their range it keeps 2% (2.5) and 27% (3.5), because their average is weak.
 - **A big loss that hasn't happened yet gets past everything except the PBO,** and the PBO stops it for the wrong reason: it rejects real edges of the same kind just as often (section 1).
@@ -132,24 +132,26 @@ Without the two cases of big losses, the mix meets (a) in all 7 that are left, t
 
 **The leading candidate** is the mix: 7 of 9 and 3 of 8, so the smaller share is 38%. The PBO has 11%, the others 0%. Read "together", the probability of loss and the DSR alone lead, both with 7 of 9 and 6 of 8, because the DSR does the work there and they let everything else through.
 
-**What we had expected** was right in the main point, for the probability of loss, and for the mix except that it also misses (b) at 3.5 if the skill is only in the middle. It was wrong for the PBO: we thought that it stops most luck, and didn't foresee the 81% to 100% in three of the cases.
+**What we had expected** was right in the main point; for the probability of loss, except that it stops 81% of the luck of loosely related variants; and for the mix, except that it also misses (b) at 3.5 if the skill is only in the middle. It was wrong for the PBO: we thought that it stops most luck, and didn't foresee the 81% to 100% in three of the cases. The ceiling of 56% in §1 is too low as well: it holds for a check that sees only the walk-forward. By the reviewer's calculation, one that uses all configurations over the tested days could keep about 74%. That is still below the 80%.
 
 ## 3. The attempt to trick the leading candidate
 
-A new subagent, who had written none of this, tried to get ideas without any skill past the DSR and the mix. Its scripts are in `tests/fixtures/second_check_attacks/`, as it wrote them. All numbers are simulations, and nothing here ran in Freqtrade: not the bias gates, the cost stress or a compiled strategy.
+A new subagent, who had written none of this, tried to get ideas without any skill past the DSR and the mix. Its scripts and their outputs are in `tests/fixtures/second_check_attacks/`, only formatted since; each says how its seeds are made. All numbers are simulations, and nothing here ran in Freqtrade: not the bias gates, the cost stress or a compiled strategy.
 
 **It worked, and not only with the rare big loss.**
 
 | Attack | Past the DSR | Past the DSR and the mix | Past the DSR and today's PBO rule |
 |---|---|---|---|
 | **A table read off the tested days**, 300 cells, range shaped on purpose | 100% (over 98.5%) | 100% (over 98.5%) | **98.0% ± 1.0%** |
+| The same, 300 cells, plain range | 100% (over 98.5%) | 100% (over 98.5%) | 21.5% ± 2.9% |
 | The same, 144 cells, plain range | 99.0% ± 0.7% | 87.0% ± 2.4% | 8% |
 | **200 hidden ideas, the good ones traded together** | 99.8% | 99.5% ± 0.3% | 9% |
 | 300 hidden ideas, range shaped on purpose | 81.0% | 81.0% ± 2.3% | 80% |
 | **One change at a time, kept if the result got better** (each touches 5% of the days) | half of the tries after 75 changes | half after 110 changes | not simulated |
 | A loss of everything every 20 years | 73.8% ± 2.2% | 72.0% ± 2.2% | 2% |
+| Results that depend on the day before (correlation 0.8) | 4.8% | 2.1% | not simulated |
 
-200 to 600 histories per row, 1,000 for the changes. We repeated the first, the third and the fourth row with other seeds (40, 60 and 40 histories): 100%, 100% and 88% got past the DSR and the mix, 98%, 8% and 88% past the DSR and today's rule.
+200 to 600 histories per row, 1,000 for the changes. We repeated three rows with other seeds (numbers from 5000 on): the first (40 histories), the 200 hidden ideas (60) and the 300 (40). 100%, 100% and 88% got past the DSR and the mix, 98%, 8% and 88% past the DSR and today's rule. **So today's PBO rule stops most of these attacks as long as nobody shapes the range, and the mix doesn't.**
 
 What matters most:
 
@@ -157,8 +159,12 @@ What matters most:
 2. **Adding up luck.** Our case "best of a million hidden ideas" was too kind to the check. Whoever trades the good ones of 100 hidden ideas together gets past both checks half of the time.
 3. **Honest-looking work.** Even if every change is a full verdict in one registry, and nothing is hidden, half of the tries get past both after 149 changes. The trial count rises far too slowly to stop somebody who learns from each verdict (D-024 says why). For this one the attacker took all configurations as the same, which the PBO refuses.
 
+Weaker, but more than 1% of what gets past the DSR: days that depend on the day before (the mix accepts 3% at a correlation of 0.3, 11% at 0.5, 45% at 0.8; the attacker knows no way to build that without predictable prices), and many small gains against rare larger losses (1.4% at a skewness of -4, 6% at -9, 30% at -20).
+
 What didn't work: one idea at a time (more than a billion for an even chance), volatility that comes in clusters, other trading periods, doubling after a loss, a small target with a wide stop, losses on different days for each configuration. A rising market helps only if it is very strong: with a yearly Sharpe ratio of the market itself of 2, it still takes 60,000 ideas.
 
 Also noted by reading the code: the 30 configurations are drawn with a fixed seed, so everybody can know them before a verdict; and a candidate that needs 30 configurations needs a rule for ranges with fewer values.
 
-**What it means.** On the days it was fitted to, such an idea looks exactly like real skill. So no check on the same days can tell them apart, neither ours nor a better one. Only days that nobody has looked at can: the holdout (L.1) or a forward test (L.2). The two checks protect somebody who wants to know the truth against their own luck. They don't protect a reader against somebody who has looked at the tested days first, with or without a bad intention. That holds for v0.1.0 too.
+To repeat it: put `src` and `tests/fixtures` on the `PYTHONPATH` and start `a1_combine.py 600`, `a2_market.py 200`, `a3_tweaks.py 1000`, `a4_best.py 1000`, `a5_days.py 8000`, `a6_loss.py 400` and `a7_drift.py`. The number is that of the histories per row (half of it in `a1` above 200 ideas). The study itself: `python tests/fixtures/second_check.py`, several hours.
+
+**What it means.** On the days it was fitted to, such an idea looks exactly like real skill. So no check of the daily results alone can tell them apart, neither ours nor a better one. A check of the strategy's text could catch the crude ones: this table has 28,000 characters. For the others it takes days that nobody has looked at: the holdout (L.1) or a forward test (L.2). The two checks protect somebody who wants to know the truth against their own luck. They don't protect a reader against somebody who has looked at the tested days first, with or without a bad intention. That holds for v0.1.0 too.

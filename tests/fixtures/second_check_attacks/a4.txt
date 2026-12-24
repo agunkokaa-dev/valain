@@ -1,0 +1,10 @@
+a4 one idea, nearly identical configurations: n=1000, 174 s
+  DSR 2.12e-07 ± 2e-08 (eff. 73) | both 4.72e-10 ± 6e-11 (eff. 63) | both and PBO 1.2e-11 ± 6e-12 (eff. 4)
+  hidden ideas for 1%, 10%, 50%, both checks: 2.1e+07, 2.2e+08, 1.5e+09 | DSR alone: 4.7e+04, 5e+05, 3.3e+06
+a4 one idea, closely related: n=1000, 169 s
+  DSR 2.34e-07 ± 3e-08 (eff. 53) | both 4.37e-10 ± 1e-10 (eff. 9) | both and PBO 4.4e-12 ± 1e-12 (eff. 9)
+  hidden ideas for 1%, 10%, 50%, both checks: 2.3e+07, 2.4e+08, 1.6e+09 | DSR alone: 4.3e+04, 4.5e+05, 3e+06
+
+real	5m45.579s
+user	0m0.107s
+sys	0m0.060s

@@ -1,0 +1,24 @@
+each change touches 2% of the days, 1000 histories, 14 s
+  hidden DSR    changes tried until passed: 1% 45, 10% 65, 50% 92, 90% 120 | passed within 1500: 100.0%
+  hidden both   changes tried until passed: 1% 69, 10% 92, 50% 122, 90% 155 | passed within 1500: 100.0%
+  counted DSR   changes tried until passed: 1% 67, 10% 91, 50% 123, 90% 158 | passed within 1500: 100.0%
+  counted both  changes tried until passed: 1% 94, 10% 120, 50% 154, 90% 193 | passed within 1500: 100.0%
+each change touches 5% of the days, 1000 histories, 16 s
+  hidden DSR    changes tried until passed: 1% 38, 10% 53, 50% 75, 90% 103 | passed within 1500: 100.0%
+  hidden both   changes tried until passed: 1% 60, 10% 79, 50% 110, 90% 144 | passed within 1500: 100.0%
+  counted DSR   changes tried until passed: 1% 55, 10% 76, 50% 111, 90% 148 | passed within 1500: 100.0%
+  counted both  changes tried until passed: 1% 81, 10% 110, 50% 149, 90% 197 | passed within 1500: 100.0%
+each change touches 10% of the days, 1000 histories, 26 s
+  hidden DSR    changes tried until passed: 1% 27, 10% 51, 50% 79, 90% 114 | passed within 1500: 100.0%
+  hidden both   changes tried until passed: 1% 59, 10% 90, 50% 132, 90% 184 | passed within 1500: 100.0%
+  counted DSR   changes tried until passed: 1% 56, 10% 86, 50% 134, 90% 196 | passed within 1500: 100.0%
+  counted both  changes tried until passed: 1% 102, 10% 138, 50% 210, 90% 309 | passed within 1500: 100.0%
+each change touches 20% of the days, 1000 histories, 204 s
+  hidden DSR    changes tried until passed: 1% 36, 10% 62, 50% 115, 90% 186 | passed within 1500: 100.0%
+  hidden both   changes tried until passed: 1% 81, 10% 149, 50% 268, 90% 450 | passed within 1500: 100.0%
+  counted DSR   changes tried until passed: 1% 72, 10% 154, 50% 306, 90% 564 | passed within 1500: 100.0%
+  counted both  changes tried until passed: 1% 221, 10% 370, 50% 725, 90% 1251 | passed within 1500: 95.2%
+
+real	4m23.689s
+user	0m0.076s
+sys	0m0.092s

@@ -15,10 +15,11 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
-## 2026-12-24: P7.6: no better second check yet (Claude Code)
+## 2026-12-24: P7.6: no second check is good enough yet (Claude Code)
 - Did: a study, simulation only: what does a second check add once the DSR has passed? Four candidates, 17 cases, 718,000 made-up histories. None is good enough. Today's PBO lets through most of the luck in padded ranges and rejects nearly all edges that work with every value. The mix (the average of the 30 random configurations must pass a stricter DSR) stops luck best. Then a new subagent tricked it: a rule read off the tested days gets past the DSR and the mix every time, and past the DSR and today's PBO rule in 98%, without any skill. README and verdict-rule.md §4 now say so.
 - Proof: design committed before any result (`1c03f36`, corrected after a review in `4f1ac84`, made faster in `b357016`); results, attack and seeds in `docs/spec/second-check.md`; `tests/unit/test_second_check.py` checks the simulation against brute force and against the real `pbo()`, and repeats one history of the strongest attack. The study was stopped once for speed and interrupted once by a restart of the PC; both are written down there.
 - Status: Done
+- Review: of the design, before any result: 1 critical, 3 high, 1 medium, 1 low, all fixed before the run. Of the result, by another new subagent, who worked out the whole table again from the raw files and repeated parts of the study and of the attack: 0 critical, 1 high, 6 medium, 5 low, all fixed. High: D-032 didn't say that today's PBO stops most attacks whose range isn't shaped on purpose, and that the mix doesn't.
 - Decisions: D-032 (Proposed): keep the rule, and put the work into days that nobody has seen
 - Next: the human decides D-032
 
