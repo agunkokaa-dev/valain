@@ -330,9 +330,13 @@ def main(folder: Path) -> None:
     table = []
     with ProcessPoolExecutor(16) as pool:
         for case in NO_SKILL + SKILL:
-            began, found = time.monotonic(), simulate(case, pool)
+            began = time.monotonic()
             path = folder / f"{case.name.replace(' ', '-').replace(',', '')}.json"
-            path.write_text(json.dumps(found), encoding="utf-8")
+            if path.exists():  # finished before the program was interrupted
+                found = json.loads(path.read_text("utf-8"))
+            else:
+                found = simulate(case, pool)
+                path.write_text(json.dumps(found), encoding="utf-8")
             table.append((case, [share(found, i) for i in range(len(CANDIDATES))]))
             took = time.monotonic() - began
             print(f"{case.name}: {len(found)} histories, {took:.0f} s", file=sys.stderr, flush=True)
