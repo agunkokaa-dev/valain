@@ -100,6 +100,28 @@ def test_shares_are_weighed() -> None:
     assert math.isnan(study.share([(1, None)], 0).accepted)
 
 
+def test_who_meets_what() -> None:
+    luck, skill = study.Case("luck", 0.9), study.Case("skill", 0.9, 2.5)
+    few, many = 999.0, 1000.0
+
+    def judged(case: study.Case, *share: float) -> tuple[bool, bool]:
+        s = study.Share(*share)
+        return study.met(case, s, False), study.met(case, s, True)
+
+    assert judged(luck, 0.5, 0.01, 0, many) == (True, True)
+    assert judged(luck, 0.5, 0.02, 0, many) == (False, True)  # 1% of all, but 2% of those past it
+    assert judged(luck, 0.5, 0.03, 0, many) == (False, False)
+    assert judged(luck, 0.5, 0.0, 0, few) == (False, False)  # undecided
+    assert judged(skill, 0.5, 0.8, 0, 400) == (True, True)
+    assert judged(skill, 0.5, 0.79, 0, 400) == judged(skill, 0.5, 1, 0, 399) == (False, False)
+    row = [study.Share(0.5, x, 0, many) for x in (0.0, 0.02, 1.0, 0.8)]
+    table = [(luck, row), (luck, row), (skill, row)]
+    assert study.tally(table, False) == [(2, 0), (0, 0), (0, 1), (0, 1)]
+    assert study.tally(table, True) == [(2, 0), (2, 0), (0, 1), (0, 1)]
+    assert study.cell(row[0]) == "0% (below 0.3%)" and study.cell(row[1]) == "2.0% ± 0.0%"
+    assert study.cell(study.share([(1, None)], 0)) == "none passed"
+
+
 def test_the_design_and_the_code_agree() -> None:
     assert study.RUNS == 1752 and len(study.STARTS) == 21 and len(study.CANDIDATES) == 4
     assert len(study.NO_SKILL) == 9 and len(study.SKILL) == 8 == len(set(study.SKILL))

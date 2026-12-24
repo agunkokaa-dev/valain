@@ -31,6 +31,8 @@ STARTS = range(0, TESTED, TEST)  # 21 windows, the last one of 35 days
 RUNS = len(STARTS) * (VALUES + 1) + rule.CONFIGURATIONS  # in the registry: 1,752
 LUCK = 1 / (TESTED - 1)  # variance of a daily Sharpe ratio without skill
 RESERVE = 100  # candidate "mix": as if this many times as many runs had been made
+MOST, LEAST = 0.01, 0.80  # criteria (a) and (b)
+BLOCK, LIMIT = 2000, 200_000  # histories are added in blocks until there are enough, see enough()
 CANDIDATES = ("PBO", "loss", "DSR alone", "mix")
 NORMAL = NormalDist()
 
@@ -55,8 +57,8 @@ NO_SKILL = (
     Case("no skill, fat tails", CLOSE, tilt=5.2, fat=True),
     Case("no skill, a big loss every year on average", CLOSE, every=365),
     Case("no skill, a big loss every 5 years on average", CLOSE, every=TESTED),
-    Case("no skill, half of the range is hopeless", LOOSE, kind="half", tilt=6.5),
-    Case("no skill, 9 in 10 are hopeless", LOOSE, kind="most", tilt=5.5),
+    Case("no skill, half of the range is hopeless", CLOSE, kind="half", tilt=6.2),
+    Case("no skill, 9 in 10 are hopeless", CLOSE, kind="most", tilt=5.8),
     Case("no skill, best of 1,000,000 hidden ideas", CLOSE, tilt=5.2, hidden=1_000_000),
 )
 SKILL = tuple(
@@ -72,7 +74,6 @@ SKILL = tuple(
     for skill in (2.5, 3.5)
     for alike in (CLOSE, LOOSE)
 )
-HISTORIES = {c.name: 2000 if c.kind == "everywhere" and c.skill else 6000 for c in NO_SKILL + SKILL}
 PREMIUM = 3.5  # yearly Sharpe ratio of a strategy with rare big losses, as long as there is none
 
 
@@ -158,6 +159,8 @@ def history(case: Case, rng: random.Random) -> tuple[float, list[float], list[li
 
 def dsr(joined: Sequence[float], drawn: Sequence[Sequence[float]]) -> bool:
     """Whether the walk-forward passes the DSR as in a verdict (D-024)."""
+    if deflated(joined, RUNS, LUCK) < rule.MIN_DSR:  # a larger variance can only lower it
+        return False
     measured = variance(track(t).sharpe for t in drawn)
     return deflated(joined, RUNS, max(LUCK, measured)) >= rule.MIN_DSR
 
@@ -261,25 +264,75 @@ def share(found: Sequence[tuple[float, tuple[bool, ...] | None]], candidate: int
     return Share(total / len(found), accepted, error, size)
 
 
+def enough(case: Case) -> int:
+    """How many histories of equal weight a case takes. Fewer: it is undecided, so not met."""
+    return 400 if case.skill else 1000
+
+
+def met(case: Case, s: Share, together: bool) -> bool:
+    """Whether a candidate meets its criterion in this case: (a) without skill, (b) with skill.
+
+    together: (a) counts all results without skill, not only those that got past the DSR.
+    """
+    if s.size < enough(case):
+        return False
+    if case.skill:
+        return s.accepted >= LEAST
+    return s.accepted * (s.passed if together else 1) <= MOST
+
+
+def tally(table: Sequence[tuple[Case, Sequence[Share]]], together: bool) -> list[tuple[int, int]]:
+    """For each candidate: in how many cases it meets (a), and in how many (b)."""
+    return [
+        (
+            sum(met(c, shares[i], together) for c, shares in table if not c.skill),
+            sum(met(c, shares[i], together) for c, shares in table if c.skill),
+        )
+        for i in range(len(CANDIDATES))
+    ]
+
+
+def cell(s: Share) -> str:
+    if not s.size:
+        return "none passed"
+    if s.accepted == 0:  # then the standard error says nothing
+        return f"0% (below {3 / s.size:.1%})"
+    return f"{s.accepted:.1%} ± {s.error:.1%}"
+
+
+def simulate(case: Case, pool: ProcessPoolExecutor) -> list[tuple[float, tuple[bool, ...] | None]]:
+    """As many histories as it takes. Only their weights decide when it is enough."""
+    found: list[tuple[float, tuple[bool, ...] | None]] = []
+    while len(found) < LIMIT and share(found, 0).size < enough(case):
+        numbers = range(len(found), len(found) + BLOCK)
+        found += pool.map(run, [case] * BLOCK, numbers, chunksize=20)
+    return found
+
+
 def main(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     os.environ["POLARS_MAX_THREADS"] = "1"  # each process works on a history of its own
-    print("| Case | DSR passed | " + " | ".join(CANDIDATES) + " | As exact as |")
-    print("|---" * (len(CANDIDATES) + 3) + "|")
-    with ProcessPoolExecutor(14) as pool:
+    table = []
+    with ProcessPoolExecutor(16) as pool:
         for case in NO_SKILL + SKILL:
-            began, n = time.monotonic(), HISTORIES[case.name]
-            found = list(pool.map(run, [case] * n, range(n), chunksize=20))
+            began, found = time.monotonic(), simulate(case, pool)
             path = folder / f"{case.name.replace(' ', '-').replace(',', '')}.json"
             path.write_text(json.dumps(found), encoding="utf-8")
-            shares = [share(found, i) for i in range(len(CANDIDATES))]
-            cells = (f"{s.accepted:.1%} ± {s.error:.1%}" for s in shares)
-            print(
-                f"| {case.name} | {shares[0].passed:.2g} | {' | '.join(cells)} "
-                f"| {shares[0].size:,.0f} |",
-                flush=True,
-            )
-            print(f"{case.name}: {time.monotonic() - began:.0f} s", file=sys.stderr, flush=True)
+            table.append((case, [share(found, i) for i in range(len(CANDIDATES))]))
+            took = time.monotonic() - began
+            print(f"{case.name}: {len(found)} histories, {took:.0f} s", file=sys.stderr, flush=True)
+    print("Of the results that got past the DSR, how many the candidate accepts:\n")
+    print("| Case | " + " | ".join(CANDIDATES) + " | Past the DSR | Effective histories |")
+    print("|---" * (len(CANDIDATES) + 3) + "|")
+    for case, shares in table:
+        cells = " | ".join(map(cell, shares))
+        print(f"| {case.name} | {cells} | {shares[0].passed:.2g} | {shares[0].size:,.0f} |")
+    calm = [(c, s) for c, s in table if not c.every]
+    for cases, name in ((table, "all cases"), (calm, "without the two cases of big losses")):
+        for together in (False, True):
+            print(f"\nMet, {name}, {'together with' if together else 'after'} the DSR:")
+            for candidate, (a, b) in zip(CANDIDATES, tally(cases, together), strict=True):
+                print(f"- {candidate}: (a) {a}, (b) {b}")
 
 
 if __name__ == "__main__":
