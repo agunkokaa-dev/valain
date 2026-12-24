@@ -67,7 +67,8 @@ counts as a trial, and makes every later verdict stricter. Decide on an idea bef
 results. Changing it until it passes is exactly what the verdict is built to catch.
 
 FAIL is a normal, finished answer. Report it as it is. No result here says that a strategy will \
-earn money. Never open the folder data/holdout, and never run the engine around this server.
+earn money. Never open the folders data/holdout and data/raw: both hold the days that are held \
+back. Never run the engine around this server.
 """
 
 
@@ -154,8 +155,6 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             lives = universe()
             if gone := [p for p in pairs if p in lives and lives[p][-1].delisted]:
                 raise ValueError(f"the engine can't trade delisted coins yet: leave out {gone}")
-            if stake > wallet * 0.99:  # Freqtrade keeps 1% back, and would fail after the start
-                raise ValueError("stake_amount can be at most 99% of the wallet")
         except ValueError as e:
             raise ToolError(str(e)) from e
         markets = sorted((home / "data" / "markets").glob("binance-*.json"))
@@ -184,7 +183,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 config = Config(home / "data" / "snapshots" / name, (pair,), "1h", 1, 1, 1)
                 lines += [f"  - {pair}: {' to '.join(map(str, _lives(config, pair)))}"]
         if not found:
-            lines += ["- none yet: make snapshot"]
+            lines += ["- none yet: make data, or make demo for made-up data"]
         lines += ["", "All coins of the research, with the times in which they traded:"]
         for symbol, periods in universe().items():
             lives = (
@@ -357,7 +356,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 path = save(v, home / "reports" / "verdicts")
             except OSError as e:  # hours of work: the agent gets it anyway
                 return f"{report(v)}\nIt could not be saved: {e}"
-            return f"{report(v)}\nSaved as {path.relative_to(home).as_posix()}"
+            return f"{report(v)}\nSaved as {path}"
 
         return start(f"verdict on {strategy.name}", config, work)
 

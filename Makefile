@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot demo
+.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot data uncut demo
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -32,17 +32,22 @@ test-integration: ft-smoke
 	$(UV) run pytest tests/integration
 
 # Raw download for the data audit (P1.2). Writes data/raw only. Delisted pairs are skipped
-# silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it.
-ft-download:
+# silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it. It adds the
+# newest days on every call, so it needs `uncut`.
+# The container has a user of its own, and `delisted` writes here as well: both must be able to.
+ft-download: uncut
+	mkdir -p data/raw/binance/futures
+	chmod a+rwx data/raw/binance data/raw/binance/futures
 	$(COMPOSE) download --config /ft/config/binance-futures.json \
 		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
 
 # Save Binance's futures market list (P3.5): tick sizes, order limits, listed pairs. The engine reads
-# only the saved file, never Binance. An existing file is kept; curl adds a number to the new name.
+# only the saved file, never Binance. An existing file is kept.
 markets:
 	mkdir -p data/markets
-	curl -fsS --no-clobber https://fapi.binance.com/fapi/v1/exchangeInfo \
-		-o data/markets/binance-$$(date -u +%F).json
+	file=data/markets/binance-$$(date -u +%F).json; test -e $$file || { \
+		curl -fsS https://fapi.binance.com/fapi/v1/exchangeInfo -o $$file.part && \
+		mv $$file.part $$file; }
 
 # Binance's maintenance margin per pair and position size (P6.3), as shipped with the pinned
 # Freqtrade: Binance itself gives this table only to holders of an API key (Rule S1).
@@ -85,6 +90,22 @@ delisted:
 snapshot:
 	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
 		--snapshots data/snapshots $(SYMBOLS)
+
+# All of the above, from nothing to a frozen snapshot (P2.7). It stops at the first error. The quality
+# checks run inside `snapshot`, on the days that are kept.
+data: uncut
+	for step in margin-tiers markets vision-download ft-download delisted audit snapshot; do \
+		$(MAKE) $$step || exit 1; \
+	done
+
+# Refuse to download newer days while the holdout of a snapshot is still in the raw files: it could never
+# be cut after that (docs/spec/data-guard.md §11). A human who has cut it adds HOLDOUT_CUT=yes.
+uncut:
+	@if test -z "$(HOLDOUT_CUT)" && ls data/snapshots/*.json >/dev/null 2>&1; then \
+		echo "There is a snapshot already, so nothing was downloaded."; \
+		echo "A human has to cut its holdout first: docs/spec/data-guard.md, section 11."; \
+		exit 1; \
+	fi
 
 # A project folder with made-up data in build/demo, to try the MCP server without a download (P8.3).
 # Its mcp.json connects an agent to it. An older folder is never written over.

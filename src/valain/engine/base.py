@@ -4,7 +4,8 @@ Engine.run() and Engine.hyperopt() hold the rules every engine must obey and log
 every epoch in the trial registry (Rules I1, I2). They refuse a strategy that check_bias() has
 blocked. On real snapshots it must have passed, and be exactly what the compiler wrote (Rules
 I3, I4). An engine implements _run(), _hyperopt() and _check_bias().
-Nothing here is specific to Freqtrade: pairs are exchange symbols such as BTCUSDT.
+Pairs are exchange symbols such as BTCUSDT. Only the 1% that must stay in the wallet comes from
+Freqtrade.
 """
 
 import hashlib
@@ -125,10 +126,12 @@ def check_config(config: Config) -> None:
     Opens no data: a pair becomes a part of a file name, so it must be checked before that.
     """
     known = _record(config.snapshot.with_name(f"{config.snapshot.name}.json")).get("pairs", {})
-    if not config.pairs or (unknown := set(config.pairs) - set(known)):
+    if not config.pairs:
+        raise ValueError(f"no pairs given: the snapshot has {', '.join(sorted(known))}")
+    if unknown := set(config.pairs) - set(known):
         raise ValueError(
-            f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
-            f"snapshot {config.snapshot.name}"
+            f"pairs {sorted(unknown)} are not in snapshot {config.snapshot.name}, "
+            f"which has {', '.join(sorted(known))}"
         )
     if len(set(config.pairs)) < len(config.pairs):
         raise ValueError(f"a pair is given twice: {', '.join(config.pairs)}")
@@ -139,6 +142,8 @@ def check_config(config: Config) -> None:
             "max_open_trades must be at least 1, and stake_amount and wallet more than 0, not "
             f"{config.max_open_trades}, {config.stake_amount} and {config.wallet}"
         )
+    if config.stake_amount > config.wallet * 0.99:  # Freqtrade keeps 1% back, and would fail later
+        raise ValueError("stake_amount can be at most 99% of the wallet")
 
 
 def _iso(t: datetime) -> str:

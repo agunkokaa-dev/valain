@@ -101,6 +101,13 @@ def parse(source: str) -> Strategy:
         return _Parser(source).strategy()
     except RecursionError:
         raise DslError("the expression is nested too deeply") from None
+    except DslError as e:
+        if re.search(r"^(from|import|class) \w", source, re.M):
+            raise DslError(
+                f"this looks like Python, which isn't accepted. A strategy starts with `dsl 1` "
+                f"({e})"
+            ) from None
+        raise
 
 
 class _Parser:
@@ -396,7 +403,7 @@ class _Parser:
     def unknown(self, name: str, pos: int) -> NoReturn:
         self.fail(
             f"{name!r} is not defined. Rules see only closed candles, funding_rate, hour, "
-            "weekday and the functions in dsl.md §4",
+            "weekday and the functions in section 4 of the language",
             pos,
         )
 

@@ -76,6 +76,11 @@ class _Run:
         """Raise with the end of Freqtrade's output if the run failed or its result is missing."""
         if self.process.returncode != 0 or not complete:
             text = self.output.read_text("utf-8", errors="replace")
+            if re.search("error during connect|connect to the docker (daemon|api)", text, re.I):
+                raise RuntimeError(
+                    "Docker isn't running or can't be reached: start it and try again.\n"
+                    + text[-3000:]
+                )
             raise RuntimeError(f"Freqtrade failed:\n{text[-3000:]}")
 
 
@@ -212,7 +217,8 @@ class Freqtrade(Engine):
         }
         # Freqtrade includes the candle at the end of its range; ours is excluded.
         start, end = int(timerange.start.timestamp()), int(timerange.end.timestamp()) - 1
-        with tempfile.TemporaryDirectory() as tmp:
+        # Windows can't delete a file that a container still holds: that is no reason to fail.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             conf, folder = Path(tmp) / "config.json", Path(tmp) / "results"
             conf.write_text(json.dumps(ft_config), encoding="utf-8")
             markets = Path(tmp) / "markets"
@@ -236,9 +242,15 @@ class Freqtrade(Engine):
             with (Path(tmp) / "output.txt").open("w+b") as output:
                 # The input is a lifeline, see docker-compose.yml. It must not be our own, because
                 # the MCP server gets its messages there.
-                process = subprocess.Popen(
-                    cmd, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT
-                )
+                try:
+                    process = subprocess.Popen(
+                        cmd, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT
+                    )
+                except FileNotFoundError:
+                    raise RuntimeError(
+                        "Docker isn't installed, or this program can't find it: install Docker, "
+                        "start it and try again"
+                    ) from None
                 try:
                     yield _Run(process, folder, Path(output.name))
                 finally:

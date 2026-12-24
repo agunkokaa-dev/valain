@@ -142,6 +142,7 @@ How the pinned Freqtrade (2026.11) charges funding in a backtest, read from its 
 ## 7. Quality checks (P2.1)
 
 - Command: `make quality`, which runs `python -m valain.data_guard.quality --data data/raw/binance/futures --out reports/quality <symbols>`. Input: Freqtrade's futures files (`<PAIR>-{1m,5m,1h}-futures`, `-1h-mark`, `-1h-funding_rate`, Feather). One Markdown report per pair in `reports/quality/` (local only). **Exit code 1 if any pair has an ERROR.**
+- This check, the audit, the funding table and the snapshot refuse a folder of the holdout (Rule D2).
 - **ERROR** means the data is corrupt, or Freqtrade would silently mishandle it. A snapshot (P2.6) must not be built from it. **WARN** means a market or exchange quirk that the snapshot must record but that doesn't block it.
 
 | Severity | Check | Applies to |
@@ -176,7 +177,7 @@ Exchange-wide events show up in every pair: zero volume 2025-08-29 06:19–06:36
 
 ## 8. Funding-events table (P2.3)
 
-- Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4).
+- Command: `make funding`, which runs `python -m valain.data_guard.funding --data data/raw/binance/futures --out reports/funding <symbols>`. Output per pair: `<SYMBOL>.csv` (the table) and `<SYMBOL>.md` (interval history, missing events). Exit code 1 if a pair has no funding or 1m candle file (Rule D4). The CSV ends before 2026-01-01, because agents may read reports.
 - Built from the funding file in `data/raw`. For a delisted pair that file comes from the archive (§12), so its table is for personal use only, too (Rule D5). The cost overlay (P6.2) uses the same function, `events()`, on the snapshot's funding file.
 
 | Column | Meaning |
@@ -250,10 +251,12 @@ Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all
 **Cutting the real holdout (human only, Rule D2).** The record already holds the holdout's hash, fixed before any research. The human runs this once, before downloading raw data again:
 
 ```
-python -m uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
+uv run python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots --cut-holdout data/holdout BTCUSDT SOLUSDT WIFUSDT SXPUSDT AERGOUSDT
 ```
 
 It writes `data/holdout/<snapshot hash>/`. It stops if that folder exists, or if the raw holdout period no longer matches the recorded hash. A new snapshot (for example with delisted pairs) gets its own cut, at the same date.
+
+Until then `make data` and `make ft-download` refuse to run, because Freqtrade adds the newest days to the raw files on every call. After the cut, a human who wants newer data adds `HOLDOUT_CUT=yes` to the command. No agent does that.
 
 ### First real snapshot (2026-12-22, 10 s)
 
@@ -284,7 +287,7 @@ A date is the first or last minute **with a trade in our data**. Two of them dif
 - None of the five files may have a hole inside a period, or nothing is written. A hole in the holdout period is only a warning.
 - Then the pair goes through the same quality checks, hash and freeze as the others (§7, §9, §11).
 
-The whole path, on the user's machine: `make ft-download`, `make vision-download`, `make delisted`, `make snapshot`.
+The whole path, on the user's machine: `make data`. It also saves the market list and the margin table, and runs the audit. Once there is a snapshot it refuses to run, so that nobody loses the holdout by downloading newer days (§11).
 
 **These files, and every snapshot and funding table made from them, hold archive data.** They are for the user's personal use only: never share, host or publish them (Rule D5).
 

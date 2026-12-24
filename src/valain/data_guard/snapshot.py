@@ -20,7 +20,7 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import fmt
-from valain.data_guard.dataset_hash import SCHEME, dataset_hash
+from valain.data_guard.dataset_hash import SCHEME, dataset_hash, refuse_holdout
 from valain.data_guard.holdout import HOLDOUT_START, check_no_holdout, split_folder
 from valain.data_guard.quality import check_pair
 
@@ -29,6 +29,7 @@ KINDS = ["1m-futures", "5m-futures", "1h-futures", "1h-mark", "1h-funding_rate"]
 
 def _trim(raw: Path, symbol: str, out: Path) -> str:
     """Copy one pair from its first mark candle on: Freqtrade drops funding before it (§6)."""
+    refuse_holdout(raw / "futures")
     pair = symbol.removesuffix("USDT") + "_USDT_USDT"
     names = [f"{pair}-{kind}.feather" for kind in KINDS]
     if missing := [n for n in names if not (raw / "futures" / n).is_file()]:
@@ -90,7 +91,7 @@ def freeze(
             },
             **({"made_up": True} if made_up else {}),
         }
-        if target.exists():
+        if target.exists() and record.exists():
             verify_snapshot(target)
             before = json.loads(record.read_text("utf-8"))
             if before.get("made_up", False) != made_up:
@@ -101,12 +102,15 @@ def freeze(
                     "different holdout period: it changed since the freeze"
                 )
         else:
-            part = snapshots / f"{name}.part"
-            shutil.copytree(t / "research", part)
-            if dataset_hash(part) != name:
-                raise OSError(f"{part} was not copied correctly")
+            if not target.exists():  # it does if the freeze was interrupted before the record
+                part = snapshots / f"{name}.part"
+                shutil.rmtree(part, ignore_errors=True)  # from an interrupted freeze
+                shutil.copytree(t / "research", part)
+                if dataset_hash(part) != name:
+                    raise OSError(f"{part} was not copied correctly")
+                part.rename(target)
+            verify_snapshot(target)
             record.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
-            part.rename(target)
         if cut_holdout is not None:
             shutil.copytree(t / "late", cut_holdout / name)  # fails if it exists already
     return target

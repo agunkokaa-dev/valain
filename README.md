@@ -1,0 +1,71 @@
+# Valain
+
+Valain checks trading ideas for perpetual futures on past data, and tells you whether a result was found honestly. An AI agent writes the idea in a small language. Valain backtests it with [Freqtrade](https://www.freqtrade.io), counts every attempt, adds the real costs, and answers PASS or FAIL with the reasons.
+
+It exists because a backtest that looks good is easy to make by accident: by trying many variants, by peeking at future prices, by leaving out coins that died, or by forgetting costs. Valain is built to catch these.
+
+- **It is not a trading bot.** It places no orders and takes no API keys.
+- **A PASS is not a promise.** It only says that a result on past data survived these checks. Nothing here says that a strategy will earn money.
+
+## What it does
+
+| Part | What it guards against |
+|---|---|
+| **Data guard** | Bad or changing data. It compares two downloads row by row, checks quality, and freezes a snapshot with a hash. Delisted coins stay in. The days from 2026-01-01 on are held back and off limits. |
+| **Strategy language** | Code that looks into the future. Ideas are written in a [small language](docs/spec/dsl.md), not in Python, and every strategy must pass Freqtrade's bias checks. |
+| **Trial registry** | Forgotten attempts. Every backtest is logged and counted, failed ones included. Each entry holds the hash of the one before, so an edited entry shows. |
+| **Costs** | Results that only exist without costs. Funding, fees, market impact and liquidations are priced per trade, and once more with double fees. |
+| **Verdict** | Luck. An idea passes only with a deflated Sharpe ratio of at least 0.95 and a probability of overfitting of at most 0.05, on days it was not tuned on. See [the rule](docs/spec/verdict-rule.md). |
+
+## Start
+
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), Git and `make`, and memory for Docker (tested with 4 GB). On Windows, use WSL and a short path: Docker Desktop can't open very deep folders. The demo also works without it and without `make`: run `uv sync --locked`, then `uv run python tests/fixtures/make_demo.py build/demo`.
+
+```bash
+git clone https://github.com/agunkokaa-dev/valain.git
+cd valain
+make setup
+```
+
+### Try it without market data
+
+```bash
+make demo
+```
+
+This writes a project folder with made-up BTC prices to `build/demo`. Then [connect your agent](src/valain/mcp_server/README.md#try-it-without-market-data) to it and ask for a verdict on an idea in plain words. The answer takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is always FAIL there, because made-up data never counts.
+
+### With real data
+
+```bash
+make data
+```
+
+This one command runs the whole data guard, and freezes a snapshot of five coins in `data/snapshots/`. Three of them come from two sources, which are compared row by row. The other two are delisted and exist only in Binance's archive, so nothing confirms those. It needs a connection that can reach Binance, a few hours, and about 3 GB.
+
+- It stops at the first error. Run it again to go on, until the snapshot is there.
+- After that, cut the holdout yourself, once: the days from 2026-01-01 on are copied into a folder that no agent may open. They are also still in `data/raw`, so no agent may open that either. Move it to a place that your agent can't read if you want to be sure. The command is in [data-guard.md](docs/spec/data-guard.md#11-frozen-snapshot-p26), section 11. Until then, `make data` refuses to download newer days.
+- Differences between the sources and smaller gaps don't stop it. Read `reports/audit/`, and `warnings` in the snapshot's `.json` file.
+
+The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.
+
+Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours.
+
+## Known limits
+
+- Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
+- The holdout is not opened by any code yet, so no verdict has been confirmed on it.
+- Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.
+- Market impact is an estimate from candles, not from order books. The spread between bid and ask isn't charged.
+- This is early software. Expect changes.
+
+## More
+
+- [docs/spec](docs/spec): how each part works, and why
+- [docs/examples](docs/examples): an example strategy
+- [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/PROGRESS.md](docs/PROGRESS.md): what was decided and done
+- [CLAUDE.md](CLAUDE.md): the rules for everybody who changes this code, human or AI
+
+`make check` runs the tests, `make test-integration` runs those that need Docker.
+
+Licence: [GPL-3.0](LICENSE).

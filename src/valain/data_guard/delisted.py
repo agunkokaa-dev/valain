@@ -16,6 +16,7 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import DATASETS, STEP, archive_files, fmt, merge
+from valain.data_guard.dataset_hash import refuse_holdout
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.quality import DAY
 from valain.data_guard.universe import Period, universe
@@ -40,6 +41,7 @@ def make_files(symbol: str, periods: Sequence[Period], vision: Path, raw: Path) 
     of the files has a hole in a period. Returns the holes in the holdout period, which are only
     a warning: no research run can read it.
     """
+    refuse_holdout(raw / "futures")
     lives = [(_ms(p.listed), _ms(p.delisted)) for p in periods if p.delisted is not None]
     if len(lives) < len(periods):
         raise ValueError(f"{symbol} still trades: download it with Freqtrade (`make ft-download`)")

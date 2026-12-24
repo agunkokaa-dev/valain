@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-23: P2.7: README and one command (Claude Code)
+- Did: `README.md` for the public repo: what Valain is and isn't, how to try it with made-up data, how to use it with real data, the licence of the data, and the known limits. `make data` runs the whole data guard, from nothing to a frozen snapshot, and stops at the first error.
+- Proof: the repo is public: https://github.com/agunkokaa-dev/valain. `tests/unit/test_readme.py`: every command and every link in a README exists, and the steps of `make data` are in the right order.
+- Status: Done. No release, tag or post was made. The README is public once the PRs are merged.
+- Review: round 1 by a new subagent: 0 critical, 3 high, 5 medium, 4 low, all fixed. High: the way through Git Bash failed at the first step of `make data`; a second `make data` on a later day changed the raw data, after which the holdout couldn't be cut any more (it now refuses to start once there is a snapshot); the README said that all five coins are compared between two sources, but the two delisted ones have only one. Round 2: 0 critical, 0 high, 4 medium, 2 low, all fixed: `make ft-download` alone refuses too, and an interrupted freeze can be repeated. The fixes of the final audits (see P9.1) are on this branch too, and were reviewed again: 0 critical, 0 high, 1 medium, 4 low, fixed.
+- Decisions: D-029 (Proposed)
+- Findings: `make data` as one command was never run here, because this computer has no `make` and a full download takes hours. Each of its steps ran on real data in its own task.
+- Next: P9.1 (docs, example strategies, demo; without the release).
+
 ## 2026-12-23: P8.3: the whole path from an agent (Claude Code)
 - Did: `.mcp.json` connects Claude Code to the server. `make demo` makes a project folder with made-up BTC prices, so the path can be tried without a download. How to connect Claude Code, Cursor and others: `src/valain/mcp_server/README.md`.
 - Proof: a new Claude Code session (2.1.357) got an idea in plain words and only the seven MCP tools, no files and no shell. It read the language, wrote and compiled the strategy, started one verdict and reported it: FAIL, as always on made-up data. 21 turns, 5.6 minutes, 72 trials in the demo's `registry/dev/`. The project's own `.mcp.json` also connects. `make check` and the integration tests are green in CI.

@@ -6,6 +6,7 @@ Binance Vision archive (§12), so its table is for personal use only too (Rule D
   event (a gap longer than both neighbouring gaps) it is the neighbouring interval instead, and
   missing_before counts the events that should have been there (data-guard.md §2.3).
 - Events after the last traded candle are ghosts and dropped (§2.2, §2.7).
+- The table ends where the holdout starts, because agents may read reports.
 Rules and spot checks: data-guard.md §8.
 Run: python -m valain.data_guard.funding --data DIR --out DIR SYMBOL...
 """
@@ -19,6 +20,8 @@ from pathlib import Path
 import polars as pl
 
 from valain.data_guard.audit import fmt
+from valain.data_guard.dataset_hash import refuse_holdout
+from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.universe import universe
 
 HOUR = 3_600_000
@@ -122,6 +125,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True, help="output dir: <SYMBOL>.csv and .md")
     ap.add_argument("symbols", nargs="+", help="Binance symbols, e.g. BTCUSDT")
     args = ap.parse_args(argv)
+    refuse_holdout(args.data)
     args.out.mkdir(parents=True, exist_ok=True)
     failed = []
     for symbol in args.symbols:
@@ -141,6 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         out = ev.with_columns(
             utc=pl.from_epoch("time", time_unit="ms").dt.strftime("%Y-%m-%dT%H:%M:%SZ")
         ).select("time", "utc", "rate", "interval_h", "missing_before")
+        out = out.filter(pl.col("time") < HOLDOUT_START.timestamp() * 1000)  # raw data has them
         out.write_csv(args.out / f"{symbol}.csv")
         (args.out / f"{symbol}.md").write_text(
             report(symbol, ev, ghosts), encoding="utf-8", newline="\n"
