@@ -1,4 +1,5 @@
-"""The verdict (P7.4): one idea in, PASS or FAIL out, with all that is needed to check it (Rule I5).
+"""The verdict (P7.4, P7.8): one idea in, PASS, NOT PROVEN or FAIL out, with all that is needed to
+check it (Rule I5).
 
 It tunes the strategy on each training window, trades each test window once with what was found,
 and judges the joined test days after real costs. Rules and limits: docs/spec/verdict-rule.md §4.
@@ -8,14 +9,18 @@ import hashlib
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
+from itertools import zip_longest
 from pathlib import Path
 from statistics import variance
 
 from valain.costs.data import read
 from valain.costs.equity import equity
-from valain.costs.fragility import Repriced, reprice, score
+from valain.costs.fragility import LIQUIDATED, Repriced, reprice, score
+from valain.costs.funding import real_funding
+from valain.costs.impact import market_impact
+from valain.data_guard.audit import gaps
 from valain.data_guard.holdout import HOLDOUT_START
 from valain.data_guard.quality import DAY as DAY_MS
 from valain.data_guard.quality import STEP
@@ -33,6 +38,7 @@ from valain.engine.base import (
     log_folder,
 )
 from valain.registry.trials import GENESIS, Registry
+from valain.validation import page
 from valain.validation.dsr import MIN_DAYS, count_trials, daily_changes, deflated_sharpe, track
 from valain.validation.pbo import pbo
 from valain.validation.walk_forward import DAY, Window, windows
@@ -47,6 +53,7 @@ CONFIGURATIONS = 30
 EPOCHS, SEED = 100, 1  # on real data, or a search for a lucky seed would stay hidden (D-028)
 MIN_EARNED = 10
 
+REAL_COSTS = "After real costs"
 
 Priced = tuple[Sequence[Repriced], list[float]]  # trades after real costs, and daily changes
 
@@ -61,6 +68,22 @@ class Step:
     dsl_hash: str  # of the strategy with these values
     trades: int
     profit: float  # USDT, after real costs
+
+
+@dataclass(frozen=True)
+class Paid:
+    """One trade of the tests at normal fees, and what became of its result. All in USDT.
+
+    before - fees + funding - impact + liquidation is its profit after real costs.
+    """
+
+    window: int  # counted from 1
+    trade: Repriced
+    before: float  # any costs
+    fees: float
+    funding: float  # received > 0, paid < 0
+    impact: float
+    liquidation: float  # what the liquidation changed; 0 for all others
 
 
 @dataclass(frozen=True)
@@ -97,6 +120,10 @@ class Verdict:
     dsr: float | None
     pbo: float | None
     flagged: float | None  # share of the trades
+    changes: tuple[Sequence[float], Sequence[float]]  # each tested day: at normal, at double fees
+    trades: tuple[Paid, ...]
+    tries: Mapping[str, Sequence[float]]  # each tested day of the random configurations
+    coins: Mapping[str, Mapping[str, object]]  # first and last day, and gaps, of their data
 
     @property
     def config_hash(self) -> str:
@@ -145,6 +172,42 @@ class Verdict:
     def passed(self) -> bool:
         return self.real and all(ok for *_, ok in self.checks())
 
+    def decision(self) -> tuple[str, str]:
+        """The answer, and a sentence that says which check decided (D-031)."""
+        if self.passed:
+            return "PASS", "This is a PASS because every check was met."
+        dsr, pbo, flagged, gates, _ = self.checks()
+        earned = self.costs[REAL_COSTS].profit
+        loss = f"the test days made no money after real costs ({earned:,.2f} USDT)"
+        why = []
+        if self.problems and not self.blocked:
+            why = [f"there was a problem ({' '.join(self.problems[0].split())})"]
+            if (
+                not earned > 0
+                and len(self.changes[0]) == (self.tested.end - self.tested.start) // DAY
+            ):
+                why += [loss]
+        elif not gates[-1]:
+            why = ["not every strategy file passed the bias gates"]
+        else:
+            if not flagged[-1]:
+                why += [
+                    f"{flagged[1]} of the trades were flagged by the cost stress, not {flagged[2]}"
+                ]
+            if not earned > 0:
+                why += [loss]
+            if any(score is None or math.isnan(score) for score in (self.dsr, self.pbo)):
+                why += ["a score is missing"]
+        missed = [c for c in (dsr, pbo) if not c[-1]]
+        if not why and not missed:
+            why = ["made-up data never gives a PASS (Rule I2), although every check was met"]
+        if why:
+            return "FAIL", f"This is a FAIL because {' and '.join(why)}."
+        what = " and ".join(
+            f"the {name}, which is {x} and not {need}" for name, x, need, _ in missed
+        )
+        return "NOT PROVEN", f"This is NOT PROVEN because of {what}."
+
 
 def verdict(
     strategy: Strategy,
@@ -183,6 +246,7 @@ def verdict(
     for end in (1, 2):  # setting them must work, and not only be tried after the first training
         tuned(strategy, {name: float(str(tree[end])) for name, tree in tunable})
     verify_snapshot(config.snapshot)
+    coins = {pair: _coin(config, pair) for pair in config.pairs}
     registered = Registry(log_folder(registry, config.snapshot) / "trials.jsonl")
     before = registered.verify()
     tiers = hashlib.sha256(margin_tiers.read_bytes()).hexdigest()
@@ -213,6 +277,7 @@ def verdict(
         return after_costs(result, strategy, config, days, margin_tiers)
 
     steps: list[Step] = []
+    paid: list[Paid] = []
     trades: dict[bool, list[Repriced]] = {False: [], True: []}  # at normal and at double fees
     changes: dict[bool, list[float]] = {False: [], True: []}
     tries: dict[str, list[float]] = {}
@@ -240,6 +305,7 @@ def verdict(
                     profit = math.fsum(t.profit for t in priced)
                     step = Step(window, tested, params, best.hash(), len(priced), profit)
                     steps.append(step)
+                    paid += _paid(n, priced, new)
         say(f"{CONFIGURATIONS} random configurations over all tested days")
         everything = replace(config, pairs=pairs)
         for e in engine.hyperopt(idea, everything, whole, registry, CONFIGURATIONS, seed):
@@ -304,7 +370,37 @@ def verdict(
         dsr=dsr,
         pbo=odds,
         flagged=flagged,
+        changes=(changes[False], changes[True]),
+        trades=tuple(paid),
+        tries=tries,
+        coins=coins,
     )
+
+
+def _paid(window: int, trades: Sequence[Repriced], config: Config) -> list[Paid]:
+    """reprice() only gives the profit after all costs, so its parts are worked out again here."""
+    original = [r.trade for r in trades]
+    funding, impacts = real_funding(original, config), market_impact(original, config)
+    found = []
+    for r, t, received, i in zip(trades, original, funding, impacts, strict=True):
+        fees = t.amount * (t.open_price * t.fee_open + t.close_price * t.fee_close)
+        before = t.profit - t.funding + fees
+        kept = before - fees + received - i.cost
+        dead = r.profit - kept if r.change == LIQUIDATED else 0.0
+        found.append(Paid(window, r, before, fees, received, i.cost, dead))
+    return found
+
+
+def _coin(config: Config, pair: str) -> dict[str, object]:
+    """What there is of a coin, and the candles that are missing in between."""
+    holes = {}
+    for kind in ("1m-futures", "5m-futures", "1h-futures", "1h-mark"):
+        times = read(config, pair, kind, [])["time"]
+        found = gaps(times, STEP[kind.split("-")[0]])
+        holes[kind] = [{"from": _time(a), "to": _time(b), "candles": n} for a, b, n in found]
+        if kind == f"{config.timeframe}-futures":
+            days = {"first": _time(int(times[0])), "last": _time(int(times[-1]))}
+    return {**days, "gaps": holes}
 
 
 def after_costs(
@@ -328,7 +424,7 @@ def cost_stress(normal: Priced, double: Priced) -> dict[str, Costs]:
 
     return {
         "As the engine reports it": line((t.trade.profit for t in normal[0]), None),
-        "After real costs": line((t.profit for t in normal[0]), normal[1]),
+        REAL_COSTS: line((t.profit for t in normal[0]), normal[1]),
         "After real costs, at double fees": line((t.profit for t in double[0]), double[1]),
     }
 
@@ -406,14 +502,21 @@ def _missing(tested: Iterable[str], days: Timerange) -> tuple[str, ...]:
     )
 
 
+NOT_PROVEN = (
+    "The test days earned money after real costs, but the evidence isn't enough to rule out luck. "
+    "It is no PASS and no reason to trade."
+)
+
+
 def report(v: Verdict) -> str:
     """Everything that Rule I5 asks for, as Markdown."""
 
     def number(x: float | None) -> str:
         return "not calculated" if x is None else f"{x:.3g}"
 
-    word = "PASS" if v.passed else "FAIL"
-    lines = [f"# Verdict on {v.strategy.name}: {word}{' (not final)' if v.missing else ''}", ""]
+    answer, why = v.decision()
+    lines = [f"# Verdict on {v.strategy.name}: {answer}{' (not final)' if v.missing else ''}", ""]
+    lines += [why + (f" {NOT_PROVEN}" if answer == "NOT PROVEN" else ""), ""]
     if not v.real:
         lines += [
             "**A test run on made-up data. It says nothing about the strategy** (Rule I2).",
@@ -495,21 +598,127 @@ def report(v: Verdict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def results(v: Verdict) -> dict[str, object]:
+    """Everything behind the report, so that it can be worked out again: verdict-rule.md §4."""
+
+    def costs(t: Paid) -> dict[str, object]:
+        r, o = t.trade, t.trade.trade
+        return {
+            "window": t.window,
+            "pair": o.pair,
+            "side": "short" if o.is_short else "long",
+            "opened": _time(o.open_time),
+            "closed": _time(r.closed),
+            "amount": o.amount,
+            "open_price": o.open_price,
+            "close_price": o.close_price,
+            "engine_profit": o.profit,
+            "before_costs": t.before,
+            "fees": t.fees,
+            "funding": t.funding,
+            "impact": t.impact,
+            "liquidation": t.liquidation,
+            "profit": r.profit,
+            "flag": r.change,
+        }
+
+    answer, why = v.decision()
+    return {
+        "format": 1,
+        "strategy": {"name": v.strategy.name, "source": v.strategy.source},
+        "made_up": not v.real,
+        "answer": answer,
+        "reason": why,
+        "final": not v.missing,
+        "checks": [
+            {"name": name, "result": result, "needed": needed, "met": met}
+            for name, result, needed, met in v.checks()
+        ],
+        "scores": {"dsr": v.dsr, "pbo": v.pbo, "flagged": v.flagged},
+        "limits": {"dsr": MIN_DSR, "pbo": MAX_PBO, "flagged": MAX_FLAGGED},
+        "problems": list(v.problems),
+        "hashes": {
+            "snapshot": v.snapshot,
+            "strategy": v.strategy.hash(),
+            "config": v.config_hash,
+            "margin_table": v.margin_tiers,
+            "registry_head": v.registry_head,
+        },
+        "engine": v.engine,  # its version, and the hashes of its image and market list
+        "settings": dict(v.settings),
+        "trials": {
+            "counted": v.trials,
+            "before": v.earlier[0],
+            "first": v.earlier[1],
+            "variance_measured": v.measured,
+            "variance_luck": _luck(v.tested),
+            "variance_used": v.variance,
+        },
+        "costs": [{"name": name, **asdict(c)} for name, c in v.costs.items()],
+        "windows": [
+            {
+                "train": [_day(s.window.train.start), _day(s.window.train.end - DAY)],
+                "test": [_day(s.window.test.start), _day(s.window.test.end - DAY)],
+                "pairs": list(s.pairs),
+                "params": dict(s.params),
+                "strategy": s.dsl_hash,
+                "trades": s.trades,
+                "profit": s.profit,
+            }
+            for s in v.steps
+        ],
+        "tested": [_day(v.tested.start), _day(v.tested.end - DAY)],
+        "days": [
+            {"day": _day(v.tested.start + i * DAY), "normal": a, "double": b}
+            for i, (a, b) in enumerate(zip_longest(*v.changes))
+        ],
+        "trades": [costs(t) for t in v.trades],
+        "configurations": [
+            {"params": json.loads(k), "profit": math.fsum(t), "days": list(t)}
+            for k, t in v.tries.items()
+        ],
+        "coins": dict(v.coins),
+        "missing": {s: _ended(s) for s in v.missing},
+    }
+
+
 def save(v: Verdict, folder: Path) -> Path:
-    """Write the report under a new name and return its path."""
+    """Write the report under a new name, with its results as JSON and as a page beside it.
+
+    Returns the path of the report.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{v.strategy.name}-{v.strategy.hash()[:12]}-{v.config_hash[:8]}"
     path = folder / f"{name}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.md"
     text = report(v)
     with path.open("x", encoding="utf-8", newline="\n") as f:  # never over an older one
         f.write(text)
+    found = _json(results(v))
+    with path.with_suffix(".json").open("x", encoding="utf-8", newline="\n") as f:
+        f.write(found + "\n")
+    page.write(json.loads(found), path.with_suffix(".html"))
     return path
 
 
+def _time(t: datetime | int) -> str:
+    """Minutes are enough: everything happens at the open of a candle."""
+    at = t if isinstance(t, datetime) else datetime.fromtimestamp(t / 1000, UTC)
+    return f"{at:%Y-%m-%dT%H:%MZ}"
+
+
+def _day(t: datetime) -> str:
+    return f"{t:%Y-%m-%d}"
+
+
 def _days(t: Timerange) -> str:
-    return f"{t.start:%Y-%m-%d} to {t.end - DAY:%Y-%m-%d}"
+    return f"{_day(t.start)} to {_day(t.end - DAY)}"
 
 
 def _life(symbol: str) -> str:
+    end = _ended(symbol)
+    return f"{symbol} (delisted {end})" if end else symbol
+
+
+def _ended(symbol: str) -> str | None:
     end = universe()[symbol][-1].delisted
-    return f"{symbol} (delisted {end:%Y-%m-%d})" if end else symbol
+    return _day(end) if end else None

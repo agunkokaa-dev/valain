@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from ft import MARKETS
 from futures_data import lively
 
@@ -17,7 +18,7 @@ from valain.dsl.parser import parse
 from valain.engine.base import Config, Timerange
 from valain.engine.freqtrade_adapter import Freqtrade
 from valain.registry.trials import Registry
-from valain.validation.verdict import CONFIGURATIONS, report, verdict
+from valain.validation.verdict import CONFIGURATIONS, report, results, verdict
 
 DAY = timedelta(days=1)
 START = datetime(2025, 9, 1, tzinfo=UTC)
@@ -56,6 +57,13 @@ def test_an_idea_gets_a_verdict(tmp_path: Path) -> None:
         s.trades for s in v.steps
     )
     assert "freqtradeorg/freqtrade:2026.11@sha256:" in v.engine
+    # The parts of a trade's result, from what the engine reports, lead back to its two prices.
+    for t in results(v)["trades"]:  # type: ignore[attr-defined]
+        moved = t["amount"] * (t["close_price"] - t["open_price"])
+        assert t["before_costs"] == pytest.approx(moved, abs=1e-6)
+        assert t["profit"] == pytest.approx(
+            moved - t["fees"] + t["funding"] - t["impact"] + t["liquidation"], abs=1e-6
+        )
     log = Registry(registry / "dev" / "trials.jsonl").verify()
     assert v.trials == len(log) // 2 >= 2 * (3 + 1) + 20
 

@@ -9,10 +9,11 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 | `compile_strategy` | Checks a strategy text: its hash and tunable values, or the first mistake with line and column | none |
 | `start_backtest` | Bias checks, then one backtest at normal and at double fees, priced with the real costs | 1 |
 | `start_hyperopt` | Bias checks, then many combinations of the tunable values, priced with the real costs | 1 per combination |
-| `start_verdict` | The whole path to PASS or FAIL (`docs/spec/verdict-rule.md` §4) | all its runs |
+| `start_verdict` | The whole path to PASS, NOT PROVEN or FAIL (`docs/spec/verdict-rule.md` §4) | all its runs |
 | `get_result` | The result of a job, or how far it is | none |
 
 - **Jobs.** Backtests, hyperopts and verdicts take minutes to hours, longer than most clients wait for an answer. So they start a job and return at once; `get_result` waits up to 50 seconds and then says how far it is. One job runs at a time in a project folder, also if several agents have started their own server, because an engine run needs most of the memory.
+- **A verdict is saved as three files** in `reports/verdicts/`: the report (`.md`), a page for the browser (`.html`), and all daily results (`.json`).
 - **A job ends with the server.** Closing the agent's session stops it, and its container within a few seconds. Its runs stay in the registry and count. A verdict can't be resumed, so keep the session open for the hours it takes.
 - **Mistakes come back as errors the agent can read**, before anything runs where possible. Unknown arguments are refused too. Input that is refused before the engine starts is not a trial. When a job fails, the error says how many trials the registry holds now.
 - **The only way in (P8.2).** There is no command line for backtests. Only the engine adapter starts containers, and the engine interface writes the registry entry before it calls the adapter. `tests/unit/test_only_way_in.py` locks both. Runs on real data are refused if they would be logged anywhere but in the registry of the project folder that holds the snapshot, also for a copy of one of this project's snapshots, and through links: in a git worktree whose `data` folder is a link, start the server with `--home` and the main project folder. So don't move `data` elsewhere and link to it.
@@ -55,4 +56,4 @@ Then ask, for example:
 
 > Use the valain-demo tools to take one trading idea to a verdict. Use only the snapshot that list_data marks as made-up data; if there is none, stop. The idea: on 1h candles, go long when the close is above a moving average of the closes, and leave when it falls below it again. Let the length be tunable. Stoploss 5%. Use BTCUSDT, 20 epochs, and start exactly one verdict.
 
-The verdict takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is always FAIL, because runs on made-up data never count.
+The verdict takes about five minutes. Before the first one, Docker downloads Freqtrade once (about 300 MB). It is never a PASS, because runs on made-up data don't count.

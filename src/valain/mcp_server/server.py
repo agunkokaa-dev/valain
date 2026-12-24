@@ -66,9 +66,12 @@ backtest and every combination of a hyperopt is written into a registry that is 
 counts as a trial, and makes every later verdict stricter. Decide on an idea before you see \
 results. Changing it until it passes is exactly what the verdict is built to catch.
 
-FAIL is a normal, finished answer. Report it as it is. No result here says that a strategy will \
-earn money. Never open the folders data/holdout and data/raw: both hold the days that are held \
-back. Never run the engine around this server.
+There are three answers. PASS: every check was met. NOT PROVEN: the test days earned money after \
+real costs, but the evidence isn't enough to rule out luck. FAIL: everything else. NOT PROVEN and \
+FAIL are normal, finished answers. Report them as they are, with the sentence that says which \
+check decided. NOT PROVEN is no PASS and no reason to trade. No result here says that a strategy \
+will earn money. Never open the folders data/holdout and data/raw: both hold the days that are \
+held back. Never run the engine around this server.
 """
 
 
@@ -338,10 +341,10 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         wallet: float = 10000,
         max_open_trades: int = 3,
     ) -> str:
-        """Judge an idea on all days of a snapshot: PASS or FAIL. It is tuned on 365 days, tested on
-        the next 90, and so on. Takes hours on real data and adds all its runs to the trial count,
-        so decide on everything before you start. epochs and seed can only be changed on made-up
-        data. Returns a job for get_result."""
+        """Judge an idea on all days of a snapshot: PASS, NOT PROVEN or FAIL. It is tuned on 365
+        days, tested on the next 90, and so on. Takes hours on real data and adds all its runs to
+        the trial count, so decide on everything before you start. epochs and seed can only be
+        changed on made-up data. Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
@@ -354,9 +357,10 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             v = verdict(strategy, run, config, epochs, seed, tiers, registry, build, say=say)
             try:
                 path = save(v, home / "reports" / "verdicts")
-            except OSError as e:  # hours of work: the agent gets it anyway
-                return f"{report(v)}\nIt could not be saved: {e}"
-            return f"{report(v)}\nSaved as {path}"
+            except Exception as e:  # hours of work: the agent gets it anyway
+                return f"{report(v)}\nNot everything could be saved: {e}"
+            also = "Beside it: a page for the browser (.html) and all daily results (.json)."
+            return f"{report(v)}\nSaved as {path}\n{also}"
 
         return start(f"verdict on {strategy.name}", config, work)
 

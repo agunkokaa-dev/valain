@@ -101,9 +101,17 @@ Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest O
 
 ## 4. The decision (P7.4)
 
-Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, PASS or FAIL comes out.
+Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, one of three answers comes out (D-031):
 
-**PASS needs all of these** (D-005). Everything else is a FAIL, also if a number is missing or can't be calculated:
+| Answer | When |
+|---|---|
+| **PASS** | All five checks below are met, on real data |
+| **NOT PROVEN** | No PASS, but the joined test days earned money after real costs, the bias gates passed, at most 5% of the trades are flagged and nothing went wrong. Only the DSR, the PBO or both missed their limit |
+| **FAIL** | Everything else, also if a number is missing or can't be calculated |
+
+Under the title of the report, one sentence says which check decided. NOT PROVEN means that luck isn't ruled out. It is no weaker kind of PASS and no reason to trade: a result that was only lucky gets it as well. Made-up data can get NOT PROVEN or FAIL, never PASS (Rule I2). Reports from before D-031 know only PASS and FAIL and stay as they are.
+
+**PASS needs all of these** (D-005):
 
 | Check | Needed | From |
 |---|---|---|
@@ -118,7 +126,7 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 2. For each window (§1): a hyperopt on the training days. Every combination is priced with the real costs, and the one with the best daily Sharpe ratio wins. The engine's own score isn't used.
 3. The winner's values become the defaults of the strategy, which is compiled again. The new file passes the bias gates on the training days and then trades the test days, once.
 4. 30 random configurations run over all tested days, for the PBO and the variance.
-5. The trials in the registry are counted, and the four checks decide.
+5. The trials in the registry are counted, and the checks decide.
 
 | Part | Rule |
 |---|---|
@@ -143,12 +151,32 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 **The report** (`reports/verdicts/`, local only) has all that Rule I5 asks for: trial count, snapshot, DSL hash, config hash, engine version, seed, DSR, PBO and cost stress. It also has the hash of the margin table, the last hash of the registry, every window with the values found, and the strategy itself. The result at double fees is in the report but isn't a check of its own (D-005).
 
+**The results as JSON** (P7.7). Next to each report is a file with the same name and `.json`. It holds what the report was worked out from, so that anybody who has it can check the numbers without a new run. The DSR, the PBO, the variance and the Sharpe ratios come out the same to the last digit, and the results in USDT except for rounding (`test_the_saved_results_give_the_same_verdict_again`). Of the run at double fees it has the days, not the single trades. Written since v0.2; older reports have none.
+
+| Key | What it holds |
+|---|---|
+| `format` | 1. It goes up if a key changes its meaning |
+| `answer`, `reason`, `final`, `made_up`, `problems`, `missing` | As in the report. `reason` is the sentence that says which check decided. `missing`: each coin with its delisting day, if it has one |
+| `checks`, `scores`, `limits` | The checks as in the report, and the three scores and their limits as numbers |
+| `hashes`, `engine`, `settings`, `strategy` | Snapshot, DSL, config, margin table and last hash of the registry. `engine` has its version and the hashes of its image and market list. `strategy` has the name and the text |
+| `trials` | How many were counted, how many of them came before, since when, and the variances (§2) |
+| `days` | For each tested day what the account won or lost, in USDT: at normal and at double fees. A walk-forward that broke off has fewer days, and `double` is `null` if only that run is missing |
+| `windows`, `costs` | The tables of the report |
+| `trades` | Every trade of the tests at normal fees. `before_costs` - `fees` + `funding` - `impact` + `liquidation` = `profit`, in USDT. `flag` says why the cost stress flagged it. If it was liquidated, `closed` is that moment, the other figures are those of the exit that the engine reported, and `liquidation` is the difference |
+| `configurations` | The random ones: values, result, and what each won or lost on each tested day |
+| `coins` | First and last candle, and every gap in the four candle files. The gaps are for information. No check uses them |
+
+It is local only, like the report: it holds single prices from the snapshot (Rule D5).
+
+**The page** (P9.3). The third file of a verdict has the same name and `.html`: one page to open in a browser, made from the JSON alone. It needs no server and no network, and its own policy forbids any. It shows the answer and the reason, each check against its limit, the balance with its deepest fall, the windows, the result by coin, by long and short and by kind of cost, the attempts, the gaps in the data, the missing coins and all hashes. Made-up data is labelled at the top and in the title. Text from a strategy is escaped, so it can't change the page. An example with made-up prices: [example-report.html](../example-report.html) (download it and open it). To make the page of a verdict again, delete the old one and run `python -m uv run python -m valain.validation.page reports/verdicts/NAME.json`.
+
 **Limits**
 - A verdict on real data takes hours and can't be resumed. After an interruption it starts again, and the runs so far stay in the count.
 - A crash of the engine gives no verdict at all, because it says nothing about the strategy. Its runs stay in the count.
 - The trial count is only as good as the registry. A second computer or a new clone starts an empty one, and the report then says that it was empty.
 - A comment inside `??( ... )` is allowed in the language, but such a strategy can't be judged. It is refused before anything runs.
 - The 30 configurations trade a new coin from its first day on, the walk-forward only after its first year of data.
+- Whoever fits a rule to the prices of the tested days, without any run, gets past the DSR and the PBO. In a simulation without any skill, the strongest version worked in 98% of the cases ([second-check.md](second-check.md) §3). The registry can't see it.
 - Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The holdout is there for that (L.1).
 
 ### The first verdict
@@ -256,5 +284,7 @@ Both reports say FAIL and "made-up data", as Rule I2 asks for. The results in US
 **What it means for a PASS.** At realistic strengths an idea will rarely pass unless some of the values it tunes are clearly better than the others. Usually one wants the opposite: an edge that doesn't depend on the exact values. A much stronger edge does help, as the simple backtest shows: with trends of 3.5% per day, a yearly Sharpe ratio of 11.5, the PBO is 0.05 or less in 18 of 40 histories. Nobody should expect such an edge in a real market. The human kept the rule for v0.1 (D-030). Whether a better second check exists is the question of P7.6.
 
 **Checked afterwards.** The simple backtest behind the "true" figures, run on the prices of these two coins, gives a walk-forward Sharpe ratio of 3.69 and -0.92, against 3.68 and -0.82 in Freqtrade.
+
+**With three answers.** These runs are from before D-031. By today's rule the strong edge gets NOT PROVEN, because of the PBO, and the coin without an edge still gets FAIL.
 
 **Limits.** One history per coin, one strategy, one kind of edge. How often the checks are met for weaker and stronger edges was only calculated with the simple backtest (D-030).

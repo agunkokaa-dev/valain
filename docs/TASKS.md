@@ -85,9 +85,9 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.3 | PBO via combinatorially symmetric cross-validation | Done | Claude Code 2026-12-23 | 11 | P7.1 | Matches a reference on a toy example | L4 | `validation/pbo.py`. Which trials go in is part of P7.4 |
 | P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | Done | Claude Code 2026-12-24 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared, and what is fixed on real data: D-024, D-027, D-028. First verdict: FAIL, not final. Every report on real data written since then says that the coins are hand-picked |
 | P7.5 | Can the verdict recognise a real edge? Two full verdicts on made-up data: one with a planted edge, one without | Done | Claude Code 2026-12-24 | — | P7.4 | Both results are written down next to a design from before the runs | L4 | Made-up data and `registry/dev/` only. The strong edge fails the PBO and nothing else, so it isn't recognised; no edge fails too, as it should. verdict-rule.md §5. Decided for v0.1: keep the rule (D-030, option A) |
-| P7.6 | Study: what does a second check add once the DSR has passed? Simulation only | In progress | Claude Code 2026-12-24 | — | P7.5 | Design committed before any result; results table and a D-entry (Proposed) | L4 | At most 4 candidates. "None is good enough" is a valid result. The verdict rule doesn't change |
-| P7.7 | Every verdict also saves its daily results as JSON, next to the report | To do | | — | P7.4 | The file has the daily changes at normal and double fees, the trades, the random configurations, the checks and all hashes; a test shows that no number of the verdict changed | L4, L5 | |
-| P7.8 | Three answers: PASS, NOT PROVEN, FAIL | To do | | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human, new D-entry |
+| P7.6 | Study: what does a second check add once the DSR has passed? Simulation only | Done | Claude Code 2026-12-24 | — | P7.5 | Design committed before any result; results table and a D-entry (Proposed) | L4 | `docs/spec/second-check.md`. None of the four candidates is good enough, and the leading one was tricked. D-032 (Proposed) waits for the human. The verdict rule didn't change |
+| P7.7 | Every verdict also saves its daily results as JSON, next to the report | Done | Claude Code 2026-12-24 | — | P7.4 | The file has the daily changes at normal and double fees, the trades, the random configurations, the checks and all hashes; a test shows that no number of the verdict changed | L4, L5 | `results()` in `validation/verdict.py`, keys in verdict-rule.md §4 |
+| P7.8 | Three answers: PASS, NOT PROVEN, FAIL | Done | Claude Code 2026-12-24 | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human: D-031. `decision()` in `validation/verdict.py` |
 
 ## Phase 8: MCP server
 
@@ -101,9 +101,9 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
-| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | In progress | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples, demo, version 0.1.0 and the release notes (`docs/release-v0.1.md`): done. The human accepts that Cursor is untested (P8.3) and approved the release: tag v0.1.0 follows as soon as this is on `main`. No profit claims (Rule S3) |
+| P9.1 | Docs, example DSL strategies, short demo; release v0.1 | Done | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples, demo, version 0.1.0 and the release notes (`docs/release-v0.1.md`): done. Released on 2026-12-24 as [v0.1.0](https://github.com/agunkokaa-dev/valain/releases/tag/v0.1.0). The human accepts that Cursor is untested (P8.3). No profit claims (Rule S3) |
 | P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
-| P9.3 | Report page: one self-contained HTML file per verdict | To do | | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | No server, no network, no new dependency |
+| P9.3 | Report page: one self-contained HTML file per verdict | Done | Claude Code 2026-12-24 | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | `validation/page.py`, saved next to every report. Example: `docs/example-report.html` |
 
 ## V: Validation (human-owned)
 

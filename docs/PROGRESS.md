@@ -15,6 +15,44 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P7.6: no better second check yet (Claude Code)
+- Did: a study, simulation only: what does a second check add once the DSR has passed? Four candidates, 17 cases, 718,000 made-up histories. None is good enough. Today's PBO lets through most of the luck in padded ranges and rejects nearly all edges that work with every value. The mix (the average of the 30 random configurations must pass a stricter DSR) stops luck best. Then a new subagent tricked it: a rule read off the tested days gets past the DSR and the mix every time, and past the DSR and today's PBO rule in 98%, without any skill. README and verdict-rule.md §4 now say so.
+- Proof: design committed before any result (`1c03f36`, corrected after a review in `4f1ac84`, made faster in `b357016`); results, attack and seeds in `docs/spec/second-check.md`; `tests/unit/test_second_check.py` checks the simulation against brute force and against the real `pbo()`, and repeats one history of the strongest attack. The study was stopped once for speed and interrupted once by a restart of the PC; both are written down there.
+- Status: Done
+- Decisions: D-032 (Proposed): keep the rule, and put the work into days that nobody has seen
+- Next: the human decides D-032
+
+## 2026-12-24: P9.3: the report page (Claude Code)
+- Did: every verdict now also saves a page for the browser next to its report, made from the JSON of P7.7 alone (`validation/page.py`): the answer and the reason, each check against its limit, the balance with its deepest fall, the windows, the result by coin, by long and short and by kind of cost, the attempts, the gaps in the data, the missing coins and all hashes. One file, no server, no network, no new dependency.
+- Proof: `tests/unit/test_page.py`: every part is there with numbers worked out by hand, made-up data is labelled, a hostile strategy text can't change the page, and nothing in it can load anything. The example `docs/example-report.html` is a verdict on demo data (made-up prices) through the pinned Freqtrade. Looked at in Chrome: wide and at phone width, light and dark.
+- Status: Done
+- Review: round 1 by a new subagent, who worked out the numbers of the example again from its JSON and tried 420 hostile texts: 0 critical, 0 high, 4 medium, 5 low, all fixed. Medium: a lone carriage return in a comment could look like a rule of the strategy; a mistake in the page would have cost the agent its answer after hours of work; a walk-forward that broke off was described as complete; on a phone the column "met" was outside the screen.
+- Decisions: none
+- Next: P7.6
+
+## 2026-12-24: P7.8: three answers (Claude Code)
+- Did: a verdict now answers PASS, NOT PROVEN or FAIL (D-031), and one sentence under the title says which check decided. Also in the JSON (`answer`, `reason`), in the texts for the agent, in the README, and in CLAUDE.md where its aims (§2) and its pipeline (§4) named only two answers.
+- Proof: `test_the_three_answers` goes through the ways to miss each check. PASS has its old conditions: `passed` wasn't touched, and `test_the_decision` still holds on every limit. Apart from the title and that sentence, today's report equals the one that v0.1.0 wrote.
+- Status: Done
+- Review: round 1 by a new subagent, who compared the answers with a version of the rule of their own in 12,000 combinations: 0 critical, 0 high, 2 medium, 3 low. Medium: in two cases the sentence hid the real reason behind "something went wrong" or named the bias gates although nothing had run; it now quotes the problem, and names the loss too. Not fixed, because it is rare and harmless: a DSR that misses its limit by less than 0.0000005 is shown rounded to the limit.
+- Decisions: D-031 accepted
+- Next: P9.3
+
+## 2026-12-24: P7.7: the daily results of every verdict (Claude Code)
+- Did: every verdict now also saves a JSON file next to its report: the daily changes of the account at normal and at double fees, each trade with its costs split up, the random configurations day by day, the checks with their limits, the gaps in the data, and all hashes. The keys are in verdict-rule.md §4.
+- Proof: no number changed: `tests/fixtures/verdict_v0.1.0.md` was written by the code of the tag v0.1.0, and today's report must equal it (`test_the_report_has_all_that_rule_i5_asks_for`). The file is complete: DSR, PBO, variance and Sharpe ratios worked out from the JSON alone are the same to the last digit (`test_the_saved_results_give_the_same_verdict_again`). In the pinned Freqtrade the parts of each trade lead back to its two prices (`tests/integration/test_verdict.py`, run on this PC and in CI).
+- Status: Done
+- Review: round 1 by a new subagent: 0 critical, 1 high, 0 medium, 5 low, all fixed. High: the new test failed in CI, because the hash of the made-up prices is another one on Linux; it is now left out of the comparison, like the hash of the log. The numbers are the same there.
+- Decisions: none
+- Next: P7.8
+
+## 2026-12-24: P9.1: v0.1.0 released (Claude Code)
+- Did: merged the decisions (#41), tagged the merge commit `5f2d436` as v0.1.0 and published the release, as approved by the human. No post anywhere.
+- Proof: https://github.com/agunkokaa-dev/valain/releases/tag/v0.1.0. The links in its text lead to the files at that tag.
+- Status: Done
+- Decisions: none
+- Next: P7.7
+
 ## 2026-12-24: P9.1: decisions for the release (Claude Code)
 - Did: recorded two decisions of the human. D-030: option A for v0.1, the rule stays; D-027 stays as it is until P7.6 is decided. D-026: option B, and Rule F1 now allows laying a data file (market list, margin table) over the one in the container if its hash is in every report. New tasks for v0.2: P7.6, P7.7, P7.8 and P9.3.
 - Proof: docs/DECISIONS.md, Rule F1 in CLAUDE.md. Only texts changed.

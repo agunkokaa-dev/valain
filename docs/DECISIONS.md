@@ -375,3 +375,35 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - C) Only report the PBO, and leave the decision to the DSR and the other checks. The simplest, but the DSR would then be the only protection against luck.
 - Decision: A for v0.1, because it is the strictest and nothing has to change, with the weakness written into the README and the release notes. D-027 stays as it is until P7.6 is decided: a study that looks for a better second check than the PBO. B is a first candidate there, not a finished answer. Before any change, its limit must be fixed and somebody else must try to trick it: these tables are a first look by the one who proposes it, not a proof.
 - Consequences: B and C loosen the verdict, so only the human can choose them (Rules I7, §9), and D-005 and D-027 would have to change with them. The first verdict on real data stays FAIL under each option, because its DSR was 0.000027.
+
+## D-031: Three answers: PASS, NOT PROVEN, FAIL
+- Status: Accepted (human, 2026-12-24)
+- Date: 2026-12-24
+- Task: P7.8
+- Context: Until now everything that wasn't a PASS was a FAIL. So an idea that lost money, one whose costs were wrong and one that earned money but may have been lucky all got the same word. In P7.5 even a strong planted edge got FAIL, only because of the PBO.
+- Decision:
+  - **PASS** keeps exactly the conditions it had.
+  - **NOT PROVEN**: no PASS, but the joined test days earned money after real costs, the bias gates passed, at most 5% of the trades are flagged, nothing went wrong, and only the DSR or the PBO missed its limit.
+  - **FAIL**: everything else.
+  - The report says in one plain sentence which check decided. Made-up data still never gives a PASS (Rule I2).
+- How the code reads it: "only the DSR or the PBO" includes both. If both miss their limit and all the rest is met, the answer is NOT PROVEN. A score that can't be calculated is a problem, so FAIL. Made-up data that meets every check is a FAIL, because then nothing missed its limit.
+- Consequences: This replaces the sentence "anything else is FAIL" in D-005. The limits of D-005 stay. No threshold changes, and nothing passes that didn't pass before. NOT PROVEN is no weaker kind of PASS and no reason to trade: luck gets it as well, and nobody may call it anything else in a report, the README or a tool text. Old reports stay as they are. By this rule the first verdict on real data would still be a FAIL, because its test days lost money.
+
+## D-032: No better second check than the PBO yet
+- Status: Proposed
+- Date: 2026-12-24
+- Task: P7.6
+- Context: D-030 left the rule as it is until a study had looked for a better second check. The study is in `docs/spec/second-check.md`: its design was committed before any result, and a subagent who had written none of it then tried to trick the leading candidate.
+- Result: **none of the four candidates is good enough.**
+  - **PBO** (today's rule): of the luck that gets past the DSR it accepts about 1 in 9 in the plain cases, and 81% to 100% if a range is padded with hopeless values or its variants differ only in costs. Of real edges that work with every value it accepts 1% to 3%. The 0% that D-027 measured for hopeless values was over all histories, not over those that get past the DSR.
+  - **Probability of loss** (D-030, option B): for closely related variants it accepts everything that the DSR accepts, real or not.
+  - **DSR alone:** single lucky results get past it in 1 of 4 million to 1 of 50 million cases. But a million hidden ideas do in 20%, and a strategy that loses everything every 5 years in 38%.
+  - **Mix** (the average of the 30 random configurations must pass a stricter DSR): leads. At most 0.2% of that luck gets past it, and 51% to 100% of the edges that work with every value. But it accepts 97% to 99% of the strategies with a big loss that hasn't happened yet, and rejects most closely related edges that only work in the middle of their range.
+- The attempt to trick it: a rule read off the tested days, a table of 300 cells written in our language, gets past the DSR and the mix in all 200 histories, without any skill. With a range shaped for it, it gets past the DSR and **today's PBO rule** in 98%. The trial count doesn't see it, because looking at prices is no run. In simulation only: the bias gates and the cost stress weren't run.
+- Options:
+  - A) Keep the DSR and the PBO for now, say openly what they can't see (README, verdict-rule.md §4), and put the work into days that nobody has seen: the holdout vault (L.1) and the forward test (L.2). Then decide whether a PASS should need them.
+  - B) Replace the PBO by the mix. Less plain luck and far more real edges would get through. But strategies with a hidden big loss would, too: the PBO stops about 97% of them, the mix 1% to 3%. That loosens the verdict (Rule I7).
+  - C) Require both, the PBO and the mix. The strictest, but hardly any real edge would pass, and the table read off the tested days still would.
+  - D) The DSR alone (D-030, option C). The simplest, and the weakest.
+- Proposal: A. The study shows what the mix is good at, but the attack shows that no check on the same days can tell a fitted idea from a real one. So another second check would change which honest ideas pass, not stop a dishonest one.
+- Consequences: Under A nothing changes in a verdict, and D-005, D-027 and D-030 stay. A PASS remains rare for ideas that work with every value; they get NOT PROVEN (D-031). L.1 and L.2 are `After go`, so moving them forward is a decision of its own. B, C and D change the rule, so only the human can choose them.
