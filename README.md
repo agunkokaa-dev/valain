@@ -41,7 +41,7 @@ This writes a project folder with made-up BTC prices to `build/demo`. Then [conn
 make data
 ```
 
-This one command runs the whole data guard, and freezes a snapshot of five coins in `data/snapshots/`. Three of them come from two sources, which are compared row by row. The other two are delisted and exist only in Binance's archive, so nothing confirms those. It needs a connection that can reach Binance, a few hours, and about 3 GB.
+Run this yourself, not through an agent. The one command runs the whole data guard, and freezes a snapshot of five coins in `data/snapshots/`. Three of them come from two sources, which are compared row by row. The other two are delisted and exist only in Binance's archive, so nothing confirms those. It needs a connection that can reach Binance, a few hours, and about 3 GB.
 
 - It stops at the first error. Run it again to go on, until the snapshot is there.
 - After that, cut the holdout yourself, once: the days from 2026-01-01 on are copied into a folder that no agent may open. They are also still in `data/raw`, so no agent may open that either. Move it to a place that your agent can't read if you want to be sure. The command is in [data-guard.md](docs/spec/data-guard.md#11-frozen-snapshot-p26), section 11. Until then, `make data` refuses to download newer days.
