@@ -90,7 +90,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 |---|---|---|---|---|---|---|---|---|
 | P8.1 | MCP server with tools: list data, compile DSL, backtest, hyperopt, get verdict | Done | Claude Code 2026-12-23 | 12 | P7.4 | Every tool works from a test client | — | Build order step 8. `mcp_server/server.py`, SDK `mcp` 2.3.0 (D-025) |
 | P8.2 | Make MCP the only way in; log every call as a trial | Done | Claude Code 2026-12-23 | 12 | P8.1, P3.3 | No backtest runs without a registry entry | L5 | |
-| P8.3 | Drive the full pipeline from Claude Code and from Cursor | To do | | 13 | P8.2 | An agent takes one idea all the way to a verdict | — | |
+| P8.3 | Drive the full pipeline from Claude Code and from Cursor | Blocked | Claude Code 2026-12-23 | 13 | P8.2 | An agent takes one idea all the way to a verdict | — | Claude Code: done. Cursor: blocked, it isn't installed here. A human has to try it once with `src/valain/mcp_server/README.md` |
 
 ## Phase 9: Release
 

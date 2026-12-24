@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot
+.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot demo
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -85,3 +85,8 @@ delisted:
 snapshot:
 	$(UV) run python -m valain.data_guard.snapshot --raw data/raw/binance \
 		--snapshots data/snapshots $(SYMBOLS)
+
+# A project folder with made-up data in build/demo, to try the MCP server without a download (P8.3).
+# Its mcp.json connects an agent to it. An older folder is never written over.
+demo:
+	$(UV) run python tests/fixtures/make_demo.py build/demo

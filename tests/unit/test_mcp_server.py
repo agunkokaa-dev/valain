@@ -128,6 +128,7 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert ok and "get_result(1)" in text
         ok, text = await call("get_result", job=1)
         assert ok and "2025-09-02 to 2025-10-20" in text and RUN["snapshot_name"] in text
+        assert "**Made-up data: this says nothing about the strategy.**" in text
         assert "Wallet 10,000 USDT, 1,000 USDT per trade, at most 3 open trades" in text
         assert rows(home, days, 9, "After real costs")[1] in text
         assert rows(home, days, 9, "After real costs, at double fees", 0.001)[1] in text
@@ -515,9 +516,12 @@ def test_it_speaks_over_standard_input_and_output(home: Path) -> None:
         ok, text = await call("list_data")
         assert ok and RUN["snapshot_name"] in text
 
+    # The command from .mcp.json, which Claude Code reads. uv would only find the same Python.
+    args = json.loads((ROOT / ".mcp.json").read_text("utf-8"))["mcpServers"]["valain"]["args"]
+    assert args == ["run", "--locked", "python", "-m", "valain.mcp_server.server"]
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "valain.mcp_server.server", "--home", str(home)],
+        args=[*args[3:], "--home", str(home)],
         env={"PYTHONPATH": str(ROOT / "src")},  # or it would test the installed copy
         cwd=ROOT,
     )
