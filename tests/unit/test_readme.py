@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from valain.data_guard.universe import universe
 from valain.dsl.parser import parse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -119,6 +120,15 @@ def test_ci_stops_a_job_that_hangs() -> None:
 
 # What the agent reads: the server's instructions and tool texts, and the report
 SPOKEN = [ROOT / "src/valain" / p for p in ("mcp_server/server.py", "validation/verdict.py")]
+
+
+def test_the_readme_says_that_the_coins_are_hand_picked() -> None:
+    limits = (ROOT / "README.md").read_text("utf-8").split("## Known limits")[1]
+    assert (
+        "five hand-picked coins, not a fair sample of all Binance perps. So even a verdict "
+        'without "not final" can carry selection bias.'
+    ) in limits
+    assert len(universe()) == 5
 
 
 def test_no_claims_about_profit() -> None:

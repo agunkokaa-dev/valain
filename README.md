@@ -54,6 +54,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 ## Known limits
 
 - Freqtrade can't backtest coins that Binance has delisted. A verdict on real data without them says that it is **not final**.
+- The universe is five hand-picked coins, not a fair sample of all Binance perps. So even a verdict without "not final" can carry selection bias.
 - The holdout is not opened by any code yet, so no verdict has been confirmed on it.
 - Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.
 - Market impact is an estimate from candles, not from order books. The spread between bid and ask isn't charged.

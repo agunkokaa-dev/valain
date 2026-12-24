@@ -426,6 +426,13 @@ def report(v: Verdict) -> str:
             "make a result look better than it was (Rule D4, D-026).",
             "",
         ]
+    if v.real:
+        lines += [
+            f"**Hand-picked coins.** The universe is {len(universe())} hand-picked coins "
+            f"({', '.join(universe())}), not a fair sample of all Binance perps. So even a verdict "
+            'without "not final" can carry selection bias.',
+            "",
+        ]
     lines += [
         "This judges how honestly the strategy was found, on past data. It says nothing about "
         "what it will earn.",
