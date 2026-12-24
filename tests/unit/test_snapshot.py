@@ -8,6 +8,7 @@ from futures_data import H, clean, read, write
 
 from valain.data_guard.dataset_hash import dataset_hash
 from valain.data_guard.snapshot import freeze, main, verify_snapshot
+from valain.engine.base import is_real
 
 START = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp() * 1000)
 FIRST = START - 48 * H
@@ -37,6 +38,16 @@ def test_freeze_trims_splits_and_names_the_folder_by_its_hash(tmp_path: Path, ra
     # nothing else is left behind, and no holdout is written unless asked for
     assert {p.name for p in tmp_path.iterdir()} == {"raw", "snapshots"}
     assert len(list((tmp_path / "snapshots").iterdir())) == 2
+
+
+def test_only_made_up_data_says_so(tmp_path: Path, raw: Path) -> None:
+    for name, made_up in (("real", False), ("made-up", True)):
+        snap = freeze(raw, ["XYZUSDT"], tmp_path / name, made_up=made_up)
+        doc = json.loads(snap.with_name(f"{snap.name}.json").read_text("utf-8"))
+        assert doc.get("made_up") is (True if made_up else None)
+        assert is_real(snap) is not made_up
+    snap.with_name(f"{snap.name}.json").unlink()
+    assert is_real(snap)  # in doubt it counts
 
 
 def test_holdout_cut_matches_the_hash_recorded_at_the_freeze(tmp_path: Path, raw: Path) -> None:

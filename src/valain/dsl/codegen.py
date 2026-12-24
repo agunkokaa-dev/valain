@@ -8,6 +8,8 @@ dsl.md §5 hold everywhere.
 import json
 import math
 import re
+from collections.abc import Mapping
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -140,6 +142,23 @@ REVERSAL = '''
 def class_name(s: Strategy) -> str:
     """Also the file name. Holds a part of the DSL hash, so two strategies can't share a file."""
     return f"{s.name}_{s.hash()[:12]}"
+
+
+def tuned(s: Strategy, params: Mapping[str, float]) -> Strategy:
+    """The same strategy with these defaults, named as a hyperopt names them: p_NAME."""
+    text, lets = s.source, []
+    for name, tree in s.lets:
+        if isinstance(tree, tuple) and tree[0] == "??":
+            low, high = map(str, tree[1:3])
+            value = f"{params[f'p_{name}']:.{len(low.partition('.')[2])}f}"
+            default = rf"(?m)^(\s*let\s+{name}\s*=\s*\?\?[^)#]*default\s*)-?\s*[\d.]+"
+            text = re.sub(default, rf"\g<1>{value}", text, count=1)
+            tree = ("??", low, high, value)
+        lets.append((name, tree))
+    result = parse(text)
+    if result != replace(s, lets=tuple(lets)):  # nothing else in the text may have changed
+        raise ValueError(f"can't set the tunable values of {s.name} to {dict(params)}")
+    return result
 
 
 def write(s: Strategy, folder: Path) -> Path:

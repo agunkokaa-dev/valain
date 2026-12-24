@@ -74,3 +74,14 @@ def test_a_liquidated_trade_ends_when_it_was_liquidated(config: Config) -> None:
     assert equity([dead], config, Timerange(D, D + 120 * H))["equity"].to_list() == [
         *(1000, 1000, 900, 900, 900, 900)
     ]
+
+
+def test_a_missing_mark_price_at_midnight_is_an_error(config: Config) -> None:
+    futures = config.snapshot.parent / "gap" / "futures"
+    futures.mkdir(parents=True)
+    old = pl.read_ipc(config.snapshot / "futures" / "XYZ_USDT_USDT-1h-mark.feather")
+    midnight = int((D + 48 * H).timestamp() * 1000)
+    write(futures / "XYZ_USDT_USDT-1h-mark.feather", old.filter(pl.col("date") != midnight))
+    gap = futures.parent.rename(config.snapshot.with_name(dataset_hash(futures.parent)))
+    with pytest.raises(ValueError, match=f"no mark price at {midnight}"):
+        curve([(LONG, 17)], replace(config, snapshot=gap))

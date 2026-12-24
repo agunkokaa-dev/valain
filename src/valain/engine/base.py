@@ -81,6 +81,55 @@ class BiasCheck:
     metrics: Mapping[str, float]  # what was measured, for the record
 
 
+def is_real(snapshot: Path) -> bool:
+    """Whether it is real data: all that wasn't frozen as made up, wherever it lies (Rule I2)."""
+    own = REAL_SNAPSHOTS / f"{snapshot.name}.json"  # knows it better than the record of a copy
+    record = own if own.exists() else snapshot.with_name(own.name)
+    return not (record.is_file() and json.loads(record.read_text("utf-8")).get("made_up") is True)
+
+
+def log_folder(registry: Path, snapshot: Path) -> Path:
+    """Where runs on this snapshot are logged: trials.jsonl and bias.jsonl (Rules I1, I2).
+
+    Real data has one registry only, or some runs would be missing from the count: the one of the
+    project folder that holds the snapshot in data/snapshots/. A copy of one of this project's
+    snapshots belongs to this project.
+    """
+    if not is_real(snapshot):
+        return registry / "dev"
+    own = (REAL_SNAPSHOTS / f"{snapshot.name}.json").exists()  # its record, also if it was moved
+    place = REAL_SNAPSHOTS / snapshot.name if own else snapshot.resolve()
+    if len(place.parents) < 3:
+        raise ValueError(f"{snapshot} is not in the data/snapshots folder of a project")
+    home = place.parents[2]
+    if registry.resolve() != (home / "registry").resolve():
+        raise ValueError(f"runs on this real data are logged in {home / 'registry'}, not elsewhere")
+    return registry / "main"
+
+
+def check_config(config: Config) -> None:
+    """Raise ValueError unless the pairs are in the snapshot's record and the money makes sense.
+
+    Opens no data: a pair becomes a part of a file name, so it must be checked before that.
+    """
+    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
+    known = json.loads(record.read_text("utf-8"))["pairs"]
+    if not config.pairs or (unknown := set(config.pairs) - set(known)):
+        raise ValueError(
+            f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
+            f"snapshot {config.snapshot.name}"
+        )
+    if len(set(config.pairs)) < len(config.pairs):
+        raise ValueError(f"a pair is given twice: {', '.join(config.pairs)}")
+    if config.max_open_trades < 1 or not all(
+        0 < money < math.inf for money in (config.stake_amount, config.wallet)
+    ):
+        raise ValueError(
+            "max_open_trades must be at least 1, and stake_amount and wallet more than 0, not "
+            f"{config.max_open_trades}, {config.stake_amount} and {config.wallet}"
+        )
+
+
 def _iso(t: datetime) -> str:
     return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
@@ -94,8 +143,8 @@ class Engine(ABC):
 
         Returns the result at the engine's own fees, and that of the same backtest at double fees
         (P5.2). Both are logged as one trial: the second one isn't another attempt.
-        registry: the folder with main/ and dev/. Runs on real snapshots are logged in main, all
-        others in dev. Input that is refused before the engine starts is not a trial.
+        registry: the folder with main/ and dev/. Runs on real data are logged in main, those on
+        made-up data in dev. Input that is refused before the engine starts is not a trial.
         """
         log, trial = _checked_input("backtest", self._name(), strategy, config, timerange, registry)
         number = log.start(trial)
@@ -194,6 +243,10 @@ class Engine(ABC):
         log.finish(number, "ok", result)
         return check.findings
 
+    @final
+    def name(self) -> str:
+        return self._name()
+
     @abstractmethod
     def _name(self) -> str:
         """Name and version, and the hash of any market list used, for the record (Rule I5)."""
@@ -228,14 +281,8 @@ def _checked_input(
     if not strategy.is_file():
         raise ValueError(f"no strategy file at {strategy}")
     verify_snapshot(config.snapshot)
-    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
-    known = json.loads(record.read_text("utf-8"))["pairs"]
-    if not config.pairs or (unknown := set(config.pairs) - set(known)):
-        raise ValueError(
-            f"pairs {sorted(unknown) if config.pairs else '(none)'} are not in "
-            f"snapshot {config.snapshot.name}"
-        )
-    real = config.snapshot.resolve().is_relative_to(REAL_SNAPSHOTS)
+    check_config(config)
+    real = is_real(config.snapshot)
     if real and not is_compiled(strategy):
         raise ValueError(f"{strategy} is not exactly what the compiler writes (Rules I3, I4)")
     settings = asdict(config)
@@ -251,7 +298,7 @@ def _checked_input(
         "snapshot": config.snapshot.name,
         "timerange": [_iso(timerange.start), _iso(timerange.end)],
     }
-    folder = registry / ("main" if real else "dev")
+    folder = log_folder(registry, config.snapshot)
     checks = Registry(folder / "bias.jsonl")
     if kind == "bias-check":
         return checks, entry

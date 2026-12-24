@@ -15,7 +15,8 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 
 **Checked before every run, whatever the engine.** Any breach raises `ValueError`:
 - The snapshot is unchanged and has no holdout rows (`verify_snapshot`, Rules D1–D3).
-- Every pair is in the snapshot. Freqtrade would skip a missing pair without an error.
+- Every pair is in the snapshot, and none is given twice. Freqtrade would skip a missing pair without an error.
+- Real data (every snapshot that wasn't frozen as made up) is logged only in the registry of the project folder that holds it.
 - The time range is not empty and ends no later than the holdout date.
 - The strategy file exists.
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
@@ -28,7 +29,7 @@ excluded, and funding is positive when received. `metrics` are the engine's own 
 record; verdicts are computed from `trades`.
 
 **Every run is logged** in the trial registry by `run()` and `hyperopt()` themselves, so no caller can skip it (Rules I1, I2).
-Runs on `data/snapshots/` go to `<registry>/main/trials.jsonl`, all others to `<registry>/dev/`. Failed and
+Runs on real data go to `<registry>/main/trials.jsonl`, those on made-up data to `<registry>/dev/`. Failed and
 interrupted runs are logged too. Input refused before the engine starts isn't a trial. The log holds a hash
 of the trades, not the trades: the caller gets those in `Result`.
 

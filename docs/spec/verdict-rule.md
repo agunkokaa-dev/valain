@@ -2,7 +2,7 @@
 
 Code: `src/valain/validation/`. It decides whether a strategy was found honestly, from the results after real costs (`cost-overlay.md`).
 
-The parts: walk-forward windows (P7.1), the Deflated Sharpe Ratio (P7.2), the probability of overfitting (P7.3) and the decision (P7.4). The first three exist so far.
+The parts: walk-forward windows (P7.1), the Deflated Sharpe Ratio (P7.2), the probability of overfitting (P7.3) and the decision (P7.4).
 
 ## 1. Walk-forward windows (P7.1)
 
@@ -33,7 +33,7 @@ Parameters that were tuned on some days always look good on those days. So they 
 
 **Limits**
 - At the end of each window the open trade is closed, and the next window starts without one. A strategy that holds trades for weeks pays a few more fees than it would in reality.
-- The engine refuses a window in which one of the pairs has no data at all. A period that starts before a pair was listed needs a rule for when the pair joins, which must keep pairs that are delisted later (Rule D4). Open: P7.4.
+- The engine refuses a window in which one of the pairs has no data at all. When a pair joins and leaves is part of the decision (§4).
 
 ## 2. Deflated Sharpe Ratio (P7.2)
 
@@ -53,7 +53,7 @@ SR0 = sqrt(V) × ( (1 - γ) × Z⁻¹[1 - 1/N] + γ × Z⁻¹[1 - 1/(N × e)] )
 | `SR`, skewness, kurtosis | `track()`, from the daily changes of the account |
 | `T` | The days of the result, days without trades included. Below 30 it is an error |
 | `N` | `count_trials()`: every `start` line of `registry/main/trials.jsonl`, failed and aborted runs included |
-| `V` | The variance between the trials' Sharpe ratios. How it is measured: D-024, open. It has no default |
+| `V` | The variance between the trials' Sharpe ratios. How it is measured: D-024 (Proposed), §4. It has no default |
 | Daily changes | `daily_changes()`, from the equity curve after real costs (cost-overlay.md §5). For several test windows the lists of changes are joined, never the curves: each curve starts at the wallet again |
 
 **One unit, one cost basis.** Every Sharpe ratio is per day and after real costs. If V is measured from trials, their ratios must come from `track(daily_changes(equity(...)))` too. Never use the engine's own figures for it, such as the `loss` of a hyperopt in the registry: that one is per year, takes a flat 0.05% more per trade instead of the real costs, and books a profit on the day the trade ends.
@@ -68,7 +68,7 @@ With one trial there was no choice, so SR0 is 0. The daily changes are in USDT. 
 - **A rare big loss that hasn't happened yet can't be seen.** A made-up strategy without skill, which wins 1 on 98% of the days and loses 49 on the others (plus noise with a standard deviation of 0.5), scores above 0.95 in 55% of the cases after 30 days, in 16% after 90 and in 0.6% after a year. Normal returns: about 5%, as it should be.
 - The formula takes the days as independent. A strategy that holds trades for weeks has less information in its days than it seems.
 - It takes the trials as independent too. Epochs of one hyperopt are alike, so counting all of them is too strict rather than too loose, unless V is measured from them (D-024).
-- It says nothing about how much the strategy earns, and there is no limit for PASS here: D-005.
+- It says nothing about how much the strategy earns, and the limit for PASS is in §4.
 
 ## 3. Probability of backtest overfitting (P7.3)
 
@@ -96,5 +96,85 @@ Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest O
 **Limits**
 - With few trials the PBO is coarse. The paper wants far more than 10 trials to tell values under 0.1 apart.
 - Many equally good trials give a high PBO, even if all of them are good.
-- Adding hopeless trials lowers it. So does passing the steps of a guided search, such as a hyperopt, as if they were trials of their own. What goes in is part of the verdict rule (P7.4).
+- Adding hopeless trials lowers it. So does passing the steps of a guided search, such as a hyperopt, as if they were trials of their own. What goes in is in §4.
 - It doesn't check the costs or the data. The other parts do that.
+
+## 4. The decision (P7.4)
+
+Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea goes in, PASS or FAIL comes out.
+
+**PASS needs all of these** (D-005). Everything else is a FAIL, also if a number is missing or can't be calculated:
+
+| Check | Needed | From |
+|---|---|---|
+| Deflated Sharpe Ratio | 0.95 or more | The joined test days, after real costs (§2) |
+| Probability of overfitting | 0.05 or less | 30 random configurations over the same days (§3 and below) |
+| Trades flagged by the cost stress | 5% or less (D-021) | All trades of the tests (cost-overlay.md §4) |
+| Bias gates | Every file that ran has passed (D-016) | One check per file, on training days only |
+| Nothing went wrong | No problem | Whatever couldn't be run or calculated is listed in the report |
+
+**What happens, in order:**
+1. The idea is compiled and checked by the bias gates on the first training window.
+2. For each window (§1): a hyperopt on the training days. Every combination is priced with the real costs, and the one with the best daily Sharpe ratio wins. The engine's own score isn't used.
+3. The winner's values become the defaults of the strategy, which is compiled again. The new file passes the bias gates on the training days and then trades the test days, once.
+4. 30 random configurations run over all tested days, for the PBO and the variance.
+5. The trials in the registry are counted, and the four checks decide.
+
+| Part | Rule |
+|---|---|
+| Days | All whole days of the snapshot, up to the holdout. There is no setting for a period. The coins do have an influence: without BTC, the first test starts in 2021 instead of 2020. The report shows the tested days and names every missing coin |
+| Windows | 365 days of training, 90 of test (D-023). On real data other lengths are refused |
+| A pair joins | With the first training that it covers from its first day. So a coin needs a year of data before it is traded |
+| A pair leaves | When its data ends. If it is delisted during a training it is part of that training but not of the test; if during a test, it trades to its last day (Rule D4) |
+| Number of trials | Every run in `registry/main/`, those of this verdict included (D-024, Proposed) |
+| Variance between trials | The larger of two (D-024, Proposed): pure luck over the tested days, `1 / (T - 1)`, and the measured variance between the daily Sharpe ratios of the 30 configurations |
+| Configurations in the PBO | Those of the 30 that earned something after real costs. With fewer than 10 there is no PBO, so FAIL (D-027, Proposed) |
+| Seed and epochs | On real data always seed 1 and 100 epochs (D-028, Proposed). Whoever could try seeds would find a lucky one. One seed serves all searches, and the same seed gives the same result |
+| Registry | On real data only the one of the project folder that holds the snapshot (D-028, Proposed). The report says how many trials were there before, and since when |
+| Nothing to tune | No PBO, so FAIL. Nothing runs |
+| A technical problem | For example a coin that isn't in the market list. It is FAIL too, because a number is missing (D-005), and the report names it. After the cause is fixed, the same idea with the same settings may be judged again. The runs of both count. Too few trades, or too few configurations that earned something, is not a technical problem but a result, and stands |
+| Test data | A run on made-up data says so and never passes (Rule I2) |
+
+**Why random configurations.** The PBO needs trials that nobody picked by their results. Freqtrade's search draws its first 30 at random and only then learns from what it saw. Tried in the pinned version: with the same seed, two searches over different days draw the same 30 (`test_an_idea_gets_a_verdict`).
+
+**Not final.** The report compares the tested pairs with the universe (data-guard.md §12). If a coin that traded in those days is missing, the verdict says "not final" and names it. Today SXP and AERGO are always missing (D-026).
+
+**The report** (`reports/verdicts/`, local only) has all that Rule I5 asks for: trial count, snapshot, DSL hash, config hash, engine version, seed, DSR, PBO and cost stress. It also has the hash of the margin table, the last hash of the registry, every window with the values found, and the strategy itself. The result at double fees is in the report but isn't a check of its own (D-005).
+
+**Limits**
+- A verdict on real data takes hours and can't be resumed. After an interruption it starts again, and the runs so far stay in the count.
+- A crash of the engine gives no verdict at all, because it says nothing about the strategy. Its runs stay in the count.
+- The trial count is only as good as the registry. A second computer or a new clone starts an empty one, and the report then says that it was empty.
+- A comment inside `??( ... )` is allowed in the language, but such a strategy can't be judged. It is refused before anything runs.
+- The 30 configurations trade a new coin from its first day on, the walk-forward only after its first year of data.
+- Whoever sees a verdict and changes the idea has used the test days. The trial count makes the next verdict stricter, but only a little (D-024). The holdout is there for that (L.1).
+
+### The first verdict
+
+Written down on 2026-12-23, before anybody saw a result of this strategy on real data. Only the bias checks had run, on the older snapshot with three coins:
+
+- Strategy: [`docs/examples/channel_breakout.dsl`](../examples/channel_breakout.dsl), exactly the example of dsl.md §10. Chosen because it is simple, trades both sides, runs on 1h candles, and is the only 1h example with enough combinations to tune (81) for 30 different configurations.
+- Coins: all of the universe that Freqtrade can trade: BTC, SOL and WIF. SXP and AERGO are missing, so the verdict is not final.
+- Money: wallet 10,000 USDT, 1,000 USDT per trade, one trade per coin (3).
+- Search: 100 epochs per window, seed 1. Only 81 combinations exist, and Freqtrade doesn't repeat one, so it tries about 70 of them per window and 29 or 30 for the PBO.
+- Snapshot: `e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06`.
+- Market list: `binance-2026-12-23.json`, SHA-256 `192c3f228f49f357d85f639e65443afd0c70e1bd9c2c7d96a95fcd5f57e797d9`. Margin table: SHA-256 `85df37ceebf026a315aa70d419d4df8a3f8785fd788ad89dbe24b3dcf63cfba9`.
+- Where: in the project folder that holds the snapshot and `registry/main/`, with the code of this task after its last review.
+
+It runs once, and its result stands whatever it is.
+
+**Result, 2026-12-24: FAIL, not final.** It took 2 hours and 5 minutes.
+
+| Check | Result | Needed for PASS | |
+|---|---|---|---|
+| Deflated Sharpe Ratio | 0.000027 | 0.95 or more | FAIL |
+| Probability of overfitting | 0.400466 | 0.05 or less | FAIL |
+| Trades flagged by the cost stress | 0.0000% | 5% or less | ok |
+| Bias gates | 14 files passed | every file that ran | ok |
+| Nothing went wrong | no problems | no problems | ok |
+
+- 21 windows, 1,835 tested days (2020-12-23 to 2025-12-31), 920 trades. After real costs they lost 3,543.28 USDT (Sharpe ratio per year -0.32), at double fees 5,375.36 USDT.
+- 1,520 trials, all of them from this verdict: the registry was empty before. Its last hash was then `fdd9e4a4889ba6bc65ef8606f41b9e4a4e640f1f6d68d6ef876f2b846219d7fc`.
+- Not final, because SXP and AERGO traded in these days and are missing (D-026).
+- What it shows: the whole path works on real data, and picking the value that was best in the last year didn't help in the next 90 days. It says nothing about other strategies, or about the future.
+- The full report is in `reports/verdicts/` of the project folder. It isn't in the repo.

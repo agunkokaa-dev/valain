@@ -243,6 +243,7 @@ Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all
   4. **Hash** (§9) and store as `data/snapshots/<hash>/futures/*.feather`.
 - Freqtrade gets it as `--datadir /ft/snapshots/<hash>`, mounted read-only.
 - **The record** `data/snapshots/<hash>.json` sits next to the folder: the snapshot and holdout hashes, holdout date, hash scheme, each pair's start, and the quality warnings.
+- **Made-up data** is frozen with `freeze(..., made_up=True)`, which writes `"made_up": true` into the record. Every other snapshot counts as real, wherever it lies, so its runs go to `registry/main/` of the project folder that holds it (P7.4, D-028).
 - **Freezing again** from the same download gives the same hash and changes nothing. `verify_snapshot()` recomputes the hash and checks for holdout rows. The engine adapter (P3.1) must call it before every run and accept no other `--datadir`.
 - The funding-events table (§8) isn't stored; the cost overlay builds it from the snapshot's funding file.
 

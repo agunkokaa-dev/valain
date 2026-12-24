@@ -52,9 +52,16 @@ def verify_snapshot(path: Path) -> None:
 
 
 def freeze(
-    raw: Path, symbols: Sequence[str], snapshots: Path, cut_holdout: Path | None = None
+    raw: Path,
+    symbols: Sequence[str],
+    snapshots: Path,
+    cut_holdout: Path | None = None,
+    made_up: bool = False,
 ) -> Path:
-    """Freeze raw into snapshots/<hash>. With cut_holdout, also write the holdout there."""
+    """Freeze raw into snapshots/<hash>. With cut_holdout, also write the holdout there.
+
+    made_up: for synthetic data only. The record says so, and its runs never count (Rule I2).
+    """
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         starts = {s: _trim(raw, s, t / "trimmed" / "futures") for s in sorted(set(symbols))}
@@ -81,6 +88,7 @@ def freeze(
                 s: [{"dataset": i.dataset, "check": i.check, "rows": i.rows} for i in issues[s]]
                 for s in issues
             },
+            **({"made_up": True} if made_up else {}),
         }
         if target.exists():
             verify_snapshot(target)

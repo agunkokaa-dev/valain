@@ -266,12 +266,14 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 | A) Pure luck over the tested days | 1 / (T - 1), T = days tested | 2.5 |
 | B) Measured between the trials, as in the paper | Variance of the daily Sharpe ratios after real costs, each over its own 365 training days | 4.8 if the trials have nothing in common, 0.9 if they are nearly the same |
 | C) B, converted to the length of the test | B × 365 / T | not calculated |
+| D) The larger of A and the measured variance between 30 random configurations over the same tested days, after real costs (added with P7.4) | max(1 / (T - 1), measured) | 2.5 or more |
 
 - A is how much the Sharpe ratio of a strategy without skill varies over T days. The choice of trials can't influence it, it is always known, and it has the same unit and cost basis as the result because no trial's Sharpe ratio is used. It doesn't use the paper's measured variance, but the case the paper tests against: no trial has skill.
 - B depends on how the trials were chosen. With a narrow tuning range all epochs are alike and V is close to zero: 24% of skill-less results then reach 0.95 (correlation 0.999, best of 10 ideas). A few hopeless epochs have the opposite effect. The trainings are also shorter than the test, so their ratios vary more by luck alone.
 - B and C also need the real costs for every epoch, and a place to keep the results: the registry has only the engine's own figures, in another unit and with other costs. Failed and aborted runs have none at all.
 
-- Proposed: A for both. N = every run in `registry/main/`, V = 1 / (T - 1).
+- D can only be stricter than A. It has the paper's measured variance, in the same unit, over the same days and with the same costs, and without the weakness of B: a narrow tuning range can't push it below pure luck. It also answers a trick against the PBO (D-027): a range full of hopeless values raises the variance.
+- Proposed: A for question 1 and D for question 2. N = every run in `registry/main/`, V = max(1 / (T - 1), measured). This is the strictest pair, and P7.4 uses it until the human decides.
 - Consequences: The count never goes back, also for other coins and later snapshots, but the bar rises slowly: 50 times as many runs need 2.7 instead of 2.3. A single young coin hardly has a chance: with WIF's 348 tested days it takes 4.8. The code takes N from the registry and V as an argument without a default, so another choice changes only P7.4. The minimum of 30 days in the code isn't a limit for PASS; below it the formula itself is off (5 days: 8% to 9% instead of 5%). Changing any of this later falls under Rule I7.
 
 ## D-025: The official MCP SDK as the second runtime dependency
@@ -293,3 +295,35 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   C) Our own engine (L.5), which would need neither.
 - Proposed: A for now, because it changes nothing in Freqtrade. It is acceptable only as long as no such verdict counts as final. B is the way to a final verdict.
 - Consequences: Until this is decided, no verdict is final, whatever its numbers say. That is part of the report (P7.4).
+
+## D-028: What nobody can choose in a verdict on real data
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P7.4
+- Context: A review of P7.4 showed ways to try again until the answer is PASS. Measured with made-up results: with skill in the middle of the range, the PBO was 0.05 or less for the first seed in 43% of the cases, and for one of 10 seeds in 64%. Without skill it was 0% and 0.7%. In a second test, seeds 2 to 12 all failed with one shared registry, but 7 of these 11 passed with a new, empty registry for each. A copy of the snapshot, or code in another folder, made real data count as made up.
+- Options:
+  - A) Fix it: on real data always seed 1 and 100 epochs. Every snapshot is real unless it was frozen as made up. Its runs are logged only in the registry of the project folder that holds it.
+  - B) Leave the seed and the epochs free, and list all earlier verdicts on the same idea in the report.
+  - C) Leave all of it free. The trial count alone makes later tries stricter, but only a little (D-024).
+- Proposed: A. It is the strictest. P7.4 uses it until the human decides. Seed 1 and 100 epochs are what the first verdict was set up with, before any result.
+- Consequences: A verdict can be repeated and gives the same result, but with a higher trial count. Whoever has write access can still cheat, for example by copying the project folder. The report shows how many trials the registry had before and since when.
+
+## D-027: Which trials go into the PBO
+- Status: Proposed
+- Date: 2026-12-23
+- Task: P7.4
+- Context: The PBO compares configurations over the same days. D-005 sets its limit at 0.05, but not which configurations. The paper asks for all that were tried, and for the final result only if a search was guided by results. A walk-forward has 21 guided searches, one per window.
+- Measured with made-up daily returns: 81 configurations, neighbours alike, 1,835 tested days, 21 trainings of 365 days, 10 blocks. How often the PBO is 0.05 or less:
+
+| Option | No skill | No skill, half of the range loses | No skill, 9 in 10 lose | Skill (yearly Sharpe up to 2.5) in the middle of the range | The same skill everywhere |
+|---|---|---|---|---|---|
+| A) The winners of the 21 trainings (30 runs) | 0% | 0% | 3% | 3% | 0% |
+| B) 30 random configurations (60 runs) | 2% | 82% | 100% | 48% | 2% |
+| C) Of the 30, only those that earned something after real costs (60 runs) | 0% | 0% | 0% | 38% | 2% |
+| D) Of the 30, the better half (60 runs) | 0% | 5% | 100% | 5% | 0% |
+
+- A is the strictest, but it is no test: real skill passes as rarely as luck, because the winners are nearly the same configuration. B can be tricked: whoever adds hopeless values to a range gets a low PBO. D can be tricked too.
+- C has a weak spot too, found in review: 81 configurations that are nearly the same (correlation 0.999 instead of 0.92) and differ only in how much costs they cause. Without any skill, the PBO is then 0.05 or less in 17% of all cases, and in 75% of those with 10 or more earners. In a second set-up of this kind it was 35%, and all of those with 10 or more earners, so these are no upper limits. The Deflated Sharpe Ratio is then the only protection. Both are needed for a PASS.
+- Options for the smallest number of configurations that earned: 10 (the paper: far more than 10 to tell low values apart), or fewer.
+- Proposed: C, with at least 10 of the 30, otherwise FAIL. It is the strictest option that can still tell skill from luck. P7.4 uses it until the human decides.
+- Consequences: Each verdict adds 30 runs to the trial count. A strategy that works equally well with every value fails the PBO, as the last column shows: picking the best of equals is luck. That is a property of the PBO, not of this choice. Changing any of this later falls under Rule I7.
