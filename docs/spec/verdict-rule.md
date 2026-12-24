@@ -200,6 +200,7 @@ Written down and committed on 2026-12-24, before any run. Code: `tests/fixtures/
 | Strategy | `docs/examples/channel_breakout.dsl`, unchanged: the one of the first verdict. It follows trends, so this is the edge it is made for. 81 values of `n` |
 | Money | Wallet 10,000 USDT, 1,000 USDT per trade at leverage 2, as in the first verdict. One coin instead of three, so one trade at a time |
 | Search | As on real data: windows of 365 and 90 days, 100 epochs, seed 1, 30 configurations for the PBO, the same limits |
+| Market list and margin table | Made up too, with this one coin: `tests/fixtures/binance_markets.json` (SHA-256 `1842590cf0719ff9019a6f0247fdec52bf3c11b06b270bf8a87d090e2803b3d1`), and one margin rate of 0.4% (SHA-256 `00fc7683ec3d19effe888935d1d9bef56cf6fdd3548ca60ec1e1ee5bedb0ec18`) |
 | Registry | `registry/dev/` of the project folder, empty before. First the strong edge, then none, one after the other. So the second one counts the trials of both |
 | Snapshots | Strong: `709c3d93642626e74a2b5b832224df30c72d6c2bc4d130ad11dff279790b1bc9`. None: `7bffb4e04704539058899e7228402d2a14e3f543839664182fe364bd68de09fc` |
 
@@ -214,7 +215,7 @@ Written down and committed on 2026-12-24, before any run. Code: `tests/fixtures/
 
 **What counts as recognised.** Made-up data never gives a PASS (Rule I2), so the single checks are judged. The edge is recognised if the strong one gets "ok" in all five, and if the one without gets at least one FAIL.
 
-**Expected**, from the same 40 histories and the rules of §4, with 1,520 trials:
+**Expected**, from the same 40 histories and the rules of §4, with 1,520 trials. The second run will count about twice as many, which can only lower its DSR:
 
 | Check | Strong edge | No edge |
 |---|---|---|

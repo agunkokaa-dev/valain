@@ -79,7 +79,7 @@ def make(home: Path, drift: float, days: int = DAYS) -> Path:
 
 
 def judge(name: str) -> None:
-    """The verdict with everything as on real data, and the money of the first real one."""
+    """The verdict with the rules for real data, and the money of the first real one."""
     home = ROOT / "build" / "planted" / name
     config = Config(make(home, DRIFT[name]), ("BTCUSDT",), "1h", 1, 1000.0, 10_000.0)
     v = rule.verdict(

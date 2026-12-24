@@ -4,9 +4,16 @@ import math
 from pathlib import Path
 
 import pytest
-from planted_edge import DRIFT, FUNDING, NOISE, TURNOVER, earned, make, minutes
+from planted_edge import DRIFT, FUNDING, NOISE, TURNOVER, Candle, earned, make, minutes
 
 from valain.engine.base import is_real, log_folder
+
+COST = 0.000634164  # of one order: a fee of 0.05%, and an impact of 3% x sqrt(2,000 / 100 million)
+QUIET, BUSY = TURNOVER / 24 * 0.75, TURNOVER / 24 * 2.25
+
+
+def hour(opened: float, close: float, traded: float) -> Candle:
+    return opened, max(opened, close) + 0.1, min(opened, close) - 0.1, close, traded / close
 
 
 def test_only_the_trends_differ() -> None:
@@ -30,15 +37,19 @@ def test_its_runs_can_only_be_logged_in_dev(tmp_path: Path) -> None:
     assert log_folder(tmp_path / "registry", snapshot) == tmp_path / "registry" / "dev"
 
 
-def test_what_a_strategy_earns_by_hand() -> None:
-    def hour(opened: float, close: float, traded: float) -> tuple[float, ...]:
-        return opened, max(opened, close) + 0.1, min(opened, close) - 0.1, close, traded / close
+def test_a_long_that_ends_at_its_stop_by_hand() -> None:
+    hours = [hour(100, 100, BUSY)] * 30 + [hour(100, 110, BUSY)]  # breaks out: long at 110
+    hours += [hour(110, 110, QUIET)] * 29 + [hour(110, 121, QUIET)] + [hour(121, 121, QUIET)] * 19
+    hours += [hour(121, 100, QUIET)] + [hour(100, 100, QUIET)] * 20  # falls: the stop at 101.2
+    assert earned(hours, 20) == pytest.approx(  # it pays funding 2, 3 and 2 times
+        [0, -COST - 2 * FUNDING, 0.1 - 3 * FUNDING, -0.18 - COST - 2 * FUNDING], abs=1e-8
+    )
 
-    quiet, busy = TURNOVER / 24 * 0.75, TURNOVER / 24 * 2.25
-    hours = [hour(100, 100, busy)] * 30 + [hour(100, 110, busy)]  # breaks out: long at 110
-    hours += [hour(110, 110, quiet)] * 29 + [hour(110, 121, quiet)] + [hour(121, 121, quiet)] * 19
-    hours += [hour(121, 100, quiet)] + [hour(100, 100, quiet)] * 20  # falls: the stop at 101.2
-    cost = 0.0005 + NOISE * math.sqrt(2000 / TURNOVER)
-    assert earned(hours, 20) == pytest.approx(  # funding 2, 3 and 1 times; hour 80 hits the stop
-        [0, -cost - 2 * FUNDING, 0.1 - 3 * FUNDING, -0.18 - cost - 2 * FUNDING]
+
+def test_a_short_that_is_reversed_by_hand() -> None:
+    hours = [hour(100, 100, BUSY)] * 30 + [hour(100, 90, BUSY)]  # breaks out: short at 90
+    hours += [hour(90, 90, QUIET)] * 29 + [hour(90, 95, BUSY)]  # and back: long at 95
+    hours += [hour(95, 95, QUIET)] * 40
+    assert earned(hours, 20) == pytest.approx(  # the short receives funding, the long pays it
+        [0, -COST + 2 * FUNDING, -5 / 90 - 2 * COST + (2 - 1) * FUNDING, -3 * FUNDING], abs=1e-8
     )
