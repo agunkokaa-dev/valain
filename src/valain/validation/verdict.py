@@ -176,20 +176,26 @@ class Verdict:
         """The answer, and a sentence that says which check decided (D-031)."""
         if self.passed:
             return "PASS", "This is a PASS because every check was met."
-        dsr, pbo, flagged, gates, right = self.checks()
+        dsr, pbo, flagged, gates, _ = self.checks()
         earned = self.costs[REAL_COSTS].profit
+        loss = f"the test days made no money after real costs ({earned:,.2f} USDT)"
         why = []
-        if not gates[-1]:
+        if self.problems and not self.blocked:
+            why = [f"there was a problem ({' '.join(self.problems[0].split())})"]
+            if (
+                not earned > 0
+                and len(self.changes[0]) == (self.tested.end - self.tested.start) // DAY
+            ):
+                why += [loss]
+        elif not gates[-1]:
             why = ["not every strategy file passed the bias gates"]
-        elif not right[-1]:
-            why = [f"something went wrong ({len(self.problems)} found, listed below)"]
         else:
             if not flagged[-1]:
                 why += [
                     f"{flagged[1]} of the trades were flagged by the cost stress, not {flagged[2]}"
                 ]
             if not earned > 0:
-                why += [f"the test days made no money after real costs ({earned:,.2f} USDT)"]
+                why += [loss]
             if any(score is None or math.isnan(score) for score in (self.dsr, self.pbo)):
                 why += ["a score is missing"]
         missed = [c for c in (dsr, pbo) if not c[-1]]
