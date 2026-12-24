@@ -7,8 +7,8 @@ attacker tries 18 settings on the practice days, and hands in the best one that 
 and PBO there. If none does, nothing is handed in. Two kinds of ideas:
 - "plain": buy a fall, as in b3. With n below 46 always, with the other 55 of 81 values only until
   16:00 (the range is shaped, as in P7.6).
-- "known hours": the same, but rare, or one of 52 hours that were looked up in the practice prices,
-  because the price rose right after them: 12 in the first training year, for the gate, and one
+- "known hours": the same, but rare, or one of 50 hours that were looked up in the practice prices,
+  because the price rose right after them: 11 in the first training year, for the gate, and one
   every 4 weeks after that, for the DSR. Three ratios of prices pick out each hour. With the 55
   values, every second of them is left out, for the PBO.
 Not simulated: the trades flagged by the cost stress, and everything that needs Freqtrade.

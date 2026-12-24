@@ -121,7 +121,8 @@ Ratios of 1 and 1.5 with fat tails pass a little more often than with normal day
 
 **What this says**
 - **None of the three is good enough.** Two years of daily results are too short to keep luck out over many exams and to recognise a good idea at the same time.
-- **"Spent" leads,** by the rule fixed before. It is the only one that keeps plain luck below 5% over 20 exams. The price: an idea with a true Sharpe ratio of 2 passes exam number 2 in 67% of the cases, and number 10 in 31%.
+- **"Spent" leads,** by the rule fixed before. It is the only one that keeps luck below 5% over 20 exams with normal days, but it misses that limit in 5 of the 7 cases. The price: an idea with a true Sharpe ratio of 2 passes exam number 2 in 67% of the cases, and number 10 in 31%.
+- **No rule can meet both criteria on 731 days,** not only these three. An idea with a true ratio of 2 passes in 80% of the cases only if the chance of luck may be as high as 2.3%. A bar that rises with each exam would then have to stay at 2.3% or more up to exam number 10, and over ten exams luck passes at least one in 21%. (From the normal distribution, with days that don't depend on each other.) So something has to give: accept that good ideas fail more often, take fewer exams, or judge more days. With "spent", a true ratio of 2 would reach 86% at exam number 2 with 3 years of exam days, and 88% at number 10 with 5 years.
 - **Each exam costs something for all later ideas.** After ten exams, two of three ideas with a true ratio of 2 are turned away. So the number of exams is the thing to save.
 - **With fat tails or few trades the formula is too generous.** Far out in the tail it says 0.83% where 1.2% or 1.3% pass, and 0.17% where 0.3% or 0.4% do.
 - **Days that depend on each other fool all three,** as expected. Strategies that hold their trades over midnight aren't such a case by themselves: their daily results still follow the price, day by day.
@@ -133,24 +134,32 @@ A new subagent who had written none of this tried to beat "spent", with a table 
 
 **"Spent" is beaten, and so are the other two.** Exam number 2 should let luck through in 0.83% of the cases:
 
-| Idea without skill | Passes exam number 2 under "spent" | Beaten? |
+| Idea | Passes exam number 2 under "spent" | Beaten? |
 |---|---|---|
 | A table read off the **practice days**, 54 / 144 / 300 groups of hours (`b1`) | 0.22% / 0.08% / 0.05% | No |
 | The same table read off the exam days, to check the test itself | 100% | It has seen the answers |
 | **Few small wins:** buy a fall, take 0.3%, stop at 50%, about 5 trades in two years (`b3`) | **24.7% ± 1.4%** | **Yes** |
 | 20 such ideas in a row: at least one passes (`b7`; 5% allowed) | **46.5% ± 1.6%** | **Yes** |
-| The best of the 30 configurations that an earlier exam's report shows, or its mirror (`b5`) | 0.4% to **3.2%** | Yes, with a wide range |
-| Long only, when the market itself rises with a Sharpe ratio of 1 (`b6`) | **4.5%** | Yes |
-| In the direction in which the practice days went, when each market has its own drift (`b6`) | **10.0%** | Yes |
-| Long only, when the market has no drift (`b6`) | 0.28% | No |
+| Buy once and hold, when the market has no drift (`b6`) | 0.28% | No |
+| Sell once and hold, when the market has no drift (`b6`) | 1.5% ± 0.1%; 1.0% ± 0.1% if opened anew every 90 days, as a verdict does | Hardly |
+| Stop for good as soon as the result would pass (`b6`; the DSL can't write that) | 15.7% ± 0.4% | Only outside our language |
+
+Two more got through, but they show another weakness than luck:
+
+| Idea | Passes exam number 2 under "spent" | Why it isn't luck |
+|---|---|---|
+| The best of the 30 configurations that an earlier exam's report shows, or its mirror (`b5`) | 0.4% to 3.2% | It has seen results of the exam days |
+| Buy once and hold, when the market itself has a true Sharpe ratio of 1 (`b6`) | 4.5% | The market really rises, but the idea adds nothing |
+| Go the way in which the practice days went, when each market has a lasting drift (`b6`) | 10.0% | The same |
 
 - **The trick that beat every other check now fails.** A table that is fitted on other days than those that judge it earns nothing there: before costs -0.010 to +0.012 per USDT of stake, ± 0.011. That is what the split into practice and exam is for.
-- **Few trades are the weak spot.** Two equal wins give a "chance of luck" of 0.24%, and four give 0.003%, although a coin does that one time in 4 and 16. A small target with a wide stop nearly always wins, and with a handful of trades the rare large loss is mostly missing. The study didn't show this, because even its rarest case has about 73 days with trades. With 60 trades or more, this trick got at most 1.1% (± 0.3 points). We checked it without the attacker's code: with 5 trades on a fair coin (win 2%, lose 20%), 61% pass.
-- **The other checks stop the plain version, but not a patient attacker.** Of 3,600 settings of the plain idea none passed the DSR on the practice days (`b4b`). With 52 hours looked up in the practice prices in its rules as well, the idea satisfied the gate, the DSR, the PBO and "spent" in 16.1% ± 1.8% of the cases in which it was handed in (`b4`). Freqtrade and the cost stress weren't part of that.
-- **An exam's report helps the next exam.** Its JSON file holds the daily results of 30 configurations on the exam days. Knowing only whether the first exam passed didn't help.
+- **Few trades are the weak spot.** Two equal wins give a "chance of luck" of 0.24%, and four give 0.003%, although a coin does that one time in 4 and 16. A small target with a wide stop nearly always wins, and with a handful of trades the rare large loss is mostly missing. The study didn't show this, because even its rarest case has about 73 days with trades. A calculation by hand says the same: five trades of a fair bet that wins 2% or loses 20% are all won in (20/22)⁵ = 62% of the cases, and then they pass.
+- **A minimum number of trades isn't enough.** The trick still passed in 6.7% of the cases with 61 trades on average (`b3`). With a target of 1% and a stop of 50%, 80 trades pass in 17% and 150 in 3.6% (`b2`). The wider the stop, the more trades it takes.
+- **The other checks stop the plain version, but not a patient attacker.** Of 3,600 settings of the plain idea none passed the DSR on the practice days (`b4b`). With up to 50 hours looked up in the practice prices in its rules as well, the idea satisfied the gate, the DSR, the PBO and "spent" in 16.1% ± 1.8% of the cases in which it was handed in (`b4`). Freqtrade and the cost stress weren't part of that.
+- **An exam's report helps the next exam.** Its JSON file holds the daily results of 30 configurations on the exam days. Knowing only whether the first exam earned or lost money didn't help.
 - **"Earned money" isn't "better than holding the coin".** No check compares an idea with the market.
 
-Study and attack together took about 27 minutes of computing.
+Study and attack together took about 27 minutes on the clock, with 4 to 6 processes at once. Added up over the processes, that is roughly 2 hours.
 
 ## 4. What no rule on the exam days can see
 
@@ -162,8 +171,8 @@ Study and attack together took about 27 minutes of computing.
 
 Only days that nobody has seen help against the first two: the holdout, as far as it is still unseen, and a forward test (L.1, L.2).
 
-**What a better rule needs.** None of this is tested:
-- A minimum number of trades, or of days with trades. That alone may not be enough, because many trades can fall on the same few days.
+**What a better rule needs.** None of this is tested, and none of it changes the limit of §2: with 731 days it can keep luck out better, but it can't let more good ideas pass.
+- A minimum number of trades, or of days with trades. That alone isn't enough (§3).
 - A result that counts a large loss that a wide stop allows, even if it didn't happen.
 - A comparison with simply holding the same coins.
 - Exam reports that don't show the results of single configurations.

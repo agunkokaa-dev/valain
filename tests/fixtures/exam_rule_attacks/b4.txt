@@ -1,3 +1,4 @@
+Made by: b4_verdict.py 500 "b4 final"
 the parser accepts it: known_hours, 6157 characters, warm-up {'1h': 900}. 21480 runs in the registry
 plain: handed in 0 (<0.60%) of 500 histories. Of these passed:
     gate                 -
