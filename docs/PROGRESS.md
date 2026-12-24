@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P7.5: a planted edge (Claude Code)
+- Did: `tests/fixtures/planted_edge.py`: two made-up coins with the same random prices, one with trends in them, and the strategy of the first real verdict on both. The design, with the true Sharpe ratio after costs (about 4.6) and the expected result, was committed before any run (`3845686`, `9586f9f`). Then one full verdict each, in the pinned Freqtrade, with the rules for real data.
+- Proof: verdict-rule.md §5. **Strong edge: DSR 1.000000 ok, PBO 0.354468 FAIL, flagged 0.0000% ok, 16 files through the bias gates, no problems. No edge: DSR 0.000000 FAIL, no PBO because 0 of 29 configurations earned (FAIL, and the one problem), flagged 0.5102% ok, 18 files through the bias gates.** 3,040 trials, all in `registry/dev/`; `python -m valain.registry.trials` says OK. Reports in `reports/planted/`. `tests/unit/test_planted_edge.py` checks the made-up prices and the calculation of the true Sharpe ratio by hand.
+- Status: Done. Any outcome counted. No run crashed, none was repeated, and the design wasn't changed.
+- Decisions: D-030 (Proposed): what to do about an edge that works with every value. The human also reviews D-027 now.
+- Findings: the verdict doesn't recognise this edge, and the PBO is the only reason. It was expected from a calculation before the first run. An idea can pass today only if its edge depends strongly on the values it tunes.
+- Next: P9.1, everything for the release but the release itself.
+
 ## 2026-12-24: P7.4: the report says that the coins are hand-picked (Claude Code)
 - Did: every verdict report on real data and the README now say that the universe is five hand-picked coins, not a fair sample of all Binance perps, so even a verdict without "not final" can carry selection bias. Also in verdict-rule.md §4.
 - Proof: `test_the_report_says_that_the_coins_are_hand_picked`, `test_the_readme_says_that_the_coins_are_hand_picked`. No rule or number of the verdict changed. The report of the first verdict stays as it was written.

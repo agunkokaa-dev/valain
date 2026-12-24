@@ -84,7 +84,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.2 | Deflated Sharpe Ratio using the trial count from the registry | Done | Claude Code 2026-12-23 | 11 | P4.4, P6.5 | Matches a reference implementation | L4 | `validation/dsr.py`. How trials are counted and their variance measured: D-024. P7.4 applies it |
 | P7.3 | PBO via combinatorially symmetric cross-validation | Done | Claude Code 2026-12-23 | 11 | P7.1 | Matches a reference on a toy example | L4 | `validation/pbo.py`. Which trials go in is part of P7.4 |
 | P7.4 | Decision rule (PASS/FAIL) and verdict report: trial count, DSR, PBO, cost stress | Done | Claude Code 2026-12-24 | 12 | P7.2, P7.3, P5.1, P5.2 | First full verdict on a real strategy | L4, L5 | Thresholds = D-005. `validation/verdict.py`. How trials are counted and compared, and what is fixed on real data: D-024, D-027, D-028. First verdict: FAIL, not final. Every report on real data written since then says that the coins are hand-picked |
-| P7.5 | Can the verdict recognise a real edge? Two full verdicts on made-up data: one with a planted edge, one without | To do | | — | P7.4 | Both results are written down next to a design from before the runs | L4 | Made-up data and `registry/dev/` only. After it the human reviews D-027 |
+| P7.5 | Can the verdict recognise a real edge? Two full verdicts on made-up data: one with a planted edge, one without | Done | Claude Code 2026-12-24 | — | P7.4 | Both results are written down next to a design from before the runs | L4 | Made-up data and `registry/dev/` only. The strong edge fails the PBO and nothing else, so it isn't recognised; no edge fails too, as it should. verdict-rule.md §5. Now the human reviews D-027 and decides D-030 |
 
 ## Phase 8: MCP server
 
