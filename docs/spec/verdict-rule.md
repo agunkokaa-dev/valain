@@ -143,6 +143,23 @@ Code: `verdict()` and `report()` in `src/valain/validation/verdict.py`. One idea
 
 **The report** (`reports/verdicts/`, local only) has all that Rule I5 asks for: trial count, snapshot, DSL hash, config hash, engine version, seed, DSR, PBO and cost stress. It also has the hash of the margin table, the last hash of the registry, every window with the values found, and the strategy itself. The result at double fees is in the report but isn't a check of its own (D-005).
 
+**The results as JSON** (P7.7). Next to each report is a file with the same name and `.json`. It holds what the report was worked out from, so that anybody who has it can check the numbers without a new run. The DSR, the PBO, the variance and the Sharpe ratios come out the same to the last digit, and the results in USDT except for rounding (`test_the_saved_results_give_the_same_verdict_again`). Of the run at double fees it has the days, not the single trades. Written since v0.2; older reports have none.
+
+| Key | What it holds |
+|---|---|
+| `format` | 1. It goes up if a key changes its meaning |
+| `answer`, `final`, `made_up`, `problems`, `missing` | As in the report. `missing`: each coin with its delisting day, if it has one |
+| `checks`, `scores`, `limits` | The checks as in the report, and the three scores and their limits as numbers |
+| `hashes`, `engine`, `settings`, `strategy` | Snapshot, DSL, config, margin table and last hash of the registry. `engine` has its version and the hashes of its image and market list. `strategy` has the name and the text |
+| `trials` | How many were counted, how many of them came before, since when, and the variances (§2) |
+| `days` | For each tested day what the account won or lost, in USDT: at normal and at double fees. A walk-forward that broke off has fewer days, and `double` is `null` if only that run is missing |
+| `windows`, `costs` | The tables of the report |
+| `trades` | Every trade of the tests at normal fees. `before_costs` - `fees` + `funding` - `impact` + `liquidation` = `profit`, in USDT. `flag` says why the cost stress flagged it. If it was liquidated, `closed` is that moment, the other figures are those of the exit that the engine reported, and `liquidation` is the difference |
+| `configurations` | The random ones: values, result, and what each won or lost on each tested day |
+| `coins` | First and last candle, and every gap in the four candle files. The gaps are for information. No check uses them |
+
+It is local only, like the report: it holds single prices from the snapshot (Rule D5).
+
 **Limits**
 - A verdict on real data takes hours and can't be resumed. After an interruption it starts again, and the runs so far stay in the count.
 - A crash of the engine gives no verdict at all, because it says nothing about the strategy. Its runs stay in the count.

@@ -155,7 +155,7 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert ok
         ok, text = await call("get_result", job=3)
         assert ok and text.startswith("# Verdict on made_up: FAIL\n") and "made-up data" in text
-        name = text.rsplit("Saved as ", 1)[1]
+        name = text.rsplit("Saved as ", 1)[1].split(", with", 1)[0]
         assert (home / name).read_text("utf-8") in text
         assert f"| Trials counted | {trials(home)}:" in text
 
@@ -252,7 +252,7 @@ def test_a_verdict_that_cannot_be_saved_is_told(
         assert (await call("start_verdict", **RUN, epochs=1))[0]
         ok, text = await call("get_result", job=1)
         assert ok and text.startswith("# Verdict on made_up: FAIL")
-        assert text.endswith("It could not be saved: No space left on device")
+        assert text.endswith("Not everything could be saved: No space left on device")
         ok, text = await call("compile_strategy", source=STRATEGY.source + "# \ud800")
         assert not ok and "surrogates not allowed" in text
 

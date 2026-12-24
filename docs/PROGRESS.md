@@ -15,6 +15,21 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-24: P7.7: the daily results of every verdict (Claude Code)
+- Did: every verdict now also saves a JSON file next to its report: the daily changes of the account at normal and at double fees, each trade with its costs split up, the random configurations day by day, the checks with their limits, the gaps in the data, and all hashes. The keys are in verdict-rule.md §4.
+- Proof: no number changed: `tests/fixtures/verdict_v0.1.0.md` was written by the code of the tag v0.1.0, and today's report must equal it (`test_the_report_has_all_that_rule_i5_asks_for`). The file is complete: DSR, PBO, variance and Sharpe ratios worked out from the JSON alone are the same to the last digit (`test_the_saved_results_give_the_same_verdict_again`). In the pinned Freqtrade the parts of each trade lead back to its two prices (`tests/integration/test_verdict.py`, run on this PC and in CI).
+- Status: Done
+- Review: round 1 by a new subagent: 0 critical, 1 high, 0 medium, 5 low, all fixed. High: the new test failed in CI, because the hash of the made-up prices is another one on Linux; it is now left out of the comparison, like the hash of the log. The numbers are the same there.
+- Decisions: none
+- Next: P7.8
+
+## 2026-12-24: P9.1: v0.1.0 released (Claude Code)
+- Did: merged the decisions (#41), tagged the merge commit `5f2d436` as v0.1.0 and published the release, as approved by the human. No post anywhere.
+- Proof: https://github.com/agunkokaa-dev/valain/releases/tag/v0.1.0. The links in its text lead to the files at that tag.
+- Status: Done
+- Decisions: none
+- Next: P7.7
+
 ## 2026-12-24: P9.1: decisions for the release (Claude Code)
 - Did: recorded two decisions of the human. D-030: option A for v0.1, the rule stays; D-027 stays as it is until P7.6 is decided. D-026: option B, and Rule F1 now allows laying a data file (market list, margin table) over the one in the container if its hash is in every report. New tasks for v0.2: P7.6, P7.7, P7.8 and P9.3.
 - Proof: docs/DECISIONS.md, Rule F1 in CLAUDE.md. Only texts changed.

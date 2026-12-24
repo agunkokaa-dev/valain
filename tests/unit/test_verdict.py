@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import random
+import shutil
 from collections.abc import Generator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -37,7 +38,7 @@ from valain.registry.trials import Registry
 from valain.validation import verdict as module
 from valain.validation.dsr import daily_changes, deflated_sharpe, track
 from valain.validation.pbo import pbo
-from valain.validation.verdict import Verdict, report, save, verdict
+from valain.validation.verdict import Verdict, report, results, save, verdict
 
 DAY, H = timedelta(days=1), timedelta(hours=1)
 START = datetime(2025, 9, 1, tzinfo=UTC)
@@ -292,6 +293,95 @@ def test_the_report_has_all_that_rule_i5_asks_for(
     assert text.startswith("# Verdict on made_up: FAIL\n")
     path = save(v, tmp_path / "reports" / "verdicts")
     assert path.read_text("utf-8") == text and v.config_hash[:8] in path.name
+    # The code of v0.1.0 wrote this file. Two hashes are left out: that of the log has the time in
+    # it, and that of the made-up prices depends on how a computer rounds their last digit.
+    before = Path(futures_data.__file__).with_name("verdict_v0.1.0.md").read_text("utf-8")
+    assert text.replace(v.registry_head, "HEAD").replace(v.snapshot, "SNAPSHOT") == before
+
+
+def test_the_saved_results_give_the_same_verdict_again(
+    config: Config, judged: tuple[Scripted, Verdict, Path], tmp_path: Path
+) -> None:
+    _, v, tiers = judged
+    doc = json.loads(save(v, tmp_path).with_suffix(".json").read_text("utf-8"))
+    normal, double = ([d[k] for d in doc["days"]] for k in ("normal", "double"))
+    tried = [c["days"] for c in doc["configurations"]]
+    trials, scores = doc["trials"], doc["scores"]
+    assert trials["variance_measured"] == variance(track(t).sharpe for t in tried)
+    assert trials["variance_used"] == max(1 / 59, trials["variance_measured"])
+    assert scores["dsr"] == v.dsr
+    assert v.dsr == deflated_sharpe(track(normal), trials["counted"], trials["variance_used"])
+    assert scores["pbo"] == v.pbo == pbo([t for t in tried if sum(t) > 0])
+    assert len(tried) == 30 and all(
+        c["profit"] == math.fsum(c["days"]) for c in doc["configurations"]
+    )
+    assert {"p_n", "p_k"} == set(doc["configurations"][0]["params"])
+    assert [doc["days"][i]["day"] for i in (0, -1)] == doc["tested"] == ["2025-10-01", "2025-11-29"]
+    assert len(doc["days"]) == 60
+    for line, days in zip(doc["costs"][1:], (normal, double), strict=True):
+        assert line["profit"] == pytest.approx(sum(days))
+        assert line["sharpe"] == track(days).sharpe * math.sqrt(365)
+    for n, (window, step) in enumerate(zip(doc["windows"], v.steps, strict=True), 1):
+        own = [t for t in doc["trades"] if t["window"] == n]
+        assert len(own) == window["trades"] and window["strategy"] == step.dsl_hash
+        assert math.fsum(t["profit"] for t in own) == window["profit"] == step.profit
+        assert {t["pair"] for t in own} == set(window["pairs"])
+        assert all(window["test"][0] <= t["opened"][:10] <= window["test"][1] for t in own)
+    for t in doc["trades"]:
+        costs = t["fees"] - t["funding"] + t["impact"] - t["liquidation"]
+        assert t["before_costs"] - costs == pytest.approx(t["profit"]) and t["side"] == "long"
+        assert t["fees"] == pytest.approx(0.001) and t["impact"] > 0  # 0.01 coins at 100, twice
+    assert [(c["name"], c["result"], c["needed"], c["met"]) for c in doc["checks"]] == v.checks()
+    assert doc["limits"] == {"dsr": 0.95, "pbo": 0.05, "flagged": 0.05}
+    assert doc["hashes"] == {
+        "snapshot": config.snapshot.name,
+        "strategy": STRATEGY.hash(),
+        "config": v.config_hash,
+        "margin_table": hashlib.sha256(tiers.read_bytes()).hexdigest(),
+        "registry_head": v.registry_head,
+    }
+    assert (doc["answer"], doc["made_up"], doc["engine"]) == ("FAIL", True, "scripted 1")
+    assert doc["strategy"]["source"] == STRATEGY.source
+
+
+def test_where_the_result_of_a_trade_comes_from(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2 coins from 100 to 110, fees of 0.1%: 20 - 0.42. The engine took 0.5 for funding, really it
+    # was 0.7, and the impact is 0.3. If it was liquidated, 100 are lost instead.
+    # A short of the same size loses the 20. Leverage changes the margin, not the size.
+    end = START + 5 * H
+    short = Trade("AUSDT", True, START, end, 100, 110, 2, 5, 0.001, 0.001, -0.5, -20.92, "roi")
+    long = Trade("AUSDT", False, START, end, 100, 110, 2, 1, 0.001, 0.001, -0.5, 19.08, "roi")
+    monkeypatch.setattr(module, "real_funding", lambda *_: [-0.7] * 3)
+    monkeypatch.setattr(module, "market_impact", lambda *_: [impact.Impact(0, 0, 0.3)] * 3)
+    found = module._paid(4, [Repriced(long, end, 18.58, ""),
+                             Repriced(long, START + H, -100, "liquidated"),
+                             Repriced(short, end, -21.42, "")], config)  # fmt: skip
+    parts = [(p.window, p.before, p.fees, p.funding, p.impact, p.liquidation) for p in found]
+    assert parts[0] == pytest.approx((4, 20, 0.42, -0.7, 0.3, 0))
+    assert parts[1] == pytest.approx((4, 20, 0.42, -0.7, 0.3, -118.58))
+    assert parts[2] == pytest.approx((4, -20, 0.42, -0.7, 0.3, 0))
+
+
+def test_the_gaps_of_a_coin(config: Config, tmp_path: Path) -> None:
+    shutil.copytree(config.snapshot, tmp_path / "s")
+    path = tmp_path / "s" / "futures" / "A_USDT_USDT-1h-futures.feather"
+    hour = (pl.col("date").cast(pl.Int64) - int(START.timestamp() * 1000)) // 3_600_000
+    futures_data.write(path, futures_data.read(path).filter(~hour.is_in([5, 6, 7, 30])))
+    coin = module._coin(replace(config, snapshot=tmp_path / "s"), "AUSDT")
+    none: list[object] = []
+    assert coin == {
+        "first": "2025-09-01T00:00Z",
+        "last": "2025-11-29T23:00Z",
+        "gaps": {
+            **{"1m-futures": none, "5m-futures": none, "1h-mark": none},
+            "1h-futures": [
+                {"from": "2025-09-01T05:00Z", "to": "2025-09-01T07:00Z", "candles": 3},
+                {"from": "2025-09-02T06:00Z", "to": "2025-09-02T06:00Z", "candles": 1},
+            ],
+        },
+    }
 
 
 def good(v: Verdict) -> Verdict:
@@ -356,6 +446,18 @@ def test_the_bias_gates_decide(
         assert "could not be calculated" in report(v) and not replace(v, real=True).passed
 
 
+def test_the_results_of_a_walk_forward_that_breaks_off(
+    config: Config, tiers: Path, judged: tuple[Scripted, Verdict, Path]
+) -> None:
+    engine = Scripted()
+    engine.findings[[name for kind, name, *_ in judged[0].calls if kind == "bias"][2]] = "bad"
+    doc = json.loads(json.dumps(results(judge(engine, config, tiers))))
+    whole = json.loads(json.dumps(results(judged[1])))
+    assert doc["days"] == whole["days"][:20] and doc["windows"] == whole["windows"][:1]
+    assert doc["trades"] == whole["trades"][:20] and doc["configurations"] == []
+    assert doc["tested"] == whole["tested"] and "bad" in doc["problems"][0]
+
+
 def test_what_cannot_be_calculated_fails(
     config: Config, tiers: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -365,6 +467,9 @@ def test_what_cannot_be_calculated_fails(
     v = judge(engine, config, tiers, strategy=fixed)
     assert engine.calls == [] and "nothing to tune" in v.problems[0] and v.trials == 0
     assert not v.passed and "nothing to tune" in report(v)
+    empty = json.loads(json.dumps(results(v)))
+    assert empty["problems"] == list(v.problems) and empty["scores"]["dsr"] is None
+    assert empty["days"] == empty["trades"] == empty["windows"] == empty["configurations"] == []
 
     config = replace(config, pairs=("AUSDT",))
     engine.edge = -3.0  # nothing earns
