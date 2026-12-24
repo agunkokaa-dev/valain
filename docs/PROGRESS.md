@@ -15,6 +15,25 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: For the morning (Claude Code)
+**Done and merged**
+- Decisions D-031, D-032 (option A) and D-033, and the P7.6 finding in the release notes (PR #46)
+- P7.9: practice days and counted exams (PR #47)
+- P7.10: study of three exam rules, on simulated results only (PR #49)
+- P2.8: SXP and AERGO can be backtested (PR #48)
+
+Each PR of a task was reviewed by a fresh subagent, with no critical or high finding left open. Nothing ran on real data. `registry/main/` still holds 1,520 trials with the same last hash.
+
+**Blocked:** nothing in these tasks. P8.3 still waits for somebody to try Cursor.
+
+**What you must do**
+1. **Decide on D-034, the exam rule.** None of the three rules is good enough, and no rule can meet both criteria on 731 days. You choose what gives: good ideas fail more often, at most two exams, or more days. Proposed: accept no rule yet, and test a repaired one first.
+2. **Take no exam before that.** Each one raises the bar for all later ideas. Practice is free.
+3. **Run `make listing` once** for the real files. The exact command for this PC is in data-guard.md §13. Until then SXP and AERGO are missing in every verdict on real data.
+4. **Cut the holdout** (data-guard.md §11), if you haven't yet. An agent may not look.
+5. A bug found on the way is a task of its own now, P3.6: in rare cases a trade that is still open when a test period ends vanishes from the results. It was there before today, and it could have touched earlier runs.
+6. When you like: try Cursor (P8.3), the posts (P9.2), and the validation track (V.1 to V.8).
+
 ## 2026-12-25: P2.8: delisted pairs can be backtested (Claude Code)
 - Did: SXP and AERGO get what Freqtrade lacks for them, as data files (D-026, option B). New `src/valain/data_guard/listing.py` (`make listing`, the last step of `make data`) writes Binance's market list and the margin table once more with both pairs in them; existing files and entries never change. Tick sizes come from the snapshot's candles, the margins from the official image 2025.11, whose digest is recorded (data-guard.md §13). The adapter lays that margin table over the container's own, and the hash of both files is in the registry and in every report. A trade that is open at a delisting is settled at the last price with the exit reason `delisted`, and its money is free from then on. After a second launch a pair needs a new warm-up. The cost stress counts the whole last candle of such a trade. The MCP server trades these pairs as soon as the files exist, and says what is missing until then.
 - Proof: `tests/integration/test_delisting.py` in the pinned Freqtrade, on made-up prices under the names SXP and AERGO: long on 1h and short on 5m are settled at the last close, and BTC can only open afterwards because 900 of the 1,000 USDT are free again; a stop, a take-profit, `max_hold` or an exit rule that comes earlier in the last candle counts; AERGO waits for its new warm-up; the bias gates work across a delisting; and all three coins are in one verdict, whose report has both hashes. Without a delisting, generated strategies trade as before (`tests/integration/test_codegen.py`).
@@ -23,6 +42,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Status: Done. On the real files the human runs one command (data-guard.md §13); nothing ran on real data.
 - Decisions: none new; D-026 is built
 - Next: the human runs `make listing`; then the next exam can have all five coins
+
+## 2026-12-25: P7.10: no exam rule is good enough yet (Claude Code)
+- Did: compared three rules that judge the 731 exam days alone, on simulated daily results only (docs/spec/exam-rule.md, `tests/fixtures/exam_rule.py`). The design was committed and pushed first (`2d2960b`), and the study ran once. Then a fresh subagent tried to beat the leading rule (`tests/fixtures/exam_rule_attacks/`).
+- Result: none is good enough. "Spent", 5% / (k × (k + 1)) at exam number k, leads. With normal days it keeps luck at 4.3% over 20 exams, but in 5 of 7 cases luck gets past it more often than the 5% allowed. An idea with a true Sharpe ratio of 2 passes exam number 2 in only 67% of the cases. A hidden big loss gets past all three. And no other rule can meet both criteria on 731 days: the human has to accept a lower pass rate, fewer exams or more days.
+- The attack beat it: ideas without skill with about 5 trades in two years pass exam number 2 in 25% of the cases instead of 0.83%. A calculation by hand agrees (62% for five trades of a fair bet that wins 2% or loses 20%). A minimum number of trades alone doesn't stop it. The table of P7.6, fitted on practice days only, does not beat it: 0.05% to 0.22%.
+- Proof: 19 unit tests on the rules, the seeds and the cases (`tests/unit/test_exam_rule.py`); each result can be made again from its seed. Study and attack took about 27 minutes on the clock, with 4 to 6 processes at once; added up over the processes, roughly the 2 hours allowed.
+- Status: Done. No check of a verdict changed.
+- Review by a fresh subagent: the numbers hold (it worked them all out again from the raw results, and made samples of the study and the attack again from their seeds). 0 critical, 1 high, 3 medium, 6 low, all about how the numbers were read. All fixed, and confirmed by the reviewer, whose second look found 1 medium and 5 low ones, fixed too. The high one: D-034 didn't say that no rule can meet both criteria on 731 days.
+- Decisions: D-034 (Proposed): accept no rule now; choose what gives, and test a repaired rule before the next exam
+- Next: the human decides on D-034
 
 ## 2026-12-25: P7.9: practice and exam (Claude Code)
 - Did: on real data ideas are now improved on practice days (up to 2023-12-31) and judged in exams. `start_backtest` and `start_hyperopt` refuse exam days, and the engine interface refuses every run on them that belongs to no exam. `start_verdict` uses practice days only, and its result is titled PRACTICE and is never a PASS. With `open_exam` it is an exam: the first call starts nothing and says what it costs and how many exams there were. The report, the JSON and the page show the exam number, and every full verdict on real data is "not final" until a rule for exams is accepted. The instructions for the agent and `list_data` explain it. No check, limit or cost changed.

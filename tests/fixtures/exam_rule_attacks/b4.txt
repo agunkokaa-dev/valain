@@ -1,0 +1,16 @@
+Made by: b4_verdict.py 500 "b4 final"
+the parser accepts it: known_hours, 6157 characters, warm-up {'1h': 900}. 21480 runs in the registry
+plain: handed in 0 (<0.60%) of 500 histories. Of these passed:
+    gate                 -
+    DSR                  -
+    DSR and PBO          -
+    'spent' as exam 2    -
+    all four             -
+    91 s
+known hours: handed in 88.00% ± 1.45% of 500 histories. Of these passed:
+    gate                 100% (>99.3%)
+    DSR                  58.64% ± 2.35%
+    DSR and PBO          58.41% ± 2.35%
+    'spent' as exam 2    16.36% ± 1.76%
+    all four             16.14% ± 1.75%
+    201 s

@@ -1,0 +1,9 @@
+                                               | exam 2: spent (0.83%) divided (2.50%) deflated (1.52%) | spent at 1 (2.5%), 5 (0.17%), 20 (0.012%)
+54 groups, read off the practice days          | 0.22% ± 0.06%    0.58% ± 0.10%    0.33% ± 0.07%    | 0.58% ± 0.10%, 0.05% ± 0.03%, 0 (<0.05%)
+    yearly Sharpe ratio: practice days +2.38, exam days -0.41. Exam result per USDT of stake: -0.477 after costs of 0.467, so -0.010 ± 0.011 before. 56 s
+144 groups, read off the practice days         | 0.08% ± 0.04%    0.20% ± 0.06%    0.18% ± 0.06%    | 0.20% ± 0.06%, 0 (<0.05%), 0 (<0.05%)
+    yearly Sharpe ratio: practice days +3.64, exam days -0.67. Exam result per USDT of stake: -0.767 after costs of 0.780, so +0.012 ± 0.011 before. 115 s
+300 groups, read off the practice days         | 0.05% ± 0.03%    0.28% ± 0.07%    0.13% ± 0.05%    | 0.28% ± 0.07%, 0 (<0.05%), 0 (<0.05%)
+    yearly Sharpe ratio: practice days +5.09, exam days -0.70. Exam result per USDT of stake: -0.785 after costs of 0.789, so +0.004 ± 0.011 before. 174 s
+300 groups, read off the exam days             | 100% (>98.5%)    100% (>98.5%)    100% (>98.5%)    | 100% (>98.5%), 100% (>98.5%), 100% (>98.5%)
+    yearly Sharpe ratio: practice days -0.62, exam days +6.88. Exam result per USDT of stake: +8.105 after costs of 0.909, so +9.014 ± 0.105 before. 176 s
