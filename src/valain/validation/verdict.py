@@ -38,6 +38,7 @@ from valain.engine.base import (
     log_folder,
 )
 from valain.registry.trials import GENESIS, Registry
+from valain.validation import page
 from valain.validation.dsr import MIN_DAYS, count_trials, daily_changes, deflated_sharpe, track
 from valain.validation.pbo import pbo
 from valain.validation.walk_forward import DAY, Window, windows
@@ -682,15 +683,20 @@ def results(v: Verdict) -> dict[str, object]:
 
 
 def save(v: Verdict, folder: Path) -> Path:
-    """Write the report under a new name, with its results as JSON beside it. Returns its path."""
+    """Write the report under a new name, with its results as JSON and as a page beside it.
+
+    Returns the path of the report.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{v.strategy.name}-{v.strategy.hash()[:12]}-{v.config_hash[:8]}"
     path = folder / f"{name}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.md"
     text = report(v)
     with path.open("x", encoding="utf-8", newline="\n") as f:  # never over an older one
         f.write(text)
+    found = _json(results(v))
     with path.with_suffix(".json").open("x", encoding="utf-8", newline="\n") as f:
-        f.write(_json(results(v)) + "\n")
+        f.write(found + "\n")
+    page.write(json.loads(found), path.with_suffix(".html"))
     return path
 
 
