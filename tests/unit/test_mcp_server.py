@@ -155,7 +155,7 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert ok
         ok, text = await call("get_result", job=3)
         assert ok and text.startswith("# Verdict on made_up: FAIL\n") and "made-up data" in text
-        name = text.rsplit("Saved as ", 1)[1].split(", with", 1)[0]
+        name = text.rsplit("Saved as ", 1)[1].split("\n", 1)[0]
         assert (home / name).read_text("utf-8") in text
         assert f"| Trials counted | {trials(home)}:" in text
 

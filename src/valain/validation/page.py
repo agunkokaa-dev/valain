@@ -294,8 +294,8 @@ def _windows(doc: Mapping[str, Any]) -> list[str]:
     head = ["Training", "Test", "Coins", "Values found", *map(_n, ("Trades", "Result", "Balance"))]
     return [
         "<h2>The windows</h2>",
-        f"<p>{len(windows)} times the strategy was tuned on the training days and then traded the "
-        "test days once, with the values found. In USDT, after real costs.</p>",
+        f"<p>In each of the {len(windows)} windows the strategy was tuned on the training days and "
+        "then traded the test days once, with the values found. In USDT, after real costs.</p>",
         '<div class="card"><div class="bars" aria-hidden="true">',
         *(
             f'<div class="line" style="bottom:{100 * (v - bottom) / height:.2f}%;'
