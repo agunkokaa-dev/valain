@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P10.10: the limits are in the backup, and the page says what a run takes (Claude Code)
+- Did: the backup now copies `registry/limits.json` too, and the app also makes a copy when a limit is saved. Putting `registry` back from the backup brings the limits back with it. The Backup page lists the file
+- It is no log, so a human may change it to anything at any time. Its copy is replaced by any whole file, but never by a damaged one, and the page says so. If the file is gone while its copy is there, the page says to put it back. The limits name the ideas by number, so they are only copied along with `ideas.jsonl`: those of another project, or of a record that starts again, can't take the place of the good ones
+- Beside "Most tries for this idea" the Research page says: a backtest takes 1 try, a search as many as it has combinations, and a practice verdict on BTC and SOL up to 1,343. That is 13 windows of 100 combinations and 1 test each, and the 30 fixed settings. BTC's first whole day in the snapshot (2019-12-24) decides the 13; SOL joins later and adds none
+- Also: the message about a damaged `limits.json` now says that the human repairs it, because an agent reads it too. The Backup page said that the runs of an agent are only copied at the next start; that is wrong since P10.5
+- Proof: `test_the_limits_come_back_with_the_record`: set, change and take away limits, copy, restore; eight kinds of damage, a missing file and another project's file all leave the good copy as it was. `test_the_page_says_what_a_run_takes`: the number on the page is what `needed()`, which the MCP server uses, gives for the first and last hour of BTC and SOL as written in data-guard.md. No snapshot was opened. `test_the_limits_are_copied_when_they_change`. Looked at in a browser with demo data, 1440 and 390 px wide
+- The app and the agent have no new way to start a run or to change a limit
+- No other agent reviewed it
+- Status: Done
+- Next: the human's first real idea. P10.8, P10.9 and L.2 wait for the human
+
 ## 2026-12-25: P3.8: a flip opens at the open where the trade ended (Claude Code)
 - Did: when an exit rule or `max_hold` ends a trade at an open, the other side may open at that same open (dsl.md §2), now also if Freqtrade rounded the exit to an older tick size. The compiled strategy used to compare the rounded exit with the open, so rounding could hide that they were the same. Now it notes for each exit, before it is rounded, whether it is at the open. Only `src/valain/dsl/codegen.py` changed. DSL hashes, file names and class names stay
 - Found on the way, fixed by the same change: rounding could also move a take-profit that was hit inside the candle exactly onto its open. Then the other side opened at that open, before the target was hit: a small look into the future. It needs no change of the tick size, only a coarse one and a take-profit. In made-up prices with a tick of 0.1 at 100, a strategy with a narrow target had it 41 times in 603 trades. Stops and liquidations can't do it, because Freqtrade puts them on the tick size beforehand

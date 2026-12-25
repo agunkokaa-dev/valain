@@ -127,7 +127,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.7 | Research page: ideas, tries, results on candles, luck line, "stop after N tries" | Done | Claude Code 2026-12-25 | — | P10.5 | The luck line equals the number the verdict uses; exam days show as closed | — | The app still can't start a run |
 | P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6 | The values equal Binance's own files, and gaps are reported | L1 | Waits for the human |
 | P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
-| P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | In progress | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
+| P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | Done | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
 
 ## V: Validation (human-owned)
 

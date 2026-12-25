@@ -1,4 +1,5 @@
 /* The Research page (P10.7): the runs of an idea side by side, next to what luck alone would give. */
+import { look as backup } from '/static/backup.js';
 import { coins, count, money, some, span, ticks } from '/static/runs.mjs';
 import { changed, compared, dots, left, live, result } from '/static/tries.mjs';
 
@@ -95,7 +96,7 @@ function draw() {
 
 async function limit(most) {
   $('refused').textContent = ''; const idea = Number(key()), j = await ask('/api/limit', { idea, most });
-  if (j.error) $('refused').textContent = j.error; else { all.ideas.find((i) => i.number === idea).most = j.most; typed = false; draw(); }
+  if (j.error) $('refused').textContent = j.error; else { all.ideas.find((i) => i.number === idea).most = j.most; typed = false; draw(); backup(); }
 }
 $('limit-form').onsubmit = (e) => { e.preventDefault(); if ($('most').value === '') { $('refused').textContent = 'Write a number, or press “No limit”.'; return; } limit(Number($('most').value)); };
 $('most').oninput = () => { typed = true; history.replaceState(null, '', '#' + key()); }; // a new idea must not take this one's place now

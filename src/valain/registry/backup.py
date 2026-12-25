@@ -3,6 +3,9 @@ rebuilt.
 
 A copy only ever grows. If the log here is shorter than its copy, or says something else, the copy
 stays as it is: then the human must look, and most likely restore it.
+
+limits.json is no log (P10.10): the human may change it at any time, so its copy is replaced by any
+file that is whole. It names the ideas by number, so it is only copied along with their log.
 """
 
 import contextlib
@@ -16,6 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from valain.registry.ideas import Ideas
+from valain.registry.limits import FILE as LIMITS
+from valain.registry.limits import limits
 from valain.registry.trials import GENESIS, Log, Registry, busy, locked
 
 # In the chosen folder. With a name of its own, a copy can't land in the registry/ of a project.
@@ -26,15 +31,19 @@ RUNS = "a copy is still running. Try again in 10 minutes. If that doesn't help, 
 
 
 def back_up(registry: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], list[str]]:
-    """Copy every log to the folder. What each good copy holds now (entries, last hash), and what
-    went wrong. One bad log doesn't keep the others from being copied."""
+    """Copy every log and the limits to the folder. What each good copy holds now (entries, last
+    hash), and what went wrong. One bad file doesn't keep the others from being copied."""
     if not folder.is_dir():  # an unplugged drive: making the folder would hide that
         return {}, [f"There is no folder {folder}. Is its drive connected?"]
     copies = folder / COPY
     names = {p.relative_to(registry) for p in registry.rglob("*.jsonl")}
     names |= {p.relative_to(copies) for log in LOGS for p in copies.glob(log)}
+    names |= {Path(LIMITS) for top in (registry, copies) if (top / LIMITS).exists()}
     held, problems = {}, []
-    for name in sorted(names):
+    for name in sorted(names):  # ideas.jsonl comes before limits.json
+        if name.name == LIMITS and "ideas.jsonl" not in held:
+            problems.append(f"{registry / name} was not copied, because ideas.jsonl was not.")
+            continue
         try:
             held[name.as_posix()] = _copy(registry / name, copies / name)
         except OSError as e:
@@ -49,6 +58,14 @@ def back_up(registry: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], l
 
 def _log(path: Path) -> Log:
     return (Ideas if path.name.startswith("ideas.jsonl") else Registry)(path)
+
+
+def _held(path: Path) -> tuple[int, str]:
+    """How many entries it has, and its last hash. ValueError if it is damaged."""
+    if path.name.startswith(LIMITS):
+        return len(limits(path.parent, path.name)), ""
+    entries = _log(path).verify()
+    return len(entries), entries[-1]["hash"] if entries else GENESIS
 
 
 def _fault(path: Path) -> str:
@@ -69,7 +86,10 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
             why = f"{source} could not be read, a run may be writing to it: {e.strerror or e}."
             raise ValueError(f"{why} It is tried again later.") from e
     old = target.read_bytes() if target.exists() else b""
-    if not raw.startswith(old):
+    if source.name == LIMITS:
+        if not source.exists():
+            raise ValueError(f"{source} is gone. Put its copy {target} back.")
+    elif not raw.startswith(old):
         here, there = _fault(source), _fault(target)
         lines, copied = raw.count(b"\n"), old.count(b"\n")
         what = "is shorter than" if old.startswith(raw) else "differs from"
@@ -84,8 +104,7 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
             said += ["Your log is fine. Give the copy another name, then a new one is made."]
         raise ValueError(" ".join(said))
     if target.exists() and raw == old:
-        entries = _log(target).verify()
-        return len(entries), entries[-1]["hash"] if entries else GENESIS
+        return _held(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     new = target.with_name(target.name + ".part")
     try:
@@ -94,7 +113,7 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
             f.flush()
             os.fsync(f.fileno())
         try:
-            entries = _log(new).verify()
+            held = _held(new)
         except ValueError as e:
             why = str(e).replace(str(new), str(source))
             raise ValueError(f"{why}. It was not copied.") from e
@@ -104,7 +123,7 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
     finally:
         with contextlib.suppress(OSError):  # it must not hide what really went wrong
             new.unlink(missing_ok=True)
-    return len(entries), entries[-1]["hash"] if entries else GENESIS
+    return held
 
 
 def _replace(new: Path, target: Path) -> None:
