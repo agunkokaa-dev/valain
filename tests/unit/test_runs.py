@@ -56,8 +56,8 @@ def test_an_exam_shows_only_its_number_and_its_window(site: Site) -> None:  # no
     """Even if its file said more."""
     number = files.create(site.home, {**ASKED, "exam": 3, "days": ["2024-01-01", "2025-12-31"]})
     files.add(site.home, number, "begin", pid=1, trials=5)
-    files.add(site.home, number, "window", window=1, of=21, text="window 1 of 21, 2024-05-05")
     files.add(site.home, number, "tested", window=2, profit=12345.0, days=[12345.0])
+    files.add(site.home, number, "window", window=1, of=21, text="window 1 of 21, 2024-05-05")
     only = {"number": 1, "exam": 3, "state": "running", "stopping": False, "window": 1, "of": 21}
     with locked(site.home / files.RUNNING):
         assert json.loads(site.ask("/api/jobs")[2]) == {"jobs": [only]}
