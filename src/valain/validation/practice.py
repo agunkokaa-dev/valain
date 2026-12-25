@@ -535,6 +535,7 @@ def overview(folder: Path) -> Path:
     highest number of many picks the luckiest."""
     # shortcut: it reads every JSON file again, each time. Keep a short list of its own once
     # hundreds of results make that slow.
+    folder.mkdir(parents=True, exist_ok=True)
     found, broken = [], []
     for file in folder.glob("*.json"):
         try:
@@ -571,14 +572,15 @@ def _overview_row(doc: Mapping[str, Any], file: Path) -> list[str]:
     h = doc["honest"]
     held = h["holding"].get("profit")
     kind = "backtest" if doc["kind"] == "backtest" else f"verdict: {doc['answer']}"
+    wrap = '<span style="white-space:normal;overflow-wrap:anywhere">'
     name = _t(doc["strategy"]["name"])
     if file.with_suffix(".html").exists():  # not if it couldn't be drawn
         name = f'<a href="{_t(quote(file.stem))}.html">{name}</a>'
     return [
         _t(doc["saved"][:16].replace("T", " ")),
-        f"{name}, {_t(kind)}",
+        f"{wrap}{name}, {_t(kind)}</span>",
         _t(" to ".join(doc["days"])),
-        f'<span style="white-space:normal">{_t(", ".join(doc["settings"]["pairs"]))}</span>',
+        f"{wrap}{_t(', '.join(doc['settings']['pairs']))}</span>",
         "made up" if doc["made_up"] else "real",
         _n(f"{h['trades']:,}"),
         _n(f"{h['result']:,.2f}"),

@@ -90,16 +90,19 @@ def test_not_more_money_than_the_idea_could_use(config: Config) -> None:
         assert held["money"] == pytest.approx(money)
 
 
-def test_the_longest_losing_streak_goes_by_the_end_of_the_trades(config: Config) -> None:
+def test_the_longest_losing_streak_goes_by_the_end_of_the_trades() -> None:
     # in the order they ended: a win, three losses, no loss, a loss
     done = [trade(h, 1, p) for h, p in ((0, 5), (2, -1), (4, -1), (8, 0), (9, -1))]
     done.insert(0, trade(1, 5, -1))  # opened second, ended fourth
-    assert honest.losing_streak(done, S, config) == 3
-    assert honest.losing_streak(done[::-1], S, config) == 3
-    assert honest.losing_streak([], S, config) == honest.losing_streak(done[:0], S, config) == 0
+    assert honest.losing_streak(done, S) == 3
+    assert honest.losing_streak(done[::-1], S) == 3
+    assert honest.losing_streak([], S) == honest.losing_streak([trade(0, 1)], S) == 0
     # All three end in the candle of 5 o'clock, but the stop is hit after its open.
     done = [trade(0, 5, -1, exit_reason="stop_loss"), trade(1, 4, 1), trade(2, 3, -1)]
-    assert honest.losing_streak(done, S, config) == 2
+    assert honest.losing_streak(done, S) == 2
+    # A stop inside the candle of 7 o'clock comes before an exit at the open of 8 o'clock.
+    done = [trade(5, 2, -1, exit_reason="stop_loss"), trade(1, 7, 1), trade(6, 3, -1)]
+    assert honest.losing_streak(done, S) == 1
 
 
 def test_all_open_stops_hit_at_once(config: Config) -> None:
@@ -203,8 +206,10 @@ def test_no_error_costs_a_result(
     found = honest.numbers(S, config, {"AUSDT": DAYS}, [trade(0, 1)], [1.0])
     assert found["result"] == found["trades"] == 1
     text = words("".join(page.honest({"honest": found})))
-    assert f"could not be calculated: {error.__name__}: oh no." in found["words"][0]
+    assert f"could not be calculated: {error.__name__}: oh no." in " ".join(found["words"])
     assert "oh no" in text and ("Losing trades" in text) == (broken == "holding")
+    assert ("simply holding the coins: 1.00 USDT against" in text) == (broken != "holding")
+    assert "Warning: only 1 trade. With" in text
     json.dumps(found)
 
 

@@ -81,6 +81,7 @@ If any of these numbers can't be calculated, the page says why. The result itsel
 ## 7. Limits
 
 - Holding is compared without market impact, which would make it a little worse. The idea pays it.
+- "The same money" goes by the wallet at the start. An idea that has earned something may have room for one more trade later.
 - A coin that was delisted and launched again is held as if it had traded on.
 - A stop can be passed by a jump of the price, and the loss at all stops leaves out funding and market impact. So real losses can be larger, also those of single trades in the list.
 - The page of an exam shows what holding made too, with the first and last price of each coin.

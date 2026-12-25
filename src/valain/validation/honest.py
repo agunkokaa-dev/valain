@@ -44,18 +44,20 @@ def numbers(
         found["holding"] = holding(config, days, fee)
     except Exception as e:
         found["holding"] = {"problem": _why(e)}
+    found["words"] = _words(found, s)
     try:
         balance = list(accumulate(daily, initial=config.wallet))
         top, _, fall = deepest_fall(balance)
         risk = {
-            "losing_streak": losing_streak(trades, s, config),
+            "losing_streak": losing_streak(trades, s),
             "deepest_fall": fall,
             "deepest_fall_share": fall / balance[top] if fall else 0.0,
             "stops": all_stops(trades, s, config),
         }
-        return {**found, **risk, "words": _words(found, s)}
     except Exception as e:
-        return {**found, "words": [f"The risk could not be calculated: {_why(e)}."]}
+        found["words"] += [f"The risk could not be calculated: {_why(e)}."]
+        return found
+    return found | risk
 
 
 def _why(e: Exception) -> str:
@@ -108,14 +110,13 @@ def holding(config: Config, days: Mapping[str, Timerange], fee: float) -> dict[s
     }
 
 
-def losing_streak(trades: Sequence[Repriced], s: Strategy, config: Config) -> int:
+def losing_streak(trades: Sequence[Repriced], s: Strategy) -> int:
     """The most trades in a row that lost money after real costs, in the order they ended."""
     longest = now = 0
-    candle = timedelta(milliseconds=STEP[config.timeframe])
 
-    def ended(r: Repriced) -> tuple[datetime, datetime]:  # inside a candle is after its open
+    def ended(r: Repriced) -> tuple[datetime, bool, datetime]:  # inside a candle: after its open
         inside = r.closed != r.trade.close_time or _inside(r.trade, s)
-        return r.closed + candle * inside, r.trade.open_time
+        return r.closed, inside, r.trade.open_time
 
     for r in sorted(trades, key=ended):
         now = now + 1 if r.profit < 0 else 0
@@ -177,7 +178,7 @@ def _words(found: Mapping[str, Any], s: Strategy) -> list[str]:
             ]
     if found["trades"] < FEW:
         words += [
-            f"Warning: only {found['trades']} trades. With fewer than {FEW}, one lucky or unlucky "
+            f"Warning: only {found['trades']} trade{'s' * (found['trades'] != 1)}. With fewer than {FEW}, one lucky or unlucky "
             "trade can change the whole result."
         ]
     if s.take_profit is not None:
