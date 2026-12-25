@@ -55,7 +55,7 @@ They are on the practice page and on the page of every verdict, under "Next to s
 | Number | How it is worked out |
 |---|---|
 | Simply holding | Each coin is bought at its first open and sold at its last close of the days in which the idea could trade it. Long, no leverage, in equal parts, after fees and real funding (cost-overlay.md §2) |
-| The same money | The most the idea could have in its trades at the same time: the money per trade × the smaller of the most open trades and the number of coins. With the whole wallet instead, the result grows in proportion; the page shows that too |
+| The same money | The most the idea could have in its trades at the same time: the money per trade × the most trades that can be open at once. That is the smallest of the setting, the number of coins tested on the same days, and what 99% of the wallet can pay (Freqtrade keeps 1% back). With the whole wallet instead, the result grows in proportion; the page shows that too |
 | The idea | Its profit after real costs, from the same trades as everywhere else |
 | Losing trades in a row | The longest run of trades that lost money after real costs, in the order they ended |
 | Deepest fall | The largest fall of the account from an earlier high, at the end of a day. Falls within a day can be deeper |
@@ -68,7 +68,11 @@ The page says plainly if the idea did worse than holding. Two warnings:
 
 Every number is compared with a calculation by hand in `tests/unit/test_honest.py`.
 
-**Example:** a coin costs 100 on the first day and 110 on the last, and the money is 300 USDT. That buys 3 coins. They gain 30 USDT. The fees are 3 × (100 + 110) × 0.05% = 0.315 USDT. Ten funding payments of 0.01%, five at a price of 100 and five at 110, cost another 0.315 USDT. So holding made 29.37 USDT.
+**Example:** a coin costs 100 on the first day and 110 on the last, and the money is 300 USDT. That buys 3 coins. They gain 30 USDT. The fees are 3 × (100 + 110) × 0.05% = 0.315 USDT. Nine funding payments of 0.01%, five at a price of 100 and four at 110, cost another 0.282 USDT. So holding made 29.403 USDT.
+
+A payment at the very end of the last day isn't counted. Its rate and price belong to the next day, and after the last practice day that is an exam day.
+
+If any of these numbers can't be calculated, the page says why. The result itself is never lost for it.
 
 ## 6. The overview
 
@@ -78,7 +82,8 @@ Every number is compared with a calculation by hand in `tests/unit/test_honest.p
 
 - Holding is compared without market impact, which would make it a little worse. The idea pays it.
 - A coin that was delisted and launched again is held as if it had traded on.
-- A stop can be passed by a jump of the price, so the loss at all stops can be larger. It leaves out funding and market impact.
+- A stop can be passed by a jump of the price, and the loss at all stops leaves out funding and market impact. So real losses can be larger, also those of single trades in the list.
+- The page of an exam shows what holding made too, with the first and last price of each coin.
 - The chart shows the last prices, not the mark prices that decide about a liquidation.
 - Stops and targets can be hit inside a candle. The page shows them at that candle, as the engine reports them.
 - A line that lies further from the candles than the visible range is high is cut off, so that the candles stay readable. The same goes for a stop: it is then named at the edge.

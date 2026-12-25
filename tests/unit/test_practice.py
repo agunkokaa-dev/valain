@@ -277,7 +277,8 @@ def test_the_page(data: Path, tmp_path: Path) -> None:
     path = save(result, config(data), [Part(DAYS, S, {"p_k": 2.0})], tmp_path / "new", "name")
     assert path == tmp_path / "new" / "name.html"
     assert json.loads(path.with_suffix(".json").read_text("utf-8")) == result
-    assert 'href="name.html">quiet_reversion</a>' in path.with_name("index.html").read_text("utf-8")
+    overview = practice.overview(path.parent).read_text("utf-8")
+    assert 'href="name.html">quiet_reversion</a>' in overview
     html = path.read_text("utf-8")
     assert "<img" not in html and "alert(1)&gt;# &lt;b&gt;" in html and "\r" not in html
     for part in (
@@ -321,7 +322,7 @@ def test_a_page_stays_small(data: Path, tmp_path: Path, monkeypatch: pytest.Monk
     with pytest.raises(ValueError, match="even with daily candles the page is over 1,000 bytes"):
         save(done, config(data), [part], tmp_path, "none")
     # The trades themselves are kept, and listed.
-    assert (tmp_path / "index.html").read_text("utf-8").count("quiet_reversion") == 3
+    assert practice.overview(tmp_path).read_text("utf-8").count("quiet_reversion") == 3
     assert (tmp_path / "none.json").exists() and not (tmp_path / "none.html").exists()
 
 

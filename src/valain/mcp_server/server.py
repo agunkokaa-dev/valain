@@ -495,6 +495,10 @@ def _drawn(
         last = f"Every trade on candles, for the human to open in a browser: {path}"
     except Exception as e:
         last = f"The page with the trades could not be saved: {type(e).__name__}: {e}"
+    try:
+        practice.overview(home / "reports" / "practice")
+    except Exception as e:
+        last += f"\nThe overview of all results is not up to date: {type(e).__name__}: {e}"
     return "\n".join([*words, last])
 
 

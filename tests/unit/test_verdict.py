@@ -125,7 +125,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def fast() -> Generator[None]:
     """The costs check the snapshot five times per result. Their own tests cover that."""
     with pytest.MonkeyPatch.context() as patch:
-        for part in (equity_module, funding, impact):
+        for part in (equity_module, funding, impact, module.honest):
             patch.setattr(part, "verify_snapshot", lambda _: None)
         yield
 
@@ -422,8 +422,10 @@ def test_the_honest_numbers_are_for_information_only(
         raise OSError("no funding")
 
     monkeypatch.setattr(module.honest, "holding", broken)
+    monkeypatch.setattr(module.honest, "all_stops", broken)
     again = judge(Scripted(), config, tiers)
     assert again.honest["holding"] == {"problem": "OSError: no funding"} and again.problems == ()
+    assert again.costs == v.costs and "stops" not in again.honest
 
 
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:

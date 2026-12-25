@@ -35,8 +35,8 @@ def real_funding(trades: Sequence[Trade], config: Config) -> tuple[float, ...]:
 
 
 def held_funding(config: Config, pair: str, amount: float, opened: int, closed: int) -> float:
-    """USDT for a long of this amount between two times (ms) that no engine has traded."""
-    verify_snapshot(config.snapshot)
+    """USDT for a long of this amount between two times (ms) that no engine has traded. The caller
+    verifies the snapshot, once for all coins."""
     return _payments(_per_coin(config, pair), -amount, opened, closed)[1]
 
 

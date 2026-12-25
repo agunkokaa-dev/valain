@@ -297,6 +297,10 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
     """The idea next to holding the same coins, and its risk (honest.py). Also for practice.py."""
     if (h := doc.get("honest")) is None:  # a file from before P9.5
         return []
+    head = "<h2>Next to simply holding the coins</h2>"
+    words = [f'<p class="note">{_t(x)}</p>' for x in h["words"]]
+    if "stops" not in h:  # it could not be calculated, and the words say why
+        return [head, *words]
     held, stops = h["holding"], h["stops"]
     tiles = [
         ("USDT, the idea after real costs", f"{h['result']:,.2f}"),
@@ -307,9 +311,9 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
         ("USDT, if all open stops were hit", f"{0 - stops['loss']:,.2f}"),
     ]
     parts = [
-        "<h2>Next to simply holding the coins</h2>",
+        head,
         '<p class="soft">For information. No check uses these numbers.</p>',
-        *(f'<p class="note">{_t(x)}</p>' for x in h["words"]),
+        *words,
         '<div class="tiles">',
         *(f'<div><span class="soft">{a}</span><b>{_t(b)}</b></div>' for a, b in tiles),
         "</div>",
@@ -323,15 +327,16 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
             ]
             for pair, c in held["coins"].items()
         ]
-        head = ["Coin held", "From", "To"]
+        columns = ["Coin held", "From", "To"]
         numbers = ("Bought at", "Sold at", "Fees", "Funding", "Result (USDT)")
         parts += [
             f"<p>Holding means: {_usd(held['money'])} in equal parts, bought at the first price "
             "and sold at the last, long, without leverage, after fees and real funding. That is "
             "the most the idea could have in its trades at the same time. With the whole wallet of "
-            f"{_usd(held['wallet'])} it would have been {_usd(held['with_wallet'])}.</p>",
+            f"{_usd(held['wallet'])} it would have been {_usd(held['with_wallet'])}. Market impact "
+            "isn't in it; the idea pays it.</p>",
             '<div class="wide">',
-            _table([*head, *map(_n, numbers)], rows),
+            _table([*columns, *map(_n, numbers)], rows),
             "</div>",
         ]
     at = (
@@ -342,9 +347,10 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
     return [
         *parts,
         f"<p>The deepest fall is {h['deepest_fall_share']:.1%} of the highest balance before it, "
-        "at the end of a day. If every trade open at one time had hit its stop, up to "
+        "at the end of a day. If every trade open at one time had hit its stop, about "
         f"{_usd(stops['loss'])} would have been lost at once, {stops['share']:.1%} of the wallet."
-        f"{at} Fees are in it, but no price that jumps past a stop.</p>",
+        f"{at} Fees are in it, but no market impact, no funding and no price that jumps past a "
+        "stop. So a real loss can be larger.</p>",
     ]
 
 

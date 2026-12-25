@@ -15,6 +15,7 @@ from itertools import chain, pairwise
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+from uuid import uuid4
 
 import polars as pl
 
@@ -514,16 +515,13 @@ def save(
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{name}.html"
     _new(path.with_suffix(".json"), json.dumps(doc, sort_keys=True, separators=(",", ":")) + "\n")
-    try:
-        room, text = ROOM, ""
-        while not text or len(text.encode("utf-8")) > MAX_BYTES:
-            if not room:
-                raise ValueError(f"even with daily candles the page is over {MAX_BYTES:,} bytes")
-            text = page(doc, chart(config, parts, doc["trades"], room))
-            room = room * 3 // 4
-        _new(path, text)
-    finally:
-        overview(folder)
+    room, text = ROOM, ""
+    while not text or len(text.encode("utf-8")) > MAX_BYTES:
+        if not room:
+            raise ValueError(f"even with daily candles the page is over {MAX_BYTES:,} bytes")
+        text = page(doc, chart(config, parts, doc["trades"], room))
+        room = room * 3 // 4
+    _new(path, text)
     return path
 
 
@@ -541,8 +539,8 @@ def overview(folder: Path) -> Path:
     for file in folder.glob("*.json"):
         try:
             doc = json.loads(file.read_text("utf-8"))
-            found.append((doc["saved"], file.stem, _overview_row(doc, file)))
-        except ValueError, KeyError, TypeError, OSError:
+            found.append((str(doc["saved"]), file.stem, _overview_row(doc, file)))
+        except Exception:  # one odd file must not hide all the others
             broken.append(file.name)
     head = ["Saved (UTC)", "Idea", "Days", "Coins", "Data"]
     numbers = ("Trades", "Result (USDT)", "Simply holding (USDT)", "Trials by then")
@@ -559,9 +557,13 @@ def overview(folder: Path) -> Path:
         "money.</p>",
         f"<p>Could not be read: {_t(', '.join(sorted(broken)))}</p>" if broken else "",
     ]
-    path, new = folder / "index.html", folder / "index.html.part"
-    new.write_text(html("Practice results", parts, STYLE, ""), encoding="utf-8", newline="\n")
-    new.replace(path)  # so that nobody ever sees half a page
+    path, new = folder / "index.html", folder / f"index.{uuid4().hex}.part"
+    text = html("Practice results", parts, STYLE, "")
+    try:
+        new.write_bytes(text.encode("utf-8", "replace"))
+        new.replace(path)  # so that nobody ever sees half a page
+    finally:
+        new.unlink(missing_ok=True)
     return path
 
 
@@ -576,7 +578,7 @@ def _overview_row(doc: Mapping[str, Any], file: Path) -> list[str]:
         _t(doc["saved"][:16].replace("T", " ")),
         f"{name}, {_t(kind)}",
         _t(" to ".join(doc["days"])),
-        _t(", ".join(doc["settings"]["pairs"])),
+        f'<span style="white-space:normal">{_t(", ".join(doc["settings"]["pairs"]))}</span>',
         "made up" if doc["made_up"] else "real",
         _n(f"{h['trades']:,}"),
         _n(f"{h['result']:,.2f}"),

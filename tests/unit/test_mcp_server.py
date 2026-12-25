@@ -408,6 +408,7 @@ def test_a_page_that_cannot_be_saved_is_told(home: Path, monkeypatch: pytest.Mon
     def full(*_: object) -> None:
         raise OSError("disk full")
 
+    chart = server.practice.chart
     monkeypatch.setattr(server.practice, "chart", full)
 
     async def script(call: Call) -> None:
@@ -415,7 +416,17 @@ def test_a_page_that_cannot_be_saved_is_told(home: Path, monkeypatch: pytest.Mon
         ok, text = await call("get_result", job=1)
         assert ok and "| After real costs | 49 |" in text
         assert "The page with the trades could not be saved: OSError: disk full\n" in text
-        assert "simply holding the coins: " in text
+        assert "simply holding the coins: " in text and "The overview" not in text
+
+        def locked(*_: object) -> None:
+            raise PermissionError("in use")
+
+        monkeypatch.setattr(server.practice, "chart", chart)
+        monkeypatch.setattr(server.practice, "overview", locked)
+        assert (await call("start_backtest", **RUN, **DAYS))[0]
+        ok, text = await call("get_result", job=2)
+        assert ok and "Every trade on candles, for the human to open in a browser: " in text
+        assert "The overview of all results is not up to date: PermissionError: in use" in text
 
     talk(server.create(home, Scripted()), script)
 

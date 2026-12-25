@@ -16,6 +16,7 @@ from valain.costs.data import read
 from valain.costs.fragility import Repriced, levels
 from valain.costs.funding import held_funding
 from valain.data_guard.quality import STEP
+from valain.data_guard.snapshot import verify_snapshot
 from valain.dsl.parser import Strategy
 from valain.engine.base import Config, Timerange, Trade
 from valain.validation.page import deepest_fall
@@ -37,23 +38,28 @@ def numbers(
     days: when the idea could trade each coin. daily: what the account won or lost on each day.
     """
     fee = trades[0].trade.fee_open if trades else FEE
-    result = math.fsum(t.profit for t in trades)
+    found: dict[str, Any] = {"trades": len(trades), "result": sum(t.profit for t in trades)}
+    # Whatever goes wrong here: a verdict that took hours must not be lost for it.
     try:
-        held: dict[str, Any] = holding(config, days, fee)
-    except Exception as e:  # whatever it is: a verdict that took hours must not be lost for this
-        held = {"problem": str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"}
-    balance = list(accumulate(daily, initial=config.wallet))
-    top, _, fall = deepest_fall(balance)
-    found = {
-        "result": result,
-        "holding": held,
-        "trades": len(trades),
-        "losing_streak": losing_streak(trades),
-        "deepest_fall": fall,
-        "deepest_fall_share": fall / balance[top] if fall else 0.0,
-        "stops": all_stops(trades, s, config),
-    }
-    return {**found, "words": _words(found, s)}
+        found["holding"] = holding(config, days, fee)
+    except Exception as e:
+        found["holding"] = {"problem": _why(e)}
+    try:
+        balance = list(accumulate(daily, initial=config.wallet))
+        top, _, fall = deepest_fall(balance)
+        risk = {
+            "losing_streak": losing_streak(trades, s, config),
+            "deepest_fall": fall,
+            "deepest_fall_share": fall / balance[top] if fall else 0.0,
+            "stops": all_stops(trades, s, config),
+        }
+        return {**found, **risk, "words": _words(found, s)}
+    except Exception as e:
+        return {**found, "words": [f"The risk could not be calculated: {_why(e)}."]}
+
+
+def _why(e: Exception) -> str:
+    return str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"
 
 
 def holding(config: Config, days: Mapping[str, Timerange], fee: float) -> dict[str, Any]:
@@ -62,7 +68,12 @@ def holding(config: Config, days: Mapping[str, Timerange], fee: float) -> dict[s
     have in its trades at the same time."""
     if not days:
         raise ValueError("no days were tested")
-    money = config.stake_amount * min(config.max_open_trades, len(days))
+    verify_snapshot(config.snapshot)
+    # One trade per coin at a time, and Freqtrade keeps 1% of the wallet back.
+    spans = days.values()
+    coins_at_once = max(sum(x.start <= d.start < x.end for x in spans) for d in spans)
+    affordable = int(config.wallet * 0.99 / config.stake_amount + 1e-9)
+    money = config.stake_amount * min(config.max_open_trades, coins_at_once, affordable)
     coins: dict[str, dict[str, Any]] = {}
     for pair, span in days.items():
         start, end = (int(t.timestamp() * 1000) for t in (span.start, span.end))
@@ -75,7 +86,9 @@ def holding(config: Config, days: Mapping[str, Timerange], fee: float) -> dict[s
         first, last = int(candles["time"][0]), int(candles["time"][-1]) + STEP[config.timeframe]
         amount = money / len(days) / bought
         fees = amount * (bought + sold) * fee
-        funding = held_funding(config, pair, amount, first, last)
+        # Without a payment at the very end: its rate and price belong to the next day, and after
+        # the last practice day that is an exam day.
+        funding = held_funding(config, pair, amount, first, last - 1)
         coins[pair] = {
             "from": _day(first),
             "to": _day(last - 1),
@@ -95,10 +108,16 @@ def holding(config: Config, days: Mapping[str, Timerange], fee: float) -> dict[s
     }
 
 
-def losing_streak(trades: Sequence[Repriced]) -> int:
+def losing_streak(trades: Sequence[Repriced], s: Strategy, config: Config) -> int:
     """The most trades in a row that lost money after real costs, in the order they ended."""
     longest = now = 0
-    for r in sorted(trades, key=lambda r: (r.closed, r.trade.open_time)):
+    candle = timedelta(milliseconds=STEP[config.timeframe])
+
+    def ended(r: Repriced) -> tuple[datetime, datetime]:  # inside a candle is after its open
+        inside = r.closed != r.trade.close_time or _inside(r.trade, s)
+        return r.closed + candle * inside, r.trade.open_time
+
+    for r in sorted(trades, key=ended):
         now = now + 1 if r.profit < 0 else 0
         longest = max(longest, now)
     return longest
