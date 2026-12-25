@@ -37,9 +37,10 @@ The generated file corrects these. All were seen in the pinned version. `tests/i
 | Silently lowers the leverage to the exchange's maximum, which would move the stop | Stops the run with an error |
 | Loads as many 1h candles as 5m candles before the start | Asks for enough for both (`startup_candle_count`), or refuses above 2,494 |
 
-Two differences are left:
+Three differences are left. The last two need a pair whose tick size got finer while the trade was open (P3.7):
 
 - If the stop is hit inside the very candle in which `max_hold` ends, Freqtrade books the stop, not the open of that candle.
-- If the rounded price of an exit misses its candle in the middle of a run, the order stays open and fills in a later candle, or is placed again. So the trade ends a little late, but it doesn't vanish. It takes a pair whose tick size got finer while the trade was open, and a candle narrower than the old tick.
+- If the rounded price of an exit misses its candle in the middle of a run, the order waits at that price. The trade then ends when the price comes back to it, at the next exit signal, the stop or the end of the range. So it doesn't vanish, but it can end days late, with another result.
+- If the rounded open fits the last candle, but the rounded take-profit doesn't, a target that was hit in that candle is booked at its open.
 
 **Backtests and hyperopt only.** In dry-run or live mode Freqtrade would need the 1h candles and funding rates to be listed in `informative_pairs`.
