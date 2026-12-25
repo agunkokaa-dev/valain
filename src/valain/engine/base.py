@@ -13,7 +13,7 @@ import json
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Generator, Iterator, Mapping
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from itertools import zip_longest
@@ -247,7 +247,8 @@ class Engine(ABC):
                 raise RuntimeError("the hyperopt ended without a single epoch")
         except BaseException as e:
             if done < epochs:
-                log.finish(number(), "failed", _error(e))
+                with suppress(ValueError):  # a stop just after "ok" was written: it has ended
+                    log.finish(number(), "failed", _error(e))
             raise
 
     @final

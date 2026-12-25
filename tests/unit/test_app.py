@@ -20,8 +20,7 @@ import pytest
 import uvicorn
 
 from valain.app import server
-from valain.app.backup import Backup
-from valain.registry.backup import COPY, back_up
+from valain.registry.backup import COPY, Backup, back_up
 from valain.registry.ideas import Ideas
 from valain.registry.trials import Registry
 
@@ -291,7 +290,7 @@ def test_a_drive_that_hangs_does_not_stop_the_app(
         awake.wait(20)
         return back_up(registry, folder)
 
-    monkeypatch.setattr("valain.app.backup.back_up", asleep)
+    monkeypatch.setattr("valain.registry.backup.back_up", asleep)
     monkeypatch.setattr(Backup, "patience", 0.05)
     now = Backup(home)
     state = now.state()
@@ -301,7 +300,8 @@ def test_a_drive_that_hangs_does_not_stop_the_app(
     assert all(t.daemon for t in threading.enumerate() if "work" in t.name)  # it can be closed
     awake.set()
     monkeypatch.setattr(Backup, "patience", 10.0)
-    assert not now.state()["busy"]
+    good = now.state()
+    assert not good["busy"]
     # The button chooses the same folder again: what is known of a log that fails now, stays.
     (home / "registry" / "ideas.jsonl").write_text("damaged")
     now.choose(str(stick))
@@ -327,7 +327,7 @@ def test_two_apps_on_one_project_copy_one_after_the_other(
         running[0] -= 1
         return {}, []
 
-    monkeypatch.setattr("valain.app.backup.back_up", slow)
+    monkeypatch.setattr("valain.registry.backup.back_up", slow)
     assert [a.state()["problems"] for a in [Backup(home) for _ in range(3)]] == [[]] * 3
     assert most == [1]
 

@@ -97,6 +97,11 @@ class _Run:
     results: Path
     output: Path
 
+    def wait(self) -> None:
+        """In small steps: Windows lets nothing stop us while we wait for a program."""
+        while self.process.poll() is None:
+            time.sleep(0.2)
+
     def check(self, complete: bool) -> None:
         """Raise with the end of Freqtrade's output if the run failed or its result is missing."""
         if self.process.returncode != 0 or not complete:
@@ -126,7 +131,7 @@ class Freqtrade(Engine):
         args = ["--backtest-directory", results, "--export", "trades", "--cache", "none"]
         args += [] if fee is None else ["--fee", str(fee)]
         with self._started("backtesting", strategy, config, timerange, results, args) as run:
-            run.process.wait()
+            run.wait()
             last = run.results / ".last_result.json"
             run.check(last.is_file())
             name = json.loads(last.read_text("utf-8"))["latest_backtest"]
@@ -166,7 +171,7 @@ class Freqtrade(Engine):
         run_input = (strategy, config, timerange, folder)
         # It also tries the strategy's own warm-up. 24 candles of 1h always hold a funding event.
         with self._started("recursive-analysis", *run_input, ["--startup-candle", "24"]) as run:
-            run.process.wait()
+            run.wait()
             text = run.output.read_text("utf-8", errors="replace")
             drift = _drift(text)
             run.check(drift is not None)
@@ -184,7 +189,7 @@ class Freqtrade(Engine):
         args = ["--minimum-trade-amount", "10", "--targeted-trade-amount", "20"]
         args += ["--lookahead-analysis-exportfilename", f"{folder}/bias.csv"]
         with self._started("lookahead-analysis", *run_input, args) as run:
-            run.process.wait()
+            run.wait()
             path = run.results / "bias.csv"
             run.check(path.is_file())
             rows = list(csv.DictReader(path.read_text("utf-8").splitlines()))

@@ -4,6 +4,7 @@ import ast
 import asyncio
 import json
 import re
+import sys
 from collections.abc import Callable, Generator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,13 +13,14 @@ from typing import Any
 import pytest
 from futures_data import clean
 from mcp import Client
+from test_mcp_server import create
 from test_verdict import DAY, STRATEGY, Scripted
 
 from valain.data_guard.snapshot import freeze
 from valain.engine import freqtrade_adapter
 from valain.engine.base import BiasCheck, Config, Epoch, Result, Timerange
 from valain.engine.freqtrade_adapter import Freqtrade
-from valain.mcp_server import server
+from valain.jobs.start import PROGRAM
 from valain.registry.trials import Registry
 from valain.validation import verdict
 
@@ -142,7 +144,7 @@ def test_every_tool_that_runs_something_logs_it_first(
     ran: dict[str, list[str]] = {}
 
     async def main() -> None:
-        async with Client(server.create(home, engine)) as client:
+        async with Client(create(home, engine)) as client:
             for tool in (await client.list_tools()).tools:
                 engine.seen.clear()
                 needed = set(tool.input_schema.get("required", []))
@@ -159,7 +161,7 @@ def test_every_tool_that_runs_something_logs_it_first(
     asyncio.run(main())
     assert ran == {
         **dict.fromkeys(("list_data", "list_ideas", "strategy_language"), []),
-        **dict.fromkeys(("compile_strategy", "get_result"), []),
+        **dict.fromkeys(("compile_strategy", "get_result", "list_jobs"), []),
         "start_backtest": ["bias-check", "backtest", "backtest"],  # the second at double fees
         "start_hyperopt": ["bias-check", "hyperopt"],
         "start_verdict": [
@@ -173,6 +175,7 @@ def parsed() -> Iterator[tuple[str, ast.Module]]:
         yield path.relative_to(SRC).as_posix(), ast.parse(path.read_text("utf-8"))
 
 
+FLAGS = ("NEW_PROCESS_GROUP", "BREAKAWAY_FROM_JOB")
 STARTS = re.compile(r"system|popen|startfile|(posix_)?spawn.*|exec[lv].*|fork.*|create_sub.*")
 
 
@@ -186,7 +189,8 @@ def where(node: ast.AST, function: str = "<module>") -> Iterator[tuple[ast.AST, 
 
 
 def test_nothing_else_can_start_the_engine() -> None:
-    """Only the adapter starts programs, and only the interface, which logs, calls the adapter."""
+    """Only the adapter starts programs, and only the interface, which logs, calls the adapter.
+    One other place starts one: the runner, which does the jobs (P10.5)."""
     programs, adapters, inner, sdk = set(), set(), set(), set()
     for file, tree in parsed():
         for node in ast.walk(tree):
@@ -213,10 +217,11 @@ def test_nothing_else_can_start_the_engine() -> None:
                 or ast.unparse(node.value) == "subprocess"
             ):
                 inner.add((file, function, node.attr))
-    assert programs == {"engine/freqtrade_adapter.py"}
+    assert programs == {"engine/freqtrade_adapter.py", "jobs/start.py"}
+    assert PROGRAM == [sys.executable, "-m", "valain.jobs"]
     assert adapters == {"engine/__init__.py"}
     assert sdk == {"mcp_server/server.py"}
-    base, adapter = "engine/base.py", "engine/freqtrade_adapter.py"
+    base, adapter, runner = "engine/base.py", "engine/freqtrade_adapter.py", "jobs/start.py"
     assert inner == {
         (base, "run", "_run"),
         (base, "hyperopt", "_hyperopt"),
@@ -228,6 +233,11 @@ def test_nothing_else_can_start_the_engine() -> None:
         (adapter, "_started", "run"),  # removes the container
         *((adapter, "_started", constant) for constant in ("PIPE", "STDOUT", "DEVNULL")),
         (adapter, "<module>", "Popen"),  # the type of a field
+        *((runner, "start", name) for name in ("run", "DEVNULL")),
+        (runner, "<module>", "CREATE_NO_WINDOW"),
+        *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
+        *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
+        (runner, "_started", "Popen"),  # a type
     }
 
 
