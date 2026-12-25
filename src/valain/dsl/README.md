@@ -33,14 +33,14 @@ The generated file corrects these. All were seen in the pinned version. `tests/i
 | Can reverse a position in the candle where the stop or take-profit was hit, at that candle's open, which is already in the past | `confirm_trade_entry` refuses it |
 | Counts funding as profit for the take-profit | `custom_roi` takes it out, so the target is a price. Costs about 1 s per 17,000 candles in a position |
 | Knows no delistings: it fills a pause with flat candles, and keeps a trade open after a pair's data has ended | Settles what is open at the close of the last candle, and allows no entries until a new warm-up after a second launch is over. The adapter puts the times into the setting `delistings` (dsl.md §2) |
-| Rounds an exit to the tick size of the month in which the trade was opened. If that misses the last candle of the time range, a trade that is still open vanishes from the results without a word | Doesn't round there, so the trade ends at the open of that candle, as every other one (P3.6, `tests/integration/test_range_end.py`). A target hit in that same candle isn't rounded either: a difference of less than one tick |
+| Rounds an exit to the tick size of the month in which the trade was opened. If the tick got finer since, that price can lie outside the candle. Then the order waits, and the trade ends hours or days later with another result. In the last candle of the time range it even vanishes from the results without a word | Doesn't round an exit that would miss its candle, so the trade ends there, at the price the rules say: exit rule, `max_hold`, take-profit, a stop or liquidation that the price jumped past, and the end of the range (P3.6, P3.7; `tests/integration/test_range_end.py` and `test_exit_candle.py`). Every exit that fits its candle is still rounded |
 | Silently lowers the leverage to the exchange's maximum, which would move the stop | Stops the run with an error |
 | Loads as many 1h candles as 5m candles before the start | Asks for enough for both (`startup_candle_count`), or refuses above 2,494 |
 
-Three differences are left. The last two need a pair whose tick size got finer while the trade was open (P3.7):
+Three differences are left. The last two need a pair whose tick size got finer while the trade was open:
 
 - If the stop is hit inside the very candle in which `max_hold` ends, Freqtrade books the stop, not the open of that candle.
-- If the rounded price of an exit misses its candle in the middle of a run, the order waits at that price. The trade then ends when the price comes back to it, at the next exit signal, the stop or the end of the range. So it doesn't vanish, but it can end days late, with another result.
-- If the rounded open fits the last candle, but the rounded take-profit doesn't, a target that was hit in that candle is booked at its open.
+- An exit that fits its candle is still rounded to the old tick size, so its price can be off by up to half an old tick. And if it isn't exactly the open any more, the other side doesn't open in that candle, as dsl.md §2 says, but at the earliest in the next one.
+- In the last candle of the range, a take-profit isn't rounded either if the rounded open would miss that candle. The same goes for every exit in the last candle before a delisting. That is a difference of less than one old tick.
 
 **Backtests and hyperopt only.** In dry-run or live mode Freqtrade would need the 1h candles and funding rates to be listed in `informative_pairs`.
