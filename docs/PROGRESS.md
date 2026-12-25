@@ -19,6 +19,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: `python -m valain.app` starts a small server and opens the browser; on Windows a double-click on `Valain.cmd` does the same. Five pages with the slim page bar on the right. None is built yet, so they say "Later". Code: `src/valain/app/`, how it keeps others out: its README
 - Decided by the human: D-035 (the app, with `starlette` and `uvicorn` as our own packages, no version changed), D-036 (the held-back days end on 2026-12-31; no code changed), and that "the same money" and the page of an exam stay as built (P9.5)
 - Proof: `tests/unit/test_app.py` asks the real server on a free port: every page, ten kinds of foreign requests refused, the content policy, and that the app imports nothing that can start a run. `Valain.cmd` started it on Windows with only `C:\Windows` on the PATH, and the port was open on 127.0.0.1 only. Looked at in a browser, 1440 and 390 px wide
+- Review by a fresh subagent: 0 critical, 0 high, 3 medium, 8 low. All are fixed. The medium ones: the test that the app can't start a run missed relative imports; a browser that blocks kept the server from starting; and the README sent people from WSL to the double-click file, which needs a setup made in Windows
 - Status: Done
 - Next: P10.2
 

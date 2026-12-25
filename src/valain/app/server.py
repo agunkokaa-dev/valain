@@ -9,8 +9,10 @@ import argparse
 import http.client
 import mimetypes
 import socket
+import threading
 import webbrowser
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
 
 import uvicorn
@@ -158,25 +160,30 @@ def _running(port: int) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Valain's local app.")
     ap.add_argument("--home", type=Path, default=ROOT, help="project folder, for made-up data")
-    ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--port", type=int, default=PORT, help=f"{PORT} if left out")
     ap.add_argument("--no-browser", action="store_true", help="don't open the page")
     args = ap.parse_args(argv)
     home, address = args.home.resolve(), f"http://{HOST}:{args.port}/"
     if not home.is_dir():
         print(f"ERROR: there is no folder {home}")
         return 1
+    if not 1024 <= args.port < 2**16:
+        print("ERROR: the port must be a number from 1024 to 65535")
+        return 1
     try:
         listening = socket.create_server((HOST, args.port))
     except OSError as e:
-        if _running(args.port) != str(home):
-            print(f"ERROR: port {args.port} can't be used: {e}. Try another one: --port 8018")
+        if (other := _running(args.port)) != str(home):
+            why = f"the Valain app of {other} runs there" if other else e
+            print(f"ERROR: port {args.port} can't be used: {why}. Add --port and another number.")
             return 1
         print(f"Valain already runs at {address}")
         if not args.no_browser:
             webbrowser.open(address)
         return 0
     print(f"Valain runs at {address}\nIt answers this PC only. To stop it, close this window.")
-    if not args.no_browser:  # the socket is open, so the page waits for the server below
-        webbrowser.open(address)
-    uvicorn.Server(config(create(home, args.port))).run(sockets=[listening])
+    if not args.no_browser:  # some browsers return only when they are closed
+        threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
+    with suppress(KeyboardInterrupt):  # Ctrl+C is how to stop it
+        uvicorn.Server(config(create(home, args.port))).run(sockets=[listening])
     return 0
