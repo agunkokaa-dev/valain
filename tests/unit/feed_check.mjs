@@ -22,7 +22,8 @@ globalThis.fetch = async (url) => {
   const q = new URL('http://x' + url).searchParams, path = url.split('?')[0].replace('/binance', ''); let j;
   if (path.endsWith('aggTrades')) { const to = newest() - 3, from = q.has('fromId') ? +q.get('fromId') : to - 999; j = []; for (let a = from; a <= to && j.length < 1000; a++) j.push(trade(a)); }   /* its answer lags behind */
   else if (path.endsWith('depth')) j = { lastUpdateId: bookId, bids: [['100.0', '5'], ['99.9', '6']], asks: [['100.1', '7'], ['100.2', '8']] };
-  else if (path.endsWith('klines')) { const len = q.get('interval') === '1m' ? 6e4 : 3e5, t = Math.floor(now / len) * len; j = [[t - len, '1', '2', '1', '2', '0', 0, '30', 0, '0', '10'], [t, '2', '3', '2', '3', '0', 0, '40', 0, '0', '30']]; }
+  else if (path.endsWith('klines')) { const len = q.get('interval') === '1m' ? 6e4 : 3e5, t = Math.floor(now / len) * len; j = [[t - len, '1', '2', '1', '2', '0', 0, now - t < 8000 ? '20' : '30', 0, '0', '10'],   /* at first unfinished */
+    [t, '2', '3', '2', '3', '0', 0, '40', 0, '0', '30']]; }
   else if (path.endsWith('ticker/24hr')) j = { priceChangePercent: '1.5', quoteVolume: '1000' };
   else throw Error('not asked for: ' + path);
   return { ok: true, json: async () => j };
@@ -43,8 +44,12 @@ const sum = (from, to) => { let b = 0, s = 0; for (let a = from; a <= to; a++) {
 const whole = (t) => { const bars = m.s5.filter((x) => x.t >= t && x.t < t + 6e4); assert.equal(bars.length, 12); const first = 50_000 + (t - start) / 100, [b, s] = sum(first, first + 599); assert.ok(Math.abs(bars.reduce((n, x) => n + x.b, 0) - b) < 1e-6, 'bought'); assert.ok(Math.abs(bars.reduce((n, x) => n + x.s, 0) - s) < 1e-6, 'sold'); };
 const minute = () => Math.ceil((now - start) / 6e4) * 6e4 + start;
 
-/* It says "live" once, when everything is there, and a full minute adds up. */
+/* It says "live" once, when everything is there, and a full minute adds up. A candle that was loaded
+   too early is finished later, and a live one is never replaced by an older look at it. */
 await run(3000); assert.deepEqual(said, ['live']); assert.ok(m.bookOk && m.fund === 0.0001 && m.chg === 1.5);
+const early = m.m1.find((b) => b.t === start - 6e4); assert.equal(early.b + early.s, 20);
+sock('market').say({ e: 'kline', k: { i: '1m', t: start, o: '2', h: '3', l: '2', c: '3', q: '45', Q: '31' } });
+await run(20e3); const full = m.m1.map((b) => [b.t - start, b.b + b.s]); assert.deepEqual(full, [[-6e4, 30], [0, 45]]);
 let t = minute(); await run(t + 61e3 - now); whole(t); whole(t - 6e4);
 /* Trades that never arrive over the live connection are asked for. */
 t = minute(); for (let a = 0; a < 40; a++) skip.add(50_000 + (t - start) / 100 + 200 + a);

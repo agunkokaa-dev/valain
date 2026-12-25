@@ -82,7 +82,7 @@ export class LiveFeed {
   constructor(m, onStatus) { this.m = m; this.on = onStatus; this.dead = false; this.tries = 0; this.open(); }
   stop() { this.dead = true; this.close(); }
   close() {
-    this.run = (this.run || 0) + 1; clearInterval(this.watch); clearTimeout(this.again);
+    this.run = (this.run || 0) + 1; clearInterval(this.watch); clearTimeout(this.again); clearTimeout(this.second);
     for (const w of this.ws || []) { w.onclose = w.onmessage = w.onerror = null; try { w.close(); } catch {} }
     this.ws = [];
   }
@@ -187,14 +187,18 @@ export class LiveFeed {
     this.m.tape = this.m.tape.concat(liqs).sort((a, b) => a.T - b.T);
     await this.drain(S, run);
   }
-  async candles(S, run) {
+  /* Just after a candle has ended, Binance may still answer with an unfinished one. Its amounts only
+     grow, so the fuller one is right, and a second look a little later finds what was missing. */
+  async bars(S, run) {
     for (const [name, i] of [['m1', '1m'], ['m5', '5m']]) {
       const j = await this.get('/fapi/v1/klines?symbol=' + S + '&interval=' + i + '&limit=300'); if (run !== this.run) return;
-      const a = j.map((k) => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], b: +k[10], s: k[7] - k[10] })), end = a[a.length - 1].t;
-      const newer = this.m[name].filter((b) => b.t >= end), same = newer[0] && newer[0].t === end ? newer[0] : null, l = a[a.length - 1];
-      if (same && same.b + same.s >= l.b + l.s) a.pop(); else if (same) newer.shift();   /* the fuller one is the later one */
-      this.m[name] = a.concat(newer);
+      const have = new Map(this.m[name].map((b) => [b.t, b])), end = j[j.length - 1][0];
+      this.m[name] = j.map((k) => { const b = { t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], b: +k[10], s: k[7] - k[10] }, h = have.get(b.t); return h && h.b + h.s >= b.b + b.s ? h : b; }).concat(this.m[name].filter((b) => b.t > end));
     }
+  }
+  async candles(S, run) {
+    await this.bars(S, run); if (run !== this.run) return;
+    this.second = setTimeout(() => this.bars(S, run).catch(() => {}), 15e3);
     const j = await this.get('/fapi/v1/ticker/24hr?symbol=' + S); if (run !== this.run) return;
     if (this.m.chg === null) { this.m.chg = +j.priceChangePercent; this.m.vol = +j.quoteVolume; }
     this.hasCandles = true; this.ready();

@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P10.2: live market (Claude Code)
+- Did: the human's live page moved into the app, with the look of their design. The feed (`static/feed.mjs`) hears live messages straight from Binance. Past trades, candles and the first order book come through our server (`market.py`), which only passes on four questions for four coins. The made-up demo feed is gone: without a connection the page says "No data", hides the numbers and tries again
+- Changed in the feed: a missing trade shows by its number and is asked for; the page says "Live" only when trades, candles and order book are all there; silence on either of the two connections counts as a loss; and a candle that was loaded too early is finished later. That last one came out of the live check
+- Not in the design, so left out: open interest, mark price, the biggest trade, the filter and the pause button of the old page
+- Proof: on this PC, for BTC and SOL, the 5-second candles of full minutes added up to Binance's own 1-minute candle, traded and bought, also for minutes in which the connection was cut. `tests/unit/feed_check.mjs` runs the feed against a made-up Binance: missing trades, an order book out of step, a cut, silence. `test_market.py`: no other question reaches Binance. Looked at in a browser, 1440 and 390 px wide
+- Known: Binance sometimes counts a trade right at the border of a minute in the neighbouring one (seen once for BTC)
+- Status: Done
+- Next: P10.3
+
 ## 2026-12-25: P10.1: app shell (Claude Code)
 - Did: `python -m valain.app` starts a small server and opens the browser; on Windows a double-click on `Valain.cmd` does the same. Five pages with the slim page bar on the right. None is built yet, so they say "Later". Code: `src/valain/app/`, how it keeps others out: its README
 - Decided by the human: D-035 (the app, with `starlette` and `uvicorn` as our own packages, no version changed), D-036 (the held-back days end on 2026-12-31; no code changed), and that "the same money" and the page of an exam stay as built (P9.5)
