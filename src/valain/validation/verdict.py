@@ -249,6 +249,7 @@ def verdict(
     train: timedelta = TRAIN,
     test: timedelta = TEST,
     say: Callable[[str], object] = print,
+    step: Callable[..., object] = lambda event, **facts: None,
     open_exam: bool = False,
     idea: int | None = None,
 ) -> Verdict:
@@ -259,6 +260,7 @@ def verdict(
 
     config: which pairs and how much money. epochs: combinations to try in each training.
     build: the folder for generated strategy files. say: gets a line per step, never a result.
+    step: gets the name and the facts of each step, results too, for the file of the job (P10.5).
     idea: the number of the saved idea, which every run then has in the registry (P10.3).
     Raises ValueError for input that can't be judged at all, before anything runs. A crash of the
     engine is raised too, and gives no verdict. Everything else that goes wrong is a FAIL.
@@ -302,6 +304,10 @@ def verdict(
     if whole.end - whole.start < MIN_DAYS * DAY:
         raise ValueError(f"only {_days(whole)} would be tested, and it takes {MIN_DAYS} days")
     pairs = tuple(p for p in config.pairs if any(p in tested for *_, tested in plan))
+    step(
+        "plan",
+        windows=[{"train": _ends(w.train), "test": _ends(w.test), "pairs": t} for w, _, t in plan],
+    )
     build.mkdir(parents=True, exist_ok=True)
 
     checked: set[Path] = set()
@@ -323,6 +329,18 @@ def verdict(
     def price(result: Result, config: Config, days: Timerange) -> Priced:
         return after_costs(result, strategy, config, days, margin_tiers)
 
+    def tell(event: str, text: str, **facts: object) -> None:
+        say(text)
+        step(event, text=text, **facts)
+
+    def tried(params: Mapping[str, float], priced: Priced) -> float:
+        """The daily Sharpe ratio of a combination."""
+        trades, daily = priced
+        found, profit = sharpe(daily), math.fsum(t.profit for t in trades)
+        yearly = found * math.sqrt(365)
+        step("try", params=dict(params), trades=len(trades), profit=profit, sharpe=yearly)
+        return found
+
     steps: list[Step] = []
     paid: list[Paid] = []
     trades: dict[bool, list[Repriced]] = {False: [], True: []}  # at normal and at double fees
@@ -334,10 +352,12 @@ def verdict(
         first = replace(config, pairs=plan[0][1])
         untuned = gate(strategy, first, plan[0][0].train)
         for n, (window, known, tested) in enumerate(plan, 1):
-            say(f"window {n} of {len(plan)}: training until {window.train.end - DAY:%Y-%m-%d}")
+            here = f"window {n} of {len(plan)}"
+            upto = _day(window.train.end - DAY)
+            tell("train", f"{here}: training until {upto}", window=n, of=len(plan), tries=epochs)
             old, new = replace(config, pairs=known), replace(config, pairs=tested)
             found = [
-                (sharpe(price(e.result, old, window.train)[1]), e.params)
+                (tried(e.params, price(e.result, old, window.train)), e.params)
                 for e in engine.hyperopt(
                     untuned, old, window.train, registry, epochs, seed, exam, idea
                 )
@@ -345,7 +365,8 @@ def verdict(
             params = max(found, key=lambda f: f[0])[1]  # the first one, if several are equal
             best = tuned(strategy, params)
             path = gate(best, old, window.train)
-            say(f"window {n} of {len(plan)}: test until {window.test.end - DAY:%Y-%m-%d}")
+            upto = _day(window.test.end - DAY)
+            tell("test", f"{here}: test until {upto}", window=n, params=dict(params))
             runs = engine.run(path, new, window.test, registry, exam, idea)
             for double, result in enumerate(runs):
                 priced, daily = price(result, new, window.test)
@@ -353,15 +374,19 @@ def verdict(
                 changes[bool(double)] += daily
                 if not double:
                     profit = math.fsum(t.profit for t in priced)
-                    step = Step(window, tested, params, best.hash(), len(priced), profit)
-                    steps.append(step)
+                    s = Step(window, tested, params, best.hash(), len(priced), profit)
+                    steps.append(s)
                     paid += _paid(n, priced, new)
-        say(f"{CONFIGURATIONS} random configurations over all tested days")
+                    step("tested", window=n, trades=s.trades, profit=profit, days=daily)
+        text = f"{CONFIGURATIONS} random configurations over all tested days"
+        tell("configurations", text, tries=CONFIGURATIONS)
         everything = replace(config, pairs=pairs)
         for e in engine.hyperopt(
             untuned, everything, whole, registry, CONFIGURATIONS, seed, exam, idea
         ):
-            tries[_json(e.params)] = price(e.result, everything, whole)[1]
+            priced, daily = price(e.result, everything, whole)
+            tries[_json(e.params)] = daily
+            tried(e.params, (priced, daily))
     except ValueError as e:
         problems.append(str(e))
 
@@ -806,6 +831,11 @@ def _time(t: datetime | int) -> str:
 
 def _day(t: datetime) -> str:
     return f"{t:%Y-%m-%d}"
+
+
+def _ends(t: Timerange) -> list[str]:
+    """The first and the last day."""
+    return [_day(t.start), _day(t.end - DAY)]
 
 
 def _days(t: Timerange) -> str:

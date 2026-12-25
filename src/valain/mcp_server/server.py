@@ -2,7 +2,8 @@
 
 It has no tool that places orders or takes a key (Rule S1), and none that takes a folder: runs
 always go into the project's own registry. Backtests, hyperopts and verdicts take minutes to
-hours, so they run as jobs, one at a time, and get_result() asks how far one is.
+hours, so each is a job that a program of its own does (valain.jobs, D-037), one at a time. This
+server only checks what is asked for, writes the job down, and reads how far it is.
 How to connect an agent: README.md in this folder.
 Run: python -m valain.mcp_server.server [--home DIR] (MCP over standard input and output)
 --home: another project folder, for made-up data. Only the real one feeds a verdict (Rule I2).
@@ -10,50 +11,37 @@ Run: python -m valain.mcp_server.server [--home DIR] (MCP over standard input an
 
 import argparse
 import json
-import math
-import os
-import sys
-from collections.abc import Callable, Mapping, Sequence
+import time
+from collections.abc import Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
-from threading import Event, Lock, Thread
 from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
-from valain import engine
 from valain.costs.data import read
-from valain.costs.fragility import score
 from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
 from valain.data_guard.universe import universe
-from valain.dsl.codegen import class_name, generate, write
+from valain.dsl.codegen import generate
 from valain.dsl.parser import Strategy, parse
-from valain.engine.base import Config, Engine, Timerange, check_config, is_real, log_folder
-from valain.registry.exams import count_exams
+from valain.engine.base import Config, Timerange, check_config, is_real, log_folder
+from valain.jobs import files
+from valain.jobs.start import start as start_runner
+from valain.jobs.work import counted, exams, listing
 from valain.registry.ideas import Ideas, overview
-from valain.registry.trials import GENESIS, Registry, locked
-from valain.validation import practice
-from valain.validation.dsr import MIN_DAYS, count_trials
-from valain.validation.verdict import (
-    after_costs,
-    cost_stress,
-    cost_table,
-    report,
-    save,
-    sharpe,
-    verdict,
-)
+from valain.registry.trials import busy, locked
+from valain.validation.dsr import MIN_DAYS
 from valain.validation.walk_forward import DAY
 
 ROOT = Path(__file__).resolve().parents[3]
 WAIT = 50.0  # seconds that get_result() waits, so that agents don't ask all the time
-SHOWN = 5  # combinations listed after a hyperopt
+LISTED = 20  # jobs in list_jobs
 MAX_EPOCHS = 1000
 MAX_NAME = 60  # of a strategy: it becomes a part of file names
 _LISTING = "a human has to add the delisted coins to the market list first (make listing)"
+_DIED = "was stopped: its program has ended, for example because the PC was shut down."
 _EXAM_DAYS = f"{EXAM_START:%Y-%m-%d} to {HOLDOUT_START - DAY:%Y-%m-%d}"
 
 INSTRUCTIONS = """Valain judges trading ideas for perpetual futures on past data. It answers one \
@@ -64,7 +52,11 @@ The way from an idea to a verdict:
 2. strategy_language: how to write an idea down. Python is not accepted.
 3. compile_strategy: checks the text.
 4. start_verdict: tunes, tests and judges the idea. Takes hours on real data.
-5. get_result: how far a job is, and its result.
+5. get_result: how far a job is, and its result. list_jobs: the last jobs, of all sessions.
+
+A job goes on by itself, also if your session ends. The human can watch it in the app, and stop it \
+there. If one was stopped, don't start it again unless the human asks for it. Runs of a job that \
+was stopped or died stay in the count.
 
 list_ideas shows the ideas that the human saved while watching the live market, each with its \
 reason and the tries counted for it. If a run tries one of them, or a changed version of it, give \
@@ -105,15 +97,6 @@ around this server.
 """
 
 
-@dataclass
-class Job:
-    what: str
-    progress: str = "starting"
-    result: str = ""
-    error: str = ""
-    done: Event = field(default_factory=Event)
-
-
 class Server(MCPServer):
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
         """Tell the agent about every mistake. The SDK itself ignores unknown arguments, which can
@@ -129,54 +112,57 @@ class Server(MCPServer):
             raise ToolError(f"{name} failed. {type(cause).__name__}: {cause}") from e
 
 
-def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
-    """home: the project folder. tool: the engine, for tests; the pinned one if left out."""
+def create(home: Path = ROOT, start_job: Callable[[Path, int], None] = start_runner) -> MCPServer:
+    """home: the project folder. start_job: starts the runner, valain.jobs; tests have their own."""
     server = Server("valain", instructions=INSTRUCTIONS)
     registry = home / "registry"
-    jobs: list[Job] = []
-    one = Lock()
     told: set[object] = set()  # the exams that somebody was warned about
 
-    def start(what: str, config: Config, work: Callable[[Job, Path], str]) -> str:
-        """Run it in the background. One at a time: an engine run needs most of the memory.
-
-        work gets a folder of its own for strategy files: another text of the same strategy would
-        have the same file name, and replace a file that is in use.
-        """
+    def start(
+        kind: str, strategy: Strategy, config: Config, idea: int | None, **asked: object
+    ) -> str:
+        """Write the job down and start the runner. One at a time: an engine run needs most of the
+        memory."""
+        exam = asked.get("exam")
+        what = f"{kind} {'on' if kind == 'verdict' else 'of'} {strategy.name}{named(idea)}"
+        job = {
+            "kind": kind,
+            "what": f"exam number {exam}: {what}" if exam else what,
+            "strategy": strategy.name,
+            "source": strategy.source,
+            "snapshot": config.snapshot.name,
+            "made_up": not is_real(config.snapshot),
+            "pairs": list(config.pairs),
+            "timeframe": config.timeframe,
+            "max_open_trades": config.max_open_trades,
+            "stake_amount": config.stake_amount,
+            "wallet": config.wallet,
+            "idea": idea,
+            "exam": None,
+            **asked,
+        }
         (home / "build").mkdir(exist_ok=True)
-        with one:
-            for n, other in enumerate(jobs, 1):
-                if not other.done.is_set():
-                    raise ToolError(f"job {n} ({other.what}) is still running; one at a time")
-            alone = locked(home / "build" / "job.lock", wait=False)
+        with locked(home / files.STARTING):  # two agents may ask at the same moment
+            for n in files.numbers(home)[-1:]:
+                if busy(home / files.RUNNING) and not (last := files.load(home, n)).end:
+                    raise ToolError(
+                        f"job {n} ({last.asked['what']}) is still running; one at a time"
+                    )
+            number = files.create(home, job)
             try:
-                alone.__enter__()
-            except OSError as e:
-                raise ToolError("another Valain server is running a job here; one at a time") from e
-            jobs.append(job := Job(what))
-            number = len(jobs)
-
-        def run() -> None:
-            try:
-                build = home / "build" / "strategies" / f"{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
-                build.mkdir(parents=True)
-                job.result = work(job, build)
-            except BaseException as e:  # whatever it is, the agent must hear of it
-                job.error = f"{type(e).__name__}: {e}"
-                with suppress(Exception):  # the registry itself may be what is broken
-                    job.error += f"\n{_counted(registry, config)}"
-            finally:
-                alone.__exit__(None, None, None)
-                job.done.set()
-
-        # shortcut: a job ends when the server does, and its runs stay in the registry. Move jobs
-        # into a process of their own if verdicts must outlive the agent's session.
-        Thread(target=run, daemon=True).start()
-        return f"Job {number} has started: {what}. Ask for it with get_result({number})."
+                start_job(home, number)
+            except Exception as e:
+                files.path(home, number, "txt").write_text(str(e), "utf-8")
+                files.add(home, number, "end", state="failed")
+                raise ToolError(f"job {number} could not be started: {e}") from e
+        return (
+            f"Job {number} has started: {job['what']}. Ask for it with get_result({number}). It "
+            "goes on if your session ends. The human can watch it in the app, and stop it there."
+        )
 
     def prepare(
         source: str, name: str, pairs: Sequence[str], stake: float, wallet: float, most: int
-    ) -> tuple[Strategy, Config, Engine, Path]:
+    ) -> tuple[Strategy, Config]:
         """What every job needs, or a ToolError. Opens no data, so a pair can't lead elsewhere."""
         strategy = _parsed(source)
         if name not in _snapshots(home):
@@ -188,12 +174,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             log_folder(registry, path)
         except ValueError as e:
             raise ToolError(str(e)) from e
-        markets, tiers = _listing(home)
-        if gone := sorted(_not_ready(markets, tiers) & set(pairs)):
+        if gone := sorted(_not_ready(home) & set(pairs)):
             raise ToolError(f"the engine can't trade {gone} yet: {_LISTING}, or leave them out")
-        # A table with delisted coins isn't the engine's own, so it is laid over that one (D-026).
-        ours = tiers if tiers.name != "margin-tiers.json" else None
-        return strategy, config, tool or engine.default(markets, ours), tiers
+        return strategy, config
 
     def named(idea: int | None) -> str:
         """For the name of a job. ToolError if there is no such idea."""
@@ -207,25 +190,18 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             raise ToolError(f"there is no idea {idea}; list_ideas shows what there is")
         return f" for idea {idea}"
 
-    def gate(
-        run: Engine, path: Path, config: Config, days: Timerange, job: Job, idea: int | None
-    ) -> None:
-        job.progress = "checking for look-ahead and warm-up bias"
-        if findings := run.check_bias(path, config, days, registry, idea=idea):
-            raise ValueError(f"the bias gates block this strategy: {'; '.join(findings)}")
-
     @server.tool()
     def list_data() -> str:
         """The frozen snapshots, their coins and days, and the coins that are missing from them."""
         found = _snapshots(home)
         try:
-            exams = str(_exams(registry / "main"))
+            taken = str(exams(registry / "main"))
         except (
             ValueError,
             TypeError,
             KeyError,
         ) as e:  # the coins and days are worth knowing anyway
-            exams = f"can't be counted, {e!r}"
+            taken = f"can't be counted, {e!r}"
         lines = [
             f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are a holdout, off "
             "limits):"
@@ -245,7 +221,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             f"In real snapshots the practice days end on {EXAM_START - DAY:%Y-%m-%d}: improve "
             f"ideas on them. {_EXAM_DAYS} are exam days: only start_verdict with open_exam uses "
             "them, and a human decides about each exam. Made-up data has neither.",
-            f"Exams taken so far, all ideas together: {exams}.",
+            f"Exams taken so far, all ideas together: {taken}.",
             "",
             "All coins of the research, with the times in which they traded:",
         ]
@@ -262,7 +238,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             "trade that is open when its coin is delisted is settled at the last price.",
         ]
         with suppress(ToolError):  # no market list yet: any run says so
-            if gone := sorted(_not_ready(*_listing(home))):
+            if gone := sorted(_not_ready(home)):
                 lines += [f"Not yet for {', '.join(gone)}: {_LISTING}. Leave them out until then."]
         return "\n".join(lines)
 
@@ -325,47 +301,12 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         are allowed, up to 2023-12-31. Counts as one trial. Saves a page with every trade on
         candles. idea: the number of the saved idea it tries, if any, see list_ideas. Returns a
         job for get_result."""
-        strategy, config, run, tiers = prepare(
+        strategy, config = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
         days = _days(first_day, last_day)
         _covered(config, days)
-        of = named(idea)
-
-        def work(job: Job, build: Path) -> str:
-            path = write(strategy, build)
-            gate(run, path, config, days, job, idea)
-            job.progress = "backtest at normal and at double fees"
-            normal, double = (
-                after_costs(r, strategy, config, days, tiers)
-                for r in run.run(path, config, days, registry, idea=idea)
-            )
-            flagged = f"{score(normal[0]):.2%}" if normal[0] else "no trades"
-            log = log_folder(registry, config.snapshot) / "trials.jsonl"
-            name = f"{path.stem}-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
-            return "\n".join(
-                [
-                    f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
-                    _settings(config),
-                    f"Engine: {run.name()}.",
-                    "",
-                    *cost_table(cost_stress(normal, double)),
-                    "",
-                    f"Trades that would have ended another way at real costs: {flagged}",
-                    *_idle(config, {t.trade.pair for t in normal[0]}),
-                    _drawn(
-                        home,
-                        name,
-                        config,
-                        lambda: practice.of_backtest(
-                            strategy, config, days, normal, double, run.name(), tiers, log
-                        ),
-                    ),
-                    _counted(registry, config),
-                ]
-            )
-
-        return start(f"backtest of {strategy.name}{of}", config, work)
+        return start("backtest", strategy, config, idea, days=_ends(days))
 
     @server.tool()
     def start_hyperopt(
@@ -385,7 +326,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         coin needs data on all these days. On real data only practice days are allowed, up to
         2023-12-31. Every combination counts as a trial. idea: the number of the saved idea it
         tries, if any, see list_ideas. Returns a job for get_result."""
-        strategy, config, run, tiers = prepare(
+        strategy, config = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
         days = _days(first_day, last_day)
@@ -393,48 +334,7 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         if days.end - days.start < MIN_DAYS * DAY:
             raise ToolError(f"to compare combinations it takes {MIN_DAYS} days or more")
         _covered(config, days)
-        of = named(idea)
-
-        def work(job: Job, build: Path) -> str:
-            path = write(strategy, build)
-            gate(run, path, config, days, job, idea)
-            found: list[tuple[float, Mapping[str, float], int]] = []
-            traded: set[str] = set()
-            job.progress, end = f"0 of {epochs} combinations", ""
-            try:
-                for e in run.hyperopt(path, config, days, registry, epochs, seed, idea=idea):
-                    trades, daily = after_costs(e.result, strategy, config, days, tiers)
-                    found.append((sharpe(daily) * math.sqrt(365), e.params, len(trades)))
-                    traded |= {t.trade.pair for t in trades}
-                    job.progress = f"{len(found)} of {epochs} combinations"
-            except Exception as e:
-                if not found:
-                    raise
-                end = f"**It stopped before the end.** {type(e).__name__}: {e}\n"
-            best = sorted(found, key=lambda f: -f[0])[:SHOWN]
-            return "\n".join(
-                [
-                    f"Hyperopt of {class_name(strategy)}, {first_day} to {last_day}: "
-                    f"{len(found)} combinations, {epochs} asked for, seed {seed}.",
-                    _settings(config),
-                    f"Engine: {run.name()}.",
-                    f"{end}The best after real costs:",
-                    "",
-                    "| Values | Trades | Sharpe ratio per year |",
-                    "|---|---|---|",
-                    *(
-                        f"| {', '.join(f'{k[2:]} = {v:.10g}' for k, v in params.items())} "
-                        f"| {trades:,} | {ratio:.2f} |"
-                        for ratio, params, trades in best
-                    ),
-                    "",
-                    "The best of many always looks good on the days it was picked on.",
-                    *_idle(config, traded),
-                    _counted(registry, config),
-                ]
-            )
-
-        return start(f"hyperopt of {strategy.name}{of}", config, work)
+        return start("hyperopt", strategy, config, idea, days=_ends(days), epochs=epochs, seed=seed)
 
     @server.tool()
     def start_verdict(
@@ -457,15 +357,16 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         human, then call again with the same arguments. epochs and seed can only be changed on
         made-up data. idea: the number of the saved idea it tries, if any, see list_ideas. Returns
         a job for get_result."""
-        strategy, config, run, tiers = prepare(
+        strategy, config = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
         _searchable(strategy, epochs, seed)
-        of = named(idea)
+        named(idea)
+        number = None
         if open_exam:
             if not is_real(config.snapshot):
                 raise ToolError("made-up data has no exam days: leave open_exam out")
-            taken = _exams(log_folder(registry, config.snapshot))
+            taken = exams(log_folder(registry, config.snapshot))
             exam = (strategy.source, config, epochs, seed, taken, idea)
             if exam not in told:
                 told.add(exam)
@@ -479,94 +380,64 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     "it. Ask them first. If they agree, call start_verdict again with the same "
                     "arguments."
                 )
-
-        def work(job: Job, build: Path) -> str:
-            def say(line: str) -> None:
-                job.progress = line
-
-            v = verdict(
-                strategy,
-                run,
-                config,
-                epochs,
-                seed,
-                tiers,
-                registry,
-                build,
-                say=say,
-                open_exam=open_exam,
-                idea=idea,
-            )
-            try:
-                path = save(v, home / "reports" / "verdicts")
-            except Exception as e:  # hours of work: the agent gets it anyway
-                return f"{report(v)}\nNot everything could be saved: {e}"
-            also = "Beside it: a page for the browser (.html) and all daily results (.json)."
-            if v.exam is None and v.steps:  # an exam gets no candles: its days stay unseen
-                drawn = _drawn(
-                    home, path.stem, config, lambda: practice.of_verdict(v, config, path)
-                )
-                also += f"\n{drawn}"
-            return f"{report(v)}\nSaved as {path}\n{also}"
-
-        what = f"exam number {taken + 1}: " if open_exam else ""
-        return start(f"{what}verdict on {strategy.name}{of}", config, work)
+            number = taken + 1
+        return start("verdict", strategy, config, idea, epochs=epochs, seed=seed, exam=number)
 
     @server.tool()
     def get_result(job: int) -> str:
         """The result of a job, or how far it is. Waits up to a minute if it is still running."""
-        if not 1 <= job <= len(jobs):
-            raise ToolError(
-                f"there is no job {job} since this server started; finished verdicts are in "
-                "reports/verdicts"
-            )
-        found = jobs[job - 1]
-        found.done.wait(WAIT)
-        if not found.done.is_set():
-            return f"Job {job} is still running ({found.what}): {found.progress}"
-        if found.error:
-            raise ToolError(f"job {job} ({found.what}) failed. {found.error}")
-        return found.result
+        until = time.monotonic() + WAIT
+        while (found := _loaded(home, job)).state == "running":
+            if time.monotonic() > until:
+                now = files.progress(found)
+                return f"Job {job} is still running ({found.asked['what']}): {now}"
+            time.sleep(0.2)
+        name = f"job {job} ({found.asked['what']})"
+        try:
+            text = files.path(home, job, "txt").read_text("utf-8")
+        except FileNotFoundError:
+            text = ""
+        if found.state == "done":
+            return text or f"The text of {name} is gone. Look in the folder reports."
+        why = f"failed. {text}"
+        if found.state == "stopped":
+            why = "was stopped by the human in the app." if found.end else _DIED
+        config = Config(home / "data" / "snapshots" / found.asked["snapshot"], (), "", 1, 1, 1)
+        with suppress(Exception):  # the registry itself may be what is broken
+            why += f"\n{counted(registry, config)}"
+        raise ToolError(f"{name} {why}")
+
+    @server.tool()
+    def list_jobs() -> str:
+        """The last jobs, newest first: number, what it is, when it was asked for (UTC), and how
+        far it is. Also those of earlier sessions."""
+        lines = []
+        for n in files.numbers(home)[: -LISTED - 1 : -1]:
+            try:
+                job = files.load(home, n)
+            except ValueError as e:
+                lines += [f"{n}. {e}"]
+                continue
+            now = f"running, {files.progress(job)}" if job.state == "running" else job.state
+            lines += [f"{n}. {job.asked['what']}, {job.asked['time']}: {now}"]
+        return "\n".join(lines or ["No jobs yet."])
 
     return server
 
 
-def _drawn(
-    home: Path,
-    name: str,
-    config: Config,
-    result: Callable[[], tuple[dict[str, Any], list[practice.Part]]],
-) -> str:
-    """Save the practice page. If that fails, the agent still gets the result it belongs to."""
-    words: list[str] = []
+def _loaded(home: Path, number: int) -> files.Job:
     try:
-        doc, parts = result()
-        words = doc["honest"]["words"]
-        path = practice.save(doc, config, parts, home / "reports" / "practice", name)
-        last = f"Every trade on candles, for the human to open in a browser: {path}"
-    except Exception as e:
-        last = f"The page with the trades could not be saved: {type(e).__name__}: {e}"
+        return files.load(home, number)
+    except ValueError as e:
+        raise ToolError(f"{e}; list_jobs shows what there is") from e
+
+
+def _not_ready(home: Path) -> set[str]:
+    """The delisted coins of the universe that are missing in the market list or margin table."""
     try:
-        practice.overview(home / "reports" / "practice")
-    except Exception as e:
-        last += f"\nThe overview of all results is not up to date: {type(e).__name__}: {e}"
-    return "\n".join([*words, last])
-
-
-def _listing(home: Path) -> tuple[Path, Path]:
-    """The newest market list and margin table; those with delisted coins sort after the others."""
-    folder = home / "data" / "markets"
-    markets, tiers = (
-        sorted(folder.glob("binance-*.json")),
-        sorted(folder.glob("margin-tiers*.json")),
-    )
-    if not markets or not tiers:
-        raise ToolError("the market list or margin table is missing: make markets margin-tiers")
-    return markets[-1], tiers[-1]
-
-
-def _not_ready(markets: Path, tiers: Path) -> set[str]:
-    """The delisted coins of the universe that are missing in one of these files."""
+        markets, tiers = listing(home)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
     symbols = json.loads(markets.read_text("utf-8")).get("symbols", [])
     listed = {m["symbol"] for m in symbols if m["status"] == "TRADING"}  # Freqtrade skips others
     known = {name.partition("/")[0] + "USDT" for name in json.loads(tiers.read_text("utf-8"))}
@@ -611,6 +482,10 @@ def _days(first: str, last: str) -> Timerange:
     return Timerange(a, b + DAY)
 
 
+def _ends(days: Timerange) -> list[str]:
+    return [f"{day:%Y-%m-%d}" for day in (days.start, days.end - DAY)]
+
+
 def _lives(config: Config, pair: str) -> tuple[date, date]:
     """The first and last day of a coin in the snapshot."""
     hours = read(config, pair, "1h-futures", [])["time"]
@@ -632,38 +507,6 @@ def _covered(config: Config, days: Timerange) -> None:
             raise ToolError(f"{pair} has data from {first} to {last} only: change days or coins")
 
 
-def _idle(config: Config, traded: set[str]) -> list[str]:
-    idle = ", ".join(p for p in config.pairs if p not in traded)
-    hint = "If that is a surprise, stake_amount may be below the exchange's minimum."
-    return [f"No trades in {idle}. {hint}"] if idle else []
-
-
-def _settings(config: Config) -> str:
-    made_up = "**Made-up data: this says nothing about the strategy.** "
-    return ("" if is_real(config.snapshot) else made_up) + (
-        f"Coins: {', '.join(config.pairs)}. Wallet {config.wallet:,.10g} USDT, "
-        f"{config.stake_amount:,.10g} USDT per trade, "
-        f"at most {config.max_open_trades} open trades. Snapshot {config.snapshot.name}."
-    )
-
-
-def _exams(logs: Path) -> int:
-    return count_exams(*(Registry(logs / f"{name}.jsonl").verify() for name in ("trials", "bias")))
-
-
-def _counted(registry: Path, config: Config) -> str:
-    folder = log_folder(registry, config.snapshot)
-    log = Registry(folder / "trials.jsonl").verify()
-    exams = (
-        f"Exams taken, all ideas together: {_exams(folder)}. " if is_real(config.snapshot) else ""
-    )
-    return (
-        f"The registry now holds {count_trials(log):,} trials, and all of them count in every "
-        f"later verdict. Only start_verdict gives a verdict. {exams}"
-        f"Last hash of the registry: {log[-1]['hash'] if log else GENESIS}"
-    )
-
-
 def _snapshots(home: Path) -> dict[str, dict[str, Any]]:
     """The records of all frozen snapshots, newest first."""
     files = sorted(
@@ -682,8 +525,4 @@ def _snapshots(home: Path) -> dict[str, dict[str, Any]]:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Valain's MCP server, over standard input and output.")
     ap.add_argument("--home", type=Path, default=ROOT, help="project folder, for made-up data")
-    # MCP clients pass on few variables, and without this one Docker can't find `docker compose`.
-    if sys.platform == "win32":
-        drive = os.environ.get("SYSTEMDRIVE", "C:")
-        os.environ.setdefault("PROGRAMFILES", f"{drive}\\Program Files")
     create(ap.parse_args().home.resolve()).run()

@@ -59,6 +59,23 @@ def locked(path: Path, wait: bool = True) -> Iterator[None]:
             yield
 
 
+def busy(path: Path) -> bool:
+    """Whether somebody holds this lock. It only looks, so nobody who wants the lock is kept out."""
+    try:
+        with path.open("rb") as f:
+            if sys.platform == "win32":
+                f.read(1)
+            else:
+                import fcntl
+
+                fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return False
+
+
 class Log:
     """A chained file of entries. What may be in it, and in which order, is up to _follow()."""
 

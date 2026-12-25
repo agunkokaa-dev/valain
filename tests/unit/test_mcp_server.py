@@ -5,12 +5,14 @@ import json
 import math
 import random
 import re
+import shutil
 import sys
+import time
 from collections.abc import Awaitable, Callable, Generator
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 from typing import Any
 
 import pytest
@@ -24,7 +26,9 @@ from valain.costs.fragility import reprice
 from valain.data_guard.holdout import EXAM_START
 from valain.data_guard.snapshot import freeze
 from valain.data_guard.universe import Period
-from valain.engine.base import Config, Epoch, Result, Timerange
+from valain.engine.base import Config, Engine, Epoch, Result, Timerange
+from valain.jobs import files, work
+from valain.jobs.__main__ import run
 from valain.mcp_server import server
 from valain.registry.ideas import Ideas
 from valain.registry.trials import Registry
@@ -35,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 START = datetime(2025, 9, 1, tzinfo=UTC)
 TOOLS = {
     *("list_data", "list_ideas", "strategy_language", "compile_strategy"),
-    *("start_backtest", "start_hyperopt", "start_verdict", "get_result"),
+    *("start_backtest", "start_hyperopt", "start_verdict", "get_result", "list_jobs"),
 }
 RUN: dict[str, Any] = {"source": STRATEGY.source, "pairs": ["AUSDT"]}
 DAYS = {"first_day": "2025-09-02", "last_day": "2025-10-20"}
@@ -44,6 +48,21 @@ DAYS = {"first_day": "2025-09-02", "last_day": "2025-10-20"}
 @pytest.fixture(scope="module")
 def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return project(tmp_path_factory.mktemp("home"), "A")
+
+
+def in_a_thread(engine: Engine) -> Callable[[Path, int], None]:
+    """Does a job here, with a made-up engine. test_jobs.py starts the real program."""
+
+    def start(home: Path, number: int) -> None:
+        Thread(target=run, args=(home, number, engine), daemon=True).start()
+        while not files.load(home, number).steps:
+            time.sleep(0.01)
+
+    return start
+
+
+def create(home: Path, engine: Engine) -> Any:
+    return server.create(home, in_a_thread(engine))
 
 
 def project(home: Path, *coins: str) -> Path:
@@ -67,8 +86,10 @@ def two(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def short(monkeypatch: pytest.MonkeyPatch, home: Path) -> None:
+def short(monkeypatch: pytest.MonkeyPatch, home: Path, two: Path) -> None:
     monkeypatch.setattr(server, "WAIT", 60)
+    for folder in (home, two):  # it may be deleted, and then the jobs start at 1 again
+        shutil.rmtree(folder / "build", ignore_errors=True)
     monkeypatch.setitem(RUN, "snapshot_name", next((home / "data/snapshots").glob("*.json")).stem)
 
 
@@ -114,7 +135,7 @@ def rows(home: Path, days: Timerange, n: int, name: str, fee: float = 0.0005) ->
 def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verdict, "CONFIGURATIONS", 12)
     monkeypatch.setattr(verdict, "windows", _short_windows)
-    monkeypatch.setattr(server, "score", lambda trades: len(trades) / 1000)
+    monkeypatch.setattr(work, "score", lambda trades: len(trades) / 1000)
     days = Timerange(START + DAY, START + 50 * DAY)
 
     async def script(call: Call) -> None:
@@ -190,8 +211,24 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert (page.parent / found["report"]).resolve() == (home / name).with_suffix(".html")
         assert f"| Trials counted | {trials(home)}:" in text
 
+        # The file of the job says the same as the saved results, step by step.
+        steps = files.load(home, 3).steps
+        for window, tested_ in zip(
+            verdict_["windows"], (s for s in steps if s["event"] == "tested"), strict=True
+        ):
+            assert (tested_["trades"], tested_["profit"]) == (window["trades"], window["profit"])
+        won = [day for s in steps if s["event"] == "tested" for day in s["days"]]
+        assert won == [day["normal"] for day in verdict_["days"]]
+        assert steps[-1]["costs"] == verdict_["costs"] and steps[-1]["saved"] == page.stem
+        assert sum(s["event"] == "try" for s in steps) == 3 + 12
+        assert [s["event"] for s in steps if "window" in s] == ["train", "test", "tested"]
+        text = (await call("list_jobs"))[1].splitlines()
+        assert [ln.split(",")[0] for ln in text] == [
+            *("3. verdict on made_up", "2. hyperopt of made_up", "1. backtest of made_up")
+        ] and all(ln.endswith(": done") for ln in text)
+
     before = trials(home)
-    talk(server.create(home, Scripted()), script)
+    talk(create(home, Scripted()), script)
     assert before == 0 and trials(home) == 1 + 7 + (3 + 1) + 12
 
 
@@ -239,7 +276,7 @@ def test_the_engine_gets_what_the_agent_asked_for(
             if tool != "start_verdict":
                 assert "Coins: BUSDT, AUSDT. Wallet 5,000 USDT, 700 USDT per trade" in text
 
-    talk(server.create(two, Noting()), script)
+    talk(create(two, Noting()), script)
 
 
 def test_every_run_for_an_idea_is_counted_for_it(
@@ -293,7 +330,7 @@ def test_every_run_for_an_idea_is_counted_for_it(
         assert not ok and "the saved ideas can't be read" in text
         assert len(logged("trials.jsonl")) == before + 1
 
-    talk(server.create(tmp_path, Scripted()), script)
+    talk(create(tmp_path, Scripted()), script)
 
 
 def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -362,6 +399,15 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert " (not final)\n" in text.split("\n\n")[0] + "\n"
         assert last_day() == datetime(2024, 2, 3, tzinfo=UTC)
         assert "on candles" not in text and len(pages(tmp_path)) == 2  # an exam gets no candles
+        # What anybody can see of it while it runs: its number and its window (D-034).
+        job = files.load(tmp_path, 4)
+        assert (job.asked["exam"], "days" in job.asked) == (1, False)
+        facts = [{k: v for k, v in s.items() if k not in ("time", "pid")} for s in job.steps]
+        assert facts == [
+            {"event": "begin"},
+            {"event": "window", "window": 1, "of": 1, "text": "window 1 of 1"},
+            {"event": "end", "state": "done"},
+        ]
         ok, text = await call("start_verdict", **asked)  # it counts now, so it is another one
         assert ok and "Nothing has started yet." in text and "took 1 before" in text
         assert "all ideas together: 1." in (await call("list_data"))[1]
@@ -374,7 +420,7 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
             ok and "all ideas together: can't be counted, " in text and "AUSDT: 2023-11-01" in text
         )
 
-    talk(server.create(tmp_path, engine), script)
+    talk(create(tmp_path, engine), script)
 
 
 def test_a_coin_that_is_left_out_is_named(two: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -397,7 +443,7 @@ def test_a_coin_that_is_left_out_is_named(two: Path, monkeypatch: pytest.MonkeyP
         ok, text = await call("start_hyperopt", **given, **whole)
         assert not ok and "BUSDT has data from 2025-09-05 to 2025-11-09 only" in text
 
-    talk(server.create(two, OnlyA()), script)
+    talk(create(two, OnlyA()), script)
 
 
 def test_delisted_coins_need_their_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -412,14 +458,18 @@ def test_delisted_coins_need_their_files(tmp_path: Path, monkeypatch: pytest.Mon
         given_to.append((markets, tiers))
         raise RuntimeError("stop here")
 
-    monkeypatch.setattr(server.engine, "default", default)
+    monkeypatch.setattr(work.engine, "default", default)
+
+    def start(home: Path, number: int) -> None:
+        run(home, number)
 
     async def script(call: Call) -> None:
         ok, text = await call("start_backtest", **given)
         assert not ok and "can't trade ['AUSDT'] yet: a human has to add the delisted coins" in text
         assert "make listing" in text
         assert "Not yet for AUSDT: " in (await call("list_data"))[1]
-        ok, text = await call("start_backtest", **{**given, "pairs": ["BUSDT"]})
+        assert (await call("start_backtest", **{**given, "pairs": ["BUSDT"]}))[0]
+        ok, text = await call("get_result", job=1)
         assert not ok and "stop here" in text  # the engine has its own table: nothing is laid over
         assert given_to.pop() == (folder / "binance-2026-01-01.json", None)
 
@@ -432,10 +482,11 @@ def test_delisted_coins_need_their_files(tmp_path: Path, monkeypatch: pytest.Mon
         both[1].write_text("{}")
         assert "Not yet for AUSDT: " in (await call("list_data"))[1]
         both[1].write_bytes((folder / "margin-tiers.json").read_bytes())
-        ok, text = await call("start_backtest", **given)
+        assert (await call("start_backtest", **given))[0]
+        ok, text = await call("get_result", job=2)
         assert not ok and "stop here" in text and given_to.pop() == tuple(both)
 
-    talk(server.create(tmp_path), script)
+    talk(server.create(tmp_path, start), script)
 
 
 def test_a_verdict_that_cannot_be_saved_is_told(
@@ -446,7 +497,7 @@ def test_a_verdict_that_cannot_be_saved_is_told(
 
     monkeypatch.setattr(verdict, "CONFIGURATIONS", 2)
     monkeypatch.setattr(verdict, "windows", _short_windows)
-    monkeypatch.setattr(server, "save", full)
+    monkeypatch.setattr(work, "save", full)
 
     async def script(call: Call) -> None:
         assert (await call("start_verdict", **RUN, epochs=1))[0]
@@ -456,15 +507,15 @@ def test_a_verdict_that_cannot_be_saved_is_told(
         ok, text = await call("compile_strategy", source=STRATEGY.source + "# \ud800")
         assert not ok and "surrogates not allowed" in text
 
-    talk(server.create(home, Scripted()), script)
+    talk(create(home, Scripted()), script)
 
 
 def test_a_page_that_cannot_be_saved_is_told(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def full(*_: object) -> None:
         raise OSError("disk full")
 
-    chart = server.practice.chart
-    monkeypatch.setattr(server.practice, "chart", full)
+    chart = work.practice.chart
+    monkeypatch.setattr(work.practice, "chart", full)
 
     async def script(call: Call) -> None:
         assert (await call("start_backtest", **RUN, **DAYS))[0]
@@ -476,14 +527,14 @@ def test_a_page_that_cannot_be_saved_is_told(home: Path, monkeypatch: pytest.Mon
         def locked(*_: object) -> None:
             raise PermissionError("in use")
 
-        monkeypatch.setattr(server.practice, "chart", chart)
-        monkeypatch.setattr(server.practice, "overview", locked)
+        monkeypatch.setattr(work.practice, "chart", chart)
+        monkeypatch.setattr(work.practice, "overview", locked)
         assert (await call("start_backtest", **RUN, **DAYS))[0]
         ok, text = await call("get_result", job=2)
         assert ok and "Every trade on candles, for the human to open in a browser: " in text
         assert "The overview of all results is not up to date: PermissionError: in use" in text
 
-    talk(server.create(home, Scripted()), script)
+    talk(create(home, Scripted()), script)
 
 
 def test_a_damaged_registry_is_told(home: Path) -> None:
@@ -499,7 +550,7 @@ def test_a_damaged_registry_is_told(home: Path) -> None:
             assert not ok and "failed. " in text and "trials.jsonl" in text, text
 
     try:
-        talk(server.create(home, Scripted()), script)
+        talk(create(home, Scripted()), script)
     finally:
         log.write_bytes(before) if before is not None else log.unlink()
 
@@ -534,7 +585,7 @@ def test_a_job_without_a_result_says_why(home: Path, monkeypatch: pytest.MonkeyP
             (home / name).rename(markets / name)
             assert not ok and "make markets margin-tiers" in text
 
-    talk(server.create(home, Nothing()), script)
+    talk(create(home, Nothing()), script)
 
 
 def _short_windows(period: Timerange, train: object, *_: object) -> tuple[verdict.Window, ...]:
@@ -577,7 +628,7 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
             ("start_hyperopt", {**RUN, **DAYS, "last_day": "2025-09-30"}, "takes 30 days"),
             ("start_verdict", {**RUN, "source": ""}, "can't be used"),
             ("start_verdict", {**RUN, "epochs": 1001}, "must be 1 to 1000"),
-            ("get_result", {"job": 1}, "no job 1"),
+            ("get_result", {"job": 1}, "no job 1; list_jobs shows"),
         ]:
             ok, text = await call(name, **args)
             assert not ok and why in text, (name, text)
@@ -602,7 +653,7 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
     assert "??" not in fixed
     slow = STRATEGY.source.replace("1h", "5m").replace("rsi(close, 5)", "rsi(close@1h, 249)")
     long_name = STRATEGY.source.replace("strategy made_up", f"strategy {'a' * 61}")
-    talk(server.create(home, Scripted()), script)
+    talk(create(home, Scripted()), script)
     assert trials(home) == before
 
 
@@ -642,7 +693,7 @@ def test_what_goes_wrong_in_a_job_is_told(home: Path, monkeypatch: pytest.Monkey
         ok, text = await call("list_data")
         assert not ok and "ZeroDivisionError: division by zero" in text
 
-    talk(server.create(home, Broken()), script)
+    talk(create(home, Broken()), script)
 
 
 def test_a_second_text_of_a_strategy_disturbs_nothing(
@@ -678,7 +729,7 @@ def test_a_second_text_of_a_strategy_disturbs_nothing(
         while "still running" in (await call("get_result", job=2))[1]:
             pass
 
-    talk(server.create(home, Slow()), script)
+    talk(create(home, Slow()), script)
     assert files[0].name == files[1].name and files[0].parent != files[1].parent
 
 
@@ -699,7 +750,7 @@ def test_the_bias_gates_come_first(home: Path) -> None:
     (other / "data").parent.mkdir()
     (home / "data").rename(other / "data")
     try:
-        talk(server.create(other, engine), script)
+        talk(create(other, engine), script)
     finally:
         (other / "data").rename(home / "data")
     assert trials(home) == before and not (other / "registry/dev/trials.jsonl").exists()
@@ -723,18 +774,18 @@ def test_one_job_at_a_time_also_for_two_servers(
             assert "still running (hyperopt of made_up)" in text
         ok, text = await call("start_backtest", **RUN, **DAYS)
         assert not ok and "job 1 (hyperopt of made_up) is still running" in text
-        async with Client(server.create(home, Slow())) as second:
+        async with Client(create(home, Slow())) as second:
             result = await second.call_tool("start_backtest", {**RUN, **DAYS})
-            assert result.is_error and "another Valain server" in result.content[0].text
+            assert result.is_error and "job 1 (hyperopt of made_up) is" in result.content[0].text
             go.set()
             while "still running" in (text := (await call("get_result", job=1))[1]):
                 pass
             assert "2 combinations" in text
             assert not (await second.call_tool("start_backtest", {**RUN, **DAYS})).is_error
-            while "still" in (await second.call_tool("get_result", {"job": 1})).content[0].text:
+            while "still" in (await second.call_tool("get_result", {"job": 2})).content[0].text:
                 pass
 
-    talk(server.create(home, Slow()), script)
+    talk(create(home, Slow()), script)
 
 
 def test_it_speaks_over_standard_input_and_output(home: Path) -> None:

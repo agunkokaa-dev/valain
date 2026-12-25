@@ -27,8 +27,8 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from valain.app.backup import Backup
 from valain.app.market import COINS, Binance
+from valain.registry.backup import Backup
 from valain.registry.ideas import Ideas, overview
 
 ROOT = Path(__file__).resolve().parents[3]
