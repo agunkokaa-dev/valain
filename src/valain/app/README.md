@@ -75,7 +75,7 @@ Your agent starts a run, and here you watch it. The page reads the file of the j
 
 The numbers are the ones of the saved verdict: `test_at_the_end_the_page_says_what_the_report_says` compares them.
 
-Limits: the list holds the newest 20 runs, and an older one opens by its number, like `/backtest#7`. Runs from before the job runner (P10.5) left no file, so they aren't here. While days are being traded the page can't say how far it is: the engine doesn't tell.
+Limits: the list holds the newest 100 runs, and an older one opens by its number, like `/backtest#7`. Runs from before the job runner (P10.5) left no file, so they aren't here. While days are being traded the page can't say how far it is: the engine doesn't tell.
 
 ## Backup
 

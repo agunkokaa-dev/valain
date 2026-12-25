@@ -9,9 +9,7 @@ from typing import Any
 
 from valain.jobs import files
 
-# shortcut: every question reads that many whole files (about 0.3 MB for a long verdict). Keep what
-# is known of the ended ones if that gets slow. An older job opens by its number, /backtest#7.
-LISTED = 20
+LISTED = 100  # an older job opens by its number, /backtest#7
 
 ABOUT = ("kind", "strategy", "source", "made_up", "pairs", "timeframe", "days", "idea")
 MONEY = ("wallet", "stake_amount", "max_open_trades")
@@ -36,7 +34,7 @@ def listed(home: Path) -> list[dict[str, Any]]:
     found = []
     for number in reversed(files.numbers(home)[-LISTED:]):
         try:
-            found.append(_told(home, files.load(home, number)))
+            found.append(_told(home, files.load(home, number, whole=False)))
         except ValueError as e:
             found.append({"number": number, "error": str(e)})
     return found
