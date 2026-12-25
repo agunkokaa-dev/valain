@@ -114,7 +114,7 @@ function terminal(run, hidden) {
 
 function draw() {
   show('lead', job); show('none', !list.length);
-  for (const id of ['exam', 'squares', 'cards', 'facts', 'picture', 'ends', 'answer', 'again', 'terminal', 'made', 'playing', 'stopping', 'sure']) if (!job || id !== 'sure') show(id, false);
+  for (const id of ['exam', 'squares', 'cards', 'facts', 'picture', 'why', 'ends', 'answer', 'again', 'terminal', 'made', 'playing', 'stopping', 'sure']) if (!job || id !== 'sure') show(id, false);
   if (!job) return;
   const going = job.state === 'running';
   show('stopping', going); show('sure', going && sure); $('stop').disabled = job.stopping; say('stop', job.stopping ? 'Stopping…' : 'Stop this run');
