@@ -50,11 +50,11 @@ function cards(run, hidden) {
     say('proof', alone ? 'One backtest' : 'Out-of-sample: prove it');
     say('trading', { waiting: 'Waiting', learning: 'Waiting', trading: 'Trading', ended: 'Ended', done: 'Done' }[w.state]);
     say('tested', span(w.test) + ', on ' + coins(w.pairs) + ' (' + some(length(w.test), 'day', 'days') + ')');
-    say('fixed', alone ? 'With the default values. These days are known, so a good result proves nothing.' : w.params ? 'Now fixed: ' + values(w.params) + '.' : w.state === 'ended' ? 'It never got its values.' : 'Waits for the values. Nothing changes after that.');
+    say('fixed', alone ? 'With the default values. These days are known, so a good result proves nothing.' : w.params ? 'Now fixed: ' + values(w.params) + '.' : w.state === 'ended' ? 'It never got its values.' : w.state === 'done' ? 'Its values could not be written down.' : 'Waits for the values. Nothing changes after that.');
     say('result', w.profit === null ? w.state === 'trading' ? alone ? 'Trading' : 'Trading unseen days' : w.state === 'ended' ? 'Not finished' : 'Not started' : hidden ? 'Hidden until the end' : money(w.profit) + ' USDT');
     $('result').classList.toggle('violet', w.profit > 0 && !hidden);
     const n = run.done.length;
-    say('sofar', (w.profit === null ? '' : some(w.trades, 'trade', 'trades') + '. ') + (alone ? '' : !n ? 'No finished step yet' : hidden ? n + ' of ' + some(run.windows.length, 'step', 'steps') + ' finished' : 'Total after ' + some(n, 'step', 'steps') + ': ' + money(run.total) + ' USDT'));
+    say('sofar', (w.profit === null ? '' : some(w.trades, 'trade', 'trades') + '. ') + (alone ? '' : run.missing ? 'Some steps are missing, so there is no total' : !n ? 'No finished step yet' : hidden ? n + ' of ' + some(run.windows.length, 'step', 'steps') + ' finished' : 'Total after ' + some(n, 'step', 'steps') + ': ' + money(run.total) + ' USDT'));
   }
 }
 
@@ -124,23 +124,25 @@ function draw() {
     say('window', (job.window ? 'Window ' + job.window + ' of ' + job.of : 'Starting') + (going ? '' : ', ' + STATES[job.state])); say('now', '');
     return;
   }
-  const whole = read(job, steps), ready = !going && whole.end?.state === 'done' && whole.done.length > 0;
+  const whole = read(job, steps), ready = !going && whole.end?.state === 'done' && whole.done.length > 0 && !whole.missing;
   if (view === 'steps' && !ready) view = 'live';
   const run = view === 'replay' ? read(place < steps.length ? { ...job, state: 'running' } : job, steps.slice(0, place)) : whole;
   const over = !going && (view !== 'replay' || place === steps.length), hidden = $('hide').checked && !over;
   show('made', job.made_up);
   say('title', (going ? 'Live: ' : '') + kind(job));
   say('about', going ? 'It goes on if you close this page or Claude Code.' : view === 'replay' ? 'A fast replay of the run of ' + clock(job.time) + '.' : (job.made_up ? 'On made-up data, ' : 'On practice days, ') + clock(job.time) + '.');
-  say('now', !over || view === 'live' ? (going ? 'Running for ' + ago(job.time) + ': ' : '') + (over ? { done: 'Finished.', failed: 'It failed. All its tries stay in the record and count.', stopped: 'It was stopped. All its tries stay in the record and count.' }[job.state] : run.doing + (run.random ? ', ' + run.random.tried + ' of ' + run.random.tries : '')) : run.kind === 'backtest' ? 'One setting over days that are known. A good result here proves nothing.' : '');
+  say('now', !over || view === 'live' ? (going ? 'Running for ' + ago(job.time) + ': ' : '') + (over ? { done: 'Finished.' + (run.missing ? ' Some steps could not be written down. The report is complete.' : ''), failed: 'It failed. All its tries stay in the record and count.', stopped: 'It was stopped. All its tries stay in the record and count.' }[job.state] : run.doing + (run.random ? ', ' + run.random.tried + ' of ' + run.random.tries : '')) : run.kind === 'backtest' ? 'One setting over days that are known. A good result here proves nothing.' : '');
   const any = run.windows.length > 0, live = view !== 'steps';
   if (run.windows.length > 1 && live) { squares(run, hidden); show('squares', true); }
   if (any && live) { cards(run, hidden); show('cards', true); }
-  if (run.done.length && !hidden) { picture(run, step); show('picture', true); }
+  if (run.done.length && !hidden && !run.missing) { picture(run, step); show('picture', true); }
   if (live) { show('terminal', true); terminal(run, hidden); }
   else {
-    facts(run); show('facts', true); aside(run, step);
-    show('ends', run.end.costs); show('why', run.random);
+    facts(run); show('facts', true); aside(run, step); show('why', run.random);
     if (run.random) { say('fixedones', run.random.earned + ' of ' + run.random.tried + ' earned'); say('honest', money(run.total) + ' USDT'); }
+  }
+  if (!live || (over && run.missing && run.end?.state === 'done')) { // these come from the report, not from the steps
+    show('ends', run.end.costs);
     $('costs').replaceChildren(...(run.end.costs || []).map((c) => { const th = make('th', '', c.name); th.scope = 'row'; return make('tr', '', th, make('td', '', money(c.profit))); }));
     show('answer', run.end.answer); say('said', run.end.answer || ''); say('reason', run.end.reason || '');
   }
@@ -154,7 +156,7 @@ function draw() {
 function open(j) {
   const fresh = job?.number !== j.number || job.time !== j.time, was = job?.state;
   if (fresh) { pause(); steps = []; view = 'live'; sure = false; drawn = ''; }
-  steps.push(...j.steps); job = j;
+  steps.push(...j.steps); job = j; if (j.state !== 'running' || j.stopping) wrong = '';
   if (j.state !== 'running' && (fresh || was === 'running')) { view = 'steps'; step = job.exam ? 0 : Math.max(0, read(job, steps).done.length - 1); sure = false; }
   const now = [j.number, j.state, j.stopping, j.window, steps.length, j.state === 'running' && ago(j.time || Date.now())].join();
   if (now !== drawn) { drawn = now; draw(); }

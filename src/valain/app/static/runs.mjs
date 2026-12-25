@@ -50,6 +50,7 @@ export function read(job, steps) {
       log(s.text, 'head'); log('  out-of-sample  ' + w.test.join(' to ') + '   ' + coins(w.pairs));
     }
     if (s.event === 'tested') {
+      if (w.train && !w.params) missing = true;
       Object.assign(w, { state: 'done', profit: s.profit, trades: s.trades, days: s.days }); w = null;
       log('  ' + some(s.trades, 'trade', 'trades') + ', after real costs: ' + money(s.profit) + ' USDT', s.profit > 0 ? 'violet head' : 'head', true);
     }
@@ -60,11 +61,14 @@ export function read(job, steps) {
     }
   }
   if (job.state === 'stopped' && !run.end) log('stopped: the program that did it has ended', 'orange head');
-  if (missing) log('Some steps could not be written down, so this is not all of it. The report is complete.', 'orange');
-  if (run.end || job.state !== 'running') for (const x of run.windows) if (['learning', 'trading'].includes(x.state)) x.state = 'ended';
   run.done = run.windows.filter((x) => x.profit !== null);
   run.total = run.done.reduce((a, x) => a + x.profit, 0);
   run.trades = run.done.reduce((a, x) => a + x.trades, 0);
+  /* Without the result of a window the total would be wrong. In the end it must be the one of the report. */
+  const begun = run.windows.findLastIndex((x) => x.state !== 'waiting'), real = run.end?.costs?.[1]?.profit ?? run.total;
+  run.missing = missing || run.windows.some((x, i) => x.profit === null && i < begun) || Math.abs(real - run.total) > .01;
+  if (run.missing) log('Some steps could not be written down, so this is not all of it. The report is complete.', 'orange');
+  if (run.end || job.state !== 'running') for (const x of run.windows) if (['learning', 'trading'].includes(x.state)) x.state = 'ended';
   return run;
 }
 
