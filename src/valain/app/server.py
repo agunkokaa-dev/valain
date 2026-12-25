@@ -1,0 +1,172 @@
+"""The app's small server (P10.1): it serves the pages to the browser on this PC, and nobody else.
+
+It can't start a run of any kind, and takes no key (D-035, Rule S1). How it works: README.md here.
+Run: python -m valain.app [--home DIR] [--port N] [--no-browser]
+--home: another project folder, e.g. one with made-up data.
+"""
+
+import argparse
+import http.client
+import mimetypes
+import socket
+import threading
+import webbrowser
+from collections.abc import Sequence
+from contextlib import suppress
+from pathlib import Path
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, PlainTextResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+ROOT = Path(__file__).resolve().parents[3]
+HOST = "127.0.0.1"  # never another one: other computers must not reach it
+PORT = 8017
+STATIC = Path(__file__).with_name("static")
+STREAM = "wss://fstream.binance.com"  # public market data, straight to the browser
+
+# Windows takes the types from its registry, where a program may have set another one. The browser
+# would then refuse the file.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/svg+xml", ".svg")
+
+LATER = {
+    "/": ("Live market", "Candles, waiting orders and trades, as they happen."),
+    "/ideas": ("Ideas", "Every idea you saved, with its reason and the tries counted for it."),
+    "/research": ("Research", "All tries of an idea, side by side."),
+    "/backtest": ("Backtest", "A test, while it runs."),
+    "/forward-test": ("Forward test", "Locked rules on days that nobody has seen."),
+}
+
+SAFE = {
+    # Own files and Binance's stream, nothing else: no other site, no script inside a page
+    "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; "
+    f"img-src 'self'; connect-src 'self' {STREAM}; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "cross-origin-resource-policy": "same-origin",
+    "cross-origin-opener-policy": "same-origin",
+    "cache-control": "no-store",  # after an update the browser must not keep an old page
+}
+
+
+class Guard:
+    """Lets only the app's own pages in.
+
+    Any website that is open in the browser can send requests to 127.0.0.1 too, under its own name
+    or, with a trick in its DNS, under another host name. The browser says where a request comes
+    from, so everything that isn't ours is refused.
+    """
+
+    def __init__(self, app: ASGIApp, port: int) -> None:
+        self.app, self.host, self.origin = app, f"{HOST}:{port}", f"http://{HOST}:{port}"
+
+    def _refusal(self, scope: Scope) -> str | None:
+        h = Headers(scope=scope)
+        if h.getlist("host") != [self.host]:
+            return "this app only answers to its own address"
+        origins = h.getlist("origin")
+        if any(o != self.origin for o in origins):
+            return "requests from other websites are refused"
+        if h.get("sec-fetch-site", "none") not in ("none", "same-origin"):
+            return "requests from other websites are refused"
+        if scope["method"] not in ("GET", "HEAD") and not origins:
+            return "changes are only accepted from the app's own pages"
+        return None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":  # the server's own start and stop; it speaks no WebSocket
+            await self.app(scope, receive, send)
+            return
+
+        async def safely(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message).update(SAFE)
+            await send(message)
+
+        why = self._refusal(scope)
+        answer = PlainTextResponse(f"Refused: {why}.\n", 403) if why else self.app
+        await answer(scope, receive, safely)
+
+
+def _page(name: str, path: str) -> str:
+    """A page from static/, with the page bar in it."""
+    bar = (STATIC / "bar.html").read_text("utf-8")
+    here = bar.replace(f'href="{path}"', f'href="{path}" aria-current="page"')
+    return (STATIC / name).read_text("utf-8").replace("<!--bar-->", here)
+
+
+def _later(request: Request) -> HTMLResponse:
+    title, text = LATER[request.url.path]
+    page = _page("later.html", request.url.path)
+    return HTMLResponse(page.replace("{title}", title).replace("{text}", text))
+
+
+def create(home: Path, port: int) -> ASGIApp:
+    """home: the project folder. port: the one it listens on, which every request must name."""
+
+    def whose(_: Request) -> PlainTextResponse:
+        return PlainTextResponse(str(home))
+
+    routes = [
+        *(Route(path, _later) for path in LATER),
+        Route("/api/home", whose),
+        Mount("/static", StaticFiles(directory=STATIC)),
+    ]
+    return Guard(Starlette(routes=routes), port)
+
+
+def config(app: ASGIApp) -> uvicorn.Config:
+    return uvicorn.Config(app, http="h11", ws="none", log_level="warning", server_header=False)
+
+
+def _running(port: int) -> str:
+    """The project folder of the Valain app that already listens there, or nothing."""
+    ask = http.client.HTTPConnection(HOST, port, timeout=3)
+    try:
+        ask.request("GET", "/api/home")
+        answer = ask.getresponse()
+        return answer.read(1000).decode("utf-8") if answer.status == 200 else ""
+    except OSError, http.client.HTTPException, ValueError:
+        return ""
+    finally:
+        ask.close()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Valain's local app.")
+    ap.add_argument("--home", type=Path, default=ROOT, help="project folder, for made-up data")
+    ap.add_argument("--port", type=int, default=PORT, help=f"{PORT} if left out")
+    ap.add_argument("--no-browser", action="store_true", help="don't open the page")
+    args = ap.parse_args(argv)
+    home, address = args.home.resolve(), f"http://{HOST}:{args.port}/"
+    if not home.is_dir():
+        print(f"ERROR: there is no folder {home}")
+        return 1
+    if not 1024 <= args.port < 2**16:
+        print("ERROR: the port must be a number from 1024 to 65535")
+        return 1
+    try:
+        listening = socket.create_server((HOST, args.port))
+    except OSError as e:
+        if (other := _running(args.port)) != str(home):
+            why = f"the Valain app of {other} runs there" if other else e
+            print(f"ERROR: port {args.port} can't be used: {why}. Add --port and another number.")
+            return 1
+        print(f"Valain already runs at {address}")
+        if not args.no_browser:
+            webbrowser.open(address)
+        return 0
+    print(f"Valain runs at {address}\nIt answers this PC only. To stop it, close this window.")
+    if not args.no_browser:  # some browsers return only when they are closed
+        threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
+    with suppress(KeyboardInterrupt):  # Ctrl+C is how to stop it
+        uvicorn.Server(config(create(home, args.port))).run(sockets=[listening])
+    return 0

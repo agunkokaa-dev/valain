@@ -449,3 +449,28 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - L.1 and L.2 stay "After go" until the human moves them.
 - Why A: each exam raises the bar for all later ideas, and shows more of the exam days. So it is better to have the rule first. Practice stays free meanwhile
 - Consequences: the verdict rule, its limits and "not final" stay as they are (D-005, D-027, D-033). The MCP server tells the agents that no exam is taken for now. The second study of option A waits for an idea that is worth it
+
+## D-035: A local app, with starlette and uvicorn as our own packages
+- Status: Accepted (human, 2026-12-25)
+- Date: 2026-12-25
+- Task: P10.1 to P10.4
+- Context: So far only an AI agent can use Valain. The human has no screen to watch the market on, and no place to write an idea down before it is tested.
+- Decision: a small app that runs only on the user's own PC, in `src/valain/app/`.
+  - `starlette` and `uvicorn` become our own dependencies, in the versions that `uv.lock` already had because the `mcp` package needs them. Nothing else is added.
+  - The app may ask Binance for public market data, without a key.
+- Consequences:
+  - The app can't start a backtest, a hyperopt, a verdict or an exam. It can only save an idea. Runs still go through the MCP server, so they are counted as before (Rule I1).
+  - No layer imports the app, and the app imports no layer that runs or judges anything.
+  - Live prices never become test data. The app doesn't save them; only a saved idea holds one price.
+  - It has no place for an API key, an order or a signal (Rule S1).
+
+## D-036: The held-back days end on 2026-12-31
+- Status: Accepted (human, 2026-12-25)
+- Date: 2026-12-25
+- Task: none yet; the forward test (L.2) needs it
+- Context: D-011 holds back all days from 2026-01-01 on, without an end. So every new day would be held back too, and a forward test (L.2) could never start.
+- Decision: the holdout is 2026-01-01 to 2026-12-31. Days from 2027-01-01 on are for watching live and for forward tests.
+- Consequences:
+  - **This is a decision only: no code has changed.** `HOLDOUT_START` still refuses every day from 2026-01-01 on, also those of 2027. That is on the safe side. The end date comes into the code with the forward test (L.2).
+  - Whoever watches the live market before 2027 sees held-back days, a few minutes or hours at a time. Valain can't tell what somebody has seen. An idea that comes from watching those days isn't fresh for the holdout.
+  - The start of the holdout and the exam days stay as they are (D-011, D-033).

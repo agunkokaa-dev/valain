@@ -53,6 +53,10 @@ The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.
 
 Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours. By default it is practice: it uses the days up to 2023-12-31 and can't be a PASS. The exam on 2024 and 2025 needs the argument `open_exam`; the agent should ask you before each one.
 
+### Open the app
+
+Run `make app`. It opens a page in your browser that only this PC can reach. It is new: its pages still say "later" ([what works](src/valain/app/README.md)). If you set Valain up in Windows itself instead of WSL (`uv sync --locked`), double-click `Valain.cmd`.
+
 ### Look at the trades
 
 Each backtest and each practice verdict saves a page in `reports/practice/`. It shows every trade on candles, what simply holding the same coins would have brought after fees and real funding, and how much could have been lost. `reports/practice/index.html` lists all results, newest first and without a ranking. [Here is one with made-up prices](docs/example-practice.html); download it and open it in a browser. How it works: [docs/spec/practice.md](docs/spec/practice.md). The pages stay on your PC. No check uses them.

@@ -1,6 +1,6 @@
 UV ?= uv
 
-.PHONY: setup check test test-integration ft-smoke ft-download markets margin-tiers vision-download audit quality funding delisted snapshot listing data uncut demo
+.PHONY: setup check test test-integration ft-smoke app ft-download markets margin-tiers vision-download audit quality funding delisted snapshot listing data uncut demo
 
 COMPOSE = docker compose -f freqtrade/docker-compose.yml run --rm
 FT = $(COMPOSE) freqtrade
@@ -20,6 +20,10 @@ check:
 
 test:
 	$(UV) run pytest
+
+# The local app (P10.1). On Windows, double-click Valain.cmd instead.
+app:
+	$(UV) run python -m valain.app
 
 # Synthetic data only (Rule D5). Needs Docker and network (Freqtrade loads Gate's market list).
 ft-smoke:
