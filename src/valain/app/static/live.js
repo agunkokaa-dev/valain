@@ -177,12 +177,12 @@ function idea() {
 $('why-text').oninput = idea;
 $('save').onclick = async () => {
   const sent = { ...shown, reason: $('why-text').value }, words = shown.coin + ' at ' + px(shown.price); saving = true; set('notsaved', ''); idea();
-  try {
-    const r = await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) }), j = await r.json();
-    if (!r.ok) throw Error(j.error);
+  let j; try { j = await (await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) })).json(); } catch { j = { error: 'Not saved: the Valain app doesn’t answer. Is its window still open?' }; }
+  if (j.error) set('notsaved', j.error);
+  else {
     set('savedas', 'Saved as idea ' + j.number); set('savedat', words + ', ' + day(Date.parse(j.time)) + ', ' + hms(Date.parse(j.time), false));
     $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus();
-  } catch (e) { set('notsaved', e.message.startsWith('Not saved') || e.message.startsWith('This is') ? e.message : 'Not saved: the Valain app doesn’t answer. Is its window still open?'); }
+  }
   saving = false; idea();
 };
 $('another').onclick = () => { $('saved').hidden = true; $('writing').hidden = false; $('why-text').focus(); };
