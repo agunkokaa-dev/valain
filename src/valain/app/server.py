@@ -7,6 +7,7 @@ Run: python -m valain.app [--home DIR] [--port N] [--no-browser]
 
 import argparse
 import http.client
+import json
 import mimetypes
 import socket
 import threading
@@ -17,14 +18,17 @@ from pathlib import Path
 
 import uvicorn
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, PlainTextResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from valain.app.market import Binance
+from valain.app.market import COINS, Binance
+from valain.registry.ideas import Ideas, count_tries
+from valain.registry.trials import Registry
 
 ROOT = Path(__file__).resolve().parents[3]
 HOST = "127.0.0.1"  # never another one: other computers must not reach it
@@ -39,8 +43,9 @@ mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
 
+LONGEST = 20_000  # bytes of an idea that is sent; its reason has at most 2,000 letters
+
 LATER = {
-    "/ideas": ("Ideas", "Every idea you saved, with its reason and the tries counted for it."),
     "/research": ("Research", "All tries of an idea, side by side."),
     "/backtest": ("Backtest", "A test, while it runs."),
     "/forward-test": ("Forward test", "Locked rules on days that nobody has seen."),
@@ -111,13 +116,41 @@ def _later(request: Request) -> HTMLResponse:
     return HTMLResponse(page.replace("{title}", title).replace("{text}", text))
 
 
+def _saved(registry: Path) -> dict[str, object]:
+    """The ideas with the tries that the record counts for each."""
+    ideas = [{**e["body"], "time": e["time"]} for e in Ideas(registry / "ideas.jsonl").verify()]
+    real, made_up = (
+        count_tries(Registry(registry / log / "trials.jsonl").verify()) for log in ("main", "dev")
+    )
+    for idea in ideas:
+        idea |= {"tries": real[idea["number"]], "made_up": made_up[idea["number"]]}
+    return {"ideas": ideas, "tries": real.total(), "without": real[None]}
+
+
 def create(home: Path, port: int) -> ASGIApp:
     """home: the project folder. port: the one it listens on, which every request must name."""
 
-    binance = Binance()
+    binance, registry = Binance(), home / "registry"
 
     def live(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("live.html", "/"))
+
+    def ideas(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("ideas.html", "/ideas"))
+
+    def saved(_: Request) -> JSONResponse:
+        try:
+            return JSONResponse(_saved(registry))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
+
+    async def save(request: Request) -> JSONResponse:
+        sent = b""
+        async for part in request.stream():
+            sent += part
+            if len(sent) > LONGEST:
+                return JSONResponse({"error": "This is too long for an idea."}, 413)
+        return await run_in_threadpool(_save, registry, sent)
 
     def whose(_: Request) -> PlainTextResponse:
         return PlainTextResponse(str(home))
@@ -132,12 +165,34 @@ def create(home: Path, port: int) -> ASGIApp:
 
     routes = [
         Route("/", live),
+        Route("/ideas", ideas),
+        Route("/api/ideas", saved, methods=["GET"]),
+        Route("/api/ideas", save, methods=["POST"]),
         *(Route(path, _later) for path in LATER),
         Route("/api/home", whose),
         Route("/binance/{path:path}", past, methods=["GET"]),
         Mount("/static", StaticFiles(directory=STATIC)),
     ]
     return Guard(Starlette(routes=routes), port)
+
+
+def _save(registry: Path, sent: bytes) -> JSONResponse:
+    try:
+        given = json.loads(sent)
+        if set(given) != {"coin", "price", "candle", "reason"} or given["coin"] not in COINS:
+            raise ValueError(
+                "an idea has a coin of the page, a price, a candle length and a reason"
+            )
+        if type(given["price"]) not in (int, float) or not isinstance(given["reason"], str):
+            raise ValueError("the price must be a number, and the reason a text")
+        idea = Ideas(registry / "ideas.jsonl").add(
+            given["coin"], float(given["price"]), given["candle"], given["reason"].strip()
+        )
+    except (TypeError, ValueError, OverflowError, RecursionError) as e:
+        return JSONResponse({"error": f"Not saved: {e}"}, 400)
+    except OSError as e:
+        return JSONResponse({"error": f"Not saved: {e}"}, 500)
+    return JSONResponse({**idea["body"], "time": idea["time"]}, 201)
 
 
 def config(app: ASGIApp) -> uvicorn.Config:

@@ -166,7 +166,7 @@ function side() {
   for (const [p, q] of M.bids) if (p > mid * 0.999) x += p * q; for (const [p, q] of M.asks) if (p < mid * 1.001) y += p * q;
   put('wb', bb, () => 'To buy ' + money(x)); put('ws', bb, () => 'To sell ' + money(y)); $('wbi').style.width = (x + y ? x / (x + y) * 100 : 50) + '%';
   set('clock', day(Date.now()) + ', ' + hms(Date.now(), false));
-  tape();
+  idea(); tape();
 }
 function tape() {
   const el = $('rows'), n = Math.floor(el.clientHeight / 25), out = M.tape.slice(-n).reverse();
@@ -177,6 +177,28 @@ function tape() {
     [e ? hms(e.T) : '', e ? px(e.p) : '', e ? (e.liq ? 'Forced ' : '') + (e.sell ? 'Sell' : 'Buy') : '', e ? money(e.usd) : ''].forEach((s, j) => { if (c[j].textContent !== s) c[j].textContent = s; });
   });
 }
+
+/* ---------- saving an idea ---------- */
+/* Only with a live price: it is saved with the idea, and an old one would be wrong. */
+let saving = false;
+const CANDLE = { s5: '5s', m1: '1m', m5: '5m' };
+function idea() {
+  const on = ui.state === 'live' && M.last > 0;
+  set('with', on ? 'Saved with it: ' + ui.coin + ' at ' + px(M.last) + ', ' + day(Date.now()) + ', ' + hms(Date.now(), false) : 'Without live data nothing can be saved.');
+  $('save').disabled = !on || saving || !$('why-text').value.trim();
+}
+$('why-text').oninput = idea;
+$('save').onclick = async () => {
+  const sent = { coin: ui.coin, price: M.last, candle: CANDLE[ui.tf], reason: $('why-text').value }, shown = ui.coin + ' at ' + px(M.last); saving = true; set('notsaved', ''); idea();
+  try {
+    const r = await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) }), j = await r.json();
+    if (!r.ok) throw Error(j.error);
+    set('savedas', 'Saved as idea ' + j.number); set('savedat', shown + ', ' + day(Date.parse(j.time)) + ', ' + hms(Date.parse(j.time), false));
+    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus();
+  } catch (e) { set('notsaved', e.message.startsWith('Not saved') || e.message.startsWith('This is') ? e.message : 'Not saved: the Valain app doesn’t answer. Is its window still open?'); }
+  saving = false; idea();
+};
+$('another').onclick = () => { $('saved').hidden = true; $('writing').hidden = false; $('why-text').focus(); };
 
 /* ---------- controls ---------- */
 function controls() {

@@ -49,10 +49,19 @@
 
 <aside aria-label="Open panels" class="side" id="side">
 <section aria-label="Save an idea" class="box panel" id="p-idea">
+<div id="writing">
 <label for="why-text">Why should this work?</label>
 <textarea id="why-text" rows="5" maxlength="2000"></textarea>
-<p class="soft">Saving an idea isn't built yet.</p>
+<p class="soft" id="with"></p>
+<p class="warn" id="notsaved" role="alert"></p>
 <button type="button" class="main" id="save" disabled>Save idea</button>
+</div>
+<div id="saved" hidden>
+<h2 id="savedas" tabindex="-1"></h2>
+<p class="soft" id="savedat"></p>
+<p class="soft">It never changes. Your agent can read it and write the rules. <a href="/ideas">All ideas</a></p>
+<button type="button" class="main" id="another">Write another</button>
+</div>
 </section>
 <section aria-label="Right now" class="box panel now" id="p-now">
 <h2>Right now</h2>

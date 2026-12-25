@@ -15,6 +15,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P10.3: save idea (Claude Code)
+- Did: the Live market page saves an idea with its reason, coin, last price, candle length and the server's time, only while the price is live. New log `registry/ideas.jsonl`, format `valain-ideas-v1` (`docs/spec/ideas.md`), chained like the trials and only added to. New Ideas page: each idea, how far it got, and its tries. New MCP tool `list_ideas`; the three `start_` tools take an optional idea number that must exist, and every run and bias check then carries it in its start line, like `exam`
+- `Registry` and the new `Ideas` share the chain code (`Log` in `trials.py`). The lines of `valain-registry-v1` are the same as before, and the real registry still checks out with the same head
+- Proof: `test_ideas.py` (a changed, removed or moved line is found; the hash worked out again from the spec; nothing but an idea gets in), `test_every_run_for_an_idea_is_counted_for_it` (all runs of a backtest, a hyperopt and a verdict), `test_app.py` (another website can't save or read ideas). Looked at in a browser, 1440 and 390 px wide. All tests and tries used a temporary folder; the real registry has no idea in it
+- Known: the count per idea relies on the agent giving the number. The page shows how many tries have none
+- Status: Done
+- Next: P10.4
+
 ## 2026-12-25: P10.2: live market (Claude Code)
 - Did: the human's live page moved into the app, with the look of their design. The feed (`static/feed.mjs`) hears live messages straight from Binance. Past trades, candles and the first order book come through our server (`market.py`), which only passes on four questions for four coins. The made-up demo feed is gone: without a connection the page says "No data", hides the numbers and tries again
 - Changed in the feed: a missing trade shows by its number and is asked for; the page says "Live" only when trades, candles and order book are all there; silence on either of the two connections counts as a loss; and a candle that was loaded too early is finished later. That last one came out of the live check
