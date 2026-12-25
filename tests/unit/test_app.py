@@ -7,6 +7,7 @@ import json
 import mimetypes
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -77,7 +78,7 @@ def test_every_page_has_the_page_bar_with_itself_marked(site: Site) -> None:
 
 
 def test_pages_that_are_not_built_say_later(site: Site) -> None:
-    for page in ("/research", "/backtest", "/forward-test"):
+    for page in ("/research", "/forward-test"):
         assert "<h2>Later</h2>" in site.ask(page)[2]
 
 
@@ -378,8 +379,9 @@ def test_a_second_start_opens_the_running_app(
 
 
 def test_the_app_can_not_start_a_run() -> None:
-    """D-035: it imports nothing that runs, judges or tunes, and no other module imports the app."""
-    allowed = ("valain.app", "valain.registry")
+    """D-035: it imports nothing that runs, judges or tunes, and no other module imports the app.
+    Of the job runner it knows only the files (P10.6)."""
+    allowed = ("valain.app", "valain.registry", "valain.jobs.files")
     starters = ("subprocess", "importlib", "runpy", "multiprocessing", "ctypes")
     for path in (APP.parent).rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text("utf-8"))):
@@ -397,3 +399,9 @@ def test_the_app_can_not_start_a_run() -> None:
                     assert not name.startswith(starters), (path, name)
                 else:
                     assert not name.startswith("valain.app"), (path, name)
+    # Nor does anything that it imports: this is all of Valain that is loaded with it.
+    code = "import sys, valain.app.server; print(*(m for m in sys.modules if 'valain' in m))"
+    ran = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    loaded = ran.stdout.split()
+    assert "valain.jobs.files" in loaded and "valain.app.server" in loaded, ran.stderr
+    assert all(m in ("valain", "valain.jobs") or m.startswith(allowed) for m in loaded), loaded

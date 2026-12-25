@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtest, Valain</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/backup.js"></script>
+<script type="module" src="/static/backtest.js"></script>
+</head>
+<body>
+<header class="box top"><span class="brand">Valain</span><h1>Backtest</h1>
+<label class="end which" id="choose" hidden>Run <select id="which"></select></label></header>
+<main class="body">
+<div class="box middle page">
+<p class="warn" id="problem" role="alert"></p>
+<p id="none" hidden>No run yet. Your agent starts them, for example Claude Code. As soon as one goes, you can watch it here.</p>
+
+<div class="lead" id="lead" hidden>
+<div class="name"><h2 id="title"></h2><p id="about"></p></div>
+<div class="controls" id="playing" hidden>
+<button type="button" class="main" id="play">Play</button><button type="button" class="plain" id="restart">Restart</button>
+<button type="button" class="plain" id="speed" aria-label="Speed: normal">1x</button><input type="range" id="slider" min="0" step="1" aria-label="Position in the run">
+</div>
+<div class="controls" id="stopping" hidden><button type="button" class="plain" id="stop">Stop this run</button></div>
+</div>
+<div class="sure" id="sure" hidden><p id="cost"></p><button type="button" class="main" id="yes">Stop it</button><button type="button" class="plain" id="no">Let it run</button></div>
+<p class="warn" id="made" hidden>Made-up data: this says nothing about the strategy.</p>
+<p class="soft" id="now" role="status"></p>
+
+<section aria-label="Exam" id="exam" class="card exam" hidden><h3 id="window"></h3><p>No day and no result of an exam is shown here. When it has ended, your agent gets the report.</p></section>
+
+<div id="squares" hidden><ol class="squares" id="steps" aria-label="Steps"></ol><p class="soft">Violet: made money on unseen days. White: lost money.</p></div>
+
+<div class="two" id="cards" hidden>
+<section class="card learn" id="learn"><div class="split2"><h3>In-sample: learn</h3><span id="learning"></span></div>
+<p id="trained"></p><p class="ask" id="ask"></p><div class="cells" id="cells" role="img"></div><p class="soft" id="tried"></p><p class="got" id="got"></p></section>
+<section class="card learn" id="prove"><div class="split2"><h3 id="proof">Out-of-sample: prove it</h3><span id="trading"></span></div>
+<p id="tested"></p><p class="ask" id="fixed"></p><p class="result" id="result"></p><p id="sofar"></p></section>
+</div>
+
+<section class="card facts" id="facts" aria-label="What was tested" hidden></section>
+
+<section class="card picture" id="picture" aria-label="Result" hidden>
+<div class="charts">
+<div id="bystep">
+<div class="split2"><h3>Tune on the past, then trade the days after it</h3><p class="soft key"><span class="tuning">Tuning</span><span class="unseen-days">Unseen days</span></p></div>
+<div class="plot when" id="when" aria-hidden="true"><i class="tuning"></i><i class="unseen-days"></i></div>
+<h4>Result of each step, USDT</h4>
+<div class="plot bars" id="bars"></div>
+</div>
+<h4>Running total after real costs, USDT</h4>
+<div class="plot line-chart" id="account"></div>
+<div class="plot years" id="years" aria-hidden="true"></div>
+</div>
+<aside aria-label="Chosen step" id="chosen"><h3 id="which-step"></h3>
+<div><h4>1. Tune on the past</h4><p id="tune"></p></div>
+<div><h4>2. Trade days it never saw</h4><p id="trade"></p></div>
+<div><h4>3. Take off real costs</h4><p class="result" id="earned"></p></div>
+<div class="sum"><h4>Total so far</h4><p class="got" id="total"></p><p id="score"></p></div>
+</aside>
+</section>
+
+<div class="two" id="ends" hidden>
+<section class="card half" id="why"><h3>Why step by step matters</h3><div class="pair">
+<div><p class="result violet" id="fixedones"></p><p>One fixed setting over all the days, picked at random. An ordinary backtest looks like that.</p></div>
+<div><p class="result" id="honest"></p><p>Step by step: choose from the past, then trade unseen days.</p></div></div></section>
+<section class="card half"><h3>What costs did to it</h3><table><thead class="unseen"><tr><th scope="col">Costs</th><th scope="col">Result in USDT</th></tr></thead><tbody id="costs"></tbody></table></section>
+</div>
+<section class="card answer" id="answer" hidden><p class="big" id="said"></p><p id="reason"></p></section>
+<p id="again" hidden><button type="button" class="link" id="watch"></button></p>
+
+<section class="card terminal" id="terminal" aria-labelledby="log-name" hidden>
+<div class="split2"><h3 id="log-name">Terminal</h3><label><input type="checkbox" id="hide">Hide results until the end</label></div>
+<div class="log" id="log" tabindex="0" role="region" aria-labelledby="log-name"></div>
+</section>
+</div>
+<div class="box rail right">
+<!--bar-->
+</div>
+</main>
+<footer class="box foot"><span class="end">Runs only on this PC. No orders, no API keys.</span></footer>
+</body>
+</html>

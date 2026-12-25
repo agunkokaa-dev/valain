@@ -44,7 +44,7 @@ Every line has `event` and `time` (UTC). The first is `asked`, with `format`: `v
 | `test` | A test begins with the values that were found: `window`, `params`, `text` |
 | `tested` | Its result after real costs: `window`, `trades`, `profit`, `days` (what the account won or lost each day). A backtest has one |
 | `configurations` | The random configurations of a verdict begin: `tries`, `text`. The `try` lines after it are theirs |
-| `end` | `state`: `done`, `failed` or `stopped`. A finished backtest or verdict also has `costs`, as in the saved results, and `saved`, the name of its page in `reports/practice/`; a verdict has `answer` and `reason` |
+| `end` | `state`: `done`, `failed` or `stopped`. A finished backtest or verdict also has `costs`, as in the saved results, and `saved`, the name of its page in `reports/practice/`; a verdict has `answer` and `reason`. One that failed says `why` |
 
 **An exam** (D-034) has only `asked`, `begin`, `end`, and one `window` line per window, with its number. No day, value or result of it is written here. The report of the exam is in its `.txt`, because `get_result` gives it to the agent, and in `reports/verdicts/`.
 

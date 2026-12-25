@@ -65,6 +65,8 @@ def run(home: Path, number: int, tool: Engine | None = None) -> None:
             state, text = "stopped", str(e)
         except BaseException as e:  # whatever it is, the agent must hear of it
             state, text = "failed", f"{type(e).__name__}: {e}"
+            if files.load(home, number).asked["exam"] is None:  # it could name an exam day
+                facts = {"why": text}
         files.path(home, number, "txt").write_text(text, "utf-8", newline="\n")
         files.add(home, number, "end", state=state, **facts)
 

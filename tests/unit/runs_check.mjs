@@ -1,0 +1,53 @@
+/* P10.6: what the Backtest page says about a run. Run by test_runs.py, which gives the job as the
+   app sends it, and the saved verdict and its report. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const { account, candle, length, money, read, ticks, tuned, values } = await import(pathToFileURL(process.argv[2]));
+const [job, verdict, report] = process.argv.slice(3).map((f) => readFileSync(f, 'utf8')).map((t, i) => i < 2 ? JSON.parse(t) : t);
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' is not ' + b);
+
+/* Small things: a number is rounded as Python does it in the report, not as toLocaleString does. */
+assert.deepEqual([1234567.891, -0.004, 0, 1.005, -1000, 999.999].map(money), ['+1,234,567.89', '0.00', '0.00', '+1.00', '−1,000.00', '+1,000.00']);
+assert.deepEqual(['1h', '15m', '1d', '1m'].map(candle), ['1 hour', '15 minutes', '1 day', '1 minute']);
+assert.equal(length(['2020-02-01', '2020-03-01']), 30);
+assert.equal(values({ p_n: 84, p_k: 0.30000000000000004 }), 'n = 84, k = 0.3');
+assert.deepEqual(tuned('let n = ??(20..100, default 55) # let m = ??(1..2, default 1)\nlet k=??( -1.5 .. 3.0 ,default 2.0)\nlet z = 3'), ['n from 20 to 100', 'k from -1.5 to 3.0']);
+for (const [low, high] of [[0, 0], [0, 5073.15], [-1930.9, 1602.5], [-0.02, 0], [0, 1e6], [-3, 200]]) {
+  const t = ticks(low, high);
+  assert.ok(t[0] <= low && t.at(-1) >= high && t.length > 1 && t.length < 7 && t.some((v) => v === 0), String([low, high, t]));
+}
+
+/* At the end the page says the same as the saved verdict and its report. */
+const run = read(job, job.steps), real = verdict.costs.find((c) => c.name === 'After real costs');
+assert.equal(run.windows.length, verdict.windows.length);
+run.windows.forEach((w, i) => {
+  const saved = verdict.windows[i];
+  assert.deepEqual([w.profit, w.trades, w.params, w.pairs], [saved.profit, saved.trades, saved.params, saved.pairs]);
+  assert.ok(w.state === 'done' && w.tried === w.tries && w.all[w.chosen] === JSON.stringify(w.params));
+  assert.ok(report.includes(money(w.profit).replace('+', '').replace('−', '-')), money(w.profit));
+});
+near(run.total, real.profit); assert.equal(run.trades, real.trades);
+assert.deepEqual(run.end.costs, verdict.costs);
+for (const c of run.end.costs) assert.ok(report.includes(`| ${c.name} | ${c.trades.toLocaleString('en-US')} | ${money(c.profit).replace('+', '').replace('−', '-')} |`), c.name);
+assert.deepEqual([run.end.answer, run.end.reason], [verdict.answer, verdict.reason]); assert.ok(report.includes(run.end.reason));
+assert.deepEqual(run.windows.flatMap((w) => w.days), verdict.days.map((d) => d.normal));
+assert.equal(run.random.tried, verdict.configurations.length);
+const line = account(run).points;
+near(line.at(-1)[1], real.profit); assert.equal(line.length, 1 + verdict.days.length);
+assert.ok(Math.abs(line.at(-1)[0] - 1) < 1e-9 && line[0][1] === 0 && line.every(([x], i) => !i || x > line[i - 1][0]));
+
+/* While it runs: every start of the file gives a page, and nothing is shown before it happened. */
+for (let n = 0; n < job.steps.length; n += 1) {
+  const part = read({ ...job, state: 'running' }, job.steps.slice(0, n)), tested = job.steps.slice(0, n).filter((s) => s.event === 'tested').length;
+  assert.ok(part.done.length === tested && !part.end && part.windows.filter((w) => ['learning', 'trading'].includes(w.state)).length <= 1);
+  if (tested) near(account(part).points.at(-1)[1], part.total);
+  assert.ok(part.log.filter((l) => l.result).length === tested);
+}
+/* A run whose program died says so, a failed one says why, and one that was stopped says by whom. */
+const half = job.steps.slice(0, 9), said = (state, ...more) => read({ ...job, state }, [...half, ...more]).log.at(-1).text;
+assert.match(said('stopped'), /the program that did it has ended/);
+assert.equal(said('stopped', { event: 'end', state: 'stopped' }), 'stopped by you');
+assert.equal(said('failed', { event: 'end', state: 'failed', why: 'no Docker' }), 'failed: no Docker');
+console.log('OK');
