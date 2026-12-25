@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P10.1: app shell (Claude Code)
+- Did: `python -m valain.app` starts a small server and opens the browser; on Windows a double-click on `Valain.cmd` does the same. Five pages with the slim page bar on the right. None is built yet, so they say "Later". Code: `src/valain/app/`, how it keeps others out: its README
+- Decided by the human: D-035 (the app, with `starlette` and `uvicorn` as our own packages, no version changed), D-036 (the held-back days end on 2026-12-31; no code changed), and that "the same money" and the page of an exam stay as built (P9.5)
+- Proof: `tests/unit/test_app.py` asks the real server on a free port: every page, ten kinds of foreign requests refused, the content policy, and that the app imports nothing that can start a run. `Valain.cmd` started it on Windows with only `C:\Windows` on the PATH, and the port was open on 127.0.0.1 only. Looked at in a browser, 1440 and 390 px wide
+- Status: Done
+- Next: P10.2
+
 ## 2026-12-25: P9.5: honest numbers (Claude Code)
 - Did: the practice page and the page of a verdict compare the idea with simply holding the same coins over the same days (long, no leverage, after fees and real funding), and say plainly if the idea did worse. They also show the number of trades, the longest losing streak, the deepest fall, and the loss if all open stops were hit at one time. Warnings below 30 trades, and if the stop is more than 5 times the take-profit. Code: `src/valain/validation/honest.py`
 - `reports/practice/index.html` lists every result, newest first, without a ranking

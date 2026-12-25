@@ -902,6 +902,8 @@ source = { editable = "." }
 dependencies = [
     { name = "mcp" },
     { name = "polars" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -915,6 +917,8 @@ dev = [
 requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "polars", specifier = ">=2.2.0" },
+    { name = "starlette", specifier = ">=1.11.2,<2" },
+    { name = "uvicorn", specifier = ">=0.58.0,<1" },
 ]
 
 [package.metadata.requires-dev]
