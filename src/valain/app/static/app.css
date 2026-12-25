@@ -72,7 +72,7 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 text-align:center;pointer-events:none}
 .nodata strong{font-size:34px;line-height:1.15;color:var(--warn)}
 .nodata span{padding:4px 12px;border-radius:3px;background:#000}
-[data-state=none] :is(.stage canvas,.rows,.vals,.split){opacity:.3}
+[data-state=none] :is(#ohlc,.stage canvas,.rows,.vals,.split){opacity:.3}
 .side{flex:none;width:300px;display:flex;flex-direction:column;gap:4px}
 .panel{padding:14px 16px 16px}
 .panel h2,.panel label{display:block;font-size:17px;font-weight:600}
