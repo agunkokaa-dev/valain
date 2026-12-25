@@ -23,7 +23,7 @@ result, double_fees = engine.run(path, config, timerange, registry)
 
 ## Where Freqtrade works differently from the language
 
-The generated file corrects these. All were seen in the pinned version. `tests/integration/test_codegen.py` covers them, except the leverage one, which was checked by hand.
+The generated file corrects these. All were seen in the pinned version. `tests/integration/test_codegen.py` covers them, unless another test is named, and except the leverage one, which was checked by hand.
 
 | Freqtrade | What the file does |
 |---|---|
@@ -33,9 +33,13 @@ The generated file corrects these. All were seen in the pinned version. `tests/i
 | Can reverse a position in the candle where the stop or take-profit was hit, at that candle's open, which is already in the past | `confirm_trade_entry` refuses it |
 | Counts funding as profit for the take-profit | `custom_roi` takes it out, so the target is a price. Costs about 1 s per 17,000 candles in a position |
 | Knows no delistings: it fills a pause with flat candles, and keeps a trade open after a pair's data has ended | Settles what is open at the close of the last candle, and allows no entries until a new warm-up after a second launch is over. The adapter puts the times into the setting `delistings` (dsl.md §2) |
+| Rounds an exit to the tick size of the month in which the trade was opened. If that misses the last candle of the time range, a trade that is still open vanishes from the results without a word | Doesn't round there, so the trade ends at the open of that candle, as every other one (P3.6, `tests/integration/test_range_end.py`). A target hit in that same candle isn't rounded either: a difference of less than one tick |
 | Silently lowers the leverage to the exchange's maximum, which would move the stop | Stops the run with an error |
 | Loads as many 1h candles as 5m candles before the start | Asks for enough for both (`startup_candle_count`), or refuses above 2,494 |
 
-One difference is left: if the stop is hit inside the very candle in which `max_hold` ends, Freqtrade books the stop, not the open of that candle.
+Two differences are left:
+
+- If the stop is hit inside the very candle in which `max_hold` ends, Freqtrade books the stop, not the open of that candle.
+- If the rounded price of an exit misses its candle in the middle of a run, the order stays open and fills in a later candle, or is placed again. So the trade ends a little late, but it doesn't vanish. It takes a pair whose tick size got finer while the trade was open, and a candle narrower than the old tick.
 
 **Backtests and hyperopt only.** In dry-run or live mode Freqtrade would need the 1h candles and funding rates to be listed in `informative_pairs`.

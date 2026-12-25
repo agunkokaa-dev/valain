@@ -230,6 +230,7 @@ It runs once, and its result stands whatever it is.
 - It was exam number 1: it used all days, the exam days of D-033 included.
 - What it shows: the whole path works on real data, and picking the value that was best in the last year didn't help in the next 90 days. It says nothing about other strategies, or about the future.
 - The full report is in `reports/verdicts/` of the project folder. It isn't in the repo.
+- **A trade may be missing in it** (found on 2026-12-25, P3.6). Until then the engine dropped a trade that was open at the end of a training or test window if the last candle missed its rounded price. That takes three things: the trade was opened in an earlier month, the coin's prices had got more decimals since that month, and the last candle was narrower than the old price step. The strategy has no longest holding time, so a trade could be open at each of the 21 window ends, for each coin: at most 63 trades in the tests. **Whether it happened can't be known from the documents and the code.** It takes the prices or a new run. So the numbers above may be off a little, in either direction, and so may the values picked in a training. The bias gates weren't misled: the bug could only make them block a file, and all 14 passed.
 
 ## 5. Can it recognise a real edge? (P7.5)
 
