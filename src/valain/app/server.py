@@ -20,12 +20,14 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from valain.app.backup import Backup
 from valain.app.market import COINS, Binance
 from valain.registry.ideas import Ideas, overview
 
@@ -42,7 +44,7 @@ mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
 
-LONGEST = 20_000  # bytes of an idea that is sent; its reason has at most 2,000 letters
+LONGEST = 20_000  # bytes that a page may send; the reason of an idea has at most 2,000 letters
 
 LATER = {
     "/research": ("Research", "All tries of an idea, side by side."),
@@ -118,7 +120,7 @@ def _later(request: Request) -> HTMLResponse:
 def create(home: Path, port: int) -> ASGIApp:
     """home: the project folder. port: the one it listens on, which every request must name."""
 
-    binance, registry = Binance(), home / "registry"
+    binance, registry, backup = Binance(), home / "registry", Backup(home)
 
     def live(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("live.html", "/"))
@@ -133,12 +135,19 @@ def create(home: Path, port: int) -> ASGIApp:
             return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
 
     async def save(request: Request) -> JSONResponse:
-        sent = b""
-        async for part in request.stream():
-            sent += part
-            if len(sent) > LONGEST:
-                return JSONResponse({"error": "This is too long for an idea."}, 413)
-        return await run_in_threadpool(_save, registry, sent)
+        answer = await run_in_threadpool(_save, registry, await _sent(request))
+        if answer.status_code == 201:
+            backup.begin()  # the page asks how it went
+        return answer
+
+    def copies(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("backup.html", "/backup"))
+
+    def copied(_: Request) -> JSONResponse:
+        return JSONResponse(backup.state())
+
+    async def choose(request: Request) -> JSONResponse:
+        return await run_in_threadpool(_choose, backup, await _sent(request))
 
     def whose(_: Request) -> PlainTextResponse:
         return PlainTextResponse(str(home))
@@ -156,12 +165,40 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/ideas", ideas),
         Route("/api/ideas", saved, methods=["GET"]),
         Route("/api/ideas", save, methods=["POST"]),
+        Route("/backup", copies),
+        Route("/api/backup", copied, methods=["GET"]),
+        Route("/api/backup", choose, methods=["POST"]),
         *(Route(path, _later) for path in LATER),
         Route("/api/home", whose),
         Route("/binance/{path:path}", past, methods=["GET"]),
         Mount("/static", StaticFiles(directory=STATIC)),
     ]
-    return Guard(Starlette(routes=routes), port)
+    return Guard(Starlette(routes=routes, exception_handlers={413: _too_long}), port)
+
+
+def _too_long(_: Request, e: Exception) -> JSONResponse:
+    return JSONResponse({"error": e.detail if isinstance(e, HTTPException) else str(e)}, 413)
+
+
+async def _sent(request: Request) -> bytes:
+    sent = b""
+    async for part in request.stream():
+        sent += part
+        if len(sent) > LONGEST:
+            raise HTTPException(413, "This is too long.")
+    return sent
+
+
+def _choose(backup: Backup, sent: bytes) -> JSONResponse:
+    try:
+        given = json.loads(sent)
+        if not isinstance(given, dict) or not isinstance(given.get("folder"), str):
+            raise ValueError("a folder is a text")
+        backup.choose(given["folder"])
+    except (OSError, ValueError, RecursionError) as e:
+        return JSONResponse({"error": f"Not changed: {e}"}, 400)
+    backup.begin()
+    return JSONResponse(backup.state())
 
 
 def _save(registry: Path, sent: bytes) -> JSONResponse:

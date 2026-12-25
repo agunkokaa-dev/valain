@@ -16,3 +16,6 @@ export const lost = (j) => j.lost ? many(j.lost) + (j.lost === 1 ? ' names' : ' 
 
 /* The first words of a reason */
 export const short = (s) => { const line = s.split('\n')[0]; if (line.length <= 60) return line; const cut = line.slice(0, 60), at = cut.lastIndexOf(' '); return cut.slice(0, at > 30 ? at : 60) + '…'; };
+
+/* The orange line about the backup (P10.4), or nothing if the last copy is good */
+export const alarm = (s) => s.problems.length ? 'The last backup failed.' : !s.folder ? 'No backup folder is chosen. Your record exists only on this PC, unless you made a copy before.' : s.busy ? 'The backup is still running. Its drive may be asleep.' : '';

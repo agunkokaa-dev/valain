@@ -1,5 +1,6 @@
 /* The Live market page (P10.2): draws the market of feed.mjs and handles the controls. */
 import { COINS, LiveFeed, Market, S5 } from '/static/feed.mjs';
+import { look } from '/static/backup.js';
 import { along } from '/static/words.mjs';
 import { digits, ladder, lastMinute, money, near, scale, span } from '/static/scale.mjs';
 
@@ -181,7 +182,7 @@ $('save').onclick = async () => {
   if (j.error) set('notsaved', j.error);
   else {
     set('savedas', 'Saved as idea ' + j.number); set('savedat', words + ', ' + day(Date.parse(j.time)) + ', ' + hms(Date.parse(j.time), false));
-    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus();
+    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus(); look();
   }
   saving = false; idea();
 };
