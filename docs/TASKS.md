@@ -49,7 +49,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P3.3 | Trial registry: append-only, hash-chained log of strategy, config, data hash and result | Done | Claude Code 2026-12-23 | 5 | P2.4 | Editing any line breaks the chain check | L5 | Format frozen: `docs/spec/registry.md` (D-012) |
 | P3.4 | End-to-end test: hand-written strategy → backtest → registry entry | Done | Claude Code 2026-12-23 | 6 | P3.2, P3.3 | Test passes in CI | L4, L5 | `Engine.run()` logs every run itself. Real Binance runs wait for P3.5 |
 | P3.5 | Saved Binance market list, served to Freqtrade locally, its hash logged with every run | Done | Claude Code 2026-12-23 | 7 | P3.4 | A synthetic backtest with `binance` settings runs without network access | L4 | D-013 option A. The real list is `data/markets/binance-2026-12-23.json` (gitignored) |
-| P3.6 | A trade that is open when the time range ends must never vanish from the results | To do | | — | P3.2 | A test like `test_a_loss_at_the_delisting_never_vanishes`, for the end of a time range | L4 | Found in the review of P2.8, on made-up prices. Freqtrade rounds the forced exit to the tick size of the month of the entry. If the last candle is so narrow that the rounded price misses it, the trade is never reported, whether it won or lost. It takes a tick size that got finer during the trade, so it is rare, but silent. Idea: do at the last candle of the range what `bot_loop_start` in `dsl/codegen.py` does at a delisting |
+| P3.6 | A trade that is open when the time range ends must never vanish from the results | In progress | Claude Code 2026-12-25 | — | P3.2 | A test like `test_a_loss_at_the_delisting_never_vanishes`, for the end of a time range | L4 | Found in the review of P2.8, on made-up prices. Freqtrade rounds the forced exit to the tick size of the month of the entry. If the last candle is so narrow that the rounded price misses it, the trade is never reported, whether it won or lost. It takes a tick size that got finer during the trade, so it is rare, but silent. Idea: do at the last candle of the range what `bot_loop_start` in `dsl/codegen.py` does at a delisting |
 
 ## Phase 4: DSL compiler (L2)
 
@@ -90,7 +90,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.7 | Every verdict also saves its daily results as JSON, next to the report | Done | Claude Code 2026-12-24 | — | P7.4 | The file has the daily changes at normal and double fees, the trades, the random configurations, the checks and all hashes; a test shows that no number of the verdict changed | L4, L5 | `results()` in `validation/verdict.py`, keys in verdict-rule.md §4 |
 | P7.8 | Three answers: PASS, NOT PROVEN, FAIL | Done | Claude Code 2026-12-24 | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human: D-031. `decision()` in `validation/verdict.py` |
 | P7.9 | Research mode: practise freely on the days up to 2023, take a counted exam on 2024 and 2025 | Done | Claude Code 2026-12-25 | — | P7.8, D-033 | On real snapshots a backtest and a hyperopt refuse exam days. A verdict uses practice days only, is titled PRACTICE and is never a PASS. A full one needs `open_exam`, says first how many exams there were, shows its number and is not final until an exam rule is accepted. Exams are counted from the registry (format unchanged), with crashed ones and the first real verdict. `list_data` and the agent instructions explain it. A test for each refusal and for the count | L4, L5 | Decided by the human: D-033. `EXAM_START`, `registry/exams.py`, verdict-rule.md §4 |
-| P7.10 | Study: which rule on the exam days alone tells skill from luck, if each new exam raises the bar? Simulation only | Done | Claude Code 2026-12-25 | — | P7.9 | Design committed before any result; results table; a fresh subagent tried to beat the leader; `docs/spec/exam-rule.md` and a D-entry (Proposed) | L4 | None of three rules is good enough, and a fresh subagent beat the leading one with ideas that make few trades. D-034 (Proposed) is for the human. The verdict rule didn't change |
+| P7.10 | Study: which rule on the exam days alone tells skill from luck, if each new exam raises the bar? Simulation only | Done | Claude Code 2026-12-25 | — | P7.9 | Design committed before any result; results table; a fresh subagent tried to beat the leader; `docs/spec/exam-rule.md` and a D-entry (Proposed) | L4 | None of three rules is good enough, and a fresh subagent beat the leading one with ideas that make few trades. D-034: no rule for now, and no exam. The verdict rule didn't change |
 
 ## Phase 8: MCP server
 
@@ -107,6 +107,8 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P9.1 | Docs, example DSL strategies, short demo; release v0.1 | Done | Claude Code 2026-12-23 | 13 | P8.3 | Tagged release on GitHub | — | Docs, examples, demo, version 0.1.0 and the release notes (`docs/release-v0.1.md`): done. Released on 2026-12-24 as [v0.1.0](https://github.com/agunkokaa-dev/valain/releases/tag/v0.1.0). The human accepts that Cursor is untested (P8.3). No profit claims (Rule S3) |
 | P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
 | P9.3 | Report page: one self-contained HTML file per verdict | Done | Claude Code 2026-12-24 | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | `validation/page.py`, saved next to every report. Example: `docs/example-report.html` |
+| P9.4 | Trades on candles: a page in `reports/practice/` for every backtest and practice verdict | To do | | — | P9.3, P7.9 | Entries, exits, stops, targets and the strategy's price lines on candles; pages under 10 MB; drawing an exam or holdout day of real data is refused | L4 | An exam gets no candle page |
+| P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | To do | | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them |
 
 ## V: Validation (human-owned)
 
@@ -133,7 +135,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | ID | Task | Status | Owner | Depends on | Layer | Notes |
 |---|---|---|---|---|---|---|
 | L.1 | Holdout vault: encrypt the holdout, open it once on `--go` | After go | | P2.5, V.8 | L5 | |
-| L.2 | Forward-test registry: register a test before it starts | After go | | P3.3, V.8 | L5 | |
+| L.2 | Forward-test registry: register a test before it starts | After go | | P3.3, V.8 | L5 | The only thing that can make a result final (D-034) |
 | L.3 | Certificate and public verification page | After go | | P7.4, V.8 | L5 | |
 | L.4 | Hosted certification on licensed data | After go | | V.6, V.8 | — | Revenue track |
 | L.5 | Own vectorised engine for CPCV, if Freqtrade is too slow | After go | | P3.1 | L4 | Plugs into the engine adapter |

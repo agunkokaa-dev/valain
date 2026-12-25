@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P9.4: decision on exams (Claude Code)
+- Did: recorded the human's decision D-034: option A with more days. No exam rule now, every full verdict stays "not final", and no exam is taken. An exam can only turn an idea down; only days that nobody has seen can make a result final (L.2, still `After go`). The README, the specs and the MCP texts say so. New tasks P9.4 and P9.5; P3.6 is claimed.
+- Proof: `make check` by hand; no check, limit or cost changed.
+- Status: Done
+- Decisions: D-034 accepted
+- Next: P3.6, then P9.4 and P9.5
+
 ## 2026-12-25: For the morning (Claude Code)
 **Done and merged**
 - Decisions D-031, D-032 (option A) and D-033, and the P7.6 finding in the release notes (PR #46)

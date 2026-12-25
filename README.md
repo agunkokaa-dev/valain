@@ -55,7 +55,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 
 ## Known limits
 
-- **No full verdict on real data is final yet.** The practice days in it may have been fitted, and which rule judges the exam days alone hasn't been decided.
+- **No full verdict on real data is final yet.** The practice days in it may have been fitted, and we found no rule that judges the exam days alone well enough ([the study](docs/spec/exam-rule.md)). So an exam can only turn an idea down. Only days that nobody has seen yet could confirm one, and that part isn't built.
 - **The exam days are only as fresh as you keep them.** Our own first verdict already used them once. Whoever knows the prices of 2024 and 2025, a person or an AI model, has seen them, and Valain can't tell.
 - Delisted coins need the last step of `make data` ([data-guard.md](docs/spec/data-guard.md#13-trading-delisted-pairs-p28), section 13). A verdict on real data without them names them as missing. What was open when a coin was delisted is settled at its last price in our data, which isn't exactly what Binance paid.
 - An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). Such an idea gets NOT PROVEN, like one that was only lucky. The verdict can't tell them apart.

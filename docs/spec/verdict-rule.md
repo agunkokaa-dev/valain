@@ -114,7 +114,7 @@ Source: Bailey, Borwein, López de Prado and Zhu, "The Probability of Backtest O
 - `start_backtest` and `start_hyperopt` refuse the exam days of real data, and so does the engine interface for every run that belongs to no exam.
 - The first call with `open_exam` starts nothing. It says that this shows the exam days, and how many exams all ideas took before. The same call again starts it.
 - **What counts as an exam.** Every run and bias check of an exam carries its name in the registry (registry.md §3). So it counts from its first entry on, also if it crashes or is stopped. Runs from before D-033 carry no name: those that reach the exam days count as one exam as long as they follow each other as in a walk-forward. So the first verdict on real data is number 1.
-- **Not final.** The full verdict joins practice days and exam days, and the practice days may have been fitted. Which rule judges the exam days alone is open (P7.10). Until the human accepts one, every full verdict on real data says "not final".
+- **Not final.** The full verdict joins practice days and exam days, and the practice days may have been fitted. No rule that judges the exam days alone is good enough (exam-rule.md), so every full verdict on real data says "not final". An exam can only turn an idea down. Only days that nobody has seen can make a result final (L.2), and no exam is taken for now (D-034).
 - A coin without practice days, today WIF and AERGO, is refused in practice. Nothing is left out silently.
 - Made-up data has neither: a verdict on it uses all days, as before, and `open_exam` is refused.
 
