@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ class Fake:
 
             def __init__(self) -> None:
                 self.status, self.headers = status, headers
+                self.length = int(headers.get("missing", 0))  # what never arrived
 
             def read(self, most: int) -> bytes:
                 return body[:most]
@@ -103,6 +105,12 @@ def test_a_lost_connection_is_an_error_and_not_an_empty_answer(binance: type[Fak
     binance.answers = [OSError(), OSError()]
     status, body = b.ask("/fapi/v1/ticker/24hr", ask)
     assert status == 502 and "no connection to Binance" in json.loads(body)["msg"]
+    # An answer that was cut in the middle is no answer. After sleep all old connections are dead:
+    # one is tried, not all of them.
+    binance.answers = [(200, {"missing": "3"}, b'{"a'), (200, {}, b"3")]
+    b._idle.put(Fake(""))
+    b._idle.put(Fake(""))
+    assert b.ask("/fapi/v1/ticker/24hr", ask) == (200, b"3") and b._idle.qsize() == 1
 
 
 def test_it_is_quiet_when_binance_asks_for_it(
@@ -121,6 +129,11 @@ def test_it_is_quiet_when_binance_asks_for_it(
     assert b.ask("/fapi/v1/ticker/24hr", ask)[0] == 503
     now = 167.0
     assert b.ask("/fapi/v1/ticker/24hr", ask) == (200, b"1")
+    # Two answers that were under way at the same time: the longer pause counts.
+    b._quiet_until = now + 120
+    monkeypatch.setattr(market.Binance, "_get", lambda *_: (429, "1", b"{}"))
+    monkeypatch.setattr(market.time, "monotonic", iter([now + 121, now]).__next__)
+    assert b.ask("/fapi/v1/ticker/24hr", ask)[0] == 429 and b._quiet_until == now + 120
 
 
 def test_the_page_and_the_server_know_the_same_coins() -> None:
@@ -129,9 +142,9 @@ def test_the_page_and_the_server_know_the_same_coins() -> None:
     assert coins and tuple(re.findall(r"(\w+):", coins[1])) == market.COINS
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+@pytest.mark.skipif(not shutil.which("node") and "CI" not in os.environ, reason="needs node")
 def test_the_feed() -> None:
-    """Full minutes, missing trades, a broken order book, a cut and a silent connection."""
+    """Full minutes, missing trades, a broken order book, a cut, silence, old news, the scales."""
     check = Path(__file__).with_name("feed_check.mjs")
     ran = subprocess.run(
         ["node", str(check), str(APP / "static" / "feed.mjs")],
