@@ -43,7 +43,7 @@ EXITS = {
     "stop_loss": "stop",
     "liquidation": "liquidated",
     "delisted": "delisted",
-    "force_exit": "end of the days",
+    "force_exit": "end of the period",
 }
 
 
@@ -96,12 +96,7 @@ def chart(
     room: how many numbers they may hold. With too many candles, those of the strategy's own size
     are only there around the trades, and larger ones in between.
     """
-    start, end = parts[0].days.start, max(p.days.end for p in parts)
-    if is_real(config.snapshot) and end > EXAM_START:
-        raise ValueError(
-            f"no candles of real data from {EXAM_START:%Y-%m-%d} on are drawn: the days up to "
-            f"{HOLDOUT_START - DAY:%Y-%m-%d} are exam days, and then comes the holdout (D-033)"
-        )
+    start, end = _allowed(config, parts, done)
     every = lines(parts[0].strategy)
     drawn, step = every[:MAX_LINES], STEP[config.timeframe] // 60_000
     wide = len(PRICES) + len(drawn)
@@ -168,24 +163,55 @@ def chart(
     }
 
 
+def _allowed(
+    config: Config, parts: Sequence[Part], done: Sequence[Mapping[str, Any]]
+) -> tuple[datetime, datetime]:
+    """The first and last moment of the parts. Refuses what must never be in a file."""
+    start, end = parts[0].days.start, max(p.days.end for p in parts)
+    if is_real(config.snapshot) and end > EXAM_START:
+        raise ValueError(
+            f"no candles of real data from {EXAM_START:%Y-%m-%d} on are drawn: the days up to "
+            f"{HOLDOUT_START - DAY:%Y-%m-%d} are exam days, and then comes the holdout (D-033)"
+        )
+    if any(_minute(t["closed"]) * 60 > end.timestamp() for t in done):
+        raise ValueError(f"a trade ends after {end:%Y-%m-%d %H:%M}, when these days are over")
+    return start, end
+
+
+def _filled(df: pl.DataFrame, step: int) -> pl.DataFrame:
+    """As the engine sees it: a pause in the data is filled with candles at the last close."""
+    if df.is_empty() or df["time"][-1] - df["time"][0] == (len(df) - 1) * step:
+        return df
+    every = pl.int_range(df["time"][0], df["time"][-1] + 1, step, dtype=pl.Int64, eager=True)
+    return (
+        pl.DataFrame({"time": every})
+        .join(df, on="time", how="left", maintain_order="left")
+        .with_columns(pl.col("close").forward_fill())
+        .with_columns(pl.col("open", "high", "low").fill_null(pl.col("close")))
+    )
+
+
 def _candles(config: Config, pair: str, parts: Sequence[Part], trees: tuple[Any, ...]) -> Any:
     """time, the prices and each line (l0, l1, ...) in the days of the parts."""
-    kinds = {k: read(config, pair, f"{k}-futures", PRICES) for k in {config.timeframe, "1h"}}
+    own = {k: read(config, pair, f"{k}-futures", PRICES) for k in {config.timeframe, "1h"}}
+    kinds = {k: _filled(df, STEP[k]) for k, df in own.items()}
     found = []
     for part in parts:
         a, b = (int(t.timestamp() * 1000) for t in (part.days.start, part.days.end))
+        # An average on the strategy's own candles can hold 1h values, so those start earlier still.
+        warmup, first = part.strategy.warmup, a
+        starts = {}
+        for k in (config.timeframe, "1h"):
+            starts[k] = first = first - (warmup.get(k, 0) + 2) * STEP[k]
         base, hour = (
-            kinds[k].filter(
-                pl.col("time") >= a - (part.strategy.warmup.get(k, 0) + 1) * STEP[k],
-                pl.col("time") < b,
-            )
+            kinds[k].filter(pl.col("time") >= starts[k], pl.col("time") < b)
             for k in (config.timeframe, "1h")
         )
         columns = {
             f"l{i}": x for i, x in enumerate(values(trees, part.strategy, base, hour))
         }  # fmt: skip
         found.append(base.with_columns(**columns).filter(pl.col("time") >= a))
-    return pl.concat(found)
+    return pl.concat(found).join(own[config.timeframe], on="time", how="semi")
 
 
 def _around(
@@ -204,6 +230,7 @@ def _around(
         spans = [(opened - margin, closed + margin)]
         if closed - opened > 4 * margin:  # the middle of a long trade says little
             spans = [(t - margin, t + margin) for t in (opened, closed)]
+        there, end = len(rows[pair]), rows[pair][-1:]
         for a, b in spans:
             first = times[pair].search_sorted(a // rough * rough)
             last = times[pair].search_sorted((b // rough + 1) * rough)
@@ -215,7 +242,8 @@ def _around(
                 first, last = min(first, before[0]), max(last, before[1])
             rows[pair].append((first, last))
             spent += last - first
-        if spent > most:
+        if spent > most:  # this one has to do without them
+            rows[pair][max(0, there - 1) :] = end
             break
         shown += 1
     return rows, shown
@@ -337,9 +365,9 @@ def page(doc: Mapping[str, Any], drawn: Mapping[str, Any]) -> str:
         if left_out
         else "<p>Nothing was left out: every candle and trade of these days is here.</p>",
         "<h2>All trades</h2>",
-        "<p>Entry, exit, stop and take-profit are the prices at which the engine traded. The "
-        "result is after real costs, in USDT. The last column says if a trade would have ended "
-        "another way at real costs.</p>",
+        "<p>Entry and exit are the prices at which the engine traded. Stop and take-profit are "
+        "worked out from the entry; the engine rounds them. The result is after real costs, in "
+        "USDT. The last column says if a trade would have ended another way at real costs.</p>",
         '<div class="row"><select id="which" aria-label="Trades of"><option value="all">All coins'
         '</option></select><button id="back">Back</button><button id="next">Next</button>'
         '<span id="page" class="soft"></span></div>',
@@ -473,19 +501,24 @@ def _common(s: Strategy, config: Config, kind: str, days: Timerange) -> dict[str
 def save(
     doc: Mapping[str, Any], config: Config, parts: Sequence[Part], folder: Path, name: str
 ) -> Path:
-    """Write NAME.json and NAME.html, never over older ones. Returns the path of the page."""
+    """Write NAME.json and NAME.html, never over older ones. Returns the path of the page.
+
+    The JSON file comes first, so that the trades are kept if the page can't be drawn.
+    """
+    _allowed(config, parts, doc["trades"])
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.html"
+    _new(path.with_suffix(".json"), json.dumps(doc, sort_keys=True, separators=(",", ":")) + "\n")
     room, text = ROOM, ""
     while not text or len(text.encode("utf-8")) > MAX_BYTES:
         if not room:
             raise ValueError(f"even with daily candles the page is over {MAX_BYTES:,} bytes")
         text = page(doc, chart(config, parts, doc["trades"], room))
         room = room * 3 // 4
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{name}.html"
-    for file, content in (
-        (path.with_suffix(".json"), json.dumps(doc, sort_keys=True, separators=(",", ":")) + "\n"),
-        (path, text),
-    ):
-        with file.open("x", encoding="utf-8", newline="\n") as f:
-            f.write(content)
+    _new(path, text)
     return path
+
+
+def _new(file: Path, content: str) -> None:
+    with file.open("x", encoding="utf-8", newline="\n") as f:
+        f.write(content)
