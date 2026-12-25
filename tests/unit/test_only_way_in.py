@@ -175,7 +175,7 @@ def parsed() -> Iterator[tuple[str, ast.Module]]:
         yield path.relative_to(SRC).as_posix(), ast.parse(path.read_text("utf-8"))
 
 
-FLAGS = ("NO_WINDOW", "NEW_PROCESS_GROUP", "BREAKAWAY_FROM_JOB")
+FLAGS = ("NEW_PROCESS_GROUP", "BREAKAWAY_FROM_JOB")
 STARTS = re.compile(r"system|popen|startfile|(posix_)?spawn.*|exec[lv].*|fork.*|create_sub.*")
 
 
@@ -233,7 +233,8 @@ def test_nothing_else_can_start_the_engine() -> None:
         (adapter, "_started", "run"),  # removes the container
         *((adapter, "_started", constant) for constant in ("PIPE", "STDOUT", "DEVNULL")),
         (adapter, "<module>", "Popen"),  # the type of a field
-        *((runner, "start", name) for name in ("run", "DEVNULL", "CREATE_NO_WINDOW")),
+        *((runner, "start", name) for name in ("run", "DEVNULL")),
+        (runner, "<module>", "CREATE_NO_WINDOW"),
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
         *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
         (runner, "_started", "Popen"),  # a type
