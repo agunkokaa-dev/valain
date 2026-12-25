@@ -57,9 +57,9 @@ The way from an idea to a verdict:
 4. start_verdict: tunes, tests and judges the idea. Takes hours on real data.
 5. get_result: how far a job is, and its result. list_jobs: the last jobs, of all sessions.
 
-A job goes on by itself, also if your session ends. The human can watch it in the app, and stop it \
-there. If one was stopped, don't start it again unless the human asks for it. Runs of a job that \
-was stopped or died stay in the count.
+A job goes on by itself, also if your session ends, unless the answer of start_ says otherwise. \
+The human can watch it in the app, and stop it there. If one was stopped, don't start it again \
+unless the human asks for it. Runs of a job that was stopped or died stay in the count.
 
 list_ideas shows the ideas that the human saved while watching the live market, each with its \
 reason and the tries counted for it. If a run tries one of them, or a changed version of it, give \
@@ -96,8 +96,8 @@ check decided. NOT PROVEN is no PASS and no reason to trade. No result here says
 will earn money. Never open the folders data/holdout and data/raw: both hold the days that are \
 held back. Never open the files in data/snapshots yourself: they hold the prices of the exam days, \
 and looking at them is an exam that nobody counts. The saved results of an exam in \
-reports/verdicts hold them too: don't open those while an idea is improved. Never run the engine \
-around this server.
+reports/verdicts hold them too, and so does get_result for the job of an exam: don't open those \
+while an idea is improved. Never run the engine around this server.
 """
 
 
@@ -116,8 +116,9 @@ class Server(MCPServer):
             raise ToolError(f"{name} failed. {type(cause).__name__}: {cause}") from e
 
 
-def create(home: Path = ROOT, start_job: Callable[[Path, int], None] = start_runner) -> MCPServer:
-    """home: the project folder. start_job: starts the runner, valain.jobs; tests have their own."""
+def create(home: Path = ROOT, start_job: Callable[[Path, int], bool] = start_runner) -> MCPServer:
+    """home: the project folder. start_job: starts the runner, valain.jobs, and says if it goes on
+    without us; tests have their own."""
     server = Server("valain", instructions=INSTRUCTIONS)
     registry = home / "registry"
     told: set[object] = set()  # the exams that somebody was warned about
@@ -152,23 +153,28 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], None] = start_run
         }
         (home / "build").mkdir(exist_ok=True)
         with locked(home / files.STARTING):  # two agents may ask at the same moment
-            for n in files.numbers(home)[-1:]:
-                if busy(home / files.RUNNING) and not (last := files.load(home, n)).end:
-                    raise ToolError(
-                        f"job {n} ({last.asked['what']}) is still running; one at a time"
-                    )
+            until = time.monotonic() + 2  # a runner that has just ended is gone in a moment
+            while busy(home / files.RUNNING):
+                if time.monotonic() > until:
+                    raise ToolError(f"{_newest(home)} is still running; one at a time")
+                time.sleep(0.1)
             if idea is not None:
                 within(config, idea, kind, needs)
             number = files.create(home, job)
             try:
-                start_job(home, number)
+                alone = start_job(home, number)
             except Exception as e:
                 files.path(home, number, "txt").write_text(str(e), "utf-8")
-                files.add(home, number, "end", state="failed")
+                files.add(home, number, "end", state="failed", **({} if exam else {"why": str(e)}))
                 raise ToolError(f"job {number} could not be started: {e}") from e
+        goes_on = (
+            "It goes on if your session ends."
+            if alone
+            else "Your program doesn't let it go on without you: it dies if your session ends."
+        )
         return (
-            f"Job {number} has started: {job['what']}. Ask for it with get_result({number}). It "
-            "goes on if your session ends. The human can watch it in the app, and stop it there."
+            f"Job {number} has started: {job['what']}. Ask for it with get_result({number}). "
+            f"{goes_on} The human can watch it in the app, and stop it there."
         )
 
     def prepare(
@@ -398,6 +404,8 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], None] = start_run
             if not is_real(config.snapshot):
                 raise ToolError("made-up data has no exam days: leave open_exam out")
             taken = exams(log_folder(registry, config.snapshot))
+            if idea is not None:  # before anybody asks the human about an exam
+                within(config, idea, "verdict", partial(needed, config, epochs, open_exam))
             exam = (strategy.source, config, epochs, seed, taken, idea)
             if exam not in told:
                 told.add(exam)
@@ -456,6 +464,15 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], None] = start_run
         return "\n".join(lines or ["No jobs yet."])
 
     return server
+
+
+def _newest(home: Path) -> str:
+    """The job that runs, for people. Its file may be gone: somebody can delete build/jobs."""
+    for n in files.numbers(home)[-1:]:
+        with suppress(ValueError):
+            if not (job := files.load(home, n)).end:
+                return f"job {n} ({job.asked['what']})"
+    return "a job whose file is gone"
 
 
 def _loaded(home: Path, number: int) -> files.Job:

@@ -50,4 +50,25 @@ const half = job.steps.slice(0, 9), said = (state, ...more) => read({ ...job, st
 assert.match(said('stopped'), /the program that did it has ended/);
 assert.equal(said('stopped', { event: 'end', state: 'stopped' }), 'stopped by you');
 assert.equal(said('failed', { event: 'end', state: 'failed', why: 'no Docker' }), 'failed: no Docker');
+
+/* A verdict that ends after its first windows: the others are neither done nor counted. */
+const more = job.steps.map((s) => s.event === 'plan' ? { ...s, windows: [...s.windows, s.windows[0]] } : s), early = read(job, more);
+assert.ok(early.done.length === early.windows.length - 1 && early.windows.at(-1).state === 'waiting'); near(early.total, real.profit);
+/* What was under way when a run ended is not under way any more. */
+for (const event of ['train', 'try', 'test']) for (const end of [[], [{ event: 'end', state: 'stopped' }]]) {
+  const n = job.steps.findIndex((s) => s.event === event) + 1, states = (state) => read({ ...job, state }, [...job.steps.slice(0, n), ...end]).windows.map((w) => w.state);
+  assert.equal(states('stopped')[0], 'ended'); if (!end.length) assert.equal(states('running')[0], event === 'test' ? 'trading' : 'learning');
+}
+/* The runner leaves out a step that it can't write. Whatever is missing, the page still says the rest. */
+assert.ok(!run.log.some((l) => /could not be written/.test(l.text)));
+for (const event of ['plan', 'train', 'try', 'test', 'tested', 'configurations']) {
+  const part = read(job, job.steps.filter((s) => s.event !== event));
+  assert.ok(part.windows.every((w) => w.tried <= w.tries) && !(part.random?.tried > part.random?.tries), event);
+  if (['plan', 'train', 'configurations'].includes(event)) assert.ok(part.log.some((l) => /could not be written/.test(l.text)), event);
+}
+/* A backtest without trades, and a search: it has no account and names no best. */
+const days = ['2021-01-01', '2021-01-02'], none = read({ ...job, kind: 'backtest', days }, [{ event: 'say', text: 'backtest at normal' }, { event: 'tested', window: 1, trades: 0, profit: 0, days: [0, 0] }]);
+assert.deepEqual([none.total, none.trades, none.done.length, account(none).points.map(([, v]) => v)], [0, 0, 1, [0, 0, 0]]);
+const search = read({ ...job, kind: 'hyperopt', days }, [{ event: 'train', window: 1, of: 1, train: days, tries: 1, text: 'searching' }, { event: 'try', params: { p_n: 3 }, trades: 1, profit: 5, sharpe: 1 }, { event: 'end', state: 'done' }]);
+assert.deepEqual([search.windows[0].state, search.windows[0].tried, search.windows[0].params, search.done.length], ['done', 1, null, 0]);
 console.log('OK');

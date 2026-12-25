@@ -26,7 +26,7 @@ const made = (sharpe) => ({ luck: { trials: 1520, sharpe }, costs: [] });
 assert.match(compared(made(1), { tuned: [9], whole: [0.5, 0.78] }).text, /reached 0\.78\. .* about 1\.00, so this is no evidence/);
 assert.match(compared(made(0.5), { tuned: [], whole: [0.78] }).text, /no proof/);
 for (const [r, d] of [[{ luck: null }, { tuned: [5], whole: [3] }], [made(1), { tuned: [5], whole: [] }]]) {
-  const none = compared(r, d); assert.match(none.text, /no luck line/); assert.ok(!none.numbers.length && !/\d/.test(none.text));
+  const none = compared(r, d); assert.ok(!/finished/.test(compared({ ...r, answer: 'FAIL' }, d).text)); assert.match(none.text, /no luck line/); assert.ok(!none.numbers.length && !/\d/.test(none.text));
 }
 
 /* What changed, against the run before */
@@ -35,6 +35,11 @@ const pair = (now, old) => changed([now, old], 0);
 assert.equal(changed([of('long when a')], 0), 'First version');
 assert.equal(pair(of('long when b  # new\nstoploss 5%'), of('long when a\nstoploss 5%')), 'Now: long when b');
 assert.equal(pair(of('long when a'), of('long when a\nstoploss 5%')), 'Without: stoploss 5%');
+assert.equal(pair(of('long when b'), of('long when a\nexit long when c\nstoploss 5%')), 'Now: long when b. Without: exit long when c; stoploss 5%');
+assert.equal(pair(of('long when b', { pairs: ['B'], wallet: 5 }), of('long when a')), 'Now: long when b. Also other coins, other amounts');
+assert.equal(pair(of('a', { stake_amount: 5000 }), of('a', { stake_amount: 1000 })), 'Same rules, other amounts');
+assert.equal(pair(of('a', { made_up: false, snapshot: 's' }), of('a', { made_up: true, snapshot: 't' })), 'Same rules, on real data');
+assert.equal(pair(of('a', { snapshot: 's' }), of('a', { snapshot: 't' })), 'Same rules, other data');
 assert.equal(pair(of('long  when a # x'), of('long when a')), 'Same rules again');
 assert.equal(pair(of('a', { days: ['x', 'z'] }), of('a')), 'Same rules, other days');
 assert.equal(pair(of('a', { pairs: ['B'] }), of('a')), 'Same rules, other coins');

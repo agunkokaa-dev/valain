@@ -10,12 +10,13 @@ from typing import Any
 
 import pytest
 from test_app import Site, site  # noqa: F401  (a fixture)
-from test_mcp_server import DAYS, RUN, Call, _short_windows, create, project, talk
-from test_verdict import Scripted
+from test_mcp_server import DAYS, RUN, Call, create, project, talk
+from test_verdict import DAY, Scripted
 
 from valain.app import research, runs
+from valain.engine.base import Timerange
 from valain.jobs import files
-from valain.registry.ideas import Ideas
+from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit, limits
 from valain.registry.trials import Registry
 from valain.validation import verdict
@@ -24,10 +25,16 @@ from valain.validation.dsr import expected_best
 PAGE = Path(research.__file__).parent / "static"
 
 
+def two_windows(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
+    a, b = period.start + 30 * DAY, period.start + 50 * DAY
+    first = verdict.Window(Timerange(period.start, a), Timerange(a, b))
+    return first, verdict.Window(Timerange(period.start + 20 * DAY, b), Timerange(b, period.end))
+
+
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
-    monkeypatch.setattr(verdict, "windows", _short_windows)
+    monkeypatch.setattr(verdict, "windows", two_windows)
     home = project(tmp_path / "home", "A")
     Ideas(home / "registry" / "ideas.jsonl").add("SOL", 123.0, "5s", "Buyers wait below")
     return home
@@ -41,7 +48,7 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
     asked: list[tuple[str, dict[str, Any], int]] = [
         ("start_backtest", DAYS, 1),
         ("start_hyperopt", {**DAYS, "epochs": 2}, 2),
-        ("start_verdict", {"epochs": 2}, (2 + 1) + 3),  # one window, and the configurations
+        ("start_verdict", {"epochs": 2}, 2 * (2 + 1) + 3),  # two windows, and the configurations
     ]
 
     def used() -> int:
@@ -66,18 +73,18 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         # A damaged file is no permission, but a run without an idea has no limit.
         (registry / "limits.json").write_text('{"1": "many"}')
         ok, text = await call("start_backtest", **given, **DAYS, idea=1)
-        assert not ok and "limits.json is damaged" in text and used() == 9
-        (registry / "limits.json").write_text('{"1": 9}')
+        assert not ok and "limits.json is damaged" in text and used() == 12
+        (registry / "limits.json").write_text('{"1": 12}')
         assert (await call("start_backtest", **given, **DAYS))[0]
         assert (await call("get_result", job=4))[0]
 
     talk(create(home, Scripted()), script)
 
     told = research.everything(home)
-    assert [(i["number"], i["made_up"], i["most"]) for i in told["ideas"]] == [(1, 9, 9)]
+    assert [(i["number"], i["made_up"], i["most"]) for i in told["ideas"]] == [(1, 12, 12)]
     newest, judged, searched, first = told["runs"]
     assert [(r["number"], r["idea"], r["tries"]) for r in told["runs"]] == [
-        *((4, None, 1), (3, 1, 6), (2, 1, 2), (1, 1, 1)),
+        *((4, None, 1), (3, 1, 9), (2, 1, 2), (1, 1, 1)),
     ]
     assert searched["luck"] is searched["honest"] is newest["luck"] is None
     (saved,) = (home / "reports" / "verdicts").glob("*.json")
@@ -88,7 +95,7 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         "trials": count,
         "sharpe": expected_best(count, spread) * math.sqrt(365),
     }
-    assert count == 9 and judged["costs"] == doc["costs"] and judged["answer"] == doc["answer"]
+    assert count == 12 and judged["costs"] == doc["costs"] and judged["answer"] == doc["answer"]
     for run in (first, judged):
         page = home / "reports" / "practice" / f"{run['saved']}.json"
         honest = json.loads(page.read_text("utf-8"))["honest"]
@@ -137,6 +144,40 @@ def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
     ]
     assert (told["ideas"][0]["tries"], told["ideas"][0]["exams"]) == (11, 1)
 
+    # Without the file of a run its tries must not be shown as those of the run before it.
+    text = files.path(home, 3).read_bytes()
+    for change in (Path.unlink, lambda path: path.write_text("damaged\n")):
+        files.path(home, 3).write_bytes(text)
+        change(files.path(home, 3))
+        tries = {r["number"]: r["tries"] for r in research.everything(home)["runs"]}
+        assert tries == {5: 2, 4: 0, 2: None, 1: None}
+
+
+def test_the_logs_are_checked_again_only_if_they_changed(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[Path] = []
+    monkeypatch.setattr(research, "overview", lambda r: (asked.append(r), overview(r))[1])
+    now = [1000.0]
+    monkeypatch.setattr(research.time, "monotonic", lambda: now[0])
+    ideas = Ideas(home / "registry" / "ideas.jsonl")
+    for wait, more, found, checks in ((0, 0, 1, 1), (9, 0, 1, 1), (9, 1, 2, 2), (0, 1, 3, 3)):
+        now[0] += wait
+        for _ in range(more):
+            ideas.add("SOL", 1.0, "5s", "more")
+        told = research.everything(home)
+        assert (len(told["ideas"]), len(asked)) == (found, checks)
+
+    def slow(registry: Path) -> dict[str, Any]:
+        now[0] += 5
+        return overview(registry)
+
+    monkeypatch.setattr(research, "overview", slow)
+    for wait, found in ((1, 4), (99, 4), (2, 6)):  # after 5 seconds of work it waits for 100
+        ideas.add("SOL", 1.0, "5s", "more")
+        now[0] += wait
+        assert len(research.everything(home)["ideas"]) == found
+
 
 def test_a_practice_page_opens_in_a_sandbox(site: Site) -> None:  # noqa: F811
     folder = site.home / "reports" / "practice"
@@ -153,6 +194,8 @@ def test_a_practice_page_opens_in_a_sandbox(site: Site) -> None:  # noqa: F811
     assert {rules.pop(k) for k in ("script-src", "style-src")} == {"'unsafe-inline'"}
     assert set(rules.values()) == {"'none'"} and "default-src" in rules
     assert headers["x-content-type-options"] == "nosniff"
+    assert "cross-origin-opener-policy" not in headers  # some browsers refuse it with a sandbox
+    assert site.ask("/research")[1]["cross-origin-opener-policy"] == "same-origin"
     for path in ("/api/research", "/api/ideas", "/practice/a-1"):  # what such a page would send
         assert site.ask(path, Origin="null")[0] == 403
         assert site.ask(path, Sec_Fetch_Site="cross-site")[0] == 403

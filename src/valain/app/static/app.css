@@ -173,7 +173,7 @@ input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#
 .squares li{height:34px;display:grid;place-items:center;border:2px solid transparent;border-radius:3px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .waiting{background:#14121c;color:#8d889f}
 .squares .now{display:grid;background:#000;border-color:#fff;color:#fff}
-.squares .done{background:#3a3548;color:#fff}
+.squares :is(.done,.even){background:#3a3548;color:#fff}
 .squares .won{background:var(--fill);color:#fff}
 .squares .lost{background:var(--text);color:#000}
 .learn{flex:1 1 360px;display:flex;flex-direction:column;border-width:2px;padding:18px 22px 20px}
@@ -277,7 +277,7 @@ input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#
 .dots path{fill:none;stroke-width:6;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .dots .tuned{stroke:#7a63ff}
 .dots .whole{stroke:var(--text)}
-.dots .line{stroke:var(--warn);stroke-width:2;stroke-dasharray:7 5}
+.dots .luck-line{stroke:var(--warn);stroke-width:2;stroke-dasharray:7 5}
 .dots .dim{opacity:.35}
 .luck-mark{position:absolute;transform:translateY(-120%);padding:0 4px;background:#000;font-size:13px;font-weight:600;color:var(--warn)}
 .picks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:8px}

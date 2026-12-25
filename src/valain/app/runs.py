@@ -26,7 +26,8 @@ def _told(home: Path, job: files.Job) -> dict[str, Any]:
     if job.asked["exam"] is None:
         return {**told, **{k: job.asked.get(k) for k in ("time", *ABOUT, *MONEY)}}
     at: Mapping[str, Any] = next((s for s in reversed(job.steps) if s["event"] == "window"), {})
-    return {**told, "window": at.get("window"), "of": at.get("of")}
+    numbers = {k: at.get(k) for k in ("window", "of")}
+    return {**told, **{k: v if isinstance(v, int) else None for k, v in numbers.items()}}
 
 
 def listed(home: Path) -> list[dict[str, Any]]:

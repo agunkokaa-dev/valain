@@ -51,6 +51,7 @@ class Order:
     tiers: Path
     build: Path  # for strategy files: another text of the same strategy has the same file name
     step: Callable[..., None]
+    safe: Callable[[], None]  # called when only saving is left: a stop would leave half a result
 
     @property
     def registry(self) -> Path:
@@ -70,8 +71,8 @@ class Order:
         return Timerange(first, last + DAY)
 
 
-def work(home: Path, number: int, tool: Engine | None = None) -> Done:
-    """Do the job. tool: the engine, for tests; the pinned one if left out."""
+def work(home: Path, number: int, safe: Callable[[], None], tool: Engine | None = None) -> Done:
+    """Do the job. safe and tool: see run()."""
     asked = files.load(home, number).asked
     strategy = parse(asked["source"])
     snapshot = home / "data" / "snapshots" / asked["snapshot"]
@@ -94,7 +95,7 @@ def work(home: Path, number: int, tool: Engine | None = None) -> Done:
         with suppress(OSError, ValueError):  # steps are for looking: none may cost a result
             files.add(home, number, event, **facts)
 
-    order = Order(home, asked, strategy, config, run, tiers, build, step)
+    order = Order(home, asked, strategy, config, run, tiers, build, step, safe)
     return {"backtest": _backtest, "hyperopt": _hyperopt, "verdict": _verdict}[asked["kind"]](order)
 
 
@@ -122,6 +123,7 @@ def _backtest(o: Order) -> Done:
         after_costs(r, o.strategy, o.config, o.days, o.tiers)
         for r in o.engine.run(path, o.config, o.days, o.registry, idea=o.idea)
     )
+    o.safe()
     costs = cost_stress(normal, double)
     profit = math.fsum(t.profit for t in normal[0])
     o.step("tested", window=1, trades=len(normal[0]), profit=profit, days=normal[1])
@@ -214,6 +216,7 @@ def _verdict(o: Order) -> Done:
         open_exam=o.asked["exam"] is not None,
         idea=o.idea,
     )
+    o.safe()
     facts: dict[str, object] = {}
     if v.exam is None:
         facts = {"answer": v.decision()[0], "reason": v.decision()[1], "costs": _costs(v.costs)}

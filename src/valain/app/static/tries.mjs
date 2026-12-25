@@ -12,11 +12,17 @@ const rules = (source) => source.split('\n').map((l) => l.replace(/#.*/, '').rep
 export function changed(runs, i) {
   const now = runs[i], old = runs[i + 1];
   if (!old) return 'First version';
-  const before = rules(old.source), after = rules(now.source), added = after.filter((l) => !before.includes(l)), gone = before.filter((l) => !after.includes(l));
-  if (added.length) return 'Now: ' + added.join('; ');
-  if (gone.length) return 'Without: ' + gone.join('; ');
-  if (String(now.pairs) !== String(old.pairs)) return 'Same rules, other coins';
-  return now.kind === old.kind ? String(now.days) === String(old.days) ? 'Same rules again' : 'Same rules, other days' : 'Same rules, now a ' + { backtest: 'backtest', hyperopt: 'search for values', verdict: 'verdict' }[now.kind];
+  const part = (l) => l.match(/^(let \w+|exit \w+|\w*)/)[0]; // of two versions of one rule only the new one is told
+  const before = rules(old.source), after = rules(now.source), added = after.filter((l) => !before.includes(l));
+  const gone = before.filter((l) => !after.includes(l) && !added.some((a) => part(a) === part(l)));
+  const other = (...keys) => keys.some((k) => JSON.stringify(now[k]) !== JSON.stringify(old[k]));
+  const said = [added.length && 'Now: ' + added.join('; '), gone.length && 'Without: ' + gone.join('; ')].filter(Boolean);
+  const more = [
+    other('made_up') ? now.made_up ? 'on made-up data' : 'on real data' : other('snapshot') && 'other data',
+    other('pairs') && 'other coins', other('stake_amount', 'wallet', 'max_open_trades') && 'other amounts',
+    other('kind') ? 'now a ' + { backtest: 'backtest', hyperopt: 'search for values', verdict: 'verdict' }[now.kind] : other('days') && 'other days',
+  ].filter(Boolean).join(', ');
+  return said.length ? said.join('. ') + (more && '. Also ' + more) : 'Same rules' + (more ? ', ' + more : ' again');
 }
 
 /* The tries of a run from the steps of its file: `tuned` on some of the days, `whole` over all the
@@ -30,7 +36,7 @@ export function dots(steps) {
 const ratio = (v) => v.toFixed(2).replace('-', '−');
 /* The sentence under the picture, and the figures beside it */
 export function compared(run, { whole }) {
-  if (!run.luck || !whole.length) return { text: 'There is no luck line for this run yet: it takes a finished verdict.', numbers: [] };
+  if (!run.luck || !whole.length) return { text: run.answer ? 'This verdict has no luck line: its tries could not be compared.' : 'There is no luck line for this run yet: it takes a finished verdict.', numbers: [] };
   const best = Math.max(...whole), { sharpe, trials } = run.luck, steps = result(run)?.sharpe;
   const text = 'The best white dot reached ' + ratio(best) + '. Luck alone could give about ' + ratio(sharpe) + (best > sharpe ? '. Being above the line is no proof: only new days can give that.' : ', so this is no evidence of an edge.');
   return { text, numbers: [['Best try', ratio(best)], ['Luck alone, about', ratio(sharpe)], ['Tries counted by then', count(trials)], ...(steps == null ? [] : [['Step by step, as judged', ratio(steps)]])] };

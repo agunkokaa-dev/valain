@@ -18,7 +18,8 @@ export const candle = (tf) => { const n = parseInt(tf, 10); return some(n, ...{ 
 export const tuned = (source) => [...source.replace(/#.*/g, '').matchAll(/let\s+(\w+)\s*=\s*\?\?\(\s*(-?[\d.]+?)\s*\.\.\s*(-?[\d.]+)/g)].map(([, name, low, high]) => name + ' from ' + low + ' to ' + high);
 
 /* The run so far. windows: each with its days, its tries and, once it was tested, its result.
-   random: the fixed settings over all days, at the end of a verdict. */
+   random: the fixed settings over all days, at the end of a verdict.
+   A step that couldn't be written is missing from the file: then the rest is shown, and said so. */
 export function read(job, steps) {
   const run = { kind: job.kind, windows: [], random: null, doing: 'Starting', end: null, log: [] };
   const fresh = (w) => ({ train: null, test: null, pairs: job.pairs, tries: 0, tried: 0, params: null, chosen: -1, all: [], profit: null, trades: 0, days: [], state: 'waiting', ...w });
@@ -26,12 +27,14 @@ export function read(job, steps) {
   if (job.kind === 'backtest') run.windows = [fresh({ test: job.days })];
   if (job.kind === 'hyperopt') run.windows = [fresh({ train: job.days })];
   log(candle(job.timeframe) + ' candles, ' + coins(job.pairs) + ', ' + count(job.stake_amount) + ' USDT per trade', 'violet');
-  let w = null, counting = null; // the line that says how many combinations were tried
+  let w = null, counting = null, missing = false; // counting: the line that says how many combinations were tried
   for (const s of steps) {
+    if (['train', 'test', 'tested'].includes(s.event)) { w = run.windows[s.window - 1] || null; if (!w) { missing = true; continue; } }
+    if (s.event === 'try' && !(w || run.random)) { missing = true; continue; }
     if (s.event === 'say') { run.doing = s.text; log(s.text, 'head'); if (job.kind === 'backtest' && /^backtest/.test(s.text)) run.windows[0].state = 'trading'; }
     if (s.event === 'plan') { run.windows = s.windows.map(fresh); log(some(s.windows.length, 'window', 'windows') + ', ' + s.windows[0].test[0] + ' to ' + s.windows.at(-1).test[1] + ' tested step by step'); }
     if (s.event === 'train') {
-      w = run.windows[s.window - 1]; w.state = 'learning'; w.tries = s.tries; run.doing = s.text;
+      w.state = 'learning'; w.tries = s.tries; run.doing = s.text;
       log(s.text, 'head'); log('  in-sample      ' + w.train.join(' to ') + '   ' + coins(w.pairs)); counting = null;
     }
     if (s.event === 'configurations') { run.random = { tries: s.tries, tried: 0, earned: 0 }; run.doing = s.text; w = null; log(s.text, 'head'); counting = null; }
@@ -47,7 +50,7 @@ export function read(job, steps) {
       log(s.text, 'head'); log('  out-of-sample  ' + w.test.join(' to ') + '   ' + coins(w.pairs));
     }
     if (s.event === 'tested') {
-      Object.assign(run.windows[s.window - 1], { state: 'done', profit: s.profit, trades: s.trades, days: s.days });
+      Object.assign(w, { state: 'done', profit: s.profit, trades: s.trades, days: s.days }); w = null;
       log('  ' + some(s.trades, 'trade', 'trades') + ', after real costs: ' + money(s.profit) + ' USDT', s.profit > 0 ? 'violet head' : 'head', true);
     }
     if (s.event === 'end') {
@@ -57,6 +60,8 @@ export function read(job, steps) {
     }
   }
   if (job.state === 'stopped' && !run.end) log('stopped: the program that did it has ended', 'orange head');
+  if (missing) log('Some steps could not be written down, so this is not all of it. The report is complete.', 'orange');
+  if (run.end || job.state !== 'running') for (const x of run.windows) if (['learning', 'trading'].includes(x.state)) x.state = 'ended';
   run.done = run.windows.filter((x) => x.profit !== null);
   run.total = run.done.reduce((a, x) => a + x.profit, 0);
   run.trades = run.done.reduce((a, x) => a + x.trades, 0);

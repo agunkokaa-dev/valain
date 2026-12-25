@@ -8,10 +8,11 @@ import os
 import signal
 import sys
 from _thread import interrupt_main
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Event, Thread
+from typing import Any
 
 from valain.engine.base import Engine
 from valain.jobs import files
@@ -28,8 +29,9 @@ class Stopped(BaseException):
 
 
 @contextmanager
-def stoppable(home: Path, number: int) -> Iterator[None]:
-    """Raises Stopped in here once the human has asked for it."""
+def stoppable(home: Path, number: int) -> Iterator[Callable[[], None]]:
+    """Raises Stopped in here once the human has asked for it, until the function that it gives is
+    called: from then on a stop comes too late."""
     over = Event()
 
     def stop(*_: object) -> None:
@@ -48,25 +50,31 @@ def stoppable(home: Path, number: int) -> Iterator[None]:
     signal.signal(signal.SIGINT, stop)
     Thread(target=watch, daemon=True).start()
     try:
-        yield
+        yield over.set
     finally:
         over.set()
 
 
-def run(home: Path, number: int, tool: Engine | None = None) -> None:
-    """tool: the engine, for tests; the pinned one if left out."""
+def run(home: Path, number: int, safe: Callable[[], None], tool: Engine | None = None) -> None:
+    """safe: called once the engine has done its work and only saving is left. tool: the engine,
+    for tests; the pinned one if left out."""
     with locked(home / files.RUNNING):
+        job = files.load(home, number)
+        exam = job.asked["exam"]
+        if job.steps:
+            raise ValueError(f"job {number} was done before, and no job is done twice")
         files.add(home, number, "begin", pid=os.getpid(), trials=trials(home, number))
         facts: dict[str, object] = {}
         try:
-            text, facts = work(home, number, tool)
+            text, facts = work(home, number, safe, tool)
             state = "done"
         except Stopped as e:
             state, text = "stopped", str(e)
         except BaseException as e:  # whatever it is, the agent must hear of it
             state, text = "failed", f"{type(e).__name__}: {e}"
-            if files.load(home, number).asked["exam"] is None:  # it could name an exam day
-                facts = {"why": text}
+            facts = {} if exam else {"why": text}  # it could name an exam day
+        finally:
+            safe()
         files.path(home, number, "txt").write_text(text, "utf-8", newline="\n")
         files.add(home, number, "end", state=state, **facts)
 
@@ -77,12 +85,23 @@ def main() -> int:
     if sys.platform == "win32":
         drive = os.environ.get("SYSTEMDRIVE", "C:")
         os.environ.setdefault("PROGRAMFILES", f"{drive}\\Program Files")
-    with suppress(Stopped), stoppable(home, number):  # it can come when the job has just ended
-        run(home, number)
-    backup = Backup(home)
-    backup.patience = LAST
-    print("Backup:", backup.state()["problems"] or "done", flush=True)
+    try:
+        # Stopped can still come when the job has just ended.
+        with suppress(Stopped), stoppable(home, number) as safe:
+            run(home, number, safe)
+    finally:
+        backup = Backup(home)
+        backup.patience = LAST
+        print("Backup:", _told(backup.state()), flush=True)
     return 0
+
+
+def _told(state: Mapping[str, Any]) -> str:
+    if state["busy"]:
+        return "not done, the folder doesn't answer"
+    if state["problems"]:
+        return "; ".join(state["problems"])
+    return "done" if state["folder"] else "none, no folder is chosen"
 
 
 if __name__ == "__main__":

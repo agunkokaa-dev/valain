@@ -104,9 +104,10 @@ class Guard:
         async def safely(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in SAFE.items():
-                    if name != "content-security-policy" or headers.get(name) != BOXED:
-                        headers[name] = value
+                # A browser may refuse a sandbox together with cross-origin-opener-policy.
+                boxed = headers.get("content-security-policy") == BOXED
+                own = ("content-security-policy", "cross-origin-opener-policy") if boxed else ()
+                headers.update({k: v for k, v in SAFE.items() if k not in own})
             await send(message)
 
         why = self._refusal(scope)

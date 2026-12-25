@@ -10,7 +10,8 @@ const pc = (v) => (v * 100).toFixed(2) + '%', SPEEDS = { 1: 3, 3: 8, 8: 1 }, STA
 
 let list = [], job = null, steps = [], view = 'live', step = 0, place = 0, speed = 1, timer = null, sure = false, drawn = '';
 
-const wanted = () => Number(location.hash.slice(1)) || list[0]?.number;
+const wanted = () => Number(/^#\d{1,9}$/.test(location.hash) && location.hash.slice(1)) || list[0]?.number;
+const pin = () => history.replaceState(null, '', '#' + job.number); // whoever looks at a run keeps it when a new one begins
 const kind = (j) => j.exam ? 'Exam ' + j.exam : { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' }[j.kind] + ' of ' + j.strategy;
 const pause = () => { clearInterval(timer); timer = null; };
 const ago = (t) => { const m = Math.max(0, Math.floor((Date.now() - new Date(t)) / 6e4)); return m < 60 ? some(m, 'minute', 'minutes') : some(Math.floor(m / 60), 'hour', 'hours') + ' and ' + some(m % 60, 'minute', 'minutes'); };
@@ -25,8 +26,8 @@ async function ask(url, how) {
 function squares(run, hidden) {
   $('steps').replaceChildren(...run.windows.map((w, i) => {
     const now = ['learning', 'trading'].includes(w.state), done = w.state === 'done';
-    const what = done ? hidden ? 'done' : w.profit > 0 ? 'won' : 'lost' : now ? 'now' : 'waiting';
-    return make('li', what, String(i + 1), make('span', 'unseen', ', ' + { done: 'done', won: 'made money', lost: 'lost money', now: 'under way', waiting: 'not started' }[what]));
+    const what = done ? hidden ? 'done' : w.profit > 0 ? 'won' : w.profit < 0 ? 'lost' : 'even' : now ? 'now' : 'waiting';
+    return make('li', what, String(i + 1), make('span', 'unseen', ', ' + { done: 'done', won: 'made money', lost: 'lost money', even: 'no gain or loss', now: 'under way', waiting: w.state === 'ended' ? 'not finished' : 'not started' }[what]));
   }));
 }
 
@@ -35,7 +36,7 @@ function cards(run, hidden) {
   show('learn', w.train); show('prove', w.test);
   if (w.train) {
     $('learn').classList.toggle('active', w.state === 'learning');
-    say('learning', { waiting: 'Waiting', learning: run.end || job.state !== 'running' && view === 'live' ? 'Ended' : 'Learning' }[w.state] || 'Done');
+    say('learning', { waiting: 'Waiting', learning: 'Learning', ended: w.params ? 'Done' : 'Ended' }[w.state] || 'Done');
     say('trained', span(w.train) + ', on ' + coins(w.pairs));
     say('ask', names.length ? 'Tries ' + names.join(' and ') + '.' : 'Nothing to tune.');
     $('cells').replaceChildren(...Array.from({ length: w.tries }, (_, i) => make('i', i === w.chosen ? 'best' : i < w.tried ? 'on' : '')));
@@ -47,10 +48,10 @@ function cards(run, hidden) {
     const alone = !w.train;
     $('prove').classList.toggle('active', w.state === 'trading');
     say('proof', alone ? 'One backtest' : 'Out-of-sample: prove it');
-    say('trading', { waiting: 'Waiting', learning: 'Waiting', trading: 'Trading', done: 'Done' }[w.state]);
+    say('trading', { waiting: 'Waiting', learning: 'Waiting', trading: 'Trading', ended: 'Ended', done: 'Done' }[w.state]);
     say('tested', span(w.test) + ', on ' + coins(w.pairs) + ' (' + some(length(w.test), 'day', 'days') + ')');
-    say('fixed', alone ? 'With the default values. These days are known, so a good result proves nothing.' : w.params ? 'Now fixed: ' + values(w.params) + '.' : 'Waits for the values. Nothing changes after that.');
-    say('result', w.profit === null ? w.state === 'trading' ? alone ? 'Trading' : 'Trading unseen days' : 'Not started' : hidden ? 'Hidden until the end' : money(w.profit) + ' USDT');
+    say('fixed', alone ? 'With the default values. These days are known, so a good result proves nothing.' : w.params ? 'Now fixed: ' + values(w.params) + '.' : w.state === 'ended' ? 'It never got its values.' : 'Waits for the values. Nothing changes after that.');
+    say('result', w.profit === null ? w.state === 'trading' ? alone ? 'Trading' : 'Trading unseen days' : w.state === 'ended' ? 'Not finished' : 'Not started' : hidden ? 'Hidden until the end' : money(w.profit) + ' USDT');
     $('result').classList.toggle('violet', w.profit > 0 && !hidden);
     const n = run.done.length;
     say('sofar', (w.profit === null ? '' : some(w.trades, 'trade', 'trades') + '. ') + (alone ? '' : !n ? 'No finished step yet' : hidden ? n + ' of ' + some(run.windows.length, 'step', 'steps') + ' finished' : 'Total after ' + some(n, 'step', 'steps') + ': ' + money(run.total) + ' USDT'));
@@ -72,7 +73,7 @@ function picture(run, chosen) {
       const [x, end] = a.place(w.test), b = make('button', w.profit > 0 ? 'won' : 'lost', make('i')); b.type = 'button';
       Object.assign(b.style, { left: pc(x), width: pc(end - x) }); b.setAttribute('aria-pressed', String(i === chosen)); b.title = 'Step ' + (i + 1) + ', ' + money(w.profit) + ' USDT'; b.setAttribute('aria-label', b.title);
       if (i <= chosen) Object.assign(b.firstChild.style, { top: pc(Math.min(s.y(w.profit), s.y(0))), height: pc(Math.abs(s.y(w.profit) - s.y(0))) });
-      b.onclick = () => { pause(); step = i; draw(); };
+      b.onclick = () => { pause(); pin(); step = i; draw(); };
       return b;
     }));
     if (old >= 0) $('bars').querySelectorAll('button')[old]?.focus();
@@ -97,7 +98,7 @@ function aside(run, chosen) {
 }
 
 function facts(run) {
-  const days = run.windows.map((w) => w.test), names = tuned(job.source);
+  const days = run.done.map((w) => w.test), names = tuned(job.source);
   const all = { Coins: coins(job.pairs), Candles: candle(job.timeframe), 'Tested days': span([days[0][0], days.at(-1)[1]]), Money: count(job.wallet) + ' USDT, ' + count(job.stake_amount) + ' per trade, at most ' + job.max_open_trades + ' open',
     [run.kind === 'backtest' ? 'Values' : 'Tuned values']: run.kind === 'backtest' ? 'the default ones' : names.join(', '), Trades: count(run.trades), Idea: job.idea ? 'number ' + job.idea : 'none named' };
   $('facts').replaceChildren(make('dl', '', ...Object.entries(all).map(([k, v]) => make('div', '', make('dt', '', k), make('dd', '', v)))));
@@ -105,7 +106,7 @@ function facts(run) {
 
 function terminal(run, hidden) {
   const box = $('log'), below = box.scrollHeight - box.scrollTop - box.clientHeight < 30 || !box.childElementCount;
-  box.replaceChildren(...run.log.map((l) => make('div', l.look, l.result && hidden ? '  the result is hidden until the end' : l.text)));
+  box.replaceChildren(...run.log.map((l) => make('div', l.result && hidden ? 'head' : l.look, l.result && hidden ? '  the result is hidden until the end' : l.text)));
   if (below) box.scrollTop = box.scrollHeight;
 }
 
@@ -125,7 +126,7 @@ function draw() {
   }
   const whole = read(job, steps), ready = !going && whole.end?.state === 'done' && whole.done.length > 0;
   if (view === 'steps' && !ready) view = 'live';
-  const run = view === 'replay' ? read({ ...job, state: 'running' }, steps.slice(0, place)) : whole;
+  const run = view === 'replay' ? read(place < steps.length ? { ...job, state: 'running' } : job, steps.slice(0, place)) : whole;
   const over = !going && (view !== 'replay' || place === steps.length), hidden = $('hide').checked && !over;
   show('made', job.made_up);
   say('title', (going ? 'Live: ' : '') + kind(job));
@@ -143,9 +144,9 @@ function draw() {
     $('costs').replaceChildren(...(run.end.costs || []).map((c) => { const th = make('th', '', c.name); th.scope = 'row'; return make('tr', '', th, make('td', '', money(c.profit))); }));
     show('answer', run.end.answer); say('said', run.end.answer || ''); say('reason', run.end.reason || '');
   }
-  const many = view === 'steps' ? run.windows.length > 1 : view === 'replay';
+  const many = view === 'steps' ? run.done.length > 1 : view === 'replay';
   show('playing', many); show('speed', view === 'replay'); say('play', timer ? 'Pause' : 'Play'); say('speed', speed + 'x'); $('speed').setAttribute('aria-label', 'Speed: ' + speed + ' times');
-  $('slider').min = view === 'replay' ? 0 : 1; $('slider').max = view === 'replay' ? steps.length : run.windows.length; $('slider').value = view === 'replay' ? place : step + 1;
+  $('slider').min = view === 'replay' ? 0 : 1; $('slider').max = view === 'replay' ? steps.length : run.done.length; $('slider').value = view === 'replay' ? place : step + 1;
   $('slider').setAttribute('aria-label', view === 'replay' ? 'Position in the run' : 'Step');
   show('again', !going && steps.length > 1); say('watch', view === 'replay' ? 'Back to the result' : 'Watch it run again');
 }
@@ -159,13 +160,14 @@ function open(j) {
   if (now !== drawn) { drawn = now; draw(); }
 }
 
-let round = 0, busy = false;
+let round = 0, busy = false, wrong = ''; // wrong: why it couldn't be stopped
+const trouble = (text = '') => say('problem', wrong || text);
 async function look() {
   if (busy) return;
   busy = true;
   try {
     if (round % 5 === 0) {
-      const j = await ask('/api/jobs'); say('problem', j.error || '');
+      const j = await ask('/api/jobs'); trouble(j.error);
       if (j.jobs) {
         list = j.jobs; show('choose', list.length); const now = wanted(), known = list.some((x) => x.number === now) ? list : [...list, { number: now, older: true }];
         const text = JSON.stringify([known, now]);
@@ -178,31 +180,31 @@ async function look() {
     if (job?.number === n && job.state !== 'running' && drawn) return;
     const j = await ask('/api/jobs/' + n + '?after=' + (job?.number === n ? steps.length : 0));
     if (n !== wanted()) return;
-    if (j.error) { say('problem', j.error); if (job?.number !== n) { job = null; draw(); } } else { if (job?.number === n && job.time !== j.time) { job = null; return; } say('problem', ''); open(j); }
+    if (j.error) { trouble(j.error); if (job?.number !== n) { job = null; draw(); } } else { if (job?.number === n && job.time !== j.time) { job = null; return; } trouble(); open(j); }
   } finally { busy = false; }
 }
 
 function play(from) {
-  const end = view === 'replay' ? steps.length : read(job, steps).windows.length - 1;
+  const end = last();
   const go = (n) => { if (view === 'replay') place = n; else step = n; };
-  pause(); go(from);
+  pause(); pin(); go(from);
   timer = setInterval(() => { const n = Math.min(end, (view === 'replay' ? place : step) + (view === 'replay' ? speed : 1)); go(n); if (n >= end) pause(); draw(); }, view === 'replay' ? 100 : 1100);
   draw();
 }
-const here = () => view === 'replay' ? place : step, last = () => view === 'replay' ? steps.length : read(job, steps).windows.length - 1;
+const here = () => view === 'replay' ? place : step, last = () => view === 'replay' ? steps.length : read(job, steps).done.length - 1;
 $('play').onclick = () => { if (timer) { pause(); draw(); } else play(here() >= last() ? 0 : here()); };
 $('restart').onclick = () => play(0);
 $('speed').onclick = () => { speed = SPEEDS[speed]; draw(); };
-$('slider').oninput = (e) => { pause(); if (view === 'replay') place = Number(e.target.value); else step = Number(e.target.value) - 1; draw(); };
+$('slider').oninput = (e) => { pause(); pin(); if (view === 'replay') place = Number(e.target.value); else step = Number(e.target.value) - 1; draw(); };
 $('watch').onclick = () => { pause(); if (view === 'replay') { view = 'steps'; draw(); } else { view = 'replay'; play(0); } };
 $('hide').onchange = draw;
 $('which').onchange = (e) => { location.hash = e.target.value; };
-addEventListener('hashchange', () => { round = 0; look(); });
-$('stop').onclick = () => { sure = true; draw(); $('no').focus(); };
+addEventListener('hashchange', () => { round = 0; wrong = ''; look(); });
+$('stop').onclick = () => { sure = true; wrong = ''; trouble(); draw(); $('no').focus(); };
 $('no').onclick = () => { sure = false; draw(); $('stop').focus(); };
 $('yes').onclick = async () => {
   sure = false; const j = await ask('/api/jobs/' + job.number + '/stop', { method: 'POST' });
-  if (j.error) say('problem', j.error); else { job.stopping = j.stopping; }
-  draw();
+  if (j.error) { wrong = j.error; trouble(); } else job.stopping = j.stopping;
+  draw(); $('now').focus();
 };
 look(); setInterval(look, 1000);
