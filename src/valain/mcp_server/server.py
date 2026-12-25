@@ -220,9 +220,9 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], bool] = start_run
         if used + need > most:
             raise ToolError(
                 f"this {kind} needs up to {need:,} tries. Idea {idea} has used {used:,}, and the "
-                f"human allows {most:,}. Nothing was started. Tell the human what you found so far, and "
-                "ask how to go on. Only they can change the limit, in the app. Don't leave the "
-                "number of the idea out to get around it."
+                f"human allows {most:,}. Nothing was started. Tell the human what you found so "
+                "far, and ask how to go on. Only they can change the limit, in the app. Don't "
+                "leave the number of the idea out to get around it."
             )
 
     @server.tool()
