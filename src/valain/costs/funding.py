@@ -24,18 +24,31 @@ def real_funding(trades: Sequence[Trade], config: Config) -> tuple[float, ...]:
     tables = {pair: _per_coin(config, pair) for pair in {t.pair for t in trades}}
     result = []
     for t in trades:
-        opened, closed, table = _ms(t.open_time), _ms(t.close_time), tables[t.pair]
-        times = table["time"]
-        held = table[times.search_sorted(opened) : times.search_sorted(closed, "right")]
         side = 1 if t.is_short else -1  # longs pay positive rates
-        payments = [(time, side * t.amount * x) for time, x in held.iter_rows()]
-        total = sum(p for _, p in payments)
+        total, counted = _payments(
+            tables[t.pair], side * t.amount, _ms(t.open_time), _ms(t.close_time)
+        )
         if not math.isclose(total, t.funding, rel_tol=1e-6, abs_tol=1e-6):
             raise ValueError(f"the engine's funding isn't the {total} USDT of the events: {t}")
-        # Whether an order at the very second of an event is in time is uncertain on Binance, so
-        # such a payment counts as a cost but never as income (D-019).
-        result.append(sum(p for time, p in payments if p < 0 or opened < time < closed))
+        result.append(counted)
     return tuple(result)
+
+
+def held_funding(config: Config, pair: str, amount: float, opened: int, closed: int) -> float:
+    """USDT for a long of this amount between two times (ms) that no engine has traded."""
+    verify_snapshot(config.snapshot)
+    return _payments(_per_coin(config, pair), -amount, opened, closed)[1]
+
+
+def _payments(table: pl.DataFrame, amount: float, opened: int, closed: int) -> tuple[float, float]:
+    """The sum of all events, and of those that count. amount: more than 0 for a short."""
+    times = table["time"]
+    held = table[times.search_sorted(opened) : times.search_sorted(closed, "right")]
+    payments = [(time, amount * x) for time, x in held.iter_rows()]
+    # Whether an order at the very second of an event is in time is uncertain on Binance, so such a
+    # payment counts as a cost but never as income (D-019).
+    counted = sum(p for time, p in payments if p < 0 or opened < time < closed)
+    return sum(p for _, p in payments), counted
 
 
 def _ms(t: datetime) -> int:

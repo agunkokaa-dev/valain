@@ -488,7 +488,8 @@ def _drawn(
         path = practice.save(doc, config, parts, home / "reports" / "practice", name)
     except Exception as e:
         return f"The page with the trades could not be saved: {type(e).__name__}: {e}"
-    return f"Every trade on candles, for the human to open in a browser: {path}"
+    drawn = f"Every trade on candles, for the human to open in a browser: {path}"
+    return "\n".join([*doc["honest"]["words"], drawn])
 
 
 def _listing(home: Path) -> tuple[Path, Path]:

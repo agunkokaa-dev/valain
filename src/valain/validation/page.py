@@ -109,6 +109,7 @@ def page(doc: Mapping[str, Any]) -> str:
         *_notes(doc),
         *_checks(doc),
         *_balance(doc),
+        *honest(doc),
         *_windows(doc),
         *_sources(doc),
         *_attempts(doc),
@@ -289,6 +290,61 @@ def _balance(doc: Mapping[str, Any]) -> list[str]:
         ),
         "</div>\n</div>",
         f'<script type="application/json" id="days">{_script(rows)}</script>',
+    ]
+
+
+def honest(doc: Mapping[str, Any]) -> list[str]:
+    """The idea next to holding the same coins, and its risk (honest.py). Also for practice.py."""
+    if (h := doc.get("honest")) is None:  # a file from before P9.5
+        return []
+    held, stops = h["holding"], h["stops"]
+    tiles = [
+        ("USDT, the idea after real costs", f"{h['result']:,.2f}"),
+        ("USDT, simply holding", f"{held['profit']:,.2f}" if "profit" in held else "not known"),
+        ("Trades", f"{h['trades']:,}"),
+        ("Losing trades in a row, at most", f"{h['losing_streak']:,}"),
+        ("USDT, deepest fall", f"{0 - h['deepest_fall']:,.2f}"),
+        ("USDT, if all open stops were hit", f"{0 - stops['loss']:,.2f}"),
+    ]
+    parts = [
+        "<h2>Next to simply holding the coins</h2>",
+        '<p class="soft">For information. No check uses these numbers.</p>',
+        *(f'<p class="note">{_t(x)}</p>' for x in h["words"]),
+        '<div class="tiles">',
+        *(f'<div><span class="soft">{a}</span><b>{_t(b)}</b></div>' for a, b in tiles),
+        "</div>",
+    ]
+    if "coins" in held:
+        rows = [
+            [
+                *(_t(pair), _t(c["from"]), _t(c["to"])),
+                *(_n(f"{c[k]:.10g}") for k in ("bought", "sold")),
+                *(_n(f"{x:,.2f}") for x in (0 - c["fees"], c["funding"], c["profit"])),
+            ]
+            for pair, c in held["coins"].items()
+        ]
+        head = ["Coin held", "From", "To"]
+        numbers = ("Bought at", "Sold at", "Fees", "Funding", "Result (USDT)")
+        parts += [
+            f"<p>Holding means: {_usd(held['money'])} in equal parts, bought at the first price "
+            "and sold at the last, long, without leverage, after fees and real funding. That is the "
+            "most the idea could have in its trades at the same time. With the whole wallet of "
+            f"{_usd(held['wallet'])} it would have been {_usd(held['with_wallet'])}.</p>",
+            '<div class="wide">',
+            _table([*head, *map(_n, numbers)], rows),
+            "</div>",
+        ]
+    at = (
+        f" That was on {_t(stops['when'][:10])}, with {stops['trades']} open."
+        if stops["when"]
+        else ""
+    )
+    return [
+        *parts,
+        f"<p>The deepest fall is {h['deepest_fall_share']:.1%} of the highest balance before it, "
+        "at the end of a day. If every trade open at one time had hit its stop, up to "
+        f"{_usd(stops['loss'])} would have been lost at once, {stops['share']:.1%} of the wallet."
+        f"{at} Fees are in it, but no price that jumps past a stop.</p>",
     ]
 
 
