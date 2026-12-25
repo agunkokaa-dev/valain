@@ -402,7 +402,8 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         # What anybody can see of it while it runs: its number and its window (D-034).
         job = files.load(tmp_path, 4)
         assert (job.asked["exam"], "days" in job.asked) == (1, False)
-        facts = [{k: v for k, v in s.items() if k not in ("time", "pid")} for s in job.steps]
+        apart = ("time", "pid", "trials")
+        facts = [{k: v for k, v in s.items() if k not in apart} for s in job.steps]
         assert facts == [
             {"event": "begin"},
             {"event": "window", "window": 1, "of": 1, "text": "window 1 of 1"},

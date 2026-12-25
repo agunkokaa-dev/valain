@@ -98,6 +98,16 @@ def work(home: Path, number: int, tool: Engine | None = None) -> Done:
     return {"backtest": _backtest, "hyperopt": _hyperopt, "verdict": _verdict}[asked["kind"]](order)
 
 
+def trials(home: Path, number: int) -> int | None:
+    """How many the log of this job holds now, or None if that can't be read."""
+    snapshot = home / "data" / "snapshots" / files.load(home, number).asked["snapshot"]
+    try:
+        log = log_folder(home / "registry", snapshot) / "trials.jsonl"
+        return count_trials(Registry(log).verify())
+    except OSError, ValueError:  # the job itself will say what is wrong
+        return None
+
+
 def _gate(o: Order, path: Path) -> None:
     o.step("say", text="checking for look-ahead and warm-up bias")
     if findings := o.engine.check_bias(path, o.config, o.days, o.registry, idea=o.idea):

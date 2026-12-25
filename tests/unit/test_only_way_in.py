@@ -236,7 +236,7 @@ def test_nothing_else_can_start_the_engine() -> None:
         *((runner, "start", name) for name in ("run", "DEVNULL", "CREATE_NO_WINDOW")),
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
         *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
-        *((runner, function, "Popen") for function in ("<module>", "_started")),  # types
+        (runner, "_started", "Popen"),  # a type
     }
 
 

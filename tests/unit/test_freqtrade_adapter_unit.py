@@ -33,7 +33,7 @@ class Docker:
         self.removed: list[str] = []
 
     def __call__(self, cmd: list[str], stdout: Any, **_: Any) -> Docker:
-        self.cmd = cmd
+        self.cmd, self.returncode = cmd, None  # every run is a new program
         mounts = [a for flag, a in zip(cmd, cmd[1:], strict=False) if flag == "-v"]
         host = {}
         for m in mounts:
@@ -54,7 +54,7 @@ class Docker:
         stdout.flush()
         return self
 
-    def wait(self) -> None:
+    def finish(self) -> None:
         stats = {"trades": [], "pairlist": self.pairlist, "total_trades": 0, "trailing_stop": False}
         with zipfile.ZipFile(self.results / "r.zip", "w") as zf:
             zf.writestr("r.json", json.dumps({"strategy": {"Some": stats}}))
@@ -66,7 +66,7 @@ class Docker:
             with (self.results / "strategy_Some.fthypt").open("ab") as f:
                 f.write(self.parts.pop(0))
         elif self.returncode is None:
-            self.returncode = self.code
+            self.finish()
         return self.returncode
 
     def rm(self, cmd: list[str], **_: Any) -> None:
@@ -143,7 +143,7 @@ class BiasDocker(Docker):
             (self.results / "bias.csv").write_text(HEADER + self.rows)
         return self
 
-    def wait(self) -> None:
+    def finish(self) -> None:
         self.returncode = 0
 
 

@@ -15,7 +15,7 @@ from threading import Event, Thread
 
 from valain.engine.base import Engine
 from valain.jobs import files
-from valain.jobs.work import work
+from valain.jobs.work import trials, work
 from valain.registry.backup import Backup
 from valain.registry.trials import locked
 
@@ -56,7 +56,7 @@ def stoppable(home: Path, number: int) -> Iterator[None]:
 def run(home: Path, number: int, tool: Engine | None = None) -> None:
     """tool: the engine, for tests; the pinned one if left out."""
     with locked(home / files.RUNNING):
-        files.add(home, number, "begin", pid=os.getpid())
+        files.add(home, number, "begin", pid=os.getpid(), trials=trials(home, number))
         facts: dict[str, object] = {}
         try:
             text, facts = work(home, number, tool)

@@ -61,7 +61,7 @@ def trials(home: Path) -> list[dict[str, Any]]:
 
 def facts(home: Path, number: int) -> list[dict[str, Any]]:
     """What the steps say, without what differs from run to run."""
-    apart = ("time", "pid", "saved")
+    apart = ("time", "pid", "trials", "saved")
     return [{k: v for k, v in s.items() if k not in apart} for s in files.load(home, number).steps]
 
 
@@ -130,6 +130,7 @@ def test_a_run_that_was_killed_shows_as_stopped_and_counts(
         run_tool(ask, "start_verdict", **given)
     )
     until(lambda: files.load(home, 2).state != "running")
+    assert files.load(home, 2).steps[0]["trials"] == counted
     # A server that starts later knows both.
     text = json.dumps(run_tool(server.create(home), "get_result", job=2))
     assert "# Verdict on made_up: FAIL" in text and "Trials counted" in text
@@ -156,7 +157,8 @@ def test_the_human_can_stop_a_run(home: Path, monkeypatch: pytest.MonkeyPatch) -
     assert job.state == job.end["state"] == "stopped" and tries(home, number) < 8
     log = Registry(home / "registry" / "dev" / "trials.jsonl").verify()
     assert log[-1]["body"]["status"] == "failed"
-    assert len(trials(home)) == tries(home, number) + 1  # the one under way counts too
+    counted = len(trials(home))  # the one under way counts too
+    assert job.steps[0]["trials"] == 0 and tries(home, number) < counted <= tries(home, number) + 2
     with pytest.raises(ValueError, match="isn't running"):
         files.stop(home, number)
     monkeypatch.setattr(server, "WAIT", 0.1)

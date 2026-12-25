@@ -36,7 +36,7 @@ Every line has `event` and `time` (UTC). The first is `asked`, with `format`: `v
 | `event` | What else is in it |
 |---|---|
 | `asked` | `job` (its number), `kind` (`backtest`, `hyperopt`, `verdict`), `what` (a line for people), `strategy`, `source`, `snapshot`, `made_up`, `pairs`, `timeframe`, `max_open_trades`, `stake_amount`, `wallet`, `idea` and `exam` (a number or `null`). A backtest and a hyperopt have `days` (first and last), a hyperopt and a verdict `epochs` and `seed` |
-| `begin` | `pid`: the runner has begun |
+| `begin` | The runner has begun: `pid`, and `trials`, how many the registry held before (`null` if it can't be read). One job runs at a time, so the tries of a job are what the registry held at the next `begin`, less this. That is right for a job that died, too |
 | `say` | `text` |
 | `plan` | `windows` of a verdict: each with `train` and `test` (first and last day) and `pairs` |
 | `train` | A search begins: `window`, `of`, `tries` (how many combinations), `text` |
