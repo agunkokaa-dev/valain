@@ -40,7 +40,11 @@ The generated file corrects these. All were seen in the pinned version. `tests/i
 Three differences are left. The last two need a pair whose tick size got finer while the trade was open:
 
 - If the stop is hit inside the very candle in which `max_hold` ends, Freqtrade books the stop, not the open of that candle.
-- An exit that fits its candle is still rounded to the old tick size, so its price can be off by up to half an old tick. And if it isn't exactly the open any more, the other side doesn't open in that candle, as dsl.md §2 says, but at the earliest in the next one.
+- An exit that fits its candle is still rounded to the old tick size, so its price can be off by up to half an old tick. And if it isn't exactly the open any more, the other side doesn't open in that candle, as dsl.md §2 says. It opens at the earliest one candle later, if its rule is still true then. With a crossing rule it **never opens**, because a crossing is true on one candle only (P3.8).
 - In the last candle of the range, a take-profit isn't rounded either if the rounded open would miss that candle. The same goes for every exit in the last candle before a delisting. That is a difference of less than one old tick.
 
 **Backtests and hyperopt only.** In dry-run or live mode Freqtrade would need the 1h candles and funding rates to be listed in `informative_pairs`.
+
+**Not with `--timeframe-detail`.** The file looks up the lowest and highest price of the whole candle in which an exit happens. With smaller candles inside it these are the wrong ones, or the lookup fails, and Freqtrade only logs that and rounds as before. The adapter never uses this option.
+
+**Memory.** The file keeps the open, low and high of every candle of the run for this. For ten pairs of 5m candles over four years that is about 250 MB (measured in the review of P3.7).

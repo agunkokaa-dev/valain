@@ -38,6 +38,17 @@ EXITS = {
     "target": "stoploss 40%\ntake_profit {target}%\nmax_hold 700h\n",
 }
 TARGET = {"long": 1.85, "short": 1.86}
+# The other side may only enter at that same hour, like a rule that waits for a crossing.
+TURN = """dsl 1
+strategy turn
+timeframe 1h
+let hours = weekday * 24 + hour
+{side} when hours < 56
+{other} when abs(hours - 56) < 1
+exit {side} when abs(hours - 56) < 1
+exit {other} when hour > 23
+stoploss 40%
+"""
 
 
 def price(minute: int) -> float:
@@ -176,6 +187,24 @@ def test_a_price_that_jumps_past_the_stop(
         t = result.trades[0]
         assert (t.open_time, t.close_time, t.exit_reason) == (OPENED, JUMP, reason)
         assert t.close_price == row["open"] and t.profit < -80
+
+
+@pytest.mark.parametrize(("side", "other"), [("long", "short"), ("short", "long")])
+def test_the_other_side_opens_in_the_candle_of_the_exit(
+    snapshots: dict[str, Path], tmp_path: Path, side: str, other: str
+) -> None:
+    """dsl.md §2. It used to miss its only chance, because the exit came later."""
+    turn = FINER + 8 * HOUR
+    row = candle(snapshots[side], "1h", turn)
+    assert not fits(row["open"], row)
+    path = write(parse(TURN.format(side=side, other=other)), tmp_path)
+    days, registry = Timerange(FINER - 12 * HOUR, JUMP), tmp_path / "registry"
+    for result in Freqtrade(MARKETS).run(path, config(snapshots[side], "1h"), days, registry):
+        assert len(result.trades) == 2
+        first, second = result.trades
+        assert (first.close_time, first.close_price) == (turn, row["open"])
+        assert (second.open_time, second.open_price) == (turn, row["open"])
+        assert first.is_short == (side == "short") and second.is_short == (other == "short")
 
 
 def test_an_exit_that_fits_is_still_rounded(snapshots: dict[str, Path], tmp_path: Path) -> None:
