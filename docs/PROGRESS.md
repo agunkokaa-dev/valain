@@ -25,13 +25,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Next: P9.5
 
 ## 2026-12-25: P3.6: no trade vanishes at the end of a time range (Claude Code)
-- Did: Freqtrade ends an open trade at the open of the last candle, rounded to the tick size of the month of the entry. If the tick got finer since, that price could miss the candle, and the trade was gone from the results. Compiled strategies now remember the last candle of the run and don't round there if the rounded price would miss. This covers backtests, both fees, every training and test window and each cut run of the bias gates
+- Did: Freqtrade ends an open trade at the open of the last candle, rounded to the tick size of the month of the entry. If the tick got finer since, that price could miss the candle, also a wide one, and the trade was gone from the results. Compiled strategies now remember the last candle of the run and don't round there if the rounded price would miss. This covers backtests, both fees, every training and test window and each cut run of the bias gates
 - Also found: the bias gates cut the data one candle after each entry. So they could take a trade opened in the last candle of a month for one that needs later candles, and block a strategy that does nothing wrong. Fixed by the same change
 - Proof: `tests/integration/test_range_end.py`: 16 cases (long and short, 5m and 1h, wins and losses; backtest, hyperopt, bias gates). All 16 fail with the compiler before this change and pass with it
 - Nothing else changes: ten strategies (the five examples and five that trade all the time), two time ranges and two fees on made-up prices give the same trades in every field with the old and the new compiler, and so do a hyperopt and the bias gates. File names, class names and DSL hashes are the same. The content of a compiled file changes, so its bias check runs again before the next backtest on real data. That is automatic
 - The first real verdict: a trade may be missing in it. The documents and the code can't tell (verdict-rule.md §4)
-- Left as it is: in the middle of a run an exit whose rounded price misses its candle fills later (`src/valain/dsl/README.md`)
-- Status: In review
+- Left as it is: in the middle of a run, an exit whose rounded price misses its candle isn't filled there. The trade doesn't vanish, but it can end days later, with another result. New task P3.7 (`src/valain/dsl/README.md`)
+- Review by a fresh subagent: 0 critical, 0 high, 2 medium, 3 low. Both medium ones were about these texts: the last candle needn't be narrow, and "a little late" was too mild. Both are corrected, and the test now has a wide last candle too. Of the low ones, a target in the last candle is in P3.7 as well; an error inside `bot_loop_start` would be swallowed by Freqtrade, but nobody found an input that causes one; and cases with several pairs were tried by the reviewer and hold, without a test of their own
+- Status: Done
 - Next: P9.4
 
 ## 2026-12-25: P9.4: decision on exams (Claude Code)

@@ -42,20 +42,20 @@ max_hold 3h
 """
 
 
-def price(minute: int, end: float) -> float:
-    """Around 100 in September, then to `end` in a straight line. So candles open at their lowest
-    or highest price, and a price with one decimal is often outside of them."""
+def price(minute: int, first: float, end: float) -> float:
+    """Around 100 in September, then from `first` to `end` in a straight line. So candles open at
+    their lowest or highest price, and a price with one decimal is often outside of them."""
     since = minute - (FINER - START) // timedelta(minutes=1)
     if since < 0:
         return 100.0 + 0.1 * (minute % 2)
-    return round(100.04 + (end - 100.04) * since / (4 * 1440), 3)
+    return round(first + (end - first) * since / (4 * 1440), 3)
 
 
-@pytest.fixture(scope="module", params=[103.044, 97.056], ids=["up", "down"])
+@pytest.fixture(scope="module", params=[(100.04, 130.03), (100.06, 70.04)], ids=["up", "down"])
 def snapshot(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Path:
     first, rows = int(START.timestamp() * 1000), []
     for i in range(DAYS * 1440):
-        o, c = price(i, request.param), price(i + 1, request.param)
+        o, c = price(i, *request.param), price(i + 1, *request.param)
         if START + timedelta(minutes=i) < FINER:
             c = round(c, 1)
         rows.append((first + i * M, o, max(o, c), min(o, c), c, 10.0))
@@ -81,7 +81,10 @@ def config(snapshot: Path, timeframe: str) -> Config:
 
 def check(trades: tuple[Trade, ...], snapshot: Path, timeframe: str, side: str) -> None:
     last = END - (timedelta(minutes=5) if timeframe == "5m" else timedelta(hours=1))
-    price = candle(snapshot, timeframe, last)["open"]
+    end = candle(snapshot, timeframe, last)
+    # The old price step was 0.1. The last candle needn't be narrow: only its open has to miss.
+    assert (end["high"] - end["low"] > 0.1) == (timeframe == "1h")
+    price = end["open"]
     (trade,) = trades
     assert trade.open_time < FINER and trade.close_time == last
     assert trade.exit_reason == "force_exit" and trade.is_short == (side == "short")
