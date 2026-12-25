@@ -40,7 +40,8 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 | **L4 Validation** | Freqtrade backtesting/hyperopt + bias gates + our walk-forward, DSR, PBO, decision rule | Freqtrade + **ours** | `engine/`, `validation/` | P3.1–P3.2, P5.1, P7.x |
 | **L5 Audit integrity** | Trial registry, dataset hashes, holdout vault, forward-test registry, certificate | **ours** | `registry/` | P3.3, P4.4, P8.2, L.1–L.3 |
 | Entry point | MCP server: the only way in | **ours** | `mcp_server/` | P8.x |
-| Screen | Local app: watch the market, save an idea. It can't start a run (D-035) | **ours** | `app/` | P10.x |
+| Job runner | Runs every backtest, hyperopt and verdict in a program of its own, one at a time (D-037) | **ours** | `jobs/` | P10.5 |
+| Screen | Local app: watch the market, save an idea, watch a run. It can't start one (D-035) | **ours** | `app/` | P10.x |
 
 ## 4. Pipeline
 
@@ -96,6 +97,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── validation/           # L4: walk-forward, dsr.py, pbo.py, verdict.py
 │   ├── registry/             # L5: trial registry, hashing
 │   ├── mcp_server/
+│   ├── jobs/                 # runs every job in a program of its own (D-037)
 │   └── app/                  # local web app, for this PC only (D-035)
 ├── freqtrade/                # docker-compose.yml with the pinned version, config templates
 ├── tests/

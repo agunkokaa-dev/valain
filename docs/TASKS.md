@@ -50,7 +50,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P3.4 | End-to-end test: hand-written strategy → backtest → registry entry | Done | Claude Code 2026-12-23 | 6 | P3.2, P3.3 | Test passes in CI | L4, L5 | `Engine.run()` logs every run itself. Real Binance runs wait for P3.5 |
 | P3.5 | Saved Binance market list, served to Freqtrade locally, its hash logged with every run | Done | Claude Code 2026-12-23 | 7 | P3.4 | A synthetic backtest with `binance` settings runs without network access | L4 | D-013 option A. The real list is `data/markets/binance-2026-12-23.json` (gitignored) |
 | P3.6 | A trade that is open when the time range ends must never vanish from the results | Done | Claude Code 2026-12-25 | — | P3.2 | A test like `test_a_loss_at_the_delisting_never_vanishes`, for the end of a time range | L4 | Found in the review of P2.8, on made-up prices. Freqtrade rounds the forced exit to the tick size of the month of the entry. If the last candle opens so close to its lowest or highest price that the rounded price misses it, the trade is never reported, whether it won or lost. It takes a tick size that got finer during the trade, so it is rare, but silent. Idea: do at the last candle of the range what `bot_loop_start` in `dsl/codegen.py` does at a delisting |
-| P3.7 | An exit whose rounded price misses its candle in the middle of a run ends the trade then, not days later | To do | | — | P3.6 | A test like those in `test_range_end.py`, for an exit rule and a take-profit in the middle of a run | L4 | Found in the review of P3.6, on made-up prices: an exit rule fired on 1 October, the price rounded to the old tick size missed that candle, and the trade ran on until 4 October with another result. It takes a tick size that got finer during the trade. The same in the last candle for a take-profit. It changes trades of existing strategies, so it is a task of its own |
+| P3.7 | An exit whose rounded price misses its candle in the middle of a run ends the trade then, not days later | In progress | Claude Code 2026-12-25 | — | P3.6 | A test like those in `test_range_end.py`, for an exit rule and a take-profit in the middle of a run | L4 | Found in the review of P3.6, on made-up prices: an exit rule fired on 1 October, the price rounded to the old tick size missed that candle, and the trade ran on until 4 October with another result. It takes a tick size that got finer during the trade. The same in the last candle for a take-profit. It changes trades of existing strategies; the human has approved that (2026-12-25). The first real verdict was made before it |
 
 ## Phase 4: DSL compiler (L2)
 
@@ -113,7 +113,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 ## Phase 10: The local app
 
-Decided by the human: D-035. P10.5 to P10.9 are planned, but wait for the human's word: no agent starts them before.
+Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned, but wait for the human's word: no agent starts them before.
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -121,9 +121,9 @@ Decided by the human: D-035. P10.5 to P10.9 are planned, but wait for the human'
 | P10.2 | Live page: the live market screen, moved into the app | Done | Claude Code 2026-12-25 | — | P10.1 | One full minute of traded and bought amounts matches Binance; it recovers from a lost connection | — | Public data only, no key. BTC, ETH, SOL, WIF |
 | P10.3 | Save idea: a button and a log with reason, time, coin and price | Done | Claude Code 2026-12-25 | — | P10.2 | A changed line is detected; the agent can read the ideas; a run can carry the number of its idea | L5 | `registry/ideas.jsonl`, format `valain-ideas-v1`. `valain-registry-v1` doesn't change |
 | P10.4 | Backup: a copy of `registry/` in a folder the human chooses | Done | Claude Code 2026-12-25 | — | P10.3 | A restored copy passes the check with the same last hash | L5 | The record of all tries exists only on one PC |
-| P10.5 | Job runner: runs move out of the MCP server into a program of their own, with a file of steps | Blocked | | — | P10.4 | Closing the agent in the middle stops nothing, and the record is the same as before | — | Waits for the human |
-| P10.6 | Backtest page: tuning year and test window, account line and log, while it runs | Blocked | | — | P10.5 | The numbers at the end equal the saved report | — | Waits for the human |
-| P10.7 | Research page: ideas, tries, results on candles, luck line, "stop after N tries" | Blocked | | — | P10.5 | The luck line equals the number the verdict uses; exam days show as closed | — | Waits for the human |
+| P10.5 | Job runner: runs move out of the MCP server into a program of their own, with a file of steps | In progress | Claude Code 2026-12-25 | — | P10.4 | Closing the agent in the middle stops nothing, and the record is the same as before | — | D-037. `src/valain/jobs/` |
+| P10.6 | Backtest page: tuning year and test window, account line and log, while it runs | In progress | Claude Code 2026-12-25 | — | P10.5 | The numbers at the end equal the saved report | — | An exam shows only its number and its window |
+| P10.7 | Research page: ideas, tries, results on candles, luck line, "stop after N tries" | In progress | Claude Code 2026-12-25 | — | P10.5 | The luck line equals the number the verdict uses; exam days show as closed | — | The app still can't start a run |
 | P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6 | The values equal Binance's own files, and gaps are reported | L1 | Waits for the human |
 | P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
 

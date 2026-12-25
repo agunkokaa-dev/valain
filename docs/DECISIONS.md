@@ -474,3 +474,17 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - **This is a decision only: no code has changed.** `HOLDOUT_START` still refuses every day from 2026-01-01 on, also those of 2027. That is on the safe side. The end date comes into the code with the forward test (L.2).
   - Whoever watches the live market before 2027 sees held-back days, a few minutes or hours at a time. Valain can't tell what somebody has seen. An idea that comes from watching those days isn't fresh for the holdout.
   - The start of the holdout and the exam days stay as they are (D-011, D-033).
+
+## D-037: Runs move out of the MCP server into a program of their own
+- Status: Accepted (human, 2026-12-25)
+- Date: 2026-12-25
+- Task: P10.5 to P10.7
+- Context: A backtest, a hyperopt or a verdict ran inside the MCP server. So closing the agent's session stopped a verdict of two hours, and nobody could see how far it was except by asking the agent.
+- Decision: runs move into a program of their own, in `src/valain/jobs/`. No new package.
+  - The MCP server writes a job into `build/jobs/` and starts the runner. The runner needs neither the server nor the agent, and writes each step into a file. One run at a time, as before.
+  - The app shows these files. It can stop a run, and it can set the most tries that an idea may use. It still can't start a run (D-035).
+- Consequences:
+  - All runs are in the registry as before, in the same format (Rule I1). A run that was stopped or died keeps its tries.
+  - The files in `build/jobs/` may be deleted. Then the steps are gone, but no try is.
+  - An exam leaves no dates, values or results in its steps, only its number and the window it is at (D-034).
+  - The most tries of an idea, the budget and the loss limit are for the human. None of them changes a result or a check.
