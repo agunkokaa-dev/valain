@@ -48,7 +48,8 @@ class Binance:
         except (OSError, http.client.HTTPException) as e:
             return 502, b'{"msg":"no connection to Binance: %s"}' % type(e).__name__.encode()
         if status in (418, 429):
-            self._quiet_until = time.monotonic() + (float(wait) if wait.isdecimal() else PAUSE)
+            until = time.monotonic() + (float(wait) if wait.isdecimal() else PAUSE)
+            self._quiet_until = max(self._quiet_until, until)
         if len(body) > LARGEST:
             return 502, b'{"msg":"the answer is too long"}'
         return status, body
@@ -67,11 +68,14 @@ class Binance:
                 connection.request("GET", target, headers={"User-Agent": "valain"})
                 answer = connection.getresponse()
                 body = answer.read(LARGEST + 1)
+                if answer.length and len(body) <= LARGEST:  # cut in the middle; read() says nothing
+                    raise http.client.IncompleteRead(body, answer.length)
             except OSError, http.client.HTTPException:
                 connection.close()
                 if fresh:
                     raise
-                continue  # the other side had closed it in the meantime
+                self._idle = queue.LifoQueue()  # closed in the meantime, and so are the others
+                continue
             if answer.will_close or len(body) > LARGEST:
                 connection.close()
             else:

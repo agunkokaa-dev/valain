@@ -1,5 +1,6 @@
 /* The Live market page (P10.2): draws the market of feed.mjs and handles the controls. */
 import { COINS, LiveFeed, Market, S5 } from '/static/feed.mjs';
+import { digits, ladder, lastMinute, money, near, scale, span } from '/static/scale.mjs';
 
 const $ = (id) => document.getElementById(id), all = (s) => [...document.querySelectorAll(s)];
 const store = { get(k) { try { return localStorage.getItem('valain-' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('valain-' + k, v); } catch {} } };
@@ -16,12 +17,9 @@ const ui = { coin: COINS[store.get('coin')] ? store.get('coin') : 'BTC', tf: TFS
 export const live = { market: null, feed: null, ui };
 let M;
 
-const money = (v) => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return s + '$' + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : a.toFixed(0)); };
-const digits = (step) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
 const px = (p, d = digits(M.tick || 0.01)) => p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const hms = (t, s = true) => new Date(t).toLocaleTimeString('en-GB', s ? {} : { hour: '2-digit', minute: '2-digit' });
 const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const span = (ms) => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return s < 60 ? s + ' sec' : h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min' + (s % 60 ? ' ' + s % 60 + ' sec' : ''); };
 const set = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 const press = (e, on) => e.setAttribute('aria-pressed', String(on));
 
@@ -45,7 +43,6 @@ function fresh() { ui.view = null; ui.cache.clear(); ui.mouse = ui.tmp = ui.rule
 
 /* ---------- drawing ---------- */
 const cv = $('c'), g = cv.getContext('2d');
-const nice = (min, base) => { let k = 10 ** Math.floor(Math.log10(Math.max(min, base))); for (;;) { for (const f of [1, 2, 5]) if (f * k >= min * 0.9999 && f * k >= base * 0.9999) return Number((f * k).toPrecision(1)); k *= 10; } };
 const font = (weight, size) => { g.font = weight + ' ' + size + 'px "IBM Plex Sans",system-ui,sans-serif'; };
 function text(s, x, y, color, align = 'left', weight = 400, size = 13) { font(weight, size); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); }
 function path(color, width, dash, points) { g.setLineDash(dash); g.strokeStyle = color; g.lineWidth = width; g.beginPath(); for (const [i, [x, y]] of points.entries()) g[i ? 'lineTo' : 'moveTo'](x, y); g.stroke(); g.setLineDash([]); }
@@ -63,16 +60,9 @@ function draw() {
   if (!bars.length || !M.base) { set('ohlc', ''); if (ui.state === 'wait') text('Loading the last minutes', W / 2, H / 2, SOFT, 'center', 500, 15); return; }
   const wide = W > 760, axisW = wide ? 78 : 66, waitW = wide ? 116 : 80, doneW = wide ? 126 : 0, cw = W - axisW - waitW - doneW - (wide ? 24 : 12);
   const top = 22, timeH = 22, sumH = Math.round(Math.max(84, H * 0.18)), ph = H - top - timeH - sumH - 10, cy = top + ph + 10;
-  const list = bars.slice(-ui.n), bw = cw / (ui.n + 2), t0 = list[list.length - 1].t - (ui.n - 1) * tf, X = (t) => (t - t0) / tf * bw;
-  /* The price range stands still until the price needs more room, or far less. */
-  let lo = Infinity, hi = -Infinity; for (const b of list) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
-  const rows = Math.max(8, Math.floor(ph / 21)), rh = ph / rows, need = Math.max((hi - lo) * 1.12, M.base * rows * 0.6), step = nice(need / rows, M.base), k = ui.tf + rows + ui.n;
-  let v = ui.view;
-  if (!v || v.k !== k || hi > v.hi - v.step * 0.4 || lo < v.lo + v.step * 0.4 || need * 1.3 < v.step * rows && step < v.step) {
-    const up = Math.ceil(((hi + lo) / 2 + step * rows / 2) / step); v = ui.view = { k, step, hi: Number((up * step).toPrecision(12)), lo: (up - rows) * step }; ui.cache.clear();
-  }
-  const Y = (p) => top + (v.hi - p) / v.step * rh, rowOf = (p) => Math.floor((v.hi - p) / v.step - 1e-7), d = digits(v.step);
-  ui.geo = { cw, top, ph, time: (x) => t0 + x / bw * tf, price: (y) => v.hi - (y - top) / rh * v.step };
+  const list = bars.slice(-ui.n), s = scale(list, ui.n, tf, cw, top, ph, M.base, ui.view), { X, Y, row, bw, t0, rows, rh, view: v } = s, d = digits(v.step);
+  if (v !== ui.view) { ui.view = v; ui.cache.clear(); }
+  ui.geo = s;
   const gap = [15e3, 30e3, 60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3, 14400e3, 28800e3, 86400e3].find((x) => x / tf * bw > 110) || 864e5, shift = new Date().getTimezoneOffset() * 6e4, times = [];
   for (let t = Math.ceil((t0 - shift) / gap) * gap + shift; X(t) < cw - 26; t += gap) if (X(t) > 26) times.push(t);
 
@@ -82,7 +72,7 @@ function draw() {
     let c = ui.cache.get(b.t);
     if (c === undefined) {
       let n = 0; const a = new Float32Array(rows);
-      for (let t = b.t; t < b.t + tf; t += S5) { const col = M.cols.get(t); if (!col) continue; n++; for (let i = 0; i < col.a.length; i++) if (col.a[i]) { const r = rowOf((col.lo + i + 0.5) * M.base); if (r >= 0 && r < rows) a[r] += col.a[i] / col.n; } }
+      for (let t = b.t; t < b.t + tf; t += S5) { const col = M.cols.get(t); if (!col) continue; n++; for (let i = 0; i < col.a.length; i++) if (col.a[i]) { const r = row((col.lo + i + 0.5) * M.base); if (r >= 0) a[r] += col.a[i] / col.n; } }
       c = n ? a.map((x) => x / n) : null;
       if (b.t + tf < now - 6000) ui.cache.set(b.t, c);
     }
@@ -92,7 +82,7 @@ function draw() {
   if (every.length) { every.sort((a, b) => a - b); ui.ref = every[Math.floor(every.length * 0.985)] || 1; }
   g.save(); g.beginPath(); g.rect(0, top, cw, ph); g.clip();
   g.fillStyle = GRID; for (const t of times) g.fillRect(Math.round(X(t)), top, 1, ph); for (let r = 5; r < rows; r += 5) g.fillRect(0, Math.round(top + r * rh), cw, 1);
-  if (!ui.off.heat) cells.forEach((c, i) => { if (!c) return; const x = Math.round(X(list[i].t)), w = Math.round(X(list[i].t + tf)) - x; for (let r = 0; r < rows; r++) { const s = c[r] / ui.ref; if (s > 0.2) { const y = Math.round(top + r * rh); g.fillStyle = HEAT[s < 0.35 ? 0 : s < 0.5 ? 1 : s < 0.7 ? 2 : s < 0.9 ? 3 : 4]; g.fillRect(x, y, w, Math.round(top + (r + 1) * rh) - y); } } });
+  if (!ui.off.heat) cells.forEach((c, i) => { if (!c) return; const x = Math.round(X(list[i].t)), w = Math.round(X(list[i].t + tf)) - x; for (let r = 0; r < rows; r++) { const h = c[r] / ui.ref; if (h > 0.2) { const y = Math.round(top + r * rh); g.fillStyle = HEAT[h < 0.35 ? 0 : h < 0.5 ? 1 : h < 0.7 ? 2 : h < 0.9 ? 3 : 4]; g.fillRect(x, y, w, Math.round(top + (r + 1) * rh) - y); } } });
   /* candles */
   const body = Math.max(1, bw * 0.69);
   for (const b of list) {
@@ -120,17 +110,15 @@ function draw() {
   if (ui.state === 'live' && !ui.off.heat && M.cols.size < 24 && cw > 480) tag('The map fills in from now on: Binance keeps no history of waiting orders', 6, top + ph - 16, 452, '#000', SOFT, null, 400);
 
   /* the ladder: the same rows as the chart */
-  const ax = cw + (wide ? 8 : 5), wx = ax + axisW, dx = wx + waitW + 8, wait = new Float64Array(rows), done = Array.from({ length: rows }, () => [0, 0]);
+  const ax = cw + (wide ? 8 : 5), wx = ax + axisW, dx = wx + waitW + 8, { wait, done } = ladder(M, s);
   const [bb, ba] = M.best(), mid = (bb + ba) / 2 || M.last;
-  for (const sideOf of [M.bids, M.asks]) for (const [p, q] of sideOf) { const r = rowOf(p + v.step * 1e-6); if (r >= 0 && r < rows) wait[r] += p * q; }
-  for (const [i, [b, s]] of M.prof) { const r = rowOf((i + 0.5) * M.base); if (r >= 0 && r < rows) { done[r][0] += b; done[r][1] += s; } }
   const mw = Math.max(...wait, 1), md = Math.max(...done.map((x) => x[0] + x[1]), 1), taken = [ly, ...drawn.filter((o) => o.k === 'level').map((o) => Y(o.b[1])), ...(m ? [m.y] : [])];
   text('Price', ax, 9, SOFT, 'left', 400, 12); text(wide ? 'Waiting orders' : 'Waiting', wx, 9, SOFT, 'left', 400, 12); if (doneW) text(M.since ? 'Traded since ' + hms(M.since, false) : 'Traded', dx, 9, SOFT, 'left', 400, 12);
   for (let r = 0; r < rows; r++) {
-    const y = top + r * rh, c = y + rh / 2, p = v.hi - (r + 1) * v.step;
+    const y = top + r * rh, c = y + rh / 2, p = s.low(r);
     if (!taken.some((t) => Math.abs(t - c) < 18)) text(px(p, d), ax, c, SOFT);
-    if (wait[r]) { g.fillStyle = v.hi - (r + 0.5) * v.step > mid ? ASK : BID; g.fillRect(wx, y + 1, (waitW - 4) * wait[r] / mw, rh - 2); text(money(wait[r]), wx + 5, c, TEXT); }
-    const [b, s] = done[r]; if (doneW && b + s) { const w = doneW / md; g.fillStyle = BID; g.fillRect(dx, y + 1, b * w, rh - 2); g.fillStyle = ASK; g.fillRect(dx + b * w, y + 1, s * w, rh - 2); text(money(b + s), dx + 5, c, TEXT); }
+    if (wait[r]) { g.fillStyle = v.hi - (r + 0.5) * v.step > mid ? ASK : BID; g.fillRect(wx, y + 1, (waitW - 4) * wait[r] / mw, rh - 2); text(money(wait[r]), wx + 5, c, TEXT); } else if (wait[r] === null) text('–', wx + 5, c, SOFT);
+    const [b, a] = done[r]; if (doneW && b + a) { const w = doneW / md; g.fillStyle = BID; g.fillRect(dx, y + 1, b * w, rh - 2); g.fillStyle = ASK; g.fillRect(dx + b * w, y + 1, a * w, rh - 2); text(money(b + a), dx + 5, c, TEXT); }
   }
   for (const o of drawn) if (o.k === 'level') tag(px(o.b[1]), ax - 4, Y(o.b[1]), axisW, '#000', TEXT, TEXT);
   tag(px(M.last), ax - 4, ly, axisW, FILL, '#fff', null, 700);
@@ -155,16 +143,15 @@ function draw() {
 /* Without a connection these say nothing: an old price must never look like a live one. */
 function side() {
   const on = ui.state === 'live', put = (id, ok, s) => set(id, on && ok ? s() : '–'), now = M.now();
-  put('last', M.last, () => px(M.last)); document.title = (on ? px(M.last) + ' ' + ui.coin : ui.coin + ', ' + $('status').textContent.toLowerCase()) + ', Valain';
+  /* Nothing here runs often enough in a tab in the background, so its title shows no price. */
+  put('last', M.last, () => px(M.last)); document.title = (document.hidden ? ui.coin : on ? px(M.last) + ' ' + ui.coin : ui.coin + ', ' + $('status').textContent.toLowerCase()) + ', Valain';
   put('chg', M.chg !== null, () => (M.chg < 0 ? '−' : '+') + Math.abs(M.chg).toFixed(2) + '%'); $('chg').className = M.chg >= 0 ? 'buy' : '';
   put('fund', M.fund !== null, () => (M.fund < 0 ? '−' : '') + Math.abs(M.fund * 100).toFixed(4) + '%');
   const s = Math.max(0, M.next - now) / 1000; set('fundcap', on && M.next ? 'Funding in ' + Math.floor(s / 3600) + 'h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm' : 'Funding');
   put('vol', M.vol, () => money(M.vol));
-  let b = 0, l = 0; for (const x of M.s5.slice(-14)) if (x.t > now - 65e3) { b += x.b; l += x.s; }
+  const [b, l] = lastMinute(M.s5, now), [x, y] = near(M);
   put('mb', true, () => 'Buyers ' + money(b)); put('ms', true, () => 'Sellers ' + money(l)); $('mbi').style.width = (b + l ? b / (b + l) * 100 : 50) + '%';
-  const [bb, ba] = M.best(), mid = (bb + ba) / 2; let x = 0, y = 0;
-  for (const [p, q] of M.bids) if (p > mid * 0.999) x += p * q; for (const [p, q] of M.asks) if (p < mid * 1.001) y += p * q;
-  put('wb', bb, () => 'To buy ' + money(x)); put('ws', bb, () => 'To sell ' + money(y)); $('wbi').style.width = (x + y ? x / (x + y) * 100 : 50) + '%';
+  put('wb', M.bookOk, () => 'To buy ' + money(x)); put('ws', M.bookOk, () => 'To sell ' + money(y)); $('wbi').style.width = (x + y ? x / (x + y) * 100 : 50) + '%';
   set('clock', day(Date.now()) + ', ' + hms(Date.now(), false));
   tape();
 }
@@ -218,7 +205,11 @@ cv.onpointerup = (e) => {
 };
 cv.onpointercancel = () => { ui.tmp = null; ui.mouse = null; soon(); };
 cv.onpointerleave = () => { if (!ui.tmp) { ui.mouse = null; soon(); } };
-cv.addEventListener('wheel', (e) => { e.preventDefault(); ui.n = Math.round(Math.max(40, Math.min(300, ui.n * (e.deltaY > 0 ? 1.12 : 0.89)))); ui.view = null; ui.cache.clear(); soon(); }, { passive: false });
+const zoom = (more) => { ui.n = Math.round(Math.max(40, Math.min(300, ui.n * (more ? 1.12 : 0.89)))); soon(); };
+cv.addEventListener('wheel', (e) => { if (!e.deltaY) return; e.preventDefault(); zoom(e.deltaY > 0); }, { passive: false });
+cv.onkeydown = (e) => { if (e.key === '+' || e.key === '-') { e.preventDefault(); zoom(e.key === '-'); } };
+/* Back from another tab, or the PC has slept: is it still live? */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) live.feed.check(); side(); });
 addEventListener('resize', () => { soon(); side(); });
 
 let queued = false; function soon() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
