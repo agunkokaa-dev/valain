@@ -42,12 +42,12 @@ Where the data comes from:
 
 It is public market data, asked for without a key. Nothing of it is saved, and it never becomes test data.
 
-**Is it right?** Every trade has a number. If one is missing, the page asks for it before it goes on. So the 5-second candles of a full minute add up to Binance's own 1-minute candle, for all that was traded and for what was bought. We compared them on 2026-12-25. One exception: Binance sometimes counts a trade right at the border of a minute in the neighbouring one.
+**Is it right?** Every trade has a number. If one is missing, the page asks for it before it goes on. So the 5-second candles of a full minute add up to Binance's own 1-minute candle, for all that was traded and for what was bought. We compared them on 2026-12-25. One exception: Binance can count a trade right at the border of a minute in the neighbouring one. In a check of a few minutes that touched 5 of 14 minutes for BTC, 3 of 16 for ETH, and none for SOL and WIF. What one minute has too much, its neighbour has too little.
 
 Limits:
 
 - Binance keeps no history of waiting orders, so their map starts empty and fills in while you watch. In a background tab it fills in more slowly or not at all.
-- Binance tells only the 1,000 nearest prices to buy and to sell. For BTC that is about 0.3% to each side. Farther away the ladder shows "–", because the page doesn't know what waits there. When the price moves, the page asks again.
+- Binance tells only the 1,000 nearest prices to buy and to sell. For BTC that is about 0.3% to each side. Farther away the ladder shows "–" and the map stays black, because the page doesn't know what waits there. When the price moves, the page asks again.
 - The 5-second candles start with about the last ten minutes, or less when the market is very busy (10,000 trades). For a quiet coin it can be more.
 - Binance reports at most one forced close per second and coin, so there can be more than the page shows.
 - **Whoever watches before 2027 sees days that are held back** (D-036).

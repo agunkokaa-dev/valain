@@ -38,9 +38,10 @@ export function lastMinute(s5, now) {
   return [b, s];
 }
 
-/* What waits within 0.1% of the price, to buy and to sell */
+/* What waits within 0.1% of the price, to buy and to sell. Null if not all of that is known. */
 export function near(m) {
   const [bb, ba] = m.best(), mid = (bb + ba) / 2; let b = 0, s = 0;
+  if (!m.knows(mid * 0.999) || !m.knows(mid * 1.001)) return null;
   for (const [p, q] of m.bids) if (p > mid * 0.999) b += p * q;
   for (const [p, q] of m.asks) if (p < mid * 1.001) s += p * q;
   return [b, s];
