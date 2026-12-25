@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live market, Valain</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/live.js"></script>
+</head>
+<body data-state="wait">
+<header class="box top">
+<span class="brand">Valain</span><h1>Live market</h1>
+<div aria-hidden="true" class="line"></div>
+<div role="group" aria-label="Coin" class="seg" id="coins"></div>
+<div aria-hidden="true" class="line"></div>
+<div role="group" aria-label="Candle length" class="seg" id="lengths"></div>
+<div aria-hidden="true" class="line"></div>
+<div class="numbers">
+<div class="price" id="last">–</div>
+<dl><dt>24 hours</dt><dd id="chg">–</dd></dl>
+<dl><dt id="fundcap">Funding</dt><dd id="fund">–</dd></dl>
+<dl><dt>Volume, 24 hours</dt><dd id="vol">–</dd></dl>
+</div>
+<div class="status end" role="status"><span class="dot" aria-hidden="true"></span><span id="status">Connecting</span></div>
+</header>
+
+<main class="body">
+<div role="group" aria-label="Drawing tools" class="box rail left">
+<button type="button" class="icon" data-tool="look" data-tip="Look" aria-label="Look"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M11 2.500v6M11 13.500v6M2.500 11h6M13.500 11h6"/></svg></button>
+<button type="button" class="icon" data-tool="line" data-tip="Line" aria-label="Line"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M6.200 15.800l9.600-9.600"/><circle cx="4.800" cy="17.200" r="1.900"/><circle cx="17.200" cy="4.800" r="1.900"/></svg></button>
+<button type="button" class="icon" data-tool="level" data-tip="Price level" aria-label="Price level"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M2.500 11h5.600M13.900 11h5.600"/><circle cx="11" cy="11" r="1.900"/><path d="M4 5.500h14M4 16.500h14" stroke-dasharray="1.500 3"/></svg></button>
+<button type="button" class="icon" data-tool="zone" data-tip="Zone" aria-label="Zone"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="4.500" y="6" width="13" height="10"/><path d="M4.500 12.500l6.500-6.500M8 16l9.500-9.500M14 16l3.500-3.500"/></svg></button>
+<button type="button" class="icon" data-tool="measure" data-tip="Measure" aria-label="Measure"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M5 3.500v15M3 5.500l2-2 2 2M3 16.500l2 2 2-2M10 5h8M10 9h5M10 13h8M10 17h5"/></svg></button>
+<div aria-hidden="true" class="gap"></div>
+<button type="button" class="icon" id="undo" data-tip="Undo last drawing" aria-label="Undo last drawing"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M7.500 4.500L4 8l3.500 3.500"/><path d="M4.500 8H13a4.750 4.750 0 0 1 0 9.500H8"/></svg></button>
+<button type="button" class="icon" id="hide" aria-pressed="false" data-tip="Hide drawings" aria-label="Hide drawings"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M2.500 11C5 7 8 5.300 11 5.300S17 7 19.500 11C17 15 14 16.700 11 16.700S5 15 2.500 11z"/><circle cx="11" cy="11" r="2.300"/></svg></button>
+<button type="button" class="icon" id="wipe" data-tip="Delete all drawings" aria-label="Delete all drawings"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 6h14M8.500 6V3.800h5V6M6 6l.8 12.200h8.400L16 6M9.500 9.500v5.500M12.500 9.500v5.500"/></svg></button>
+</div>
+
+<section aria-label="Chart" class="box middle chart">
+<div class="bar"><h2 id="title">BTC perpetual</h2><span id="ohlc"></span></div>
+<div class="stage" id="stage">
+<canvas id="c" role="img" tabindex="0" aria-label="Candles over a map of waiting orders, a price ladder, and buyers minus sellers added up. Plus and minus change how many candles there are."></canvas>
+<p class="help" id="help"></p>
+<div class="nodata" id="nodata" hidden><strong>No data</strong><span id="why"></span></div>
+</div>
+</section>
+
+<aside aria-label="Open panels" class="side" id="side">
+<section aria-label="Save an idea" class="box panel" id="p-idea">
+<label for="why-text">Why should this work?</label>
+<textarea id="why-text" rows="5" maxlength="2000"></textarea>
+<p class="soft">Saving an idea isn't built yet.</p>
+<button type="button" class="main" id="save" disabled>Save idea</button>
+</section>
+<section aria-label="Right now" class="box panel now" id="p-now">
+<h2>Right now</h2>
+<div><div class="soft">Traded in the last minute</div><div class="vals"><span class="buy" id="mb">–</span><span id="ms">–</span></div><div class="split" aria-hidden="true"><i id="mbi"></i><i></i></div></div>
+<div><div class="soft">Waiting within 0.1% of the price</div><div class="vals"><span class="buy" id="wb">–</span><span id="ws">–</span></div><div class="split" aria-hidden="true"><i id="wbi"></i><i></i></div></div>
+</section>
+<section aria-label="Trades" class="box panel tape" id="p-trades">
+<h2>Trades</h2>
+<div class="rows" id="rows"></div>
+</section>
+</aside>
+
+<div class="box rail right">
+<div role="group" aria-label="Panels" class="group">
+<button type="button" class="icon" data-panel="idea" data-tip="Save an idea" aria-label="Save an idea"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 18l1-4L14.500 4.500l3 3L8 17z"/><path d="M12.500 6.500l3 3"/></svg></button>
+<button type="button" class="icon" data-panel="now" data-tip="Right now" aria-label="Right now"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M3 7h9M3 15h5"/><path d="M14.500 7H19M10.500 15H19" stroke-width="3.200"/></svg></button>
+<button type="button" class="icon" data-panel="trades" data-tip="Trades" aria-label="Trades"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 5.500h2M4 11h2M4 16.500h2M9 5.500h9M9 11h9M9 16.500h9"/></svg></button>
+</div>
+<!--bar-->
+</div>
+</main>
+
+<footer class="box foot">
+<button type="button" class="layer" data-layer="heat"><svg aria-hidden="true" width="30" height="12"><rect width="10" height="12" fill="#1b1540"/><rect x="10" width="10" height="12" fill="#271d63"/><rect x="20" width="10" height="12" fill="#4a37c9"/></svg>Waiting orders</button>
+<button type="button" class="layer" data-layer="big"><svg aria-hidden="true" width="30" height="14"><circle cx="7" cy="7" r="6" fill="#9682ff"/><circle cx="22" cy="7" r="6" fill="#f4f2fb"/></svg><span id="bigcap">Big buy, big sell</span></button>
+<button type="button" class="layer" data-layer="liq"><svg aria-hidden="true" width="14" height="14"><path d="M7 1l6 6-6 6-6-6z" fill="#000" stroke="#ff9b45" stroke-width="1.600"/></svg>Forced closes</button>
+<span class="end">Runs only on this PC. No orders, no API keys.</span>
+<span class="clock" id="clock"></span>
+</footer>
+</body>
+</html>

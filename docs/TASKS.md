@@ -118,7 +118,7 @@ Decided by the human: D-035. P10.5 to P10.9 are planned, but wait for the human'
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
 | P10.1 | App shell: one command starts a small server and opens the page | Done | Claude Code 2026-12-25 | — | D-035 | It opens on Windows without `make`, and refuses other computers and other websites | — | `src/valain/app/`. Listens on 127.0.0.1 only |
-| P10.2 | Live page: the live market screen, moved into the app | To do | | — | P10.1 | One full minute of traded and bought amounts matches Binance; it recovers from a lost connection | — | Public data only, no key. BTC, ETH, SOL, WIF |
+| P10.2 | Live page: the live market screen, moved into the app | Done | Claude Code 2026-12-25 | — | P10.1 | One full minute of traded and bought amounts matches Binance; it recovers from a lost connection | — | Public data only, no key. BTC, ETH, SOL, WIF |
 | P10.3 | Save idea: a button and a log with reason, time, coin and price | To do | | — | P10.2 | A changed line is detected; the agent can read the ideas; a run can carry the number of its idea | L5 | `registry/ideas.jsonl`, format `valain-ideas-v1`. `valain-registry-v1` doesn't change |
 | P10.4 | Backup: a copy of `registry/` in a folder the human chooses | To do | | — | P10.3 | A restored copy passes the check with the same last hash | L5 | The record of all tries exists only on one PC |
 | P10.5 | Job runner: runs move out of the MCP server into a program of their own, with a file of steps | Blocked | | — | P10.4 | Closing the agent in the middle stops nothing, and the record is the same as before | — | Waits for the human |

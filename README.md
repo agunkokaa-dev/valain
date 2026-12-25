@@ -55,7 +55,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 
 ### Open the app
 
-Run `make app`. It opens a page in your browser that only this PC can reach. It is new: its pages still say "later" ([what works](src/valain/app/README.md)). If you set Valain up in Windows itself instead of WSL (`uv sync --locked`), double-click `Valain.cmd`.
+Run `make app`. It opens a page in your browser that only this PC can reach. The first page shows the live market from Binance's public data, for looking only. The others still say "later" ([what works](src/valain/app/README.md)). If you set Valain up in Windows itself instead of WSL (`uv sync --locked`), double-click `Valain.cmd`.
 
 ### Look at the trades
 

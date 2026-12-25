@@ -20,7 +20,37 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 
 | Page | State |
 |---|---|
-| Live market, Ideas, Research, Backtest, Forward test | later |
+| Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
+| Ideas, Research, Backtest, Forward test | later |
+
+## Live market
+
+Candles of 5 seconds, 1 minute and 5 minutes, over a map of the waiting orders. Beside them: how much waits and how much was traded at each price. Below: how much more was bought than sold. Violet is bought, white is sold.
+
+- **Drawing tools** on the left: line, price level, zone, measure. Drawings belong to a coin and a candle length, and are gone when the page closes.
+- **Panels** on the right, and the marks at the bottom, can be switched off and on. The mouse wheel shows more or fewer candles, and so do the plus and minus keys once you have clicked the chart.
+- **"Live" means at most 9 seconds old.** Without a connection, or if the news is older or something is missing for longer, the page says "No data". It then dims the old picture, shows no current price and tries again by itself, with pauses that grow to 20 seconds. After a cut it loads the missing trades. If more than 10,000 are missing, it starts anew with the newest.
+- A tab in the background shows no price in its title, because browsers slow it down.
+- Times are shown in the time zone of your PC.
+
+Where the data comes from:
+
+| What | How |
+|---|---|
+| Live trades, orders, candles, funding, forced closes | Binance's public stream, straight to the page |
+| The last trades and candles, and the order book at the start | Through our server (`market.py`): four questions, four coins, nothing else |
+
+It is public market data, asked for without a key. Nothing of it is saved, and it never becomes test data.
+
+**Is it right?** Every trade has a number. If one is missing, the page asks for it before it goes on. So the 5-second candles of a full minute add up to Binance's own 1-minute candle, for all that was traded and for what was bought. We compared them on 2026-12-25. One exception: Binance can count a trade right at the border of a minute in the neighbouring one. In a check of a few minutes that touched 5 of 14 minutes for BTC, 3 of 16 for ETH, and none for SOL and WIF. What one minute has too much, its neighbour has too little.
+
+Limits:
+
+- Binance keeps no history of waiting orders, so their map starts empty and fills in while you watch. In a background tab it fills in more slowly or not at all.
+- Binance tells only the 1,000 nearest prices to buy and to sell. For BTC that is about 0.3% to each side. Farther away the ladder shows "–" and the map stays black, because the page doesn't know what waits there. When the price moves, the page asks again.
+- The 5-second candles start with about the last ten minutes, or less when the market is very busy (10,000 trades). For a quiet coin it can be more.
+- Binance reports at most one forced close per second and coin, so there can be more than the page shows.
+- **Whoever watches before 2027 sees days that are held back** (D-036).
 
 ## What keeps others out
 
