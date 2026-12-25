@@ -51,6 +51,7 @@
 <section class="card half" id="limit" aria-labelledby="limit-name">
 <h3 id="limit-name">Most tries for this idea</h3>
 <p class="soft">Your agent’s next run is refused if it would go past this. It changes no result.</p>
+<p class="soft">A backtest takes 1 try. A search takes as many as it has combinations. A practice verdict on BTC and SOL takes up to 1,343.</p>
 <form id="limit-form"><label for="most">Most tries</label><input id="most" type="number" min="0" max="1000000" step="1" inputmode="numeric">
 <div class="controls"><button type="submit" class="main">Save</button><button type="button" class="plain" id="free">No limit</button></div></form>
 <p id="left" role="status"></p><p class="warn" id="refused" role="alert"></p>

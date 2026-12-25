@@ -186,7 +186,10 @@ def create(home: Path, port: int) -> ASGIApp:
             return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
 
     async def most(request: Request) -> JSONResponse:
-        return await run_in_threadpool(_limit, registry, await _sent(request))
+        answer = await run_in_threadpool(_limit, registry, await _sent(request))
+        if answer.status_code == 200:
+            backup.begin()
+        return answer
 
     def shown(request: Request) -> Response:
         page = research.practice_page(home, request.path_params["name"])

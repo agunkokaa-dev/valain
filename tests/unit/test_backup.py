@@ -9,6 +9,7 @@ import pytest
 from valain.registry import backup
 from valain.registry.backup import COPY, back_up
 from valain.registry.ideas import Ideas
+from valain.registry.limits import limit, limits
 from valain.registry.trials import Registry, locked
 
 TRIAL = {"kind": "backtest", "strategy": {}, "config": {}, "snapshot": "", "timerange": []}
@@ -91,6 +92,52 @@ def test_a_copy_is_never_replaced_by_a_worse_log(registry: Path, folder: Path) -
     assert back_up(registry, folder)[1] == []
 
 
+def test_the_limits_come_back_with_the_record(registry: Path, folder: Path) -> None:
+    """P10.10. They may change at any time, also to less, so the copy is the last whole file."""
+    log, here, copy = (registry / "ideas.jsonl", registry / "limits.json", folder / COPY)
+    Ideas(log).add("BTC", 1.0, "1m", "two")
+    for most in ({1: 500, 2: 70}, {1: 5}, {}, {1: 500}):
+        for idea in (1, 2):
+            limit(registry, idea, most.get(idea))
+        held, problems = back_up(registry, folder)
+        assert not problems and held["limits.json"] == (len(most), "")
+        assert limits(copy) == most
+    shutil.rmtree(registry)
+    shutil.copytree(copy, registry)
+    assert limits(registry) == {1: 500} and back_up(registry, folder)[1] == []
+
+    good, ideas = here.read_bytes(), log.read_bytes()
+    for damaged in (
+        b"",
+        b"{",
+        good[:-3],
+        b"\xff",
+        b"[]",
+        b'{"1": "500"}',
+        b'{"1": -5}',
+        b"\0" * 11,
+    ):
+        here.write_bytes(damaged)
+        held, (problem,) = back_up(registry, folder)
+        assert "limits.json is damaged" in problem and problem.endswith("It was not copied.")
+        assert ".part" not in problem and "limits.json" not in held and len(held) == 4
+        assert files(copy)["limits.json"] == good and not list(copy.glob("*.part"))
+    here.unlink()
+    (problem,) = back_up(registry, folder)[1]
+    assert f"{here} is gone. Put its copy" in problem and files(copy)["limits.json"] == good
+    # Those of another project, or of a record that starts again, belong to other ideas.
+    log.unlink()
+    Ideas(log).add("ETH", 1.0, "1m", "another first idea")
+    limit(registry, 1, 9)
+    problems = back_up(registry, folder)[1]
+    assert len(problems) == 2 and "because ideas.jsonl was not" in problems[1]
+    assert files(copy)["limits.json"] == good
+    # A damaged copy never stays if the file here is whole.
+    log.write_bytes(ideas)
+    (copy / "limits.json").write_bytes(b"{")
+    assert back_up(registry, folder)[1] == [] and limits(copy) == {1: 9}
+
+
 def test_a_write_that_fails_leaves_the_old_copy(
     registry: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -153,6 +200,7 @@ def test_a_log_is_read_under_its_lock(
     registry: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An agent's run may append at this moment."""
+    limit(registry, 1, 5)
     real, seen = backup.locked, []
 
     def locked(path: Path) -> object:
@@ -161,8 +209,14 @@ def test_a_log_is_read_under_its_lock(
 
     monkeypatch.setattr(backup, "locked", locked)
     back_up(registry, folder)
-    logs = ("dev/trials", "ideas", "main/bias", "main/trials")
-    assert seen == [f"{log}.jsonl.lock" for log in logs]
+    logs = (
+        "dev/trials.jsonl",
+        "ideas.jsonl",
+        "limits.json",
+        "main/bias.jsonl",
+        "main/trials.jsonl",
+    )
+    assert seen == [f"{log}.lock" for log in logs]
 
 
 @pytest.mark.parametrize(

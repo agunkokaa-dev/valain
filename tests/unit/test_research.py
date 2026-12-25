@@ -5,6 +5,7 @@ import math
 import os
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +15,9 @@ from test_mcp_server import DAYS, RUN, Call, create, project, talk
 from test_verdict import DAY, Scripted
 
 from valain.app import research, runs
-from valain.engine.base import Timerange
+from valain.engine.base import Config, Timerange
 from valain.jobs import files
+from valain.registry.backup import COPY
 from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit, limits
 from valain.registry.trials import Registry
@@ -204,6 +206,45 @@ def test_a_practice_page_opens_in_a_sandbox(site: Site) -> None:  # noqa: F811
     for name in ("b", "a-1.json", "a-1.html", "..%2Fverdicts%2Fsecret", "..%5Cverdicts%5Csecret"):
         status, headers, _ = site.ask(f"/practice/{name}")
         assert status == 404 and "sandbox" not in headers["content-security-policy"], name
+
+
+def test_the_page_says_what_a_run_takes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the first and the last hour of BTC and SOL in the snapshot (data-guard.md §11). On real
+    data the days and the number of combinations are fixed (D-023, D-028, D-033)."""
+
+    def hours(_: object, pair: str, *__: object) -> dict[str, list[int]]:
+        first = {"BTC": datetime(2019, 12, 23, 11), "SOL": datetime(2020, 9, 14, 7)}[pair[:3]]
+        ends = (first, datetime(2025, 12, 31, 23))
+        return {"time": [int(t.replace(tzinfo=UTC).timestamp() * 1000) for t in ends]}
+
+    monkeypatch.setattr(verdict, "read", hours)
+    monkeypatch.setattr(verdict, "is_real", lambda _: True)
+    config = Config(Path("real"), ("BTCUSDT", "SOLUSDT"), "1h", 2, 1000.0, 10000.0)
+    most = verdict.needed(config, verdict.EPOCHS)
+    assert most == 13 * 101 + 30
+    page = (PAGE / "research.html").read_text("utf-8")
+    assert f"A practice verdict on BTC and SOL takes up to {most:,}." in page
+
+
+def test_the_limits_are_copied_when_they_change(
+    site: Site,  # noqa: F811
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    stick = tmp_path_factory.mktemp("stick")
+    Ideas(site.home / "registry" / "ideas.jsonl").add("SOL", 1.0, "5s", "one")
+
+    def post(where: str, sent: object) -> dict[str, Any]:
+        status, _, text = site.ask(where, "POST", json.dumps(sent), Origin=site.own)
+        assert status == 200, text
+        return dict(json.loads(text))
+
+    post("/api/backup", {"folder": str(stick)})
+    for most in (500, 20):
+        post("/api/limit", {"idea": 1, "most": most})
+        state = json.loads(site.ask("/api/backup")[2])
+        assert not state["problems"] and not state["busy"]
+        assert [log["name"] for log in state["logs"]] == ["ideas.jsonl", "limits.json"]
+        assert limits(stick / COPY) == {1: most}
 
 
 def test_only_the_human_sets_the_most_tries(site: Site) -> None:  # noqa: F811
