@@ -115,17 +115,22 @@ def page(doc: Mapping[str, Any]) -> str:
         *_data(doc),
         *_record(doc),
     ]
+    made_up = "Made-up data: " if doc["made_up"] else ""
+    return html(f"{made_up}{name}, {answer}{final}", parts, STYLE, SCRIPT)
+
+
+def html(title: str, parts: Iterable[str], style: str, script: str) -> str:
+    """One file that loads nothing. The parts are HTML already, the title isn't."""
     policy = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
     return "\n".join(
         [
             '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">',
             f'<meta http-equiv="Content-Security-Policy" content="{policy}">',
             '<meta name="viewport" content="width=device-width,initial-scale=1">',
-            f"<title>{'Made-up data: ' if doc['made_up'] else ''}{_t(name)}, {answer}{final}"
-            "</title>",
-            f"<style>{STYLE}</style>\n</head>\n<body>\n<main>",
+            f"<title>{_t(title)}</title>",
+            f"<style>{style}</style>\n</head>\n<body>\n<main>",
             *parts,
-            f"</main>\n<script>{SCRIPT}</script>\n</body>\n</html>\n",
+            f"</main>\n<script>{script}</script>\n</body>\n</html>\n",
         ]
     )
 

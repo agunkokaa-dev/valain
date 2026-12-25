@@ -97,6 +97,16 @@ def _side(t: Trade) -> int:
     return -1 if t.is_short else 1
 
 
+def levels(t: Trade, s: Strategy) -> tuple[float, float | None]:
+    """The prices of the stop and, if there is one, of the take-profit (dsl.md §1)."""
+    side = _side(t)
+    stop = t.open_price * (1 - side * float(s.stoploss) / 100)
+    if s.take_profit is None:
+        return stop, None
+    fees = (1 + side * t.fee_open) / (1 - side * t.fee_close)
+    return stop, t.open_price * (1 + side * float(s.take_profit) / 100) * fees
+
+
 def _other_exit(t: Trade, s: Strategy, candles: pl.DataFrame) -> str:
     """Whether a trade opened at t.open_price would have had another exit than the reported one."""
     if t.exit_reason == "stop_loss":  # stopped in any case, and with the same loss
@@ -112,13 +122,11 @@ def _other_exit(t: Trade, s: Strategy, candles: pl.DataFrame) -> str:
     held = candles[candles["time"].search_sorted(opened) : end]
     against, in_favour = ("high", "low") if t.is_short else ("low", "high")
 
-    stop = t.open_price * (1 - side * float(s.stoploss) / 100)
+    stop, target = levels(t, s)
     if (side * (held[against] - stop) <= 0).any():
         return STOPPED
     if at_target:
-        assert s.take_profit is not None
-        fees = (1 + side * t.fee_open) / (1 - side * t.fee_close)
-        target = t.open_price * (1 + side * float(s.take_profit) / 100) * fees
+        assert target is not None
         if side * (held[in_favour][-1] - target) < 0:
             return MISSED
     return ""
