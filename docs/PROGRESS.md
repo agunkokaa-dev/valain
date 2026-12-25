@@ -15,6 +15,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P10.6: Backtest page (Claude Code)
+- Did: `/backtest` in the app shows the run that is going, from the file of its job: the days it learns on, how many combinations it has tried, the days it trades without having seen them, the account after real costs, and a log. A finished verdict is shown step by step, with what the costs did and the answer. "Watch it run again" replays it, and results can be hidden until the end. "Stop this run" asks twice; what was tried stays in the record
+- An exam shows only its number and its window. The server sends the page nothing else, even if the file is damaged or held more. Nothing on the page names a best try, and nothing on it starts a run
+- Left out of the design, as decided: "Edit rules", "Run on practice data" and "Go back to this version"
+- Review by a fresh subagent: 0 critical, 1 high, 6 medium, 6 low. High: a verdict that ended early let the slider go on to steps that never ran, with the numbers of another one. Medium, all fixed: a damaged byte in the file of an exam could put its text into an error message; "Hide results" still showed win or loss by its colour; one odd file emptied the whole list; the tested days and the word "Trading" were wrong for a run that had ended early; and a window without trades was called a loss
+- Known: while days are being traded the page can't say how far it is, because the engine doesn't tell. Runs from before P10.5 left no file. No test runs `backtest.js` itself, only the functions it uses (`runs.mjs`)
+- Proof: `test_at_the_end_the_page_says_what_the_report_says` compares every number of the page with the saved verdict and its report. `test_an_exam_shows_only_its_number_and_its_window`, `test_an_odd_file_says_nothing_of_an_exam_and_hides_no_other_run`, `test_a_run_can_be_watched_and_stopped_but_not_started`, `test_the_app_can_not_start_a_run`. Looked at in a browser with made-up data, 1440 and 390 px wide, with a run going, finished, ended early, failed and stopped
+- Status: Done
+- Next: P10.7
+
 ## 2026-12-25: P10.5: job runner (Claude Code)
 - Did: every backtest, hyperopt and verdict now runs in a program of its own (`src/valain/jobs/`, D-037). The MCP server checks what is asked for, writes the job into `build/jobs/` and starts the runner. The runner writes each step into the file of the job (`valain-job-v1`, `src/valain/jobs/README.md`), then the result, and makes the backup. `get_result` reads the files, also after a restart, and the new tool `list_jobs` shows the last 20 jobs. One run at a time, as before. An empty file `NUMBER.stop` stops a run; no tool of the agent can do that
 - The registry format, the verdict and all numbers are the same: the verdict only got a callback that tells its steps. Of an exam the file holds its window, and nothing else
