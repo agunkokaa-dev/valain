@@ -399,6 +399,33 @@ def good(v: Verdict) -> Verdict:
     return replace(v, real=True, exam=2, problems=(), dsr=0.95, pbo=0.05, flagged=0.05, blocked="")
 
 
+def test_the_honest_numbers_are_for_information_only(
+    config: Config, judged: tuple[Scripted, Verdict, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, v, tiers = judged
+    held = v.honest["holding"]
+    # A is tested on days 30 to 90; B only in the second window, and it is gone on day 65 at noon.
+    lives = {pair: (c["from"], c["to"]) for pair, c in held["coins"].items()}  # type: ignore[index]
+    assert lives == {
+        "AUSDT": tuple(f"{START + d * DAY:%Y-%m-%d}" for d in (30, 89)),
+        "BUSDT": tuple(f"{START + d * DAY:%Y-%m-%d}" for d in (50, 65)),
+    }
+    assert v.honest["trades"] == 75
+    assert v.honest["result"] == pytest.approx(v.costs["After real costs"].profit)
+    assert results(v)["honest"] == v.honest
+
+    without = replace(v, honest={})
+    assert (without.checks(), without.decision()) == (v.checks(), v.decision())
+    assert report(without) == report(v)
+
+    def broken(*_: object) -> None:
+        raise ValueError("no funding")
+
+    monkeypatch.setattr(module.honest, "holding", broken)
+    again = judge(Scripted(), config, tiers)
+    assert again.honest["holding"] == {"problem": "no funding"} and again.problems == ()
+
+
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
     v = good(judged[1])
     assert v.passed and "made_up: PASS (not final)\n" in report(v)  # exactly on every limit

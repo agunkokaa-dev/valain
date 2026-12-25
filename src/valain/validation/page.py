@@ -327,8 +327,8 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
         numbers = ("Bought at", "Sold at", "Fees", "Funding", "Result (USDT)")
         parts += [
             f"<p>Holding means: {_usd(held['money'])} in equal parts, bought at the first price "
-            "and sold at the last, long, without leverage, after fees and real funding. That is the "
-            "most the idea could have in its trades at the same time. With the whole wallet of "
+            "and sold at the last, long, without leverage, after fees and real funding. That is "
+            "the most the idea could have in its trades at the same time. With the whole wallet of "
             f"{_usd(held['wallet'])} it would have been {_usd(held['with_wallet'])}.</p>",
             '<div class="wide">',
             _table([*head, *map(_n, numbers)], rows),

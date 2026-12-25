@@ -133,14 +133,11 @@ def test_a_stop_far_wider_than_the_target(config: Config, target: str | None, wa
     s = parse(BOTH.replace("take_profit 4%\n", line))
     many = [trade(h, 1) for h in range(0, 60, 2)]
     found = honest.numbers(s, config, {"AUSDT": DAYS}, many, [30.0])["words"][1:]
-    assert (
-        found
-        == [
-            "Warning: the stop (2%) is 5.1 times the take-profit (0.39%). One stop costs more than 5 "
-            "wins bring in, so many small wins can hide a large loss."
-        ]
-        * warned
+    warning = (
+        "Warning: the stop (2%) is 5.1 times the take-profit (0.39%). One stop costs more than 5 "
+        "wins bring in, so many small wins can hide a large loss."
     )
+    assert found == [warning] * warned
 
 
 def test_without_trades_or_prices(config: Config) -> None:

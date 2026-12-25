@@ -96,7 +96,8 @@ def trials(home: Path) -> int:
 
 
 def pages(home: Path) -> list[Path]:
-    return sorted((home / "reports" / "practice").glob("*.html"))
+    found = (home / "reports" / "practice").glob("*.html")
+    return sorted(p for p in found if p.name != "index.html")
 
 
 def rows(home: Path, days: Timerange, n: int, name: str, fee: float = 0.0005) -> tuple[float, str]:
@@ -156,6 +157,9 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert found["costs"][1]["profit"] == pytest.approx(
             sum(t["profit"] for t in found["trades"])
         )
+        assert "\n".join([*found["honest"]["words"], "Every trade on candles"]) in text
+        assert found["honest"]["result"] == pytest.approx(found["costs"][1]["profit"])
+        assert (found["honest"]["trades"], found["honest"]["holding"]["money"]) == (49, 1000)
         assert '"n = 9, k = ' in tested.read_text("utf-8")  # the values it ran with
 
         ok, _ = await call("start_hyperopt", **RUN, **DAYS, epochs=7, seed=2)
@@ -179,6 +183,9 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         verdict_ = json.loads((home / name).with_suffix(".json").read_text("utf-8"))
         assert [t["profit"] for t in found["trades"]] == [t["profit"] for t in verdict_["trades"]]
         assert (found["kind"], found["answer"]) == ("verdict", "FAIL")
+        assert found["honest"] == verdict_["honest"]
+        overview = (page.parent / "index.html").read_text("utf-8")
+        assert overview.index(page.name) < overview.index(tested.name)  # newest first
         assert (page.parent / found["report"]).resolve() == (home / name).with_suffix(".html")
         assert f"| Trials counted | {trials(home)}:" in text
 
