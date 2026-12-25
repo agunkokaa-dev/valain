@@ -14,6 +14,8 @@ from datetime import UTC, datetime, timedelta
 from itertools import chain, pairwise
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
+from uuid import uuid4
 
 import polars as pl
 
@@ -26,6 +28,8 @@ from valain.dsl.codegen import tuned
 from valain.dsl.parser import Strategy
 from valain.engine.base import Config, Timerange, is_real
 from valain.registry.trials import Registry
+from valain.validation import honest
+from valain.validation import page as page_of_a_verdict
 from valain.validation.dsr import count_trials
 from valain.validation.lines import lines, text, values
 from valain.validation.page import STYLE, _n, _script, _t, _table, html
@@ -335,6 +339,7 @@ def page(doc: Mapping[str, Any], drawn: Mapping[str, Any]) -> str:
         f"{_t(', '.join(coins))}</p>",
         *_notes(doc),
         *_result(doc),
+        *page_of_a_verdict.honest(doc),
         "<h2>Trades on candles</h2>",
         '<div class="card">\n<div class="row">',
         '<select id="coin" aria-label="Coin"></select>',
@@ -464,6 +469,7 @@ def of_backtest(
         "trials": count_trials(entries),
         "costs": [{"name": name, **asdict(c)} for name, c in cost_stress(normal, double).items()],
         "trades": trades(normal[0], s),
+        "honest": honest.numbers(s, config, dict.fromkeys(config.pairs, days), *normal),
     }
     return doc, [Part(days, s, defaults)]
 
@@ -480,7 +486,7 @@ def of_verdict(v: Verdict, config: Config, report: Path) -> tuple[dict[str, Any]
         ),
         "answer": v.decision()[0],
         "report": f"../verdicts/{report.with_suffix('.html').name}",
-        **{key: found[key] for key in ("settings", "hashes", "engine", "costs")},
+        **{key: found[key] for key in ("settings", "hashes", "engine", "costs", "honest")},
         "trials": v.trials,
         "trades": trades([t.trade for t in v.trades], v.strategy),
     }
@@ -522,3 +528,62 @@ def save(
 def _new(file: Path, content: str) -> None:
     with file.open("x", encoding="utf-8", newline="\n") as f:
         f.write(content)
+
+
+def overview(folder: Path) -> Path:
+    """index.html: every result of the folder, newest first. It ranks nothing: whoever picks the
+    highest number of many picks the luckiest."""
+    # shortcut: it reads every JSON file again, each time. Keep a short list of its own once
+    # hundreds of results make that slow.
+    folder.mkdir(parents=True, exist_ok=True)
+    found, broken = [], []
+    for file in folder.glob("*.json"):
+        try:
+            doc = json.loads(file.read_text("utf-8"))
+            found.append((str(doc["saved"]), file.stem, _overview_row(doc, file)))
+        except Exception:  # one odd file must not hide all the others
+            broken.append(file.name)
+    head = ["Saved (UTC)", "Idea", "Days", "Coins", "Data"]
+    numbers = ("Trades", "Result (USDT)", "Simply holding (USDT)", "Trials by then")
+    parts = [
+        "<h1>Practice results</h1>",
+        '<p class="note">Newest first. This is no ranking: of many attempts, one always looks good '
+        "by luck, and the last column counts them. A good result on practice days proves nothing "
+        "and is no reason to trade.</p>",
+        '<div class="wide">',
+        _table([*head, *map(_n, numbers)], [row for *_, row in sorted(found, reverse=True)]),
+        "</div>",
+        '<p class="soft">Results are after real costs. Holding: the same coins and days, long, '
+        "without leverage, after fees and real funding. The page of each result says with how much "
+        "money.</p>",
+        f"<p>Could not be read: {_t(', '.join(sorted(broken)))}</p>" if broken else "",
+    ]
+    path, new = folder / "index.html", folder / f"index.{uuid4().hex}.part"
+    text = html("Practice results", parts, STYLE, "")
+    try:
+        new.write_bytes(text.encode("utf-8", "replace"))
+        new.replace(path)  # so that nobody ever sees half a page
+    finally:
+        new.unlink(missing_ok=True)
+    return path
+
+
+def _overview_row(doc: Mapping[str, Any], file: Path) -> list[str]:
+    h = doc["honest"]
+    held = h["holding"].get("profit")
+    kind = "backtest" if doc["kind"] == "backtest" else f"verdict: {doc['answer']}"
+    wrap = '<span style="white-space:normal;overflow-wrap:anywhere">'
+    name = _t(doc["strategy"]["name"])
+    if file.with_suffix(".html").exists():  # not if it couldn't be drawn
+        name = f'<a href="{_t(quote(file.stem))}.html">{name}</a>'
+    return [
+        _t(doc["saved"][:16].replace("T", " ")),
+        f"{wrap}{name}, {_t(kind)}</span>",
+        _t(" to ".join(doc["days"])),
+        f"{wrap}{_t(', '.join(doc['settings']['pairs']))}</span>",
+        "made up" if doc["made_up"] else "real",
+        _n(f"{h['trades']:,}"),
+        _n(f"{h['result']:,.2f}"),
+        _n("not known" if held is None else f"{held:,.2f}"),
+        _n(f"{doc['trials']:,}"),
+    ]

@@ -77,7 +77,11 @@ exam is taken for now (D-034), so don't suggest one.
 
 start_backtest and a practice verdict also save a page in reports/practice that shows every trade \
 on candles. Tell the human its path: seeing the trades often shows what is wrong with an idea. The \
-page is for looking only. No check uses it.
+page also compares the idea with simply holding the same coins, and shows the longest losing \
+streak, the deepest fall, and the loss if all open stops were hit at once. Always tell the human \
+if the idea did worse than holding, and every warning. All of it is for looking only: no check \
+uses it, and doing better than holding proves nothing. reports/practice/index.html lists every \
+result, newest first. Never rank them or call one the best.
 
 Every backtest and every combination of a hyperopt is written into a registry that is never \
 edited, counts as a trial, and makes every later verdict a little stricter, on practice days too.
@@ -483,12 +487,19 @@ def _drawn(
     result: Callable[[], tuple[dict[str, Any], list[practice.Part]]],
 ) -> str:
     """Save the practice page. If that fails, the agent still gets the result it belongs to."""
+    words: list[str] = []
     try:
         doc, parts = result()
+        words = doc["honest"]["words"]
         path = practice.save(doc, config, parts, home / "reports" / "practice", name)
+        last = f"Every trade on candles, for the human to open in a browser: {path}"
     except Exception as e:
-        return f"The page with the trades could not be saved: {type(e).__name__}: {e}"
-    return f"Every trade on candles, for the human to open in a browser: {path}"
+        last = f"The page with the trades could not be saved: {type(e).__name__}: {e}"
+    try:
+        practice.overview(home / "reports" / "practice")
+    except Exception as e:
+        last += f"\nThe overview of all results is not up to date: {type(e).__name__}: {e}"
+    return "\n".join([*words, last])
 
 
 def _listing(home: Path) -> tuple[Path, Path]:

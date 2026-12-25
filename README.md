@@ -53,6 +53,10 @@ The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.
 
 Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours. By default it is practice: it uses the days up to 2023-12-31 and can't be a PASS. The exam on 2024 and 2025 needs the argument `open_exam`; the agent should ask you before each one.
 
+### Look at the trades
+
+Each backtest and each practice verdict saves a page in `reports/practice/`. It shows every trade on candles, what simply holding the same coins would have brought after fees and real funding, and how much could have been lost. `reports/practice/index.html` lists all results, newest first and without a ranking. [Here is one with made-up prices](docs/example-practice.html); download it and open it in a browser. How it works: [docs/spec/practice.md](docs/spec/practice.md). The pages stay on your PC. No check uses them.
+
 ## Known limits
 
 - **No full verdict on real data is final yet.** The practice days in it may have been fitted, and we found no rule that judges the exam days alone well enough ([the study](docs/spec/exam-rule.md)). So an exam can only turn an idea down. Only days that nobody has seen yet could confirm one, and that part isn't built.
@@ -64,6 +68,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 - Valain only counts what runs through it, in one project folder. It can't see attempts made elsewhere, in a new clone, or before a log was cut off or rebuilt. With any of those, a verdict is too lenient.
 - **It can't see that somebody looked at the prices first.** In our simulations a rule read off the tested days, without any skill, could get past both the Sharpe and the overfitting check: in 98% of the cases if the range of its values was shaped for that ([the study](docs/spec/second-check.md#3-the-attempt-to-trick-the-leading-candidate)). Only days that nobody has looked at can tell.
 - Market impact is an estimate from candles, not from order books. The spread between bid and ask isn't charged.
+- The comparison with holding the coins is information, not a check. When prices fall, doing nothing is better than holding, so doing better than holding proves nothing.
 - **Cursor is untested.** So far only Claude Code has driven Valain. The instructions for Cursor come from its documentation.
 - This is early software. Expect changes.
 
@@ -72,6 +77,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 - [docs/spec](docs/spec): how each part works, and why
 - [docs/demo.md](docs/demo.md): one idea, from the question to the verdict
 - [docs/example-report.html](docs/example-report.html): the page that comes with every verdict, here with made-up prices. GitHub shows only its text, so download it and open it in a browser
+- [docs/example-practice.html](docs/example-practice.html): the page with every trade that comes with a backtest, also with made-up prices
 - [docs/examples](docs/examples): example strategies
 - [docs/release-v0.1.md](docs/release-v0.1.md): what is in version 0.1, and its known limits
 - [docs/DECISIONS.md](docs/DECISIONS.md) and [docs/PROGRESS.md](docs/PROGRESS.md): what was decided and done

@@ -39,7 +39,7 @@ from valain.engine.base import (
 )
 from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry
-from valain.validation import page
+from valain.validation import honest, page
 from valain.validation.dsr import MIN_DAYS, count_trials, daily_changes, deflated_sharpe, track
 from valain.validation.pbo import pbo
 from valain.validation.walk_forward import DAY, Window, windows
@@ -127,6 +127,7 @@ class Verdict:
     trades: tuple[Paid, ...]
     tries: Mapping[str, Sequence[float]]  # each tested day of the random configurations
     coins: Mapping[str, Mapping[str, object]]  # first and last day, and gaps, of their data
+    honest: Mapping[str, object]  # next to holding the coins, and the risk: no check uses it (P9.5)
 
     @property
     def config_hash(self) -> str:
@@ -421,7 +422,18 @@ def verdict(
         trades=tuple(paid),
         tries=tries,
         coins=coins,
+        honest=honest.numbers(strategy, config, _traded(steps), trades[False], changes[False]),
     )
+
+
+def _traded(steps: Iterable[Step]) -> dict[str, Timerange]:
+    """From when to when each pair was part of the tests."""
+    days: dict[str, Timerange] = {}
+    for step in steps:
+        for pair in step.pairs:
+            first = days.get(pair, step.window.test)
+            days[pair] = Timerange(first.start, step.window.test.end)
+    return days
 
 
 def _paid(window: int, trades: Sequence[Repriced], config: Config) -> list[Paid]:
@@ -757,6 +769,7 @@ def results(v: Verdict) -> dict[str, object]:
         ],
         "coins": dict(v.coins),
         "missing": {s: _ended(s) for s in v.missing},
+        "honest": dict(v.honest),
     }
 
 

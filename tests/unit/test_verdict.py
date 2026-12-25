@@ -125,7 +125,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def fast() -> Generator[None]:
     """The costs check the snapshot five times per result. Their own tests cover that."""
     with pytest.MonkeyPatch.context() as patch:
-        for part in (equity_module, funding, impact):
+        for part in (equity_module, funding, impact, module.honest):
             patch.setattr(part, "verify_snapshot", lambda _: None)
         yield
 
@@ -397,6 +397,35 @@ def test_the_gaps_of_a_coin(config: Config, tmp_path: Path) -> None:
 def good(v: Verdict) -> Verdict:
     """As if it was the second exam on real data, exactly on every limit."""
     return replace(v, real=True, exam=2, problems=(), dsr=0.95, pbo=0.05, flagged=0.05, blocked="")
+
+
+def test_the_honest_numbers_are_for_information_only(
+    config: Config, judged: tuple[Scripted, Verdict, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, v, tiers = judged
+    held = v.honest["holding"]
+    # A is tested on days 30 to 90; B only in the second window, and it is gone on day 65 at noon.
+    lives = {pair: (c["from"], c["to"]) for pair, c in held["coins"].items()}  # type: ignore[index]
+    assert lives == {
+        "AUSDT": tuple(f"{START + d * DAY:%Y-%m-%d}" for d in (30, 89)),
+        "BUSDT": tuple(f"{START + d * DAY:%Y-%m-%d}" for d in (50, 65)),
+    }
+    assert v.honest["trades"] == 75
+    assert v.honest["result"] == pytest.approx(v.costs["After real costs"].profit)
+    assert results(v)["honest"] == v.honest
+
+    without = replace(v, honest={})
+    assert (without.checks(), without.decision()) == (v.checks(), v.decision())
+    assert report(without) == report(v)
+
+    def broken(*_: object) -> None:
+        raise OSError("no funding")
+
+    monkeypatch.setattr(module.honest, "holding", broken)
+    monkeypatch.setattr(module.honest, "all_stops", broken)
+    again = judge(Scripted(), config, tiers)
+    assert again.honest["holding"] == {"problem": "OSError: no funding"} and again.problems == ()
+    assert again.costs == v.costs and "stops" not in again.honest
 
 
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:

@@ -46,6 +46,13 @@ max_hold 6h
 """
 
 
+HONEST = {
+    "result": 1.0, "holding": {"problem": "x"}, "trades": 2, "losing_streak": 0,
+    "deepest_fall": 0.0, "deepest_fall_share": 0.0, "words": ["In short."],
+    "stops": {"loss": 0.0, "share": 0.0, "trades": 0, "when": None},
+}  # fmt: skip
+
+
 def snapshot(folder: Path, start: datetime = START, days: int = 25, made_up: bool = True) -> Path:
     for coin in ("A", "B"):
         raw = folder / "raw" / "futures"
@@ -74,7 +81,8 @@ def doc(done: list[Repriced], s: Strategy = S, **other: Any) -> dict[str, Any]:
         "format": 1, "kind": "backtest", "saved": "2026-01-01T00:00:00Z",
         "strategy": {"name": s.name, "source": s.source}, "made_up": True,
         "days": ["2025-03-11", "2025-03-20"], "answer": None, "report": None,
-        "settings": {"wallet": 1000.0}, "hashes": {"snapshot": "5" * 64}, "engine": "engine 1",
+        "settings": {"wallet": 1000.0, "pairs": ["AUSDT", "BUSDT"]}, "honest": HONEST,
+        "hashes": {"snapshot": "5" * 64}, "engine": "engine 1",
         "trials": 7, "trades": trades(done, s),
         "costs": [{"name": "After real costs", "trades": 2, "profit": 1.0, "sharpe": None}],
         **other,
@@ -269,6 +277,8 @@ def test_the_page(data: Path, tmp_path: Path) -> None:
     path = save(result, config(data), [Part(DAYS, S, {"p_k": 2.0})], tmp_path / "new", "name")
     assert path == tmp_path / "new" / "name.html"
     assert json.loads(path.with_suffix(".json").read_text("utf-8")) == result
+    overview = practice.overview(path.parent).read_text("utf-8")
+    assert 'href="name.html">quiet_reversion</a>' in overview
     html = path.read_text("utf-8")
     assert "<img" not in html and "alert(1)&gt;# &lt;b&gt;" in html and "\r" not in html
     for part in (
@@ -279,6 +289,7 @@ def test_the_page(data: Path, tmp_path: Path) -> None:
         'var(--l0)">mid - band</span>',
         "Nothing was left out: every candle and trade of these days is here.",
         "<td>Attempts counted so far</td><td>7</td>",
+        '<p class="note">In short.</p>',
     ):
         assert part in html, part
     assert html.count("<script") == html.count("</script>") == 2
@@ -310,7 +321,8 @@ def test_a_page_stays_small(data: Path, tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(practice, "MAX_BYTES", 1000)
     with pytest.raises(ValueError, match="even with daily candles the page is over 1,000 bytes"):
         save(done, config(data), [part], tmp_path, "none")
-    # The trades themselves are kept.
+    # The trades themselves are kept, and listed.
+    assert practice.overview(tmp_path).read_text("utf-8").count("quiet_reversion") == 3
     assert (tmp_path / "none.json").exists() and not (tmp_path / "none.html").exists()
 
 
