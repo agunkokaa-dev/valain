@@ -150,9 +150,9 @@ function side() {
   put('fund', M.fund !== null, () => (M.fund < 0 ? '−' : '') + Math.abs(M.fund * 100).toFixed(4) + '%');
   const s = Math.max(0, M.next - now) / 1000; set('fundcap', on && M.next ? 'Funding in ' + Math.floor(s / 3600) + 'h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm' : 'Funding');
   put('vol', M.vol, () => money(M.vol));
-  const [b, l] = lastMinute(M.s5, now), [x, y] = near(M);
+  const [b, l] = lastMinute(M.s5, now), waits = near(M), [x, y] = waits || [0, 0];
   put('mb', true, () => 'Buyers ' + money(b)); put('ms', true, () => 'Sellers ' + money(l)); $('mbi').style.width = (b + l ? b / (b + l) * 100 : 50) + '%';
-  put('wb', M.bookOk, () => 'To buy ' + money(x)); put('ws', M.bookOk, () => 'To sell ' + money(y)); $('wbi').style.width = (x + y ? x / (x + y) * 100 : 50) + '%';
+  put('wb', waits, () => 'To buy ' + money(x)); put('ws', waits, () => 'To sell ' + money(y)); $('wbi').style.width = (x + y ? x / (x + y) * 100 : 50) + '%';
   set('clock', day(Date.now()) + ', ' + hms(Date.now(), false));
   idea(); tape();
 }
