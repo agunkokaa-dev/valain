@@ -27,10 +27,11 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from valain.app import runs
+from valain.app import research, runs
 from valain.app.market import COINS, Binance
 from valain.registry.backup import Backup
 from valain.registry.ideas import Ideas, overview
+from valain.registry.limits import limit
 
 ROOT = Path(__file__).resolve().parents[3]
 HOST = "127.0.0.1"  # never another one: other computers must not reach it
@@ -48,7 +49,6 @@ mimetypes.add_type("image/svg+xml", ".svg")
 LONGEST = 20_000  # bytes that a page may send; the reason of an idea has at most 2,000 letters
 
 LATER = {
-    "/research": ("Research", "All tries of an idea, side by side."),
     "/forward-test": ("Forward test", "Locked rules on days that nobody has seen."),
 }
 
@@ -63,6 +63,13 @@ SAFE = {
     "cross-origin-opener-policy": "same-origin",
     "cache-control": "no-store",  # after an update the browser must not keep an old page
 }
+
+# A practice page has scripts of its own, and what is in it came from an agent. In a sandbox it is
+# a page of nobody: it can load nothing, and the Guard refuses whatever it asks for.
+BOXED = (
+    "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; "
+    "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
 
 
 class Guard:
@@ -96,7 +103,11 @@ class Guard:
 
         async def safely(message: Message) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).update(SAFE)
+                headers = MutableHeaders(scope=message)
+                # A browser may refuse a sandbox together with cross-origin-opener-policy.
+                boxed = headers.get("content-security-policy") == BOXED
+                own = ("content-security-policy", "cross-origin-opener-policy") if boxed else ()
+                headers.update({k: v for k, v in SAFE.items() if k not in own})
             await send(message)
 
         why = self._refusal(scope)
@@ -165,6 +176,24 @@ def create(home: Path, port: int) -> ASGIApp:
         except (OSError, ValueError) as e:
             return JSONResponse({"error": str(e)}, 400)
 
+    def tried(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("research.html", "/research"))
+
+    def found(_: Request) -> JSONResponse:
+        try:
+            return JSONResponse(research.everything(home))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
+
+    async def most(request: Request) -> JSONResponse:
+        return await run_in_threadpool(_limit, registry, await _sent(request))
+
+    def shown(request: Request) -> Response:
+        page = research.practice_page(home, request.path_params["name"])
+        if page is None:
+            return PlainTextResponse("There is no such page.\n", 404)
+        return HTMLResponse(page, headers={"content-security-policy": BOXED})
+
     def whose(_: Request) -> PlainTextResponse:
         return PlainTextResponse(str(home))
 
@@ -188,6 +217,10 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/api/jobs", jobs, methods=["GET"]),
         Route("/api/jobs/{number:int}", job, methods=["GET"]),
         Route("/api/jobs/{number:int}/stop", job, methods=["POST"]),
+        Route("/research", tried),
+        Route("/api/research", found, methods=["GET"]),
+        Route("/api/limit", most, methods=["POST"]),
+        Route("/practice/{name}", shown, methods=["GET"]),
         *(Route(path, _later) for path in LATER),
         Route("/api/home", whose),
         Route("/binance/{path:path}", past, methods=["GET"]),
@@ -219,6 +252,17 @@ def _choose(backup: Backup, sent: bytes) -> JSONResponse:
         return JSONResponse({"error": f"Not changed: {e}"}, 400)
     backup.begin()
     return JSONResponse(backup.state())
+
+
+def _limit(registry: Path, sent: bytes) -> JSONResponse:
+    try:
+        given = json.loads(sent)
+        if not isinstance(given, dict) or set(given) != {"idea", "most"}:
+            raise ValueError("it takes an idea and the most tries")
+        limit(registry, given["idea"], given["most"])
+    except (OSError, ValueError, RecursionError) as e:
+        return JSONResponse({"error": f"Not changed: {e}"}, 400)
+    return JSONResponse(given)
 
 
 def _save(registry: Path, sent: bytes) -> JSONResponse:

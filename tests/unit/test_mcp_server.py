@@ -31,6 +31,7 @@ from valain.jobs import files, work
 from valain.jobs.__main__ import run
 from valain.mcp_server import server
 from valain.registry.ideas import Ideas
+from valain.registry.limits import limit
 from valain.registry.trials import Registry
 from valain.validation import verdict
 from valain.validation.dsr import daily_changes, track
@@ -398,6 +399,10 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         # The exam says first what it is, and starts only when it is asked for again.
         before = len(log.verify())
         asked = {**given, "epochs": 2, "open_exam": True}
+        Ideas(tmp_path / "registry" / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
+        limit(tmp_path / "registry", 1, 5)  # said before anybody asks the human about an exam
+        ok, text = await call("start_verdict", **asked, idea=1)
+        assert not ok and "this verdict needs up to 6 tries. Idea 1 has used 0" in text
         for args in (asked, {**asked, "stake_amount": 500}):  # another exam, another warning
             ok, text = await call("start_verdict", **args)
             assert ok and text.startswith("Nothing has started yet. This is an exam: it shows")

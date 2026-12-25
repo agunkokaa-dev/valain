@@ -556,6 +556,14 @@ def _overfit(earned: Sequence[Sequence[float]], tried: int) -> float:
     return pbo(earned)
 
 
+def needed(config: Config, epochs: int, open_exam: bool = False) -> int:
+    """The most trials that a verdict can add to the registry. Freqtrade never tries a combination
+    twice in one search, so rules with few possible values add less."""
+    practice = is_real(config.snapshot) and not open_exam
+    plan = _plan(config, TRAIN, TEST, EXAM_START if practice else HOLDOUT_START)
+    return len(plan) * (epochs + 1) + CONFIGURATIONS
+
+
 def _plan(
     config: Config, train: timedelta, test: timedelta, until: datetime
 ) -> list[tuple[Window, tuple[str, ...], tuple[str, ...]]]:

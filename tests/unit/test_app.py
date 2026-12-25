@@ -78,7 +78,7 @@ def test_every_page_has_the_page_bar_with_itself_marked(site: Site) -> None:
 
 
 def test_pages_that_are_not_built_say_later(site: Site) -> None:
-    for page in ("/research", "/forward-test"):
+    for page in ("/forward-test",):
         assert "<h2>Later</h2>" in site.ask(page)[2]
 
 
@@ -129,6 +129,12 @@ def test_only_own_files_and_the_stream_are_allowed_in_a_page(site: Site) -> None
     assert site.ask("/static/icon.svg")[1]["content-type"] == "image/svg+xml"
 
 
+def test_only_the_backup_page_has_the_form_of_backup_js() -> None:
+    """That script is on every page, and takes a form with this id for its own."""
+    pages = Path(server.__file__).with_name("static").glob("*.html")
+    assert [p.name for p in pages if 'id="form"' in p.read_text("utf-8")] == ["backup.html"]
+
+
 def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
     """The browser would drop these silently."""
     for page in (APP / "static").glob("*.html"):
@@ -151,7 +157,7 @@ IDEA: dict[str, object] = {"coin": "SOL", "price": 123.5, "candle": "5s", "reaso
 
 
 def test_an_idea_is_saved_and_shown_with_its_tries(site: Site) -> None:
-    empty = {"ideas": [], "tries": 0, "without": 0, "lost": 0}
+    empty = {"ideas": [], "tries": 0, "made_up": 0, "without": 0, "lost": 0}
     assert json.loads(site.ask("/api/ideas")[2]) == empty
     assert not (site.home / "registry").exists()  # looking changes nothing
     for number in (1, 2):

@@ -1,0 +1,238 @@
+"""P10.7: the runs of an idea side by side, the most tries it may use, and pages in a sandbox."""
+
+import json
+import math
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_app import Site, site  # noqa: F401  (a fixture)
+from test_mcp_server import DAYS, RUN, Call, create, project, talk
+from test_verdict import DAY, Scripted
+
+from valain.app import research, runs
+from valain.engine.base import Timerange
+from valain.jobs import files
+from valain.registry.ideas import Ideas, overview
+from valain.registry.limits import limit, limits
+from valain.registry.trials import Registry
+from valain.validation import verdict
+from valain.validation.dsr import expected_best
+
+PAGE = Path(research.__file__).parent / "static"
+
+
+def two_windows(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
+    a, b = period.start + 30 * DAY, period.start + 50 * DAY
+    first = verdict.Window(Timerange(period.start, a), Timerange(a, b))
+    return first, verdict.Window(Timerange(period.start + 20 * DAY, b), Timerange(b, period.end))
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
+    monkeypatch.setattr(verdict, "windows", two_windows)
+    home = project(tmp_path / "home", "A")
+    Ideas(home / "registry" / "ideas.jsonl").add("SOL", 123.0, "5s", "Buyers wait below")
+    return home
+
+
+def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
+    home: Path, tmp_path: Path
+) -> None:
+    given = {**RUN, "snapshot_name": next((home / "data/snapshots").glob("*.json")).stem}
+    registry = home / "registry"
+    asked: list[tuple[str, dict[str, Any], int]] = [
+        ("start_backtest", DAYS, 1),
+        ("start_hyperopt", {**DAYS, "epochs": 2}, 2),
+        ("start_verdict", {"epochs": 2}, 2 * (2 + 1) + 3),  # two windows, and the configurations
+    ]
+
+    def used() -> int:
+        log = Registry(registry / "dev" / "trials.jsonl").verify()
+        return sum(e["event"] == "start" for e in log)
+
+    async def script(call: Call) -> None:
+        for job, (tool, more, needs) in enumerate(asked, 1):
+            before = used()
+            limit(registry, 1, before + needs - 1)
+            ok, text = await call(tool, **given, **more, idea=1)
+            assert (
+                not ok and f"needs up to {needs} tries. Idea 1 has used {before}, and the" in text
+            )
+            assert f"allows {before + needs - 1}. Nothing was started" in text
+            assert used() == before and files.numbers(home) == list(range(1, job))
+            limit(registry, 1, before + needs)
+            ok, text = await call(tool, **given, **more, idea=1)
+            assert ok, text
+            assert (await call("get_result", job=job))[0]
+            assert used() == before + needs  # what it was said to need is what it took
+        assert f", at most {used()} allowed.\n" in (await call("list_ideas"))[1]
+        assert not (await call("start_backtest", **given, **DAYS, idea=1))[0]
+        # A damaged file is no permission, but a run without an idea has no limit.
+        (registry / "limits.json").write_text('{"1": "many"}')
+        ok, text = await call("start_backtest", **given, **DAYS, idea=1)
+        assert not ok and "limits.json is damaged" in text and used() == 12
+        (registry / "limits.json").write_text('{"1": 12}')
+        assert (await call("start_backtest", **given, **DAYS))[0]
+        assert (await call("get_result", job=4))[0]
+
+    talk(create(home, Scripted()), script)
+
+    told = research.everything(home)
+    assert [(i["number"], i["made_up"], i["most"]) for i in told["ideas"]] == [(1, 12, 12)]
+    newest, judged, searched, first = told["runs"]
+    assert [(r["number"], r["idea"], r["tries"]) for r in told["runs"]] == [
+        *((4, None, 1), (3, 1, 9), (2, 1, 2), (1, 1, 1)),
+    ]
+    assert searched["luck"] is searched["honest"] is newest["luck"] is None
+    (saved,) = (home / "reports" / "verdicts").glob("*.json")
+    doc = json.loads(saved.read_text("utf-8"))
+    # The luck line is the one of the verdict: its count, its variance, the same formula.
+    count, spread = doc["trials"]["counted"], doc["trials"]["variance_used"]
+    assert judged["luck"] == {
+        "trials": count,
+        "sharpe": expected_best(count, spread) * math.sqrt(365),
+    }
+    assert count == 12 and judged["costs"] == doc["costs"] and judged["answer"] == doc["answer"]
+    for run in (first, judged):
+        page = home / "reports" / "practice" / f"{run['saved']}.json"
+        honest = json.loads(page.read_text("utf-8"))["honest"]
+        assert run["honest"] == {
+            "fall": honest["deepest_fall"],
+            "fall_share": honest["deepest_fall_share"],
+            "holding": honest["holding"]["profit"],
+        }
+        shown = research.practice_page(home, run["saved"])
+        assert shown and shown == page.with_suffix(".html").read_bytes()
+    if not shutil.which("node") and "CI" not in os.environ:
+        return
+    for name, sent in (("told", told), ("job", runs.one(home, 3))):
+        (tmp_path / f"{name}.json").write_text(json.dumps(sent), "utf-8")
+    check = Path(__file__).with_name("tries_check.mjs")
+    given_ = [PAGE / "tries.mjs", tmp_path / "told.json", tmp_path / "job.json", saved]
+    ran = subprocess.run(
+        ["node", check, *given_], capture_output=True, text=True, encoding="utf-8", timeout=60
+    )
+    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+
+
+def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
+    """The count comes from the registry, so it also holds what a dead runner never wrote down."""
+    log = Registry(home / "registry" / "main" / "trials.jsonl")
+    trial = {"kind": "backtest", "strategy": {}, "config": {}, "snapshot": "", "timerange": []}
+    asked = {"kind": "verdict", "strategy": "s", "source": "", "pairs": [], "timeframe": "1h"}
+    asked |= {"made_up": False, "idea": 1, "exam": None, "days": None}
+
+    def job(tries: int, **more: Any) -> None:
+        number = files.create(home, {**asked, **more})
+        before = 0 if more.get("made_up") else len(log.verify())
+        files.add(home, number, "begin", pid=1, trials=before)
+        for _ in range(tries):
+            log.start({**trial, "idea": 1, **({"exam": "x"} if more.get("exam") else {})})
+
+    job(5)
+    job(0, made_up=True)
+    job(4, exam=7)
+    broken = files.create(home, asked)  # its runner could not start
+    files.add(home, broken, "end", state="failed")
+    job(2)
+    told = research.everything(home)
+    assert [(r["number"], r["state"], r["tries"]) for r in told["runs"]] == [
+        *((5, "stopped", 2), (4, "failed", 0), (2, "stopped", 0), (1, "stopped", 5)),
+    ]
+    assert (told["ideas"][0]["tries"], told["ideas"][0]["exams"]) == (11, 1)
+
+    # Without the file of a run its tries must not be shown as those of the run before it.
+    text = files.path(home, 3).read_bytes()
+    for change in (Path.unlink, lambda path: path.write_text("damaged\n")):
+        files.path(home, 3).write_bytes(text)
+        change(files.path(home, 3))
+        tries = {r["number"]: r["tries"] for r in research.everything(home)["runs"]}
+        assert tries == {5: 2, 4: 0, 2: None, 1: None}
+
+
+def test_the_logs_are_checked_again_only_if_they_changed(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[Path] = []
+    monkeypatch.setattr(research, "overview", lambda r: (asked.append(r), overview(r))[1])
+    now = [1000.0]
+    monkeypatch.setattr(research.time, "monotonic", lambda: now[0])
+    ideas = Ideas(home / "registry" / "ideas.jsonl")
+    for wait, more, found, checks in ((0, 0, 1, 1), (9, 0, 1, 1), (9, 1, 2, 2), (0, 1, 3, 3)):
+        now[0] += wait
+        for _ in range(more):
+            ideas.add("SOL", 1.0, "5s", "more")
+        told = research.everything(home)
+        assert (len(told["ideas"]), len(asked)) == (found, checks)
+
+    def slow(registry: Path) -> dict[str, Any]:
+        now[0] += 5
+        return overview(registry)
+
+    monkeypatch.setattr(research, "overview", slow)
+    for wait, found in ((1, 4), (99, 4), (2, 6)):  # after 5 seconds of work it waits for 100
+        ideas.add("SOL", 1.0, "5s", "more")
+        now[0] += wait
+        assert len(research.everything(home)["ideas"]) == found
+
+
+def test_a_practice_page_opens_in_a_sandbox(site: Site) -> None:  # noqa: F811
+    folder = site.home / "reports" / "practice"
+    folder.mkdir(parents=True)
+    (folder / "a-1.html").write_text("<script>1</script>", "utf-8")
+    (folder / "a-1.json").write_text("{}")
+    (site.home / "reports" / "verdicts").mkdir()
+    (site.home / "reports" / "verdicts" / "secret.html").write_text("exam")
+    status, headers, text = site.ask("/practice/a-1")
+    rules = dict(r.partition(" ")[::2] for r in headers["content-security-policy"].split("; "))
+    assert status == 200 and text == "<script>1</script>"
+    # Not allow-same-origin: then it could ask the app for anything.
+    assert rules.pop("sandbox") == "allow-scripts" and "connect-src" not in rules
+    assert {rules.pop(k) for k in ("script-src", "style-src")} == {"'unsafe-inline'"}
+    assert set(rules.values()) == {"'none'"} and "default-src" in rules
+    assert headers["x-content-type-options"] == "nosniff"
+    assert "cross-origin-opener-policy" not in headers  # some browsers refuse it with a sandbox
+    assert site.ask("/research")[1]["cross-origin-opener-policy"] == "same-origin"
+    for path in ("/api/research", "/api/ideas", "/practice/a-1"):  # what such a page would send
+        assert site.ask(path, Origin="null")[0] == 403
+        assert site.ask(path, Sec_Fetch_Site="cross-site")[0] == 403
+    for name in ("b", "a-1.json", "a-1.html", "..%2Fverdicts%2Fsecret", "..%5Cverdicts%5Csecret"):
+        status, headers, _ = site.ask(f"/practice/{name}")
+        assert status == 404 and "sandbox" not in headers["content-security-policy"], name
+
+
+def test_only_the_human_sets_the_most_tries(site: Site) -> None:  # noqa: F811
+    def ask(sent: object, **named: str) -> tuple[int, dict[str, Any]]:
+        status, _, text = site.ask("/api/limit", "POST", json.dumps(sent), **named)
+        return status, json.loads(text) if text.startswith("{") else {}
+
+    own, registry = {"Origin": site.own}, site.home / "registry"
+    assert ask({"idea": 1, "most": 5}, **own)[0] == 400 and not registry.exists()
+    for reason in ("one", "two"):
+        Ideas(registry / "ideas.jsonl").add("SOL", 1.0, "5s", reason)
+    kept = (registry / "ideas.jsonl").read_bytes()
+    for idea, most in ((2, 70), (1, 0), (1, 500)):
+        assert ask({"idea": idea, "most": most}, **own) == (200, {"idea": idea, "most": most})
+    assert limits(registry) == {1: 500, 2: 70}
+    assert ask({"idea": 2, "most": None}, **own)[0] == 200 and limits(registry) == {1: 500}
+    for wrong in (
+        *([], None, 5, {}, {"idea": 1}, {"idea": 1, "most": 5, "x": 1}),
+        *({"idea": i, "most": 5} for i in (0, 3, "1", None, True, 1.0, [1])),
+        *({"idea": 1, "most": m} for m in (-1, 1.5, "5", True, 10**7, [5])),
+    ):
+        status, told = ask(wrong, **own)
+        assert status == 400 and told["error"].startswith("Not changed: "), wrong
+    for named in ({}, {"Origin": "null"}, {"Origin": "https://example.com"}):
+        assert ask({"idea": 1, "most": 5}, **named)[0] == 403
+    assert limits(registry) == {1: 500}
+    assert json.loads(site.ask("/api/research")[2])["ideas"][0]["most"] == 500
+    assert (registry / "ideas.jsonl").read_bytes() == kept
+    (registry / "limits.json").write_text("{")
+    assert ask({"idea": 1, "most": 5}, **own)[0] == 400  # it must not throw the others away
+    status, _, text = site.ask("/api/research")
+    assert status == 500 and "limits.json is damaged" in json.loads(text)["error"]
