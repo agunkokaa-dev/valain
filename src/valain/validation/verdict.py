@@ -556,6 +556,13 @@ def _overfit(earned: Sequence[Sequence[float]], tried: int) -> float:
     return pbo(earned)
 
 
+def needed(config: Config, epochs: int, open_exam: bool = False) -> int:
+    """How many trials a verdict adds to the registry, if nothing stops it."""
+    practice = is_real(config.snapshot) and not open_exam
+    plan = _plan(config, TRAIN, TEST, EXAM_START if practice else HOLDOUT_START)
+    return len(plan) * (epochs + 1) + CONFIGURATIONS
+
+
 def _plan(
     config: Config, train: timedelta, test: timedelta, until: datetime
 ) -> list[tuple[Window, tuple[str, ...], tuple[str, ...]]]:

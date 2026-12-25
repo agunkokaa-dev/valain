@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research, Valain</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/backup.js"></script>
+<script type="module" src="/static/research.js"></script>
+</head>
+<body>
+<header class="box top"><span class="brand">Valain</span><h1>Research</h1>
+<label class="end which" id="choose" hidden>Idea <select id="which"></select></label></header>
+<main class="body">
+<div class="box middle page">
+<p class="warn" id="problem" role="alert"></p>
+<p id="none" hidden>No ideas and no runs yet. Save an idea on the <a href="/">Live market</a> page, and let your agent try it.</p>
+<div id="idea" class="page inner" hidden>
+<div class="name"><h2 id="title"></h2><p class="soft" id="seen"></p><p id="reason"></p></div>
+
+<section aria-label="Which data has been used" class="days">
+<div class="practice"><h3><span>Practice</span><span>up to 2023</span></h3><p id="used"></p></div>
+<div><h3><span>Exam</span><span>2024 to 2025</span></h3><p class="soft" id="exam"></p></div>
+<div><h3><span>Locked</span><span>2026</span></h3><p class="soft">Held back.</p></div>
+</section>
+<p class="warn" id="made" hidden>Runs on made-up data say nothing about the idea, and don’t count for it.</p>
+
+<section class="card runs" aria-labelledby="runs-name">
+<h3 id="runs-name">Practice runs</h3>
+<p class="soft">Every change is kept, also the bad ones. Each try makes a PASS harder. Newest first, this is no ranking.</p>
+<div class="wide" id="table" tabindex="0" role="region" aria-labelledby="runs-name" hidden><table>
+<thead><tr><th scope="col">What changed</th><th scope="col">Tries</th><th scope="col">After costs, USDT</th><th scope="col">Deepest fall</th><th scope="col">Just holding, USDT</th><th scope="col">Look closer</th></tr></thead>
+<tbody id="runs"></tbody></table></div>
+<p id="norun">No run yet. Your agent starts them.</p>
+<p>A good practice result is not proof. Only new days can give that.</p>
+</section>
+
+<section class="card picture" id="luck" aria-labelledby="luck-name" hidden>
+<div class="charts"><h3 id="luck-name">Is the loop finding something, or only getting lucky?</h3>
+<p class="soft">Each dot is one try, higher is better. White: over all the tested days of a verdict. Violet: on the days a run was tuned on. The dashed line is what the best white dot would reach by luck alone.</p>
+<div class="plot dots" id="dots"></div>
+<div class="plot picks" id="picks"></div>
+<p class="got" id="compared"></p>
+<p class="soft">Scale: yearly Sharpe ratio after real costs. Violet dots can’t be compared with the line: they saw fewer days, so luck moves them more.</p>
+</div>
+<aside aria-label="Chosen run"><h3 id="run-name"></h3><dl id="numbers"></dl><p class="soft" id="outcome"></p></aside>
+</section>
+
+<div class="two">
+<section class="card half" id="limit" aria-labelledby="limit-name">
+<h3 id="limit-name">Most tries for this idea</h3>
+<p class="soft">Your agent’s next run is refused if it would go past this. It changes no result.</p>
+<form id="form"><label for="most">Most tries</label><input id="most" type="number" min="0" max="1000000" step="1" inputmode="numeric">
+<div class="controls"><button type="submit" class="main">Save</button><button type="button" class="plain" id="free">No limit</button></div></form>
+<p id="left" role="status"></p><p class="warn" id="refused" role="alert"></p>
+</section>
+<section class="card half" aria-labelledby="live-name">
+<h3 id="live-name">Could you live with it?</h3>
+<p class="soft">This is about you. It never changes a result, and stays in this browser.</p>
+<div class="pair"><div><label for="budget">Your budget, USDT</label><input id="budget" type="number" min="0" step="100" inputmode="decimal"></div>
+<div><label for="loss">Most you could lose: <span id="share"></span></label><input id="loss" type="range" min="2" max="40" step="1"></div></div>
+<p class="got" id="could"></p><p class="soft" id="worst"></p>
+<div class="fall" id="fall" aria-hidden="true"><i></i><b></b></div>
+<p class="soft" id="bar"></p>
+</section>
+</div>
+</div>
+</div>
+<div class="box rail right">
+<!--bar-->
+</div>
+</main>
+<footer class="box foot"><span class="end">Runs only on this PC. No orders, no API keys.</span></footer>
+</body>
+</html>

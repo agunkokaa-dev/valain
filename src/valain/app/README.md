@@ -23,7 +23,8 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
 | Backtest | The run that goes on now, and the ended ones step by step (below) |
-| Research, Forward test | later |
+| Research | The runs of an idea side by side, next to what luck alone would give (below) |
+| Forward test | later |
 | Backup (link at the bottom of every page) | The folder for the copy of your record, and how the last copy went (below) |
 
 ## Live market
@@ -76,6 +77,19 @@ Your agent starts a run, and here you watch it. The page reads the file of the j
 The numbers are the ones of the saved verdict: `test_at_the_end_the_page_says_what_the_report_says` compares them.
 
 Limits: the list holds the newest 100 runs, and an older one opens by its number, like `/backtest#7`. Runs from before the job runner (P10.5) left no file, so they aren't here. While days are being traded the page can't say how far it is: the engine doesn't tell.
+
+## Research
+
+Choose an idea, and see all its runs, newest first. Nothing is ranked and nothing is recommended: of many runs one always looks good.
+
+- **What changed** is worked out from the rules of the run before. **Tries** is what the registry holds for that run, so a run that was stopped or died keeps its tries. **Deepest fall** and **just holding** are the figures of its practice page.
+- **"Trades"** opens the page with every trade on candles, in a tab of its own. It runs in a sandbox: it can load nothing, and can't ask the app for anything (`BOXED` in `server.py`). A link in it to another file works only if you open the page from `reports/practice/` yourself.
+- **The luck line** is the yearly Sharpe ratio that the best of so many tries would reach by luck alone: `expected_best()` with the count and the variance of that verdict ([verdict-rule.md](../../../docs/spec/verdict-rule.md) §2). Without a finished verdict there is none, and then the page names no best try. Only the white dots, the 30 fixed settings over all tested days, can be compared with it. The violet ones were tuned on fewer days, so luck moves them more.
+- **Most tries for this idea:** the MCP server works out how many tries a run needs, and refuses it if the idea would go past your number. A backtest needs 1, a search its number of combinations, a verdict (combinations + 1) for each window and 30 more. Made-up data is counted on its own. The number is in `registry/limits.json`. No tool of the agent can change it, but a run without the number of an idea isn't held back: the page lists those under "Runs without an idea".
+- **Could you live with it?** compares the deepest fall with a budget and a limit of your own. Both stay in your browser and change nothing.
+- **Exam days are closed:** an idea's exams are only counted here.
+
+Limits: the runs come from the files in `build/jobs/`. The registry counts every try even if those are gone, and the count at the top of the page is the registry's. The picture shows the newest 12 runs.
 
 ## Backup
 

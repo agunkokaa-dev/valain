@@ -78,7 +78,7 @@ def test_every_page_has_the_page_bar_with_itself_marked(site: Site) -> None:
 
 
 def test_pages_that_are_not_built_say_later(site: Site) -> None:
-    for page in ("/research", "/forward-test"):
+    for page in ("/forward-test",):
         assert "<h2>Later</h2>" in site.ask(page)[2]
 
 
@@ -151,7 +151,7 @@ IDEA: dict[str, object] = {"coin": "SOL", "price": 123.5, "candle": "5s", "reaso
 
 
 def test_an_idea_is_saved_and_shown_with_its_tries(site: Site) -> None:
-    empty = {"ideas": [], "tries": 0, "without": 0, "lost": 0}
+    empty = {"ideas": [], "tries": 0, "made_up": 0, "without": 0, "lost": 0}
     assert json.loads(site.ask("/api/ideas")[2]) == empty
     assert not (site.home / "registry").exists()  # looking changes nothing
     for number in (1, 2):

@@ -21,7 +21,7 @@ from valain.jobs import files
 from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry
 from valain.validation import practice
-from valain.validation.dsr import count_trials
+from valain.validation.dsr import count_trials, expected_best
 from valain.validation.verdict import (
     Costs,
     after_costs,
@@ -129,12 +129,14 @@ def _backtest(o: Order) -> Done:
     log = log_folder(o.registry, o.config.snapshot) / "trials.jsonl"
     name = f"{path.stem}-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
     first, last = o.asked["days"]
+    facts: dict[str, object] = {"costs": _costs(costs)}
     drawn = _drawn(
         o,
         name,
         lambda: practice.of_backtest(
             o.strategy, o.config, o.days, normal, double, o.engine.name(), o.tiers, log
         ),
+        facts,
     )
     return "\n".join(
         [
@@ -149,7 +151,7 @@ def _backtest(o: Order) -> Done:
             drawn,
             counted(o.registry, o.config),
         ]
-    ), {"saved": name, "costs": _costs(costs)}
+    ), facts
 
 
 def _hyperopt(o: Order) -> Done:
@@ -215,14 +217,16 @@ def _verdict(o: Order) -> Done:
     facts: dict[str, object] = {}
     if v.exam is None:
         facts = {"answer": v.decision()[0], "reason": v.decision()[1], "costs": _costs(v.costs)}
+        if v.variance is not None:  # the same line that its DSR was measured against
+            luck = expected_best(v.trials, v.variance) * math.sqrt(365)
+            facts["luck"] = {"trials": v.trials, "sharpe": luck}
     try:
         path = save(v, o.home / "reports" / "verdicts")
     except Exception as e:  # hours of work: the agent gets it anyway
         return f"{report(v)}\nNot everything could be saved: {e}", facts
     also = "Beside it: a page for the browser (.html) and all daily results (.json)."
     if v.exam is None and v.steps:  # an exam gets no candles: its days stay unseen
-        also += f"\n{_drawn(o, path.stem, lambda: practice.of_verdict(v, o.config, path))}"
-        facts["saved"] = path.stem
+        also += f"\n{_drawn(o, path.stem, lambda: practice.of_verdict(v, o.config, path), facts)}"
     return f"{report(v)}\nSaved as {path}\n{also}", facts
 
 
@@ -232,15 +236,26 @@ def _costs(costs: Mapping[str, Costs]) -> list[dict[str, object]]:
 
 
 def _drawn(
-    o: Order, name: str, result: Callable[[], tuple[dict[str, Any], Sequence[practice.Part]]]
+    o: Order,
+    name: str,
+    result: Callable[[], tuple[dict[str, Any], Sequence[practice.Part]]],
+    facts: dict[str, object],
 ) -> str:
-    """Save the practice page. If that fails, the agent still gets the result it belongs to."""
+    """Save the practice page, and add its name and figures to the facts of the last step. If that
+    fails, the agent still gets the result it belongs to."""
     folder = o.home / "reports" / "practice"
     words: list[str] = []
     try:
         doc, parts = result()
-        words = doc["honest"]["words"]
+        honest = doc["honest"]
+        words = honest["words"]
+        facts["honest"] = {
+            "fall": honest.get("deepest_fall"),
+            "fall_share": honest.get("deepest_fall_share"),
+            "holding": honest["holding"].get("profit"),
+        }
         path = practice.save(doc, o.config, parts, folder, name)
+        facts["saved"] = name
         last = f"Every trade on candles, for the human to open in a browser: {path}"
     except Exception as e:
         last = f"The page with the trades could not be saved: {type(e).__name__}: {e}"

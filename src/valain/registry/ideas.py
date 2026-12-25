@@ -55,6 +55,7 @@ def overview(registry: Path) -> dict[str, Any]:
 
     ideas: each with its body, time, `tries` on real data, tries on `made_up` data, and `exams`.
     tries: all on real data. Of these, `without` an idea, and `lost`: for one that isn't here.
+    made_up: all on made-up data.
     """
     ideas = [{**e["body"], "time": e["time"]} for e in Ideas(registry / "ideas.jsonl").verify()]
     real, made_up, checks = (
@@ -72,6 +73,7 @@ def overview(registry: Path) -> dict[str, Any]:
     return {
         "ideas": ideas,
         "tries": len(real),
+        "made_up": len(made_up),
         "without": tries[None],
         "lost": len(real) - tries[None] - known,
     }
