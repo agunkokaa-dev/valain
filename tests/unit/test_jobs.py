@@ -60,8 +60,9 @@ def trials(home: Path) -> list[dict[str, Any]]:
 
 
 def facts(home: Path, number: int) -> list[dict[str, Any]]:
-    """What the steps say, without what differs from run to run."""
-    apart = ("time", "pid", "trials", "saved")
+    """What the steps say, without what differs from run to run. The luck line does: it grows with
+    the tries that were counted before."""
+    apart = ("time", "pid", "trials", "saved", "luck")
     return [{k: v for k, v in s.items() if k not in apart} for s in files.load(home, number).steps]
 
 
@@ -103,6 +104,8 @@ def test_a_run_goes_on_without_the_server_and_its_parent(home: Path) -> None:
     assert files.load(home, number).state == "done" and tries(home, number) > seen
     assert len(trials(home)) == 2 * count
     assert facts(home, number) == facts(home, undisturbed)
+    counted = [files.load(home, n).end["luck"]["trials"] for n in (undisturbed, number)]
+    assert counted == [count, 2 * count]
 
 
 def test_a_run_that_was_killed_shows_as_stopped_and_counts(
