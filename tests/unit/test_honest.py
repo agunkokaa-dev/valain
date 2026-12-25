@@ -183,6 +183,8 @@ def test_the_overview(tmp_path: Path) -> None:
             "settings": {"pairs": ["AUSDT", "BUSDT"]}, "honest": h, **other,
         }  # fmt: skip
         (tmp_path / f"{name}.json").write_text(json.dumps(doc))
+        if name != "c":  # its page couldn't be drawn
+            (tmp_path / f"{name}.html").touch()
 
     result("a", "2026-01-02T10:00:00Z", 5)
     result("b", "2026-01-03T10:00:00Z", -1, kind="verdict", answer="PRACTICE", made_up=False)
@@ -198,7 +200,11 @@ def test_the_overview(tmp_path: Path) -> None:
         "2026-01-03 10:00 idea_b , verdict: PRACTICE 2025-01-01 to 2025-01-31 AUSDT, BUSDT real 3 "
         "-1.00 7.50 1,234 2026-01-02 10:00 idea_a , backtest" in text
     )
-    assert 'href="a.html"' in html and "Could not be read: d.json" in text
+    assert (
+        'href="a.html"' in html
+        and 'href="c.html"' not in html
+        and "Could not be read: d.json" in text
+    )
     assert "best" not in text.lower() and "<b>evil" not in html
     result("e", "2026-01-04T10:00:00Z", 0)
     assert "idea_e" in practice.overview(tmp_path).read_text("utf-8")  # it is written anew

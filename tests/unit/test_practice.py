@@ -36,6 +36,14 @@ stoploss 2%
 take_profit 4%
 max_hold 6h
 """
+MIXED = """dsl 1
+strategy mixed
+timeframe 5m
+let n = ??(100..200, default 100)
+long when close > ema(max(close, sma(close@1h, 5)), n)
+stoploss 2%
+max_hold 6h
+"""
 
 
 HONEST = {
@@ -120,20 +128,25 @@ def test_what_is_told_of_each_trade() -> None:
     assert trades([trade(0, 1)], S)[0]["take_profit"] is None
 
 
-@pytest.mark.parametrize("timeframe", ["5m", "1h"])
-def test_every_candle_and_line_is_there(data: Path, timeframe: str) -> None:
+@pytest.mark.parametrize(
+    ("s", "small", "large"),
+    [(S, 2.0, 3.0), (parse(BOTH), 2.0, 3.0), (parse(MIXED), 100.0, 200.0)],
+    ids=["5m", "1h", "1h inside 5m"],
+)
+def test_every_candle_and_line_is_there(
+    data: Path, s: Strategy, small: float, large: float
+) -> None:
     """Two windows with other values, as in a verdict: each has lines with its own."""
-    s = S if timeframe == "5m" else parse(BOTH)
-    name = s.lets[0][0]
+    timeframe, name = s.timeframe, s.lets[0][0]
     middle = DAYS.start + 4 * DAY
     parts = [
         Part(Timerange(a, b), tuned(s, {f"p_{name}": x}), {f"p_{name}": x})
-        for a, b, x in ((DAYS.start, middle, 2.0), (middle, DAYS.end, 3.0))
+        for a, b, x in ((DAYS.start, middle, small), (middle, DAYS.end, large))
     ]
     found = chart(config(data, timeframe), parts, [])
     step = 5 if timeframe == "5m" else 60
     assert found["step"] == step and found["rough"] == 0 and found["left_out"] == []
-    assert found["parts"][1] == [int(middle.timestamp()) // 60, f"{name} = 3"]
+    assert found["parts"][1] == [int(middle.timestamp()) // 60, f"{name} = {large:.0f}"]
     assert [c["pair"] for c in found["coins"]] == ["AUSDT", "BUSDT"]
     (coin, _), trees = found["coins"], lines(s)
     assert coin["digits"] == 3 and len(found["lines"]) == len(trees) > 0
@@ -153,6 +166,7 @@ def test_every_candle_and_line_is_there(data: Path, timeframe: str) -> None:
     assert len(got) == 10 * 1440 // step
     # An average that starts later may differ in the last digit.
     assert all(a == pytest.approx(b, abs=1) for a, b in zip(got, want, strict=True))
+    assert not any(None in row for row in got)
 
 
 def test_with_too_many_candles_they_are_there_around_the_trades(data: Path) -> None:
@@ -185,6 +199,11 @@ def test_with_too_many_candles_they_are_there_around_the_trades(data: Path) -> N
             held[coin["pair"]]
         )  # 5 hours before and after; no middle of the long one
 
+    # What is left out is counted: only the first trade has its own candles, two times 4 hours.
+    one = chart(config(data), [part], done, room=1700)
+    assert one["left_out"][0].endswith("The last 3 of 4 trades only have those.")
+    assert [len(rows(c["fine"], 5)) for c in one["coins"]] == [96, 0]
+
     few = chart(config(data), [part], done, room=6800)
     assert "30 before and after" in few["left_out"][0]
     none = chart(config(data), [part], done, room=100)
@@ -200,6 +219,21 @@ def test_a_pause_in_the_data_stays_a_pause() -> None:
     assert [run["t"] for run in packed] == [0, 60]
     assert rows(packed, 5) == table
     assert practice._packed(pl.DataFrame(table[:0], schema=names, orient="row"), 5) == []
+
+
+def test_lines_go_on_through_a_pause_as_in_the_engine(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Freqtrade fills a pause with candles at the last close. They count, but aren't drawn."""
+    first = int(DAYS.start.timestamp()) * 1000
+    table = {"time": [first + i * 3_600_000 for i in (0, 1, 2, 5, 6)]}
+    table |= {k: [10.0, 20.0, 30.0, 60.0, 90.0] for k in ("open", "high", "low", "close")}
+    monkeypatch.setattr(practice, "read", lambda *_: pl.DataFrame(table))
+    tree = ("sma", "close", "3")
+    found = practice._candles(config(data, "1h"), "AUSDT", [Part(DAYS, parse(BOTH), {})], (tree,))
+    # 10, 20, 30, then twice 30 again, 60, 90
+    assert found["time"].to_list() == table["time"]
+    assert found["l0"].to_list() == [None, None, 20, 40, 60]
 
 
 def test_no_exam_day_of_real_data_is_ever_drawn(
@@ -223,6 +257,12 @@ def test_no_exam_day_of_real_data_is_ever_drawn(
             chart(config(real), parts, [])
         with pytest.raises(ValueError, match="exam days, and then comes the holdout"):
             save(doc([]), config(real), parts, tmp_path / "practice", "x")
+    assert asked == [] and not (tmp_path / "practice").exists()
+
+    # The days are allowed, but one of the trades isn't.
+    late = doc([trade(0, 1, open_time=allowed.start, close_time=EXAM_START + 3 * DAY)])
+    with pytest.raises(ValueError, match="a trade ends after 2024-01-01 00:00, when these days"):
+        save(late, config(real), [Part(allowed, S, {})], tmp_path / "practice", "x")
     assert asked == [] and not (tmp_path / "practice").exists()
 
     found = chart(config(real), [Part(allowed, S, {})], [])
@@ -280,7 +320,9 @@ def test_a_page_stays_small(data: Path, tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(practice, "MAX_BYTES", 1000)
     with pytest.raises(ValueError, match="even with daily candles the page is over 1,000 bytes"):
         save(done, config(data), [part], tmp_path, "none")
-    assert not (tmp_path / "none.json").exists()
+    # The trades themselves are kept, and listed.
+    assert (tmp_path / "index.html").read_text("utf-8").count("quiet_reversion") == 3
+    assert (tmp_path / "none.json").exists() and not (tmp_path / "none.html").exists()
 
 
 def test_not_more_lines_than_colours(data: Path) -> None:

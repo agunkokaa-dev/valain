@@ -415,6 +415,7 @@ def test_a_page_that_cannot_be_saved_is_told(home: Path, monkeypatch: pytest.Mon
         ok, text = await call("get_result", job=1)
         assert ok and "| After real costs | 49 |" in text
         assert "The page with the trades could not be saved: OSError: disk full\n" in text
+        assert "simply holding the coins: " in text
 
     talk(server.create(home, Scripted()), script)
 

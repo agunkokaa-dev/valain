@@ -31,7 +31,8 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Size: at most 10 MB. If all candles are too many, the strategy's own ones are only there around the trades, and the page says what was left out. Four years of 5m candles for three coins with 6,066 trades: 7.6 MB
 - Proof: `test_no_exam_day_of_real_data_is_ever_drawn`, `test_exam_days_need_an_exam`, `test_each_line_is_what_the_rules_see` (the lines against the second implementation of the language), `test_every_candle_and_line_is_there`, `test_a_page_stays_small`. Looked at in a browser: wide, phone width, light, dark, and with the largest page
 - Shared code: `levels()` in `costs/fragility.py` is the stop and target that the cost stress already used, moved into a function. No number changes
-- Status: In review
+- Review by a fresh subagent: 0 critical, 0 high, 2 medium, 7 low. All are fixed. The medium ones: larger candles were missing at the left edge of the view, and a line that has 1h values inside an average of 5m candles was missing for the first days of each window. Also new: lines go on through a pause in the data as in the engine, a trade that ends after the days it is given is refused, and the trades are kept in the JSON file if the page can't be drawn
+- Status: Done
 - Next: P9.5
 
 ## 2026-12-25: P3.6: no trade vanishes at the end of a time range (Claude Code)

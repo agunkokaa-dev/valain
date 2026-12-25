@@ -32,8 +32,10 @@ const first=(t,x)=>{let a=0,b=t.length;while(a<b){const m=a+b>>1;t[m]<x?a=m+1:b=
 const view=wide=>{const want=(to-from)/Math.max(20,wide/4);
 const size=SIZES.find(s=>s>=want)||SIZES.at(-1),c=candles(coin);
 const f=c.rough&&size>=D.rough?c.rough:c.all,out=[];let last;
-for(let i=first(f.t,Math.floor(from/size)*size);i<f.n&&f.t[i]<to;i++){
-const s=Math.max(size,f.s[i]),t=Math.floor(f.t[i]/s)*s,v=f.v.map(x=>x[i]);
+// A larger candle that opened before the left edge can still reach into the view.
+for(let i=first(f.t,Math.min(Math.floor(from/size)*size,from-D.rough));i<f.n&&f.t[i]<to;i++){
+const s=Math.max(size,f.s[i]),t=Math.floor(f.t[i]/s)*s;if(t+s<=from)continue;
+const v=f.v.map(x=>x[i]);
 if(last&&last.t===t&&last.s===s){last.v[1]=Math.max(last.v[1],v[1]);
 last.v[2]=Math.min(last.v[2],v[2]);last.v[3]=v[3];for(let k=4;k<4+K;k++)last.v[k]=v[k]}
 else out.push(last={t,s,v})}return out};
@@ -49,14 +51,24 @@ for(const name of['ink','soft','grid','axis','card','ok','bad','rise','sink',
 ink[name]=getComputedStyle(probe).color}probe.remove()};
 
 let seen=[],place=null;
+const part=t=>D.parts.findLastIndex(p=>p[0]<=t);
+const tell=near=>{const sizes=new Set(seen.map(b=>b.s));
+const q=D.parts[part(Math.max(from,START))]||D.parts[0];
+$('seen').textContent=`${when(from)} to ${when(to)} UTC. `+(sizes.size?'One candle: '+
+[...sizes].sort((a,b)=>a-b).map(span).join(' or '):'No candles here')+'. '+
+(near.length===1?'1 trade':near.length.toLocaleString('en')+' trades')+' in view'+
+(near.length>300?', marked at the bottom: zoom in to see them':'')+'.'+(q[1]?' Values: '+q[1]+'.':'');
+$('in').disabled=to-from<=D.step*12;$('out').disabled=$('whole').disabled=from<=START&&to>=END;
+$('left').disabled=from<=START;$('right').disabled=to>=END};
 const draw=()=>{const W=box.clientWidth-RIGHT,Y=box.clientHeight-FOOT,dpr=devicePixelRatio||1;
 if(W<50)return;box.width=box.clientWidth*dpr;box.height=box.clientHeight*dpr;
 pen.setTransform(dpr,0,0,dpr,0,0);pen.font='12px system-ui,sans-serif';pen.textBaseline='middle';
 const u=scale(),bars=seen=view(W),x=t=>(t-from)/(to-from)*W;
 const near=by[coin].filter(i=>T[i][3]>=from&&T[i][2]<=to),few=near.length<=40;
+tell(near);if(!bars.length){place=null;pen.textAlign='center';pen.fillStyle=ink.soft;
+pen.fillText('No candles here',W/2,Y/2);return}
 let low=Infinity,high=-Infinity;const fit=v=>{if(v<low)low=v;if(v>high)high=v};
 for(const b of bars){fit(b.v[2]);fit(b.v[1])}
-if(!bars.length){low=0;high=1}
 const room=high-low;for(const b of bars)for(let k=4;k<4+K;k++){const v=b.v[k];
 if(v>low-room&&v<high+room)fit(v)}
 // A stop far away would press the candles flat, so it is only named then.
@@ -83,10 +95,10 @@ for(const b of bars){const[o,h,l,c]=b.v,X=x(b.t+b.s/2),w=Math.max(1,b.s/(to-from
 const colour=c>=o?ink.rise:ink.sink;line(X,y(h),X,y(l),colour);pen.fillStyle=colour;
 pen.fillRect(X-w/2,Math.min(y(o),y(c)),w,Math.max(1,Math.abs(y(o)-y(c))));
 if(c>=o&&w>4){pen.fillStyle=ink.card;pen.fillRect(X-w/2+1,y(c)+1,w-2,y(o)-y(c)-2)}}
-const part=t=>D.parts.findLastIndex(p=>p[0]<=t);
-for(let k=K-1;k>=0;k--){pen.strokeStyle=ink['l'+k];pen.lineWidth=2;pen.beginPath();let on=-1;
+for(let k=K-1;k>=0;k--){pen.strokeStyle=ink['l'+k];pen.lineWidth=2;pen.beginPath();let on=-1,end=0;
 for(const b of bars){const v=b.v[4+k];if(Number.isNaN(v)){on=-1;continue}
-const X=x(b.t+b.s/2),q=part(b.t);on===q?pen.lineTo(X,y(v)):pen.moveTo(X,y(v));on=q}pen.stroke()}
+const X=x(b.t+b.s/2),q=part(b.t);on===q&&b.t<=end?pen.lineTo(X,y(v)):pen.moveTo(X,y(v));
+on=q;end=b.t+b.s}pen.stroke()}
 // trades
 const middle=t=>{let b=null;for(const c of bars){if(c.t>t)break;b=c}
 return x(b&&t<b.t+b.s?b.t+b.s/2:t)};
@@ -108,14 +120,7 @@ if(v===null)continue;const Y0=y(v*u),out=Y0<0?-1:Y0>Y?1:0,words=name+' '+price(v
 (out?out<0?' (above)':' (below)':''),Yt=out<0?10:out>0?Y-10:Y0+(v>t[4]?-10:10);
 pen.lineWidth=4;pen.strokeStyle=ink.card;pen.strokeText(words,a,Yt);pen.fillStyle=ink[c];
 pen.fillText(words,a,Yt)}}
-if(at!==null)line(at,0,at,Y,ink.soft);pen.restore();line(0,Y,W,Y,ink.axis);
-const sizes=new Set(bars.map(b=>b.s)),q=D.parts[part(Math.max(from,START))]||D.parts[0];
-$('seen').textContent=`${when(from)} to ${when(to)} UTC. One candle: `+
-[...sizes].sort((a,b)=>a-b).map(span).join(' or ')+'. '+
-(near.length===1?'1 trade':near.length.toLocaleString('en')+' trades')+' in view'+
-(near.length>300?', marked at the bottom: zoom in to see them':'')+'.'+(q[1]?' Values: '+q[1]+'.':'');
-$('in').disabled=to-from<=D.step*12;$('out').disabled=$('whole').disabled=from<=START&&to>=END;
-$('left').disabled=from<=START;$('right').disabled=to>=END};
+if(at!==null)line(at,0,at,Y,ink.soft);pen.restore();line(0,Y,W,Y,ink.axis)};
 let waiting=0;const redraw=()=>{waiting||=requestAnimationFrame(()=>{waiting=0;draw()})};
 
 const read=X=>{at=X;let words='Point at a candle to read it.';
@@ -138,7 +143,7 @@ const rows=shown();list=Math.floor(Math.max(0,rows.indexOf(i))/PAGE);table();
 if(look)$('box').scrollIntoView({block:'center'})};
 const step=d=>{const rows=by[coin];if(!rows.length)return;
 let i=now>=0&&T[now][0]===coin?rows.indexOf(now)+d:d>0?rows.findIndex(i=>T[i][2]>=from):
-rows.findLastIndex(i=>T[i][2]<to);if(i<0)i=0;show(rows[Math.min(rows.length-1,i)],false)};
+rows.findLastIndex(i=>T[i][2]<to);if(i<0)i=d>0?rows.length-1:0;show(rows[Math.min(rows.length-1,i)],false)};
 
 const shown=()=>$('which').value==='all'?T.map((_,i)=>i):by[+$('which').value];
 const table=()=>{const rows=shown(),pages=Math.max(1,Math.ceil(rows.length/PAGE));
@@ -154,7 +159,8 @@ Math.min(rows.length,(list+1)*PAGE).toLocaleString('en')} of ${rows.length.toLoc
 }`:'No trades';$('back').disabled=!list;$('next').disabled=list>=pages-1};
 
 D.coins.forEach((c,i)=>{for(const id of['coin','which'])$(id).add(new Option(c.pair,i))});
-$('coin').onchange=e=>{coin=+e.target.value;read(null)};
+const hint=$('one').textContent;
+$('coin').onchange=e=>{coin=+e.target.value;now=-1;$('one').textContent=hint;table();read(null)};
 $('which').onchange=()=>{list=0;table()};
 $('in').onclick=()=>zoom(.5);$('out').onclick=()=>zoom(2);$('whole').onclick=()=>go(START,END);
 $('left').onclick=()=>move(-.5);$('right').onclick=()=>move(.5);

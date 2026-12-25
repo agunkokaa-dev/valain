@@ -487,13 +487,15 @@ def _drawn(
     result: Callable[[], tuple[dict[str, Any], list[practice.Part]]],
 ) -> str:
     """Save the practice page. If that fails, the agent still gets the result it belongs to."""
+    words: list[str] = []
     try:
         doc, parts = result()
+        words = doc["honest"]["words"]
         path = practice.save(doc, config, parts, home / "reports" / "practice", name)
+        last = f"Every trade on candles, for the human to open in a browser: {path}"
     except Exception as e:
-        return f"The page with the trades could not be saved: {type(e).__name__}: {e}"
-    drawn = f"Every trade on candles, for the human to open in a browser: {path}"
-    return "\n".join([*doc["honest"]["words"], drawn])
+        last = f"The page with the trades could not be saved: {type(e).__name__}: {e}"
+    return "\n".join([*words, last])
 
 
 def _listing(home: Path) -> tuple[Path, Path]:

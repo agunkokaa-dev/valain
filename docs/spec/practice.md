@@ -17,7 +17,7 @@ A hyperopt gets none: it shows many combinations, and the page would be about on
 
 ## 2. No exam day, no holdout
 
-- `chart()` refuses real data from 2024-01-01 on, before it reads a price (`test_no_exam_day_of_real_data_is_ever_drawn`). That covers the exam days and the holdout.
+- `chart()` refuses real data from 2024-01-01 on, before it reads a price, and a trade that ends after the days it is given (`test_no_exam_day_of_real_data_is_ever_drawn`). That covers the exam days and the holdout.
 - An exam gets no candle page. Its report stays as it was.
 - Made-up data has neither kind of day, so all of it may be drawn.
 
@@ -31,12 +31,12 @@ A hyperopt gets none: it shows many combinations, and the page would be about on
 |---|---|
 | Times and prices | As the engine traded. The profit is after real costs (cost-overlay.md) |
 | Stop, take-profit | As in dsl.md §1, from the entry price. The engine rounds them to the tick size, the page doesn't |
-| Ended by | `exit rule`, `stop`, `take-profit`, `longest time` (`max_hold`), `delisted`, `liquidated`, or `end of the days`: it was still open then |
+| Ended by | `exit rule`, `stop`, `take-profit`, `longest time` (`max_hold`), `delisted`, `liquidated`, or `end of the period`: it was still open at the end of the days, or of the test window of a verdict |
 | At real costs | If the trade would have ended another way, how (cost-overlay.md §4). The chart still shows the trade as the engine made it |
-| Lines | Every value in the rules that is a price: averages, highs, lows, bands. Not volumes, `rsi`, `atr` or differences of prices, as they lie on another scale. At most 6 |
+| Lines | Every value in the rules that is a price: averages, highs, lows, bands. Not volumes, `rsi`, `atr` or differences of prices, as they lie on another scale. A price times more than 2 or less than 0.5 isn't drawn either, only the price in it. At most 6 |
 | Values in a verdict | Each test window has its own, so the lines jump where a new window starts. The dotted upright lines show where |
 
-The lines are worked out again for the page, in `lines.py`, and compared with a second implementation of the language (`tests/unit/test_lines.py`). The engine uses its own values.
+The lines are worked out again for the page, in `lines.py`, and compared with a second implementation of the language (`tests/unit/test_lines.py`). The engine uses its own values. If the data has a pause, the engine fills it with candles at the last price, and so do the lines. The chart shows the pause.
 
 ## 4. Size
 
