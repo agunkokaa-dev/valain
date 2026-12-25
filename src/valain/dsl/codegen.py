@@ -138,16 +138,18 @@ REVERSAL = '''
         return all(t.pair != pair or isclose(t.close_rate, rate) for t in now)
 '''
 
-# How trades end that no rule has ended: at a delisting, and at the end of the time range.
+# How trades end: at a delisting, at the end of the time range, and in the candle of their exit.
 # Freqtrade knows no delistings. The engine gives their times; without any, nothing is settled.
 ENDS = '''
     last_candles = {{}}  # before each delisting
     ends = {{}}  # the last candle of each pair in this run
+    candles = {{}}  # all of them
 
     def populate_exit_trend(self, df, metadata):
         """A delisting (dsl.md §2): what is open in the last candle ends there."""
         pair = metadata["pair"]
-        self.ends[pair] = tuple(df[["date", "open", "low", "high"]].iloc[-1])
+        self.ends[pair] = tuple(df[["date", "open"]].iloc[-1])
+        self.candles[pair] = df[["date", "open", "low", "high"]].set_index("date")
         filled = df["date"] + Timedelta(minutes={minutes})  # when Freqtrade acts on a signal
         for times in self.config.get("delistings", {{}}).get(pair, []):
             last, back = (Timestamp(t, unit="ms", tz="UTC") for t in times)
@@ -167,23 +169,35 @@ ENDS = '''
             df.loc[at, "exit_tag"] = "delisted"
         return df
 
-    def bot_loop_start(self, current_time, **kwargs):
+    def fit(self, pair, price, now):
         """Freqtrade rounds an exit to the tick size of the month of the entry. If that misses the
-        last candle, the trade never ends and is not reported. So there it isn't rounded."""
+        candle, the trade goes on, or is never reported at the end. So then it isn't rounded."""
+        _, low, high = self.candles[pair].loc[now]
+        for trade in Trade.get_trades_proxy(pair=pair, is_open=True):
+            tick, mode = trade.price_precision, trade.precision_mode_price
+            if not low <= price_to_precision(price, tick, mode) <= high:
+                trade.price_precision = None
+
+    def bot_loop_start(self, current_time, **kwargs):
+        """The exits that Freqtrade doesn't pass to confirm_trade_exit."""
         for pair, last in self.last_candles:  # a settlement is no order: it has no tick size
             if last == current_time:
                 for trade in Trade.get_trades_proxy(pair=pair, is_open=True):
                     trade.price_precision = None
-        for pair, (last, price, low, high) in self.ends.items():  # what is open ends at the open
+        for pair, (last, price) in self.ends.items():  # what is open ends at the open
             if last == current_time:
-                for trade in Trade.get_trades_proxy(pair=pair, is_open=True):
-                    tick, mode = trade.price_precision, trade.precision_mode_price
-                    if not low <= price_to_precision(price, tick, mode) <= high:
-                        trade.price_precision = None
+                self.fit(pair, price, last)
+        for trade in Trade.get_trades_proxy(is_open=True):
+            limit, end = trade.stoploss_or_liquidation, self.ends[trade.pair][0]
+            if limit != trade.stop_loss and current_time <= end:  # liquidated before the stop
+                price = self.candles[trade.pair].at[current_time, "open"]
+                if price >= limit if trade.is_short else price <= limit:  # the price jumped past it
+                    self.fit(trade.pair, price, current_time)
 
-    def confirm_trade_exit(self, pair, trade, exit_reason, current_time, **kwargs):
+    def confirm_trade_exit(self, pair, trade, rate, exit_reason, current_time, **kwargs):
         """What ended the trade earlier in the last candle comes first."""
         if exit_reason != "delisted":
+            self.fit(pair, rate, current_time)  # not on `trade`, which is only a copy
             return True
         low, high, _, *own = self.last_candles[pair, current_time]
         worst, best = (high, low) if trade.is_short else (low, high)
