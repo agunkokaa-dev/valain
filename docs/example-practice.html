@@ -85,20 +85,20 @@ tr.now td{background:var(--grid)}td button{min-height:28px;padding:2px 10px}
 <div class="scroll"><table><thead><tr><th></th><th class="n">Trades</th><th class="n">Result (USDT)</th><th class="n">Sharpe ratio per year</th></tr></thead><tbody><tr><td>As the engine reports it</td><td class="n">245</td><td class="n">-238.92</td><td class="n">not calculated</td></tr><tr><td>After real costs</td><td class="n">245</td><td class="n">-344.89</td><td class="n">-9.93</td></tr><tr><td>After real costs, at double fees</td><td class="n">245</td><td class="n">-588.95</td><td class="n">-16.05</td></tr></tbody></table></div>
 <h2>Next to simply holding the coins</h2>
 <p class="soft">For information. No check uses these numbers.</p>
-<p class="note">The idea did worse than simply holding the coins: -344.89 USDT against 26.86 USDT.</p>
+<p class="note">The idea did worse than simply holding the coins: -344.89 USDT against 27.08 USDT.</p>
 <div class="tiles">
 <div><span class="soft">USDT, the idea after real costs</span><b>-344.89</b></div>
-<div><span class="soft">USDT, simply holding</span><b>26.86</b></div>
+<div><span class="soft">USDT, simply holding</span><b>27.08</b></div>
 <div><span class="soft">Trades</span><b>245</b></div>
 <div><span class="soft">Losing trades in a row, at most</span><b>4</b></div>
 <div><span class="soft">USDT, deepest fall</span><b>-344.89</b></div>
 <div><span class="soft">USDT, if all open stops were hit</span><b>-16.01</b></div>
 </div>
-<p>Holding means: 1,000.00 USDT in equal parts, bought at the first price and sold at the last, long, without leverage, after fees and real funding. That is the most the idea could have in its trades at the same time. With the whole wallet of 10,000.00 USDT it would have been 268.65 USDT.</p>
+<p>Holding means: 1,000.00 USDT in equal parts, bought at the first price and sold at the last, long, without leverage, after fees and real funding. That is the most the idea could have in its trades at the same time. With the whole wallet of 10,000.00 USDT it would have been 270.84 USDT. Market impact isn't in it; the idea pays it.</p>
 <div class="wide">
-<div class="scroll"><table><thead><tr><th>Coin held</th><th>From</th><th>To</th><th class="n">Bought at</th><th class="n">Sold at</th><th class="n">Fees</th><th class="n">Funding</th><th class="n">Result (USDT)</th></tr></thead><tbody><tr><td>BTCUSDT</td><td>2025-10-01</td><td>2025-11-30</td><td class="n">233.482</td><td class="n">257.642</td><td class="n">-1.05</td><td class="n">-75.56</td><td class="n">26.86</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Coin held</th><th>From</th><th>To</th><th class="n">Bought at</th><th class="n">Sold at</th><th class="n">Fees</th><th class="n">Funding</th><th class="n">Result (USDT)</th></tr></thead><tbody><tr><td>BTCUSDT</td><td>2025-10-01</td><td>2025-11-30</td><td class="n">233.482</td><td class="n">257.642</td><td class="n">-1.05</td><td class="n">-75.34</td><td class="n">27.08</td></tr></tbody></table></div>
 </div>
-<p>The deepest fall is 3.4% of the highest balance before it, at the end of a day. If every trade open at one time had hit its stop, up to 16.01 USDT would have been lost at once, 0.2% of the wallet. That was on 2025-10-23, with 1 open. Fees are in it, but no price that jumps past a stop.</p>
+<p>The deepest fall is 3.4% of the highest balance before it, at the end of a day. If every trade open at one time had hit its stop, about 16.01 USDT would have been lost at once, 0.2% of the wallet. That was on 2025-10-23, with 1 open. Fees are in it, but no market impact, no funding and no price that jumps past a stop. So a real loss can be larger.</p>
 <h2>Trades on candles</h2>
 <div class="card">
 <div class="row">
@@ -128,7 +128,7 @@ tr.now td{background:var(--grid)}td button{min-height:28px;padding:2px 10px}
 <div class="scroll"><table><thead><tr><th></th><th>Coin</th><th>Side</th><th>Opened (UTC)</th><th>Closed (UTC)</th><th class="n">Entry</th><th class="n">Exit</th><th class="n">Stop</th><th class="n">Take-profit</th><th>Ended by</th><th class="n">Result</th><th>At real costs</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
 <h2>To check it</h2>
-<div class="scroll"><table><tbody><tr><td>Snapshot</td><td><code>c5e32724e41c9a6aaba64d70f4f74d7be6c2f93ba54f4042f96716294243fcc6</code></td></tr><tr><td>Strategy</td><td><code>c490b71b1876d304212f507de0f2b4ae3602066cf1294ba0f61e6085f7bce1f1</code></td></tr><tr><td>Margin table</td><td><code>00fc7683ec3d19effe888935d1d9bef56cf6fdd3548ca60ec1e1ee5bedb0ec18</code></td></tr><tr><td>Registry head</td><td><code>8013eec882a48c86a4b3c11911fc0547e0a797f44e8df7201a4dbdcac1d659dd</code></td></tr><tr><td>Engine</td><td><code>freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837 on binance, market list 1842590cf0719ff9019a6f0247fdec52bf3c11b06b270bf8a87d090e2803b3d1</code></td></tr><tr><td>Settings</td><td><code>{&quot;max_open_trades&quot;: 3, &quot;pairs&quot;: [&quot;BTCUSDT&quot;], &quot;stake_amount&quot;: 1000, &quot;timeframe&quot;: &quot;5m&quot;, &quot;wallet&quot;: 10000}</code></td></tr><tr><td>Attempts counted so far</td><td>1</td></tr></tbody></table></div>
+<div class="scroll"><table><tbody><tr><td>Snapshot</td><td><code>c5e32724e41c9a6aaba64d70f4f74d7be6c2f93ba54f4042f96716294243fcc6</code></td></tr><tr><td>Strategy</td><td><code>c490b71b1876d304212f507de0f2b4ae3602066cf1294ba0f61e6085f7bce1f1</code></td></tr><tr><td>Margin table</td><td><code>00fc7683ec3d19effe888935d1d9bef56cf6fdd3548ca60ec1e1ee5bedb0ec18</code></td></tr><tr><td>Registry head</td><td><code>0eaa6b41a6d1ba752d7dbfb65723b93cf3e60f5251443402c458300cb95dea79</code></td></tr><tr><td>Engine</td><td><code>freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837 on binance, market list 1842590cf0719ff9019a6f0247fdec52bf3c11b06b270bf8a87d090e2803b3d1</code></td></tr><tr><td>Settings</td><td><code>{&quot;max_open_trades&quot;: 3, &quot;pairs&quot;: [&quot;BTCUSDT&quot;], &quot;stake_amount&quot;: 1000, &quot;timeframe&quot;: &quot;5m&quot;, &quot;wallet&quot;: 10000}</code></td></tr><tr><td>Attempts counted so far</td><td>1</td></tr></tbody></table></div>
 <pre>dsl 1
 strategy example_bands
 timeframe 5m
