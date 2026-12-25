@@ -234,7 +234,7 @@ pen.setLineDash([])};
 const raw=(high-low)/u/5,p=10**Math.floor(Math.log10(raw)),tick=[1,2,5,10].find(m=>m*p>=raw)*p;
 pen.textAlign='left';for(let v=Math.ceil(low/u/tick)*tick;v*u<high;v+=tick){
 line(0,y(v*u),W,y(v*u),ink.grid);pen.fillStyle=ink.soft;
-pen.fillText(price(v),W+8,y(v*u))}
+pen.fillText(price(v),W+8,Math.max(7,y(v*u)))}
 const each=[5,15,30,60,180,360,720,1440,2880,7200,14400,43200,129600,525600]
 .find(s=>s/(to-from)*W>=(to-from<2880*4?105:90))||525600;
 pen.textAlign='center';for(let t=Math.ceil(from/each)*each;t<to;t+=each){const X=x(t);
