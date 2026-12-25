@@ -55,28 +55,36 @@ def add(home: Path, number: int, event: str, **facts: object) -> None:
         f.write(line)
 
 
-def _read(home: Path, number: int) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
+def _read(
+    home: Path, number: int, whole: bool
+) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
     try:
         text = path(home, number).read_bytes().decode("utf-8")
         lines = text[: text.rfind("\n") + 1].splitlines()  # the last one may still be written
+        lines = lines if whole else lines[:2] + lines[2:][-2:]
         asked, *steps = map(json.loads, lines)
         if asked["format"] != FORMAT:
             raise ValueError(f"its format is {asked['format']}, not {FORMAT}")
+        if not isinstance(asked["exam"], int | None) or not all(s["event"] for s in steps):
+            raise ValueError("a line is not as it should be")
     except FileNotFoundError:
         raise ValueError(f"there is no job {number}") from None
-    except (KeyError, TypeError, ValueError) as e:
-        raise ValueError(f"the file of job {number} can't be read: {e!r}") from e
+    except (OSError, KeyError, TypeError, ValueError) as e:  # str(e): repr can hold all the text
+        why = f"{type(e).__name__}: {e}"
+        raise ValueError(f"the file of job {number} can't be read: {why}") from None
     return asked, tuple(steps)
 
 
-def load(home: Path, number: int) -> Job:
-    """ValueError if there is no such job, or its file can't be read."""
-    job = Job(number, *_read(home, number), "running")
+def load(home: Path, number: int, whole: bool = True) -> Job:
+    """ValueError if there is no such job, or its file can't be read. Not whole: only its first and
+    its last two steps, which is quick."""
+    job = Job(number, *_read(home, number, whole), "running")
     if not job.end:
         if number == max(numbers(home)) and (busy(home / STARTING) or busy(home / RUNNING)):
             return job
-        job = Job(number, *_read(home, number), "stopped")  # it may have ended in between
-    return Job(number, job.asked, job.steps, job.end.get("state", "stopped"))
+        job = Job(number, *_read(home, number, whole), "stopped")  # it may have ended in between
+    state = job.end.get("state")
+    return Job(number, job.asked, job.steps, state if state in ("done", "failed") else "stopped")
 
 
 def progress(job: Job) -> str:

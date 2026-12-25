@@ -27,6 +27,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from valain.app import runs
 from valain.app.market import COINS, Binance
 from valain.registry.backup import Backup
 from valain.registry.ideas import Ideas, overview
@@ -48,7 +49,6 @@ LONGEST = 20_000  # bytes that a page may send; the reason of an idea has at mos
 
 LATER = {
     "/research": ("Research", "All tries of an idea, side by side."),
-    "/backtest": ("Backtest", "A test, while it runs."),
     "/forward-test": ("Forward test", "Locked rules on days that nobody has seen."),
 }
 
@@ -149,6 +149,22 @@ def create(home: Path, port: int) -> ASGIApp:
     async def choose(request: Request) -> JSONResponse:
         return await run_in_threadpool(_choose, backup, await _sent(request))
 
+    def backtest(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("backtest.html", "/backtest"))
+
+    def jobs(_: Request) -> JSONResponse:
+        return JSONResponse({"jobs": runs.listed(home)})
+
+    def job(request: Request) -> JSONResponse:
+        number = request.path_params["number"]
+        try:
+            if request.method == "POST":
+                return JSONResponse(runs.stop(home, number))
+            after = int(request.query_params.get("after", "0"))
+            return JSONResponse(runs.one(home, number, max(after, 0)))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": str(e)}, 400)
+
     def whose(_: Request) -> PlainTextResponse:
         return PlainTextResponse(str(home))
 
@@ -168,6 +184,10 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/backup", copies),
         Route("/api/backup", copied, methods=["GET"]),
         Route("/api/backup", choose, methods=["POST"]),
+        Route("/backtest", backtest),
+        Route("/api/jobs", jobs, methods=["GET"]),
+        Route("/api/jobs/{number:int}", job, methods=["GET"]),
+        Route("/api/jobs/{number:int}/stop", job, methods=["POST"]),
         *(Route(path, _later) for path in LATER),
         Route("/api/home", whose),
         Route("/binance/{path:path}", past, methods=["GET"]),

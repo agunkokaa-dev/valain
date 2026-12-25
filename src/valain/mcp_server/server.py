@@ -154,7 +154,7 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], bool] = start_run
                 alone = start_job(home, number)
             except Exception as e:
                 files.path(home, number, "txt").write_text(str(e), "utf-8")
-                files.add(home, number, "end", state="failed")
+                files.add(home, number, "end", state="failed", **({} if exam else {"why": str(e)}))
                 raise ToolError(f"job {number} could not be started: {e}") from e
         goes_on = (
             "It goes on if your session ends."

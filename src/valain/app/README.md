@@ -22,7 +22,8 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 |---|---|
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
-| Research, Backtest, Forward test | later |
+| Backtest | The run that goes on now, and the ended ones step by step (below) |
+| Research, Forward test | later |
 | Backup (link at the bottom of every page) | The folder for the copy of your record, and how the last copy went (below) |
 
 ## Live market
@@ -62,6 +63,20 @@ An idea never changes and can't be deleted: it is a line in `registry/ideas.json
 
 The Ideas page shows each idea, how far it got, how many tries the record counts for it, and whether it took an exam. "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
 
+## Backtest
+
+Your agent starts a run, and here you watch it. The page reads the file of the job in `build/jobs/` ([format](../jobs/README.md)) once a second, so you can close the page, the app or Claude Code and come back.
+
+- **While it goes:** the days it learns on, how many combinations it has tried, the days it trades without having seen them, the account after real costs, and a log. "Hide results until the end" takes the results off the page, so that a bad start doesn't tempt you to stop.
+- **When it is finished:** each step with its days, its values and its result; the running total up to that step; what the costs did; and the answer. "Watch it run again" replays the log.
+- **"Stop this run"** ends it within seconds, and nothing continues it. All it tried so far stays in the record and counts.
+- **An exam** shows only its number and the window it is at (D-034). The app's server sends the page nothing else, even if the file held more.
+- A search for values shows how many combinations were tried, not which was best: the best of many always looks good on the days it was picked on.
+
+The numbers are the ones of the saved verdict: `test_at_the_end_the_page_says_what_the_report_says` compares them.
+
+Limits: the list holds the newest 100 runs, and an older one opens by its number, like `/backtest#7`. Runs from before the job runner (P10.5) left no file, so they aren't here. While days are being traded the page can't say how far it is: the engine doesn't tell.
+
 ## Backup
 
 `registry/` holds every idea and every try. It exists only on your PC and can't be rebuilt, so the app copies it to a folder you choose. Until you choose one, every page says so in orange, and also if a copy failed or takes long. Take another drive, a USB stick, or a folder that your cloud program copies.
@@ -78,4 +93,4 @@ The Ideas page shows each idea, how far it got, how many tries the record counts
 - Any website that is open in your browser can send requests to 127.0.0.1 too. So a request is refused if it names another host, comes from another website, or changes something without saying where it comes from (`Guard` in `server.py`).
 - A page may only load the app's own files and connect to Binance's public stream (`SAFE` in `server.py`). Scripts and styles inside a page are blocked, so text that somebody typed can never run.
 - It can't keep out other programs on your PC. Whatever runs there can send any request, and could also open the project folder itself.
-- `test_the_app_can_not_start_a_run`: the app imports no part of Valain that runs or judges anything.
+- `test_the_app_can_not_start_a_run`: the app imports no part of Valain that runs or judges anything. Of the job runner it knows only the module that reads the files of the jobs and can ask a run to stop.

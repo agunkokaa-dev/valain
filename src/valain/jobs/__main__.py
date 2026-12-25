@@ -59,7 +59,9 @@ def run(home: Path, number: int, safe: Callable[[], None], tool: Engine | None =
     """safe: called once the engine has done its work and only saving is left. tool: the engine,
     for tests; the pinned one if left out."""
     with locked(home / files.RUNNING):
-        if files.load(home, number).steps:
+        job = files.load(home, number)
+        exam = job.asked["exam"]
+        if job.steps:
             raise ValueError(f"job {number} was done before, and no job is done twice")
         files.add(home, number, "begin", pid=os.getpid(), trials=trials(home, number))
         facts: dict[str, object] = {}
@@ -70,6 +72,7 @@ def run(home: Path, number: int, safe: Callable[[], None], tool: Engine | None =
             state, text = "stopped", str(e)
         except BaseException as e:  # whatever it is, the agent must hear of it
             state, text = "failed", f"{type(e).__name__}: {e}"
+            facts = {} if exam else {"why": text}  # it could name an exam day
         finally:
             safe()
         files.path(home, number, "txt").write_text(text, "utf-8", newline="\n")
