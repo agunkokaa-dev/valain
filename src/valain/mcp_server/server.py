@@ -406,7 +406,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     f"{taken + 1}. It counts as soon as it starts, for every idea, and it can't be "
                     "final, because no rule for exams has been accepted (D-033). The human has "
                     "decided that no exam is taken for now (D-034), so only go on if they ask for "
-                    "it. Ask them first. If they agree, call start_verdict again with the same arguments."
+                    "it. Ask them first. If they agree, call start_verdict again with the same "
+                    "arguments."
                 )
 
         def work(job: Job, build: Path) -> str:
