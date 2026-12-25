@@ -178,8 +178,8 @@ def _words(found: Mapping[str, Any], s: Strategy) -> list[str]:
             ]
     if found["trades"] < FEW:
         words += [
-            f"Warning: only {found['trades']} trade{'s' * (found['trades'] != 1)}. With fewer than {FEW}, one lucky or unlucky "
-            "trade can change the whole result."
+            f"Warning: only {found['trades']} trade{'s' * (found['trades'] != 1)}. With fewer than "
+            f"{FEW}, one lucky or unlucky trade can change the whole result."
         ]
     if s.take_profit is not None:
         times = Decimal(s.stoploss) / Decimal(s.take_profit)
