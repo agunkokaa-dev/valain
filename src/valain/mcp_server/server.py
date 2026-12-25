@@ -70,8 +70,9 @@ titled PRACTICE. It is never a PASS and proves nothing, because an idea can be c
 fits. Exam days are 2024-01-01 to 2025-12-31. Only start_verdict with open_exam=true uses them, \
 once an idea is finished. Every exam is counted, for all ideas together and also if it crashes, \
 and makes these days worth less. So first ask the human whether to take one. Never change an idea \
-because of what an exam showed and call the next result new. Until the human has accepted a rule \
-for exams, no full verdict is final.
+because of what an exam showed and call the next result new. No rule for exams is good enough yet, \
+so no full verdict is final: an exam can only turn an idea down. The human has decided that no \
+exam is taken for now (D-034), so don't suggest one.
 
 Every backtest and every combination of a hyperopt is written into a registry that is never \
 edited, counts as a trial, and makes every later verdict a little stricter, on practice days too.
@@ -403,8 +404,9 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     f"on the exam days, {_EXAM_DAYS}, and nobody can unsee that. All ideas "
                     f"together took {taken} before, crashed ones included, so this is exam number "
                     f"{taken + 1}. It counts as soon as it starts, for every idea, and it can't be "
-                    "final yet, because no rule for exams has been accepted (D-033). Ask the human "
-                    "first. If they agree, call start_verdict again with the same arguments."
+                    "final, because no rule for exams has been accepted (D-033). The human has "
+                    "decided that no exam is taken for now (D-034), so only go on if they ask for "
+                    "it. Ask them first. If they agree, call start_verdict again with the same arguments."
                 )
 
         def work(job: Job, build: Path) -> str:

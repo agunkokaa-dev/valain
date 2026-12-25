@@ -1,6 +1,6 @@
 # Which rule for an exam? (P7.10)
 
-Status: **finished**, 2026-12-25. The design (§1) was written and committed before any result (commit `2d2960b`) and hasn't changed since. §2 has the results, §3 the attempt to beat the leading candidate, §4 what no rule on the exam days can see. **None of the three candidates is good enough.** What to do about it is for the human to decide (D-034). The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this study.
+Status: **finished**, 2026-12-25. The design (§1) was written and committed before any result (commit `2d2960b`) and hasn't changed since. §2 has the results, §3 the attempt to beat the leading candidate, §4 what no rule on the exam days can see. **None of the three candidates is good enough.** So the human accepted no rule: no exam is taken for now, and only days that nobody has seen can make a result final (D-034). The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this study.
 
 **Question.** Ideas are improved on practice days, as often as one likes, and judged in an exam on 2024 and 2025 (D-033). All ideas share the same exam days, so each new exam is another chance for luck. Which rule on the exam days alone tells skill from luck, if each new exam raises the bar?
 

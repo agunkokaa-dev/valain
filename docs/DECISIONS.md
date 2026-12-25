@@ -429,7 +429,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - The tools enforce this from P7.9 on, not before.
 
 ## D-034: No exam rule is good enough yet; full verdicts stay "not final"
-- Status: Proposed
+- Status: Accepted (human, 2026-12-25)
 - Date: 2026-12-25
 - Task: P7.10
 - Context: Which rule on the exam days alone tells skill from luck, if each new exam raises the bar? The study compared three (docs/spec/exam-rule.md): a one-sided 5% test divided by the exam number ("divided"), 5% / (k × (k + 1)) ("spent"), and our DSR formula with the number of exams ("deflated"). The design was committed before any result. None is good enough. "Spent" leads: it alone keeps luck below 5% over 20 exams with normal days. But with fat tails or few trading days it is 7%, and with days that depend on each other 24%. And an idea with a true Sharpe ratio of 2 passes exam number 2 in only 67% of the cases, and number 10 in 31%. Then a fresh subagent beat it: ideas without skill that make about 5 trades in two years pass exam number 2 in 25% of the cases instead of 0.83%. The table that beat every check in P7.6 fails if it is fitted on the practice days only.
@@ -442,6 +442,10 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - B) Accept "spent" as one more condition of a full verdict, next to all present ones. That is stricter than today. But the verdict must still be "not final": over 20 exams luck gets past "spent" in more than 5% of the cases in 5 of the 7 cases we tried, and few trades and a hidden loss get past it easily
   - C) Accept "divided" as one more condition. It keeps more good ideas (81% at exam number 2), but it misses the limit for luck in all 7 cases: over 20 exams at least 11% of the people without any skill pass one, and 17% with normal days. Few trades and a hidden loss get past it as well, so the verdict must still be "not final"
   - D) No rule on the exam days, ever. Only the holdout and the forward test (L.1, L.2) would make a verdict final
-- Decision: open, for the human. Proposed: A
+- Decision: A, and of the three ways to give something up number 3, more days:
+  - No exam rule now. Every full verdict stays "not final", and **no exam is taken**.
+  - An exam can only be a filter: it may turn an idea down, but it can't confirm one. Only days that nobody has seen can make a result final, and that takes the forward test (L.2).
+  - No new study of rules until an idea has earned money in practice after real costs.
+  - L.1 and L.2 stay "After go" until the human moves them.
 - Why A: each exam raises the bar for all later ideas, and shows more of the exam days. So it is better to have the rule first. Practice stays free meanwhile
-- Consequences: nothing changes until the human decides. The verdict rule, its limits and "not final" stay as they are (D-005, D-027, D-033)
+- Consequences: the verdict rule, its limits and "not final" stay as they are (D-005, D-027, D-033). The MCP server tells the agents that no exam is taken for now. The second study of option A waits for an idea that is worth it
