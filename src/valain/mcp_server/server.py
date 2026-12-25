@@ -77,7 +77,11 @@ exam is taken for now (D-034), so don't suggest one.
 
 start_backtest and a practice verdict also save a page in reports/practice that shows every trade \
 on candles. Tell the human its path: seeing the trades often shows what is wrong with an idea. The \
-page is for looking only. No check uses it.
+page also compares the idea with simply holding the same coins, and shows the longest losing \
+streak, the deepest fall, and the loss if all open stops were hit at once. Always tell the human \
+if the idea did worse than holding, and every warning. All of it is for looking only: no check \
+uses it, and doing better than holding proves nothing. reports/practice/index.html lists every \
+result, newest first. Never rank them or call one the best.
 
 Every backtest and every combination of a hyperopt is written into a registry that is never \
 edited, counts as a trial, and makes every later verdict a little stricter, on practice days too.

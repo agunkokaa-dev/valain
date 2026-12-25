@@ -109,7 +109,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
 | P9.3 | Report page: one self-contained HTML file per verdict | Done | Claude Code 2026-12-24 | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | `validation/page.py`, saved next to every report. Example: `docs/example-report.html` |
 | P9.4 | Trades on candles: a page in `reports/practice/` for every backtest and practice verdict | In review | Claude Code 2026-12-25 | — | P9.3, P7.9 | Entries, exits, stops, targets and the strategy's price lines on candles; pages under 10 MB; drawing an exam or holdout day of real data is refused | L4 | An exam gets no candle page |
-| P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | To do | | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them |
+| P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | In review | Claude Code 2026-12-25 | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them |
 
 ## V: Validation (human-owned)
 

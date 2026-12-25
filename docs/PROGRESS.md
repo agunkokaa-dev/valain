@@ -15,6 +15,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P9.5: honest numbers (Claude Code)
+- Did: the practice page and the page of a verdict compare the idea with simply holding the same coins over the same days (long, no leverage, after fees and real funding), and say plainly if the idea did worse. They also show the number of trades, the longest losing streak, the deepest fall, and the loss if all open stops were hit at one time. Warnings below 30 trades, and if the stop is more than 5 times the take-profit. Code: `src/valain/validation/honest.py`
+- `reports/practice/index.html` lists every result, newest first, without a ranking
+- No check uses any of it: `test_the_honest_numbers_are_for_information_only`
+- "The same money" is my choice: the most the idea could have in its trades at one time. The page shows the result for the whole wallet too (practice.md §5). The human may want another one
+- Shared code: the rule about which funding payments count (D-019) moved into a function in `costs/funding.py`, so that holding uses the same one. No number changes
+- Proof: each number against a calculation by hand in `tests/unit/test_honest.py`. Example on made-up prices: `docs/example-practice.html`, looked at in a browser: wide, phone width, light and dark
+- Status: In review
+- Next: for the human, see the last lines of TASKS.md
+
 ## 2026-12-25: P9.4: trades on candles (Claude Code)
 - Did: `start_backtest` and every verdict that isn't an exam save a page in `reports/practice/`: each coin's candles with every entry, exit, stop and take-profit, what ended the trade, its profit after real costs, and the prices in the strategy's rules as lines. A list jumps to each trade. The JSON file beside it has the result without the candles. How it works: `docs/spec/practice.md`
 - Exam days and the holdout of real data are refused before a price is read. An exam gets no candle page
