@@ -109,7 +109,23 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P9.2 | Announce in the Freqtrade community | To do | | 13 | P9.1 | Posts are up | — | Human posts |
 | P9.3 | Report page: one self-contained HTML file per verdict | Done | Claude Code 2026-12-24 | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | `validation/page.py`, saved next to every report. Example: `docs/example-report.html` |
 | P9.4 | Trades on candles: a page in `reports/practice/` for every backtest and practice verdict | Done | Claude Code 2026-12-25 | — | P9.3, P7.9 | Entries, exits, stops, targets and the strategy's price lines on candles; pages under 10 MB; drawing an exam or holdout day of real data is refused | L4 | An exam gets no candle page |
-| P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | Done | Claude Code 2026-12-25 | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them |
+| P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | Done | Claude Code 2026-12-25 | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them. "The same money" and the page of an exam stay as built (human, 2026-12-25) |
+
+## Phase 10: The local app
+
+Decided by the human: D-035. P10.5 to P10.9 are planned, but wait for the human's word: no agent starts them before.
+
+| ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
+|---|---|---|---|---|---|---|---|---|
+| P10.1 | App shell: one command starts a small server and opens the page | In progress | Claude Code 2026-12-25 | — | D-035 | It opens on Windows without `make`, and refuses other computers and other websites | — | `src/valain/app/`. Listens on 127.0.0.1 only |
+| P10.2 | Live page: the live market screen, moved into the app | To do | | — | P10.1 | One full minute of traded and bought amounts matches Binance; it recovers from a lost connection | — | Public data only, no key. BTC, ETH, SOL, WIF |
+| P10.3 | Save idea: a button and a log with reason, time, coin and price | To do | | — | P10.2 | A changed line is detected; the agent can read the ideas; a run can carry the number of its idea | L5 | `registry/ideas.jsonl`, format `valain-ideas-v1`. `valain-registry-v1` doesn't change |
+| P10.4 | Backup: a copy of `registry/` in a folder the human chooses | To do | | — | P10.3 | A restored copy passes the check with the same last hash | L5 | The record of all tries exists only on one PC |
+| P10.5 | Job runner: runs move out of the MCP server into a program of their own, with a file of steps | Blocked | | — | P10.4 | Closing the agent in the middle stops nothing, and the record is the same as before | — | Waits for the human |
+| P10.6 | Backtest page: tuning year and test window, account line and log, while it runs | Blocked | | — | P10.5 | The numbers at the end equal the saved report | — | Waits for the human |
+| P10.7 | Research page: ideas, tries, results on candles, luck line, "stop after N tries" | Blocked | | — | P10.5 | The luck line equals the number the verdict uses; exam days show as closed | — | Waits for the human |
+| P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6 | The values equal Binance's own files, and gaps are reported | L1 | Waits for the human |
+| P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
 
 ## V: Validation (human-owned)
 
