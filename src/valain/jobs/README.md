@@ -17,8 +17,8 @@ Every backtest, hyperopt and verdict is a job, and each job is done by a program
 
 - **One run at a time** in a project folder, as before: an engine run needs most of the memory. The runner holds the lock on `build/job.lock` while it works.
 - **A run that died** (it was killed, or the PC was shut down) shows as `stopped`. The system releases the lock of a dead program, so this can't be wrong for long. Its tries are in the registry and count. Nothing resumes it.
-- **Stopping a run:** an empty file `NUMBER.stop` beside the job asks the runner to stop. It looks once a second, ends the container, and the try that was under way is logged as failed. If Docker hangs, it gives up after a minute. No tool of the agent can stop a run.
-- **If you delete `build/jobs/`**, the steps are gone and the numbers start at 1 again. No try is lost: those are in `registry/`.
+- **Stopping a run:** an empty file `NUMBER.stop` beside the job asks the runner to stop. It looks once a second, ends the container, and the try that was under way is logged as failed. If Docker hangs, it gives up after a minute, without a backup. A stop that comes when only saving is left is too late: the run ends as `done`. No tool of the agent can stop a run.
+- **If you delete `build/jobs/`**, the steps are gone and the numbers start at 1 again. No try is lost: those are in `registry/`. Don't do it during a run: its result can't be found by its number any more. No new run starts before the old one has ended.
 
 ## The files
 
@@ -36,7 +36,7 @@ Every line has `event` and `time` (UTC). The first is `asked`, with `format`: `v
 | `event` | What else is in it |
 |---|---|
 | `asked` | `job` (its number), `kind` (`backtest`, `hyperopt`, `verdict`), `what` (a line for people), `strategy`, `source`, `snapshot`, `made_up`, `pairs`, `timeframe`, `max_open_trades`, `stake_amount`, `wallet`, `idea` and `exam` (a number or `null`). A backtest and a hyperopt have `days` (first and last), a hyperopt and a verdict `epochs` and `seed` |
-| `begin` | The runner has begun: `pid`, and `trials`, how many the registry held before (`null` if it can't be read). One job runs at a time, so the tries of a job are what the registry held at the next `begin`, less this. That is right for a job that died, too |
+| `begin` | The runner has begun: `pid`, and `trials`, how many the registry held before (`null` if it can't be read). One job runs at a time, so the tries of a job are what the registry held at the next `begin` of a job with the same `made_up` (real and made-up data have logs of their own), less this. That is right for a job that died, too |
 | `say` | `text` |
 | `plan` | `windows` of a verdict: each with `train` and `test` (first and last day) and `pairs` |
 | `train` | A search begins: `window`, `of`, `tries` (how many combinations), `text` |
@@ -52,6 +52,6 @@ These files are for looking only. The verdict is worked out from the engine's re
 
 ## Limits
 
-- **An agent's program can take the runner with it.** On Windows a program can put all that it starts into one group that ends with it, and forbid leaving that group. The Python version of the MCP SDK does that. Claude Code doesn't. In doubt, look at `list_jobs` in a new session.
+- **An agent's program can take the runner with it.** On Windows a program can put all that it starts into one group that ends with it, and forbid leaving that group. The Python version of the MCP SDK does that. The answer of `start_` then says that the run dies with the session.
 - A PC that sleeps pauses the run. A shutdown ends it.
 - Whoever can write into `build/jobs/` can write a wrong step, or ask a run to stop. That changes no result and no count.
