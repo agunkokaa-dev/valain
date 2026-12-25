@@ -89,5 +89,9 @@ generated config without keys, and an empty results folder. The export is parsed
 - **Settlement.** The adapter gives the strategy the times of each delisting from `universe.json`, in the
   setting `delistings`. The compiled strategy ends an open trade at the close of the last candle, with the exit
   reason `delisted`, and its money is free from then on. A hand-written strategy doesn't, so its trade is refused.
+- **The end of the time range (P3.6).** What is still open there ends at the open of the last candle, with the exit reason
+  `force_exit`. Freqtrade rounds that price to the tick size of the month of the entry. When the tick had become finer since,
+  the price could miss the candle, and the trade vanished from the results. Compiled strategies prevent that. A hand-written
+  one doesn't.
 - Fees and leverage tiers aren't in the list. They are built into the pinned image: 0.05% per side, the rate
   for an account without discounts. Slippage isn't modelled; the cost overlay adds it (P6).
