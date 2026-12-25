@@ -219,8 +219,9 @@ def test_choosing_a_folder_does_not_wait_for_ever(registry: Path, folder: Path) 
     """The runner's copy may hang for 10 minutes on a drive that is gone."""
     here = backup.Backup(registry.parent)
     here.patience = 0.3
-    with locked(registry / "backup.json.lock"), pytest.raises(ValueError, match="after a run"):
+    with locked(registry / "backup.json.lock"), pytest.raises(ValueError, match="still running"):
         here.choose(str(folder))
+    here.patience = 30
     here.choose(str(folder))
     assert here.state()["folder"] == str(folder)
 

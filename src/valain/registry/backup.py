@@ -22,6 +22,7 @@ from valain.registry.trials import GENESIS, Log, Registry, busy, locked
 COPY = Path("valain-backup", "registry")
 # A cloud program may leave files of its own beside a copy, such as trials-MYPC.jsonl
 LOGS = ("ideas.jsonl", "*/trials.jsonl", "*/bias.jsonl")
+RUNS = "a copy is still running. Try again in 10 minutes. If that doesn't help, start Valain again"
 
 
 def back_up(registry: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], list[str]]:
@@ -223,14 +224,12 @@ class Backup:
             raise ValueError("this is inside the project folder, so both would be lost together")
         self.registry.mkdir(exist_ok=True)
         if not self._turn.acquire(timeout=self.patience):
-            raise ValueError("a copy is still running. If its drive hangs, start Valain again")
+            raise ValueError(RUNS)
         try:
             until = time.monotonic() + self.patience
             while busy(self.registry / "backup.json.lock"):
                 if time.monotonic() > until:
-                    raise ValueError(
-                        "the record is being copied after a run. Try again in some minutes"
-                    )
+                    raise ValueError(RUNS)  # the one of a runner
                 time.sleep(0.1)
             self._choose(str(folder))
         finally:
