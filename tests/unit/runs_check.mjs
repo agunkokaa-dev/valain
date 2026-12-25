@@ -60,12 +60,18 @@ for (const event of ['train', 'try', 'test']) for (const end of [[], [{ event: '
   assert.equal(states('stopped')[0], 'ended'); if (!end.length) assert.equal(states('running')[0], event === 'test' ? 'trading' : 'learning');
 }
 /* The runner leaves out a step that it can't write. Whatever is missing, the page still says the rest. */
-assert.ok(!run.log.some((l) => /could not be written/.test(l.text)));
+assert.ok(!run.log.some((l) => /could not be written/.test(l.text)) && !run.missing);
 for (const event of ['plan', 'train', 'try', 'test', 'tested', 'configurations']) {
   const part = read(job, job.steps.filter((s) => s.event !== event));
   assert.ok(part.windows.every((w) => w.tried <= w.tries) && !(part.random?.tried > part.random?.tries), event);
-  if (['plan', 'train', 'configurations'].includes(event)) assert.ok(part.log.some((l) => /could not be written/.test(l.text)), event);
+  if (event !== 'try') assert.ok(part.missing && part.log.some((l) => /could not be written/.test(l.text)), event);
 }
+/* One result that is missing makes the total wrong, so none is shown: at the end, and while the next window runs. */
+for (const w of early.done.keys()) {
+  const holes = job.steps.filter((s) => !(s.event === 'tested' && s.window === w + 1)), next = holes.findIndex((s) => s.event === 'train' && s.window === w + 2);
+  assert.ok(read(job, holes).missing && (next < 0 || read({ ...job, state: 'running' }, holes.slice(0, next + 1)).missing), 'window ' + (w + 1));
+}
+assert.ok(!early.missing);
 /* A backtest without trades, and a search: it has no account and names no best. */
 const days = ['2021-01-01', '2021-01-02'], none = read({ ...job, kind: 'backtest', days }, [{ event: 'say', text: 'backtest at normal' }, { event: 'tested', window: 1, trades: 0, profit: 0, days: [0, 0] }]);
 assert.deepEqual([none.total, none.trades, none.done.length, account(none).points.map(([, v]) => v)], [0, 0, 1, [0, 0, 0]]);
