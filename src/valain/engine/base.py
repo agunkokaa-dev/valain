@@ -159,6 +159,7 @@ class Engine(ABC):
         timerange: Timerange,
         registry: Path,
         exam: str | None = None,
+        idea: int | None = None,
     ) -> tuple[Result, Result]:
         """Backtest one strategy file on a verified snapshot. Raises ValueError on any breach.
 
@@ -168,9 +169,10 @@ class Engine(ABC):
         made-up data in dev. Input that is refused before the engine starts is not a trial.
         exam: the name of the exam that this run belongs to. Without one, the exam days of real
         data are refused (D-033).
+        idea: the number of the saved idea that it tries, if any (P10.3). Only for the record.
         """
         log, trial = _checked_input(
-            "backtest", self._name(), strategy, config, timerange, registry, exam
+            "backtest", self._name(), strategy, config, timerange, registry, exam, idea
         )
         number = log.start(trial)
         try:
@@ -200,6 +202,7 @@ class Engine(ABC):
         epochs: int,
         seed: int,
         exam: str | None = None,
+        idea: int | None = None,
     ) -> Iterator[Epoch]:
         """Try up to `epochs` combinations of the tunable parameters, one trial each.
 
@@ -210,7 +213,7 @@ class Engine(ABC):
         if epochs < 1 or seed < 1:
             raise ValueError(f"epochs and seed must be at least 1, not {epochs} and {seed}")
         log, trial = _checked_input(
-            "hyperopt", self._name(), strategy, config, timerange, registry, exam
+            "hyperopt", self._name(), strategy, config, timerange, registry, exam, idea
         )
         found = self._hyperopt(strategy, config, timerange, epochs, seed)
         trial |= {"epochs": epochs, "seed": seed}
@@ -255,6 +258,7 @@ class Engine(ABC):
         timerange: Timerange,
         registry: Path,
         exam: str | None = None,
+        idea: int | None = None,
     ) -> tuple[str, ...]:
         """The bias gates (P5.1): what is wrong with a strategy file, or () if it passes.
 
@@ -263,7 +267,7 @@ class Engine(ABC):
         nobody sees the results of its backtests; it is logged in bias.jsonl instead.
         """
         log, entry = _checked_input(
-            "bias-check", self._name(), strategy, config, timerange, registry, exam
+            "bias-check", self._name(), strategy, config, timerange, registry, exam, idea
         )
         number = log.start(entry)
         try:
@@ -313,6 +317,7 @@ def _checked_input(
     timerange: Timerange,
     registry: Path,
     exam: str | None,
+    idea: int | None,
 ) -> tuple[Registry, dict[str, Any]]:
     """The log for this run and its start entry, or ValueError if a rule is broken."""
     if not timerange.start < timerange.end <= HOLDOUT_START:
@@ -346,6 +351,7 @@ def _checked_input(
         "snapshot": config.snapshot.name,
         "timerange": [_iso(timerange.start), _iso(timerange.end)],
         **({} if exam is None else {"exam": exam}),
+        **({} if idea is None else {"idea": idea}),
     }
     folder = log_folder(registry, config.snapshot)
     checks = Registry(folder / "bias.jsonl")

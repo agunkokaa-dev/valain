@@ -5,6 +5,7 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 | Tool | What it does | Trials |
 |---|---|---|
 | `list_data` | Frozen snapshots, their coins with first and last day, the practice and exam days, how many exams were taken, and the whole universe with its delisted coins | none |
+| `list_ideas` | The ideas that you saved in the app: time, coin, price, reason, and the tries counted for each | none |
 | `strategy_language` | The description of the strategy language (`docs/spec/dsl.md`) | none |
 | `compile_strategy` | Checks a strategy text: its hash and tunable values, or the first mistake with line and column | none |
 | `start_backtest` | Bias checks, then one backtest at normal and at double fees, priced with the real costs. Saves a page with every trade on candles | 1 |
@@ -13,6 +14,7 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 | `get_result` | The result of a job, or how far it is | none |
 
 - **Practice and exam (P7.9).** On real data an idea is improved on the days up to 2023-12-31, as often as one likes. `start_backtest` and `start_hyperopt` refuse later days. 2024 and 2025 are for exams only: `start_verdict` with `open_exam=true`. The first such call starts nothing; it says that this shows the exam days, and how many exams all ideas took before. The agent should ask you, and the same call again starts it. Every exam counts, crashed ones too.
+- **Tries of an idea (P10.3).** The three `start_` tools take the number of a saved idea as `idea`. It must exist, and every run then carries it in the registry (`docs/spec/ideas.md`). Leave it out for anything else. No tool can save an idea: that is up to you, in the [app](../app/README.md).
 - **Jobs.** Backtests, hyperopts and verdicts take minutes to hours, longer than most clients wait for an answer. So they start a job and return at once; `get_result` waits up to 50 seconds and then says how far it is. One job runs at a time in a project folder, also if several agents have started their own server, because an engine run needs most of the memory.
 - **A verdict is saved as three files** in `reports/verdicts/`: the report (`.md`), a page for the browser (`.html`), and all daily results (`.json`).
 - **See the trades (P9.4).** A backtest and a practice verdict also save a page in `reports/practice/`: every trade on candles, with its stop, take-profit, reason and profit after costs (`docs/spec/practice.md`). An exam gets none, and exam days are never drawn.

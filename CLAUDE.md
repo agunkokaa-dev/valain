@@ -87,7 +87,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── DECISIONS.md          # decision records (D-001, D-002, …)
 │   ├── demo.md               # one idea, from the question to the verdict
 │   ├── examples/             # example strategies in the DSL
-│   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, registry.md, verdict-rule.md
+│   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, registry.md, ideas.md, verdict-rule.md
 ├── src/valain/               # Python package (named in P0.1)
 │   ├── data_guard/           # L1
 │   ├── dsl/                  # L2: grammar, parser, type checker, codegen
@@ -108,7 +108,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── snapshots/<hash>/     # frozen snapshots, the only --datadir Freqtrade sees
 │   ├── markets/              # Binance's market list and margin table: `make markets`, `make margin-tiers`, `make listing`
 │   └── holdout/              # NEVER read by agents (see Rule D2)
-├── registry/                 # gitignored: main/ and dev/ trial logs
+├── registry/                 # gitignored: main/ and dev/ trial logs, ideas.jsonl
 └── reports/                  # gitignored: audit and verdict reports
 ```
 
@@ -232,6 +232,7 @@ P2.7 releases the L1 data guard early (week 4) so that test 3 has time to count.
 - **Practice days:** real data up to 2023-12-31. Ideas are improved on them; a verdict on them is titled PRACTICE and is never a PASS (D-033).
 - **Exam:** a full verdict that was asked for with `open_exam`. Only exams use the exam days, 2024-01-01 to 2025-12-31, and each one is counted (D-033).
 - **Holdout:** the last stretch of data, split off before any research and opened once at the end. 2026-01-01 to 2026-12-31 (D-011, D-036); the code still refuses every later day too.
+- **Idea:** what the human saw in the market and why it should work, saved before any test (`docs/spec/ideas.md`). Runs can name its number.
 - **DSL:** our typed, causal-only strategy language. `??` marks a tunable parameter.
 - **Bias gates:** Freqtrade's `lookahead-analysis` and `recursive-analysis`, run on every compiled strategy.
 - **Cost overlay:** re-prices exported trades with impact, real funding and mark-price liquidation.

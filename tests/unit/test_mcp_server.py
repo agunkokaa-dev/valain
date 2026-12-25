@@ -26,6 +26,7 @@ from valain.data_guard.snapshot import freeze
 from valain.data_guard.universe import Period
 from valain.engine.base import Config, Epoch, Result, Timerange
 from valain.mcp_server import server
+from valain.registry.ideas import Ideas
 from valain.registry.trials import Registry
 from valain.validation import verdict
 from valain.validation.dsr import daily_changes, track
@@ -33,7 +34,7 @@ from valain.validation.dsr import daily_changes, track
 ROOT = Path(__file__).resolve().parents[2]
 START = datetime(2025, 9, 1, tzinfo=UTC)
 TOOLS = {
-    *("list_data", "strategy_language", "compile_strategy"),
+    *("list_data", "list_ideas", "strategy_language", "compile_strategy"),
     *("start_backtest", "start_hyperopt", "start_verdict", "get_result"),
 }
 RUN: dict[str, Any] = {"source": STRATEGY.source, "pairs": ["AUSDT"]}
@@ -239,6 +240,60 @@ def test_the_engine_gets_what_the_agent_asked_for(
                 assert "Coins: BUSDT, AUSDT. Wallet 5,000 USDT, 700 USDT per trade" in text
 
     talk(server.create(two, Noting()), script)
+
+
+def test_every_run_for_an_idea_is_counted_for_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
+    monkeypatch.setattr(verdict, "windows", _short_windows)
+    project(tmp_path, "A")
+    ideas = Ideas(tmp_path / "registry" / "ideas.jsonl")
+    given = {**RUN, "snapshot_name": next((tmp_path / "data/snapshots").glob("*.json")).stem}
+    tools = {"start_backtest": DAYS, "start_hyperopt": {**DAYS, "epochs": 2}}
+    tools |= {"start_verdict": {"epochs": 2}}
+
+    def logged(log: str) -> list[object]:
+        found = Registry(tmp_path / "registry" / "dev" / log).verify()
+        return [e["body"].get("idea") for e in found if e["event"] == "start"]
+
+    async def script(call: Call) -> None:
+        ok, text = await call("list_ideas")
+        assert ok and text.startswith("No ideas yet")
+        ideas.add("SOL", 123.0, "5s", "Buyers wait\nbelow")
+        ideas.add("WIF", 0.00012345, "5m", "It falls too fast")
+        for idea in (0, -1, 3):
+            for tool, more in tools.items():
+                ok, text = await call(tool, **given, **more, idea=idea)
+                assert not ok and f"there is no idea {idea}; list_ideas shows" in text
+        assert not (tmp_path / "registry" / "dev").exists()
+        before = 0
+        for job, (tool, more) in enumerate(tools.items(), 1):
+            ok, text = await call(tool, **given, **more, idea=2)
+            assert ok and " for idea 2" in text
+            assert (await call("get_result", job=job))[0]
+            assert len(logged("trials.jsonl")) > before
+            before = len(logged("trials.jsonl"))
+        assert set(logged("trials.jsonl")) == set(logged("bias.jsonl")) == {2}
+        assert (await call("start_backtest", **given, **DAYS))[0]
+        assert (await call("get_result", job=4))[0]
+        assert logged("trials.jsonl") == [2] * before + [None]
+
+        ok, text = await call("list_ideas")
+        first, second = Ideas(ideas.path).verify()
+        assert ok and text == (
+            f"1. SOL at 123, 5s candles, {first['time']}. Tries: 0.\n   Buyers wait\n   below\n"
+            f"2. WIF at 0.00012345, 5m candles, {second['time']}. "
+            f"Tries: 0, and {before} on made-up data.\n   It falls too fast"
+        )
+        ideas.path.write_bytes(ideas.path.read_bytes().replace(b"below", b"above"))
+        ok, text = await call("list_ideas")
+        assert not ok and "a log can't be read" in text and "line 1" in text
+        ok, text = await call("start_backtest", **given, **DAYS, idea=1)
+        assert not ok and "the saved ideas can't be read" in text
+        assert len(logged("trials.jsonl")) == before + 1
+
+    talk(server.create(tmp_path, Scripted()), script)
 
 
 def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -21,7 +21,8 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 | Page | State |
 |---|---|
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
-| Ideas, Research, Backtest, Forward test | later |
+| Ideas | Every saved idea, with the tries the record counts for it (below) |
+| Research, Backtest, Forward test | later |
 
 ## Live market
 
@@ -51,6 +52,14 @@ Limits:
 - The 5-second candles start with about the last ten minutes, or less when the market is very busy (10,000 trades). For a quiet coin it can be more.
 - Binance reports at most one forced close per second and coin, so there can be more than the page shows.
 - **Whoever watches before 2027 sees days that are held back** (D-036).
+
+## Ideas
+
+While you watch, write down why something should work and press "Save idea". The coin, the last price, the candle length and the time are saved with it. Without a live price nothing can be saved.
+
+An idea never changes and can't be deleted: it is a line in `registry/ideas.jsonl`, chained like the trials ([docs/spec/ideas.md](../../../docs/spec/ideas.md)). So the reason is older than the test.
+
+The Ideas page shows each idea, how far it got, how many tries the record counts for it, and whether it took an exam. "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
 
 ## What keeps others out
 

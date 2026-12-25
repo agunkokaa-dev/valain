@@ -1,5 +1,6 @@
 /* The Live market page (P10.2): draws the market of feed.mjs and handles the controls. */
 import { COINS, LiveFeed, Market, S5 } from '/static/feed.mjs';
+import { along } from '/static/words.mjs';
 import { digits, ladder, lastMinute, money, near, scale, span } from '/static/scale.mjs';
 
 const $ = (id) => document.getElementById(id), all = (s) => [...document.querySelectorAll(s)];
@@ -153,7 +154,7 @@ function side() {
   put('mb', true, () => 'Buyers ' + money(b)); put('ms', true, () => 'Sellers ' + money(l)); $('mbi').style.width = (b + l ? b / (b + l) * 100 : 50) + '%';
   put('wb', waits, () => 'To buy ' + money(x)); put('ws', waits, () => 'To sell ' + money(y)); $('wbi').style.width = (x + y ? x / (x + y) * 100 : 50) + '%';
   set('clock', day(Date.now()) + ', ' + hms(Date.now(), false));
-  tape();
+  idea(); tape();
 }
 function tape() {
   const el = $('rows'), n = Math.floor(el.clientHeight / 25), out = M.tape.slice(-n).reverse();
@@ -164,6 +165,27 @@ function tape() {
     [e ? hms(e.T) : '', e ? px(e.p) : '', e ? (e.liq ? 'Forced ' : '') + (e.sell ? 'Sell' : 'Buy') : '', e ? money(e.usd) : ''].forEach((s, j) => { if (c[j].textContent !== s) c[j].textContent = s; });
   });
 }
+
+/* ---------- saving an idea ---------- */
+/* What is saved with it is what the page shows at that moment, not a price that came in since. */
+let saving = false, shown = null;
+function idea() {
+  shown = along(ui.state, ui.coin, M.last, ui.tf);
+  set('with', shown ? 'Saved with it: ' + shown.coin + ' at ' + px(shown.price) + ', ' + day(Date.now()) + ', ' + hms(Date.now(), false) : 'Without live data nothing can be saved.');
+  $('save').disabled = !shown || saving || !$('why-text').value.trim();
+}
+$('why-text').oninput = idea;
+$('save').onclick = async () => {
+  const sent = { ...shown, reason: $('why-text').value }, words = shown.coin + ' at ' + px(shown.price); saving = true; set('notsaved', ''); idea();
+  let j; try { j = await (await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) })).json(); } catch { j = { error: 'Not saved: the Valain app doesn’t answer. Is its window still open?' }; }
+  if (j.error) set('notsaved', j.error);
+  else {
+    set('savedas', 'Saved as idea ' + j.number); set('savedat', words + ', ' + day(Date.parse(j.time)) + ', ' + hms(Date.parse(j.time), false));
+    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus();
+  }
+  saving = false; idea();
+};
+$('another').onclick = () => { $('saved').hidden = true; $('writing').hidden = false; $('why-text').focus(); };
 
 /* ---------- controls ---------- */
 function controls() {

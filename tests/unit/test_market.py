@@ -143,11 +143,13 @@ def test_the_page_and_the_server_know_the_same_coins() -> None:
 
 
 @pytest.mark.skipif(not shutil.which("node") and "CI" not in os.environ, reason="needs node")
-def test_the_feed() -> None:
-    """Full minutes, missing trades, a broken order book, a cut, silence, old news, the scales."""
-    check = Path(__file__).with_name("feed_check.mjs")
+@pytest.mark.parametrize("name", ["feed", "words"])
+def test_the_scripts_of_the_pages(name: str) -> None:
+    """feed: full minutes, missing trades, a broken order book, a cut, silence, old news, scales.
+    words: what can be saved, and what the pages say."""
+    check = Path(__file__).with_name(f"{name}_check.mjs")
     ran = subprocess.run(
-        ["node", str(check), str(APP / "static" / "feed.mjs")],
+        ["node", str(check), str(APP / "static" / f"{name}.mjs")],
         capture_output=True,
         text=True,
         timeout=60,

@@ -250,6 +250,7 @@ def verdict(
     test: timedelta = TEST,
     say: Callable[[str], object] = print,
     open_exam: bool = False,
+    idea: int | None = None,
 ) -> Verdict:
     """Judge one idea on all days of the snapshot. Takes hours on real data.
 
@@ -258,6 +259,7 @@ def verdict(
 
     config: which pairs and how much money. epochs: combinations to try in each training.
     build: the folder for generated strategy files. say: gets a line per step, never a result.
+    idea: the number of the saved idea, which every run then has in the registry (P10.3).
     Raises ValueError for input that can't be judged at all, before anything runs. A crash of the
     engine is raised too, and gives no verdict. Everything else that goes wrong is a FAIL.
     """
@@ -311,7 +313,7 @@ def verdict(
         path = write(s, build)
         if path not in checked:
             blocked = "one could not be checked"
-            if findings := engine.check_bias(path, config, days, registry, exam):
+            if findings := engine.check_bias(path, config, days, registry, exam, idea):
                 blocked = "one is blocked"
                 raise ValueError(f"the bias gates block {path.stem}: {'; '.join(findings)}")
             blocked = ""
@@ -330,19 +332,22 @@ def verdict(
         if not tunable:
             raise ValueError("nothing to tune, so there is no PBO: use ??(low..high, default x)")
         first = replace(config, pairs=plan[0][1])
-        idea = gate(strategy, first, plan[0][0].train)
+        untuned = gate(strategy, first, plan[0][0].train)
         for n, (window, known, tested) in enumerate(plan, 1):
             say(f"window {n} of {len(plan)}: training until {window.train.end - DAY:%Y-%m-%d}")
             old, new = replace(config, pairs=known), replace(config, pairs=tested)
             found = [
                 (sharpe(price(e.result, old, window.train)[1]), e.params)
-                for e in engine.hyperopt(idea, old, window.train, registry, epochs, seed, exam)
+                for e in engine.hyperopt(
+                    untuned, old, window.train, registry, epochs, seed, exam, idea
+                )
             ]
             params = max(found, key=lambda f: f[0])[1]  # the first one, if several are equal
             best = tuned(strategy, params)
             path = gate(best, old, window.train)
             say(f"window {n} of {len(plan)}: test until {window.test.end - DAY:%Y-%m-%d}")
-            for double, result in enumerate(engine.run(path, new, window.test, registry, exam)):
+            runs = engine.run(path, new, window.test, registry, exam, idea)
+            for double, result in enumerate(runs):
                 priced, daily = price(result, new, window.test)
                 trades[bool(double)] += priced
                 changes[bool(double)] += daily
@@ -353,7 +358,9 @@ def verdict(
                     paid += _paid(n, priced, new)
         say(f"{CONFIGURATIONS} random configurations over all tested days")
         everything = replace(config, pairs=pairs)
-        for e in engine.hyperopt(idea, everything, whole, registry, CONFIGURATIONS, seed, exam):
+        for e in engine.hyperopt(
+            untuned, everything, whole, registry, CONFIGURATIONS, seed, exam, idea
+        ):
             tries[_json(e.params)] = price(e.result, everything, whole)[1]
     except ValueError as e:
         problems.append(str(e))

@@ -2,6 +2,7 @@
 
 import ast
 import http.client
+import json
 import mimetypes
 import re
 import socket
@@ -15,6 +16,8 @@ import pytest
 import uvicorn
 
 from valain.app import server
+from valain.registry.ideas import Ideas
+from valain.registry.trials import Registry
 
 APP = Path(server.__file__).parent
 
@@ -128,8 +131,84 @@ def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
             r"<style|<script(?! (type=\"module\" )?src=\"/static/)| style=| on[a-z]+=", text
         ), page
         assert not re.search(r"(src|href)=\"(?!/[^/])(?!/\")", text), page  # "//" is another site
+    for script in (APP / "static").glob("*js"):  # what somebody typed goes in as text
+        found = re.search(
+            r"innerHTML|outerHTML|insertAdjacent|document\.write|DOMParser|srcdoc",
+            script.read_text("utf-8"),
+        )
+        assert not found, script
     for style in (APP / "static").glob("*.css"):
         assert not re.search(r"@import|url\(", style.read_text("utf-8")), style
+
+
+IDEA: dict[str, object] = {"coin": "SOL", "price": 123.5, "candle": "5s", "reason": " Why\nnot? "}
+
+
+def test_an_idea_is_saved_and_shown_with_its_tries(site: Site) -> None:
+    empty = {"ideas": [], "tries": 0, "without": 0, "lost": 0}
+    assert json.loads(site.ask("/api/ideas")[2]) == empty
+    assert not (site.home / "registry").exists()  # looking changes nothing
+    for number in (1, 2):
+        status, _, text = site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)
+        saved = json.loads(text)
+        assert status == 201 and saved.pop("time").endswith("Z")
+        assert saved == {**IDEA, "number": number, "reason": "Why\nnot?"}
+    assert len(Ideas(site.home / "registry" / "ideas.jsonl").verify()) == 2
+    trial = {"kind": "backtest", "strategy": {}, "config": {}, "snapshot": "", "timerange": []}
+    for log, ideas in (("main", (2, 2, None)), ("dev", (1,))):
+        trials = Registry(site.home / "registry" / log / "trials.jsonl")
+        for idea in ideas:
+            trials.start({**trial, **({} if idea is None else {"idea": idea})})
+    found = json.loads(site.ask("/api/ideas")[2])
+    assert (found["tries"], found["without"]) == (3, 1)
+    assert [(i["number"], i["tries"], i["made_up"]) for i in found["ideas"]] == [
+        *((1, 0, 1), (2, 2, 0)),
+    ]
+
+
+def test_what_is_no_idea_is_refused(site: Site) -> None:
+    log = site.home / "registry" / "ideas.jsonl"
+    for wrong in (
+        *("", "[]", "null", "1", "{", '"x"', "[" * 9000),
+        json.dumps({**IDEA, "number": 7}),
+        json.dumps({k: v for k, v in IDEA.items() if k != "price"}),
+        *(json.dumps({**IDEA, "coin": c}) for c in ("DOGE", "sol", None, ["SOL"], {})),
+        *(json.dumps({**IDEA, "price": p}) for p in (0, -1, "5", None, True, float("nan"))),
+        json.dumps({**IDEA, "price": 10**400}),
+        *(json.dumps({**IDEA, "candle": c}) for c in ("1h", None, ["5s"])),
+        *(json.dumps({**IDEA, "reason": r}) for r in ("", " \n ", None, 5, "x" * 2001, "\ud83d")),
+    ):
+        status, _, text = site.ask("/api/ideas", "POST", wrong, Origin=site.own)
+        assert status == 400 and json.loads(text)["error"].startswith("Not saved: "), wrong[:80]
+    long = json.dumps({**IDEA, "reason": "x" * 30_000})
+    assert site.ask("/api/ideas", "POST", long, Origin=site.own)[0] == 413
+    # Another website can neither save an idea nor read one.
+    for named in ({}, {"Origin": "https://example.com"}, {"Origin": "null"}):
+        assert site.ask("/api/ideas", "POST", json.dumps(IDEA), **named)[0] == 403
+    assert site.ask("/api/ideas", Origin="https://example.com")[0] == 403
+    assert site.ask("/api/ideas", "DELETE", Origin=site.own)[0] == 405
+    assert not log.exists()
+
+
+def test_it_does_not_say_not_saved_if_it_may_be(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(_: int) -> None:
+        raise OSError("the drive is gone")
+
+    monkeypatch.setattr("valain.registry.trials.os.fsync", broken)
+    status, _, text = site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)
+    assert status == 500 and "may not be saved (the drive is gone). Look at the" in text
+
+
+def test_a_damaged_log_of_ideas_is_told(site: Site) -> None:
+    site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)
+    log = site.home / "registry" / "ideas.jsonl"
+    log.write_bytes(damaged := log.read_bytes().replace(b"not?", b"yes!"))
+    status, _, text = site.ask("/api/ideas")
+    assert status == 500 and "ideas.jsonl, line 1: the chain is broken" in json.loads(text)["error"]
+    status, _, text = site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)
+    assert status != 201 and "Not saved: " in text and log.read_bytes() == damaged
 
 
 def test_it_listens_on_this_pc_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

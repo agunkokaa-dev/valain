@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import sys
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -59,10 +59,14 @@ def locked(path: Path, wait: bool = True) -> Iterator[None]:
             yield
 
 
-class Registry:
+class Log:
+    """A chained file of entries. What may be in it, and in which order, is up to _follow()."""
+
+    scheme: str
+
     def __init__(self, path: Path) -> None:
         self.path = path
-        # What the last append checked: the file, its entries, the trials still running
+        # What the last append checked: the file, its entries, what is still open (_follow)
         self._known: tuple[bytes, list[dict[str, Any]], set[int]] = (b"", [], set())
 
     def verify(self, head: str | None = None) -> list[dict[str, Any]]:
@@ -94,7 +98,7 @@ class Registry:
                 e = json.loads(line)
                 intact = (
                     set(e) == KEYS
-                    and e["scheme"] == SCHEME
+                    and e["scheme"] == self.scheme
                     and e["seq"] == seq
                     and e["prev"] == prev
                     and e["hash"] == _hash(e)
@@ -104,43 +108,32 @@ class Registry:
                 raise ValueError(f"{where}: not a registry entry") from error
             if not intact:
                 raise ValueError(f"{where}: the chain is broken")
-            if e["event"] == "start":
-                running.add(seq)
-            elif e["event"] == "finish" and e["body"]["trial"] in running:
-                running.remove(e["body"]["trial"])
-            else:
-                raise ValueError(f"{where}: finishes a trial that is not running")
+            if problem := self._follow(e, running):
+                raise ValueError(f"{where}: {problem}")
             prev = e["hash"]
             entries.append(e)
         return raw, entries, running
 
-    def start(self, trial: Mapping[str, Any]) -> int:
-        """Log a run before it begins. Returns its trial number, for finish()."""
-        if missing := START_KEYS - set(trial):
-            raise ValueError(f"trial has no {sorted(missing)}")
-        return self._append("start", trial)
+    def _follow(self, entry: Mapping[str, Any], running: set[int]) -> str:
+        """What is wrong with this entry after those before it, or nothing. Keeps `running`."""
+        raise NotImplementedError
 
-    def finish(self, trial: int, status: str, result: Mapping[str, Any]) -> None:
-        """Log how a run ended: "ok" with its result, or "failed" with the error."""
-        if status not in ("ok", "failed"):
-            raise ValueError(f"unknown status {status!r}")
-        self._append("finish", {"trial": trial, "status": status, "result": result})
-
-    def _append(self, event: str, body: Mapping[str, Any]) -> int:
+    def _append(self, event: str, make: Callable[[int], Mapping[str, Any]]) -> dict[str, Any]:
+        """make: gives the body, from the number of entries before it."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with locked(self.path.with_name(self.path.name + ".lock")):
             self._known = self._check(*self._known)
             _, entries, running = self._known
-            if event == "finish" and body["trial"] not in running:
-                raise ValueError(f"trial {body['trial']} is not running")
             entry = {
-                "scheme": SCHEME,
+                "scheme": self.scheme,
                 "seq": len(entries),
                 "time": f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}",
                 "event": event,
-                "body": body,
+                "body": make(len(entries)),
                 "prev": entries[-1]["hash"] if entries else GENESIS,
             }
+            if problem := self._follow(entry, {*running}):
+                raise ValueError(problem)
             line = _canonical({**entry, "hash": _hash(entry)})
             if _canonical(json.loads(line)) != line:  # e.g. numbers used as keys
                 raise ValueError("body can't be stored exactly as JSON")
@@ -148,7 +141,32 @@ class Registry:
                 f.write(line + b"\n")
                 f.flush()
                 os.fsync(f.fileno())
-        return len(entries)
+        return entry
+
+
+class Registry(Log):
+    scheme = SCHEME
+
+    def _follow(self, entry: Mapping[str, Any], running: set[int]) -> str:
+        if entry["event"] == "start":
+            running.add(entry["seq"])
+        elif entry["event"] == "finish" and entry["body"]["trial"] in running:
+            running.remove(entry["body"]["trial"])
+        else:
+            return f"trial {entry['body'].get('trial')} is not running"
+        return ""
+
+    def start(self, trial: Mapping[str, Any]) -> int:
+        """Log a run before it begins. Returns its trial number, for finish()."""
+        if missing := START_KEYS - set(trial):
+            raise ValueError(f"trial has no {sorted(missing)}")
+        return int(self._append("start", lambda _: trial)["seq"])
+
+    def finish(self, trial: int, status: str, result: Mapping[str, Any]) -> None:
+        """Log how a run ended: "ok" with its result, or "failed" with the error."""
+        if status not in ("ok", "failed"):
+            raise ValueError(f"unknown status {status!r}")
+        self._append("finish", lambda _: {"trial": trial, "status": status, "result": result})
 
 
 def main(argv: Sequence[str] | None = None) -> int:

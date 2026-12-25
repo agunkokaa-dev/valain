@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas, Valain</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/ideas.js"></script>
+</head>
+<body>
+<header class="box top"><span class="brand">Valain</span><h1>Ideas</h1></header>
+<main class="body">
+<div class="box middle page">
+<div class="lead"><p>Every idea is saved with its reason before any test. A saved idea never changes, and none can be deleted.</p><a class="main" href="/">Look for a new one</a></div>
+<p class="warn" id="problem" role="alert"></p>
+<div role="group" aria-label="Show" class="tabs" id="tabs"></div>
+<p id="none" hidden></p>
+<div class="two" id="two" hidden>
+<section aria-label="Saved ideas" class="card list">
+<table>
+<thead><tr><th scope="col">Idea</th><th scope="col">Where it is now</th><th scope="col">Tries counted</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</section>
+<section aria-label="Chosen idea" class="card one">
+<div><h2 id="name"></h2><div class="soft" id="seen"></div></div>
+<p id="reason"></p>
+<div><h3>How far it got</h3><ol class="path" id="path"></ol><p class="soft" id="next"></p></div>
+<button type="button" class="main" id="copy">Copy for my agent</button>
+</section>
+</div>
+<p class="soft" id="total"></p>
+</div>
+<div class="box rail right">
+<!--bar-->
+</div>
+</main>
+<footer class="box foot"><span class="end">Runs only on this PC. No orders, no API keys.</span></footer>
+</body>
+</html>
