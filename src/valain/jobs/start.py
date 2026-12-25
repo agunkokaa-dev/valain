@@ -13,6 +13,10 @@ from valain.jobs import files
 ROOT = Path(__file__).resolve().parents[3]
 PROGRAM = [sys.executable, "-m", "valain.jobs"]
 PATIENCE = 120.0  # seconds that the runner gets to begin
+if sys.platform == "win32":
+    HIDDEN = subprocess.CREATE_NO_WINDOW
+else:
+    HIDDEN = 0
 
 
 def start(home: Path, number: int) -> bool:
@@ -27,7 +31,7 @@ def start(home: Path, number: int) -> bool:
         stdin=subprocess.DEVNULL,  # never ours: the MCP server gets its messages there
         capture_output=True,
         cwd=ROOT,
-        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+        creationflags=HIDDEN,
     )
     if between.returncode:
         raise RuntimeError(between.stderr.decode("utf-8", errors="replace").strip()[-1000:])
@@ -48,7 +52,7 @@ def _started(command: list[str], log: Path) -> subprocess.Popen[bytes]:
 
     if sys.platform != "win32":
         return popen(0)
-    alone = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+    alone = HIDDEN | subprocess.CREATE_NEW_PROCESS_GROUP
     try:
         return popen(alone | subprocess.CREATE_BREAKAWAY_FROM_JOB)
     except PermissionError:
