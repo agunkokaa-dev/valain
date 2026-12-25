@@ -16,6 +16,7 @@ from mcp import Client
 from test_mcp_server import RUN, _short_windows, project
 from test_verdict import STRATEGY, Scripted
 
+from valain.jobs import __main__ as runner
 from valain.jobs import files, start, work
 from valain.jobs.__main__ import _told as told
 from valain.jobs.__main__ import run
@@ -106,6 +107,74 @@ def test_a_run_goes_on_without_the_server_and_its_parent(home: Path) -> None:
     assert files.load(home, number).state == "done" and tries(home, number) > seen
     assert len(trials(home)) == 2 * count
     assert facts(home, number) == facts(home, undisturbed)
+
+
+TIED = """
+import sys
+from pathlib import Path
+from valain.jobs import start
+input()
+start.PROGRAM = sys.argv[1:3]
+print(start.start(Path(sys.argv[3]), int(sys.argv[4])), flush=True)
+input()
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has such groups")
+def test_an_agent_that_takes_all_with_it_is_told(home: Path) -> None:
+    """As the MCP SDK for Python does. python.exe of a venv must not hide it."""
+    import win32api
+    import win32con
+    import win32job
+
+    group = win32job.CreateJobObject(None, "")
+    kind = win32job.JobObjectExtendedLimitInformation
+    limits = win32job.QueryInformationJobObject(group, kind)
+    limits["BasicLimitInformation"]["LimitFlags"] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    win32job.SetInformationJobObject(group, kind, limits)
+    number = order(home)
+    agent = subprocess.Popen(
+        [sys.executable, "-c", TIED, *RUNNER, str(home), str(number)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+    assert agent.stdin is not None and agent.stdout is not None
+    rights = win32con.PROCESS_SET_QUOTA | win32con.PROCESS_TERMINATE
+    win32job.AssignProcessToJobObject(group, win32api.OpenProcess(rights, False, agent.pid))
+    agent.stdin.write(b"\n")
+    agent.stdin.flush()
+    assert agent.stdout.readline().strip() == b"False"
+    until(lambda: tries(home, number) >= 1)
+    win32api.CloseHandle(group)
+    agent.wait(10)
+    until(lambda: files.load(home, number).state == "stopped", 10)
+    assert not files.load(home, number).end and trials(home)
+
+
+def test_a_stop_before_the_first_step_is_no_failure(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """To count a long record takes seconds. The agent must hear that the human stopped the run."""
+
+    def long(*_: object) -> None:
+        for _ in range(100):
+            time.sleep(0.1)
+
+    monkeypatch.setattr(runner, "trials", long)
+    number = order(home)
+    files.path(home, number, "stop").touch()
+    monkeypatch.setattr(sys, "argv", ["runner", str(home), str(number)])
+    before = signal.getsignal(signal.SIGINT)
+    try:
+        assert runner.main() == 0
+    finally:
+        signal.signal(signal.SIGINT, before)
+    job = files.load(home, number)
+    assert [s["event"] for s in job.steps] == ["end"] and job.state == "stopped"
+    assert "the human stopped it" in files.path(home, number, "txt").read_text("utf-8")
+    monkeypatch.setattr(start, "_started", lambda *_: subprocess.Popen([sys.executable, "-c", ""]))
+    files.path(home, number, "log").touch()
+    assert start.main([str(home), str(number)]) == 0  # for the server it has begun
 
 
 def test_a_run_that_was_killed_shows_as_stopped_and_counts(

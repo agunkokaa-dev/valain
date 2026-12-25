@@ -9,7 +9,7 @@ import pytest
 from valain.registry import backup
 from valain.registry.backup import COPY, back_up
 from valain.registry.ideas import Ideas
-from valain.registry.trials import Registry
+from valain.registry.trials import Registry, locked
 
 TRIAL = {"kind": "backtest", "strategy": {}, "config": {}, "snapshot": "", "timerange": []}
 
@@ -213,6 +213,16 @@ def test_a_busy_log_is_told(registry: Path, folder: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(backup, "locked", busy)
     held, problems = back_up(registry, folder)
     assert not held and len(problems) == 4 and "a run may be writing to it" in problems[0]
+
+
+def test_choosing_a_folder_does_not_wait_for_ever(registry: Path, folder: Path) -> None:
+    """The runner's copy may hang for 10 minutes on a drive that is gone."""
+    here = backup.Backup(registry.parent)
+    here.patience = 0.3
+    with locked(registry / "backup.json.lock"), pytest.raises(ValueError, match="after a run"):
+        here.choose(str(folder))
+    here.choose(str(folder))
+    assert here.state()["folder"] == str(folder)
 
 
 def test_a_copy_can_not_land_in_the_record_of_a_project(registry: Path, tmp_path: Path) -> None:
