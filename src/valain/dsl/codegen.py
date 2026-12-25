@@ -131,11 +131,11 @@ TAKE_PROFIT = """
 
 # Freqtrade can reverse a position inside the candle that closed it, at that candle's open.
 REVERSAL = '''
-    def confirm_trade_entry(self, pair, rate, current_time, **kwargs):
+    def confirm_trade_entry(self, pair, current_time, **kwargs):
         """After a stop or take-profit inside this candle, its open is in the past (dsl.md §2)."""
         closed = reversed(Trade.get_trades_proxy(is_open=False))  # the last one first
         now = takewhile(lambda t: t.close_date_utc >= current_time, closed)
-        return all(t.pair != pair or isclose(t.close_rate, rate) for t in now)
+        return self.at_open.get(pair, False) or all(t.pair != pair for t in now)
 '''
 
 # How trades end: at a delisting, at the end of the time range, and in the candle of their exit.
@@ -144,6 +144,7 @@ ENDS = '''
     last_candles = {{}}  # before each delisting
     ends = {{}}  # the last candle of each pair in this run
     candles = {{}}  # all of them
+    at_open = {{}}  # for each pair with an exit in this candle: whether that is at the open
 
     def populate_exit_trend(self, df, metadata):
         """A delisting (dsl.md §2): what is open in the last candle ends there."""
@@ -172,7 +173,8 @@ ENDS = '''
     def fit(self, pair, price, now):
         """Freqtrade rounds an exit to the tick size of the month of the entry. If that misses the
         candle, the trade goes on, or is never reported at the end. So then it isn't rounded."""
-        _, low, high = self.candles[pair].loc[now]
+        first, low, high = self.candles[pair].loc[now]
+        self.at_open[pair] = isclose(price, first)  # before rounding, which can move it on or off
         for trade in Trade.get_trades_proxy(pair=pair, is_open=True):
             tick, mode = trade.price_precision, trade.precision_mode_price
             if not low <= price_to_precision(price, tick, mode) <= high:
@@ -180,6 +182,7 @@ ENDS = '''
 
     def bot_loop_start(self, current_time, **kwargs):
         """The exits that Freqtrade doesn't pass to confirm_trade_exit."""
+        self.at_open.clear()
         for pair, last in self.last_candles:  # a settlement is no order: it has no tick size
             if last == current_time:
                 for trade in Trade.get_trades_proxy(pair=pair, is_open=True):
@@ -192,7 +195,9 @@ ENDS = '''
             if limit != trade.stop_loss and current_time <= end:  # liquidated before the stop
                 price = self.candles[trade.pair].at[current_time, "open"]
                 if price >= limit if trade.is_short else price <= limit:  # the price jumped past it
-                    self.fit(trade.pair, price, current_time)
+                    _, low, high = self.candles[trade.pair].loc[current_time]
+                    back = low <= limit <= high  # and came back: Freqtrade takes the limit then
+                    self.fit(trade.pair, limit if back else price, current_time)
 
     def confirm_trade_exit(self, pair, trade, rate, exit_reason, current_time, **kwargs):
         """What ended the trade earlier in the last candle comes first."""

@@ -1,10 +1,12 @@
-"""P3.7: an exit ends the trade in the candle in which it happens, in the pinned Freqtrade.
+"""P3.7, P3.8: an exit ends the trade in the candle in which it happens, and the other side may open
+there only if that was at the open, in the pinned Freqtrade.
 
 Freqtrade rounds an exit to the tick size of the month in which the trade was opened. If that misses
 the candle, it used to wait at that price, and the trade ran on for hours or days. test_range_end.py
 has the last candle of the range. Made-up prices only (Rules D5, I2). Run: make test-integration
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -39,16 +41,20 @@ EXITS = {
 }
 TARGET = {"long": 1.85, "short": 1.86}
 # The other side may only enter at that same hour, like a rule that waits for a crossing.
-TURN = """dsl 1
+HOURS = """dsl 1
 strategy turn
 timeframe 1h
 let hours = weekday * 24 + hour
-{side} when hours < 56
+"""
+TURN = (
+    HOURS
+    + """{side} when hours < 56
 {other} when abs(hours - 56) < 1
 exit {side} when abs(hours - 56) < 1
 exit {other} when hour > 23
 stoploss 40%
 """
+)
 
 
 def price(minute: int) -> float:
@@ -205,6 +211,79 @@ def test_the_other_side_opens_in_the_candle_of_the_exit(
         assert (first.close_time, first.close_price) == (turn, row["open"])
         assert (second.open_time, second.open_price) == (turn, row["open"])
         assert first.is_short == (side == "short") and second.is_short == (other == "short")
+
+
+@pytest.mark.parametrize(("side", "other"), [("long", "short"), ("short", "long")])
+@pytest.mark.parametrize(
+    "end",
+    [
+        "exit {side} when abs(hours - 55) < 1\nexit {other} when hour > 23\nstoploss 40%\n",
+        "stoploss 40%\nmax_hold 18h\n",
+    ],
+    ids=["rule", "max_hold"],
+)
+def test_the_other_side_opens_there_if_the_exit_was_rounded(
+    snapshots: dict[str, Path], tmp_path: Path, end: str, side: str, other: str
+) -> None:
+    """P3.8. The rounded exit fits its candle, but isn't its open any more."""
+    turn = FINER + 7 * HOUR
+    row = candle(snapshots[side], "1h", turn)
+    assert fits(row["open"], row) and round(row["open"], 1) != row["open"]
+    rules = "{side} when hours < 55\n{other} when abs(hours - 55) < 1\n"
+    path = write(parse((HOURS + rules + end).format(side=side, other=other)), tmp_path)
+    days, registry = Timerange(FINER - 12 * HOUR, FINER + DAY), tmp_path / "registry"
+    for result in Freqtrade(MARKETS).run(path, config(snapshots[side], "1h"), days, registry):
+        first, second = result.trades
+        assert (first.close_time, first.close_price) == (turn, round(row["open"], 1))
+        assert (second.open_time, second.open_price) == (turn, row["open"])
+        assert first.is_short == (side == "short") and second.is_short == (other == "short")
+
+
+@pytest.mark.parametrize(("side", "other"), [("long", "short"), ("short", "long")])
+@pytest.mark.parametrize("end", ["target", "stop"])
+def test_after_an_exit_inside_the_candle_it_waits(
+    snapshots: dict[str, Path], tmp_path: Path, end: str, side: str, other: str
+) -> None:
+    """The open is in the past then, also if rounding puts the exit exactly on it."""
+    snapshot = snapshots[side if end == "target" else other]  # it wins, or it loses
+    rest = "stoploss 40%\ntake_profit 0.32%\n" if end == "target" else "stoploss 0.5%\n"
+    rules = "{side} when hours < 52\n{other} when hours > 52\n"
+    path = write(
+        parse((HOURS + rules + rest + "max_hold 700h\n").format(side=side, other=other)), tmp_path
+    )
+    days, registry = Timerange(FINER - 12 * HOUR, FINER + DAY), tmp_path / "registry"
+    results = Freqtrade(MARKETS).run(path, config(snapshot, "1h"), days, registry)
+    for result in results:
+        first, second = result.trades[:2]
+        assert first.is_short != second.is_short
+        assert first.exit_reason == ("roi" if end == "target" else "stop_loss")
+        assert second.open_time == first.close_time + HOUR
+    if end == "target":  # at normal fees it is hit above the open, and rounded to it
+        first = results[0].trades[0]
+        assert first.close_price == candle(snapshot, "1h", first.close_time)["open"]
+
+
+@pytest.mark.parametrize(("side", "other"), [("long", "short"), ("short", "long")])
+@pytest.mark.parametrize(
+    ("rest", "reason"),
+    [
+        ("stoploss 5%\nmax_hold 700h\n", "stop_loss"),
+        ("stoploss 9.9%\nmax_hold 700h\nleverage 10\n", "liquidation"),
+    ],
+    ids=["stop", "liquidation"],
+)
+def test_the_other_side_opens_where_the_price_jumped_past_the_stop(
+    snapshots: dict[str, Path], tmp_path: Path, rest: str, reason: str, side: str, other: str
+) -> None:
+    """That is an exit at the open too, not inside the candle."""
+    rules = "{side} when hours < 55\n{other} when abs(hours - 120) < 1\n"
+    path = write(parse((HOURS + rules + rest).format(side=side, other=other)), tmp_path)
+    days, registry = Timerange(FINER - 12 * HOUR, JUMP + DAY), tmp_path / "registry"
+    rich = replace(config(snapshots[side], "1h"), wallet=10_000.0)  # there is money for another one
+    for result in Freqtrade(MARKETS).run(path, rich, days, registry):
+        first, second = result.trades
+        assert (first.close_time, first.exit_reason) == (JUMP, reason)
+        assert (second.open_time, second.open_price) == (JUMP, first.close_price)
 
 
 def test_an_exit_that_fits_is_still_rounded(snapshots: dict[str, Path], tmp_path: Path) -> None:

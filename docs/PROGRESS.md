@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P3.8: a flip opens at the open where the trade ended (Claude Code)
+- Did: when an exit rule or `max_hold` ends a trade at an open, the other side may open at that same open (dsl.md §2), now also if Freqtrade rounded the exit to an older tick size. The compiled strategy used to compare the rounded exit with the open, so rounding could hide that they were the same. Now it notes for each exit, before it is rounded, whether it is at the open. Only `src/valain/dsl/codegen.py` changed. DSL hashes, file names and class names stay
+- Found on the way, fixed by the same change: rounding could also move a take-profit that was hit inside the candle exactly onto its open. Then the other side opened at that open, before the target was hit: a small look into the future. It needs no change of the tick size, only a coarse one and a take-profit. In made-up prices with a tick of 0.1 at 100, a strategy with a narrow target had it 41 times in 603 trades. Stops and liquidations can't do it, because Freqtrade puts them on the tick size beforehand
+- The same rule covers a price that jumped past the stop, the target or the liquidation price: that is an exit at the open too, as before
+- Approved by the human: it may change trades of existing strategies. **The first real verdict was made before it.** A flip in it may have opened late or never; the documents and the code can't tell (verdict-rule.md §4). The look into the future can't be in it, because its strategy has no take-profit. It stands as it is and isn't run again
+- Nothing else changes: at a constant tick size, the ten strategies of P3.7 with two time ranges, two fees and three hyperopts gave 20,402 equal trades with both compilers, and the bias gates said the same. On three coins whose tick size changes every month, with and without jumps, nine strategies gave 30,036 trades with the old compiler. Each first difference is one of the two mistakes (52 lost flips, 41 looks into the future), none is unexplained. And the new compiler gives the same times and reasons, for every trade, as a copy that never rounds an exit
+- Proof: `tests/integration/test_exit_candle.py`, 12 new cases for both directions: a rounded exit by a rule and by `max_hold`; a target and a stop inside the candle; a jump past the stop and past the liquidation price. With the compiler before this change 6 of them fail. All 34 cases pass now, and so does `test_codegen.py`. The bias gates pass four strategies that flip, on prices with a changing tick size
+- No other agent reviewed it
+- Status: Done
+- Next: P10.10
+
 ## 2026-12-25: P10.7: Research page (Claude Code)
 - Did: `/research` in the app shows the runs of an idea side by side, newest first: what changed in the rules, tries, result after costs, deepest fall, and what just holding gave. Nothing is ranked. A picture has one dot per try. The settings over all tested days are compared with the luck line, `expected_best()` with the count and the variance of that verdict. A best try is only named beside that line; without a finished verdict there is none
 - "Trades" opens the page with the candles in a sandbox that can load nothing and gets no answer from the app
