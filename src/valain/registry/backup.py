@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from valain.registry.ideas import Ideas
-from valain.registry.trials import GENESIS, Log, Registry, locked
+from valain.registry.trials import GENESIS, Log, Registry, busy, locked
 
 # In the chosen folder. With a name of its own, a copy can't land in the registry/ of a project.
 COPY = Path("valain-backup", "registry")
@@ -225,6 +225,13 @@ class Backup:
         if not self._turn.acquire(timeout=self.patience):
             raise ValueError("a copy is still running. If its drive hangs, start Valain again")
         try:
+            until = time.monotonic() + self.patience
+            while busy(self.registry / "backup.json.lock"):
+                if time.monotonic() > until:
+                    raise ValueError(
+                        "the record is being copied after a run. Try again in some minutes"
+                    )
+                time.sleep(0.1)
             self._choose(str(folder))
         finally:
             self._turn.release()

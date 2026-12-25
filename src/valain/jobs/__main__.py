@@ -9,7 +9,7 @@ import signal
 import sys
 from _thread import interrupt_main
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any
@@ -83,9 +83,12 @@ def main() -> int:
         drive = os.environ.get("SYSTEMDRIVE", "C:")
         os.environ.setdefault("PROGRAMFILES", f"{drive}\\Program Files")
     try:
-        # Stopped can still come when the job has just ended.
-        with suppress(Stopped), stoppable(home, number) as safe:
+        with stoppable(home, number) as safe:
             run(home, number, safe)
+    except Stopped as e:  # before the job began, or when it has just ended
+        if not files.load(home, number).end:
+            files.path(home, number, "txt").write_text(str(e), "utf-8", newline="\n")
+            files.add(home, number, "end", state="stopped")
     finally:
         backup = Backup(home)
         backup.patience = LAST
