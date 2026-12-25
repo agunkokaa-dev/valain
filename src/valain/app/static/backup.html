@@ -17,18 +17,19 @@
 <section aria-label="Folder" class="card one">
 <form id="form">
 <label for="folder">Folder for the copy</label>
-<input id="folder" type="text" spellcheck="false" autocomplete="off" aria-describedby="hint">
+<input id="folder" type="text" spellcheck="false" autocomplete="off" aria-describedby="hint refused">
 <p class="soft" id="hint">The whole path of a folder that exists, for example E:\Valain. Best is another drive, a USB stick, or a folder that your cloud program copies.</p>
 <p class="warn" id="refused" role="alert"></p>
 <button class="main" id="use">Copy to this folder</button>
+<p class="soft" id="done" role="status"></p>
 </form>
 <p class="soft">Valain copies at each start and after each saved idea. It checks the record first, and never replaces a longer log with a shorter one. Runs that your agent starts are copied when Valain starts the next time, or when you press the button.</p>
 </section>
 <section aria-label="Last copy" class="card one">
-<div><h2>Last copy</h2><p class="soft" id="when">–</p></div>
+<div><h2>Last good copy</h2><p class="soft" id="when">–</p></div>
 <dl id="logs"></dl>
 <div><h3>If you need it back</h3>
-<ol><li>Close Valain and your agent.</li><li>In the project folder, give the folder “registry” another name. Don't delete it.</li><li>Copy the folder “registry” from the backup to that place.</li><li>Start Valain and choose the folder again. The last hashes must be the ones you see here.</li></ol></div>
+<ol><li>Close Valain and your agent.</li><li>In the project folder, give the folder “registry” the name “registry-old”. Don't delete it.</li><li>In the folder you chose, open “valain-backup”. Copy the folder “registry” from there into the project folder.</li><li>Start Valain and choose the folder again. If no orange line comes, the record is whole and the same as its copy. Lines that were written after the last copy are only in “registry-old”.</li></ol></div>
 </section>
 </div>
 </div>

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-const { along, lost, next, short, total, where } = await import(pathToFileURL(process.argv[2]));
+const { alarm, along, lost, next, short, total, where } = await import(pathToFileURL(process.argv[2]));
 /* Only a live price is saved, and it is the one that was given, with the candle length of the page. */
 for (const state of ['wait', 'none', undefined]) assert.equal(along(state, 'SOL', 100, 's5'), null);
 assert.equal(along('live', 'SOL', 0, 's5'), null);
@@ -17,4 +17,11 @@ assert.equal(total({ tries: 0, without: 0 }), 'The record counts 0 tries on real
 assert.equal(total({ tries: 7, without: 4 }), 'The record counts 7 tries on real data in all, 4 of them without a saved idea.');
 assert.equal(lost({ lost: 0 }), ''); assert.match(lost({ lost: 1 }), /^1 try names an idea/);
 assert.deepEqual([short('one\ntwo'), short('word '.repeat(20)), short('x'.repeat(70))], ['one', 'word '.repeat(12).trim() + '…', 'x'.repeat(60) + '…']);
+/* The orange line stays as long as there is no good copy. */
+const good = { folder: 'E:\\Valain', problems: [], busy: false, logs: [] };
+assert.equal(alarm(good), '');
+assert.match(alarm({ ...good, folder: '' }), /^No backup folder is chosen/);
+assert.equal(alarm({ ...good, problems: ['x'] }), 'The last backup failed.');
+assert.equal(alarm({ ...good, problems: ['x'], folder: '' }), 'The last backup failed.');
+assert.match(alarm({ ...good, busy: true }), /still running/);
 console.log('OK');

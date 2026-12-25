@@ -17,5 +17,5 @@ config.private.json
 # Local state, never committed (CLAUDE.md §5)
 /build/
 /data/
-/registry/
+/registry*/
 /reports/

@@ -1,15 +1,18 @@
 """P10.1: the app answers its own pages on this PC, and nobody else."""
 
 import ast
+import contextlib
 import http.client
 import json
 import mimetypes
 import re
 import socket
+import sys
 import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +21,7 @@ import uvicorn
 
 from valain.app import server
 from valain.app.backup import Backup
+from valain.registry.backup import COPY, back_up
 from valain.registry.ideas import Ideas
 from valain.registry.trials import Registry
 
@@ -183,7 +187,8 @@ def test_what_is_no_idea_is_refused(site: Site) -> None:
         status, _, text = site.ask("/api/ideas", "POST", wrong, Origin=site.own)
         assert status == 400 and json.loads(text)["error"].startswith("Not saved: "), wrong[:80]
     long = json.dumps({**IDEA, "reason": "x" * 30_000})
-    assert site.ask("/api/ideas", "POST", long, Origin=site.own)[0] == 413
+    status, _, text = site.ask("/api/ideas", "POST", long, Origin=site.own)
+    assert status == 413 and json.loads(text) == {"error": "This is too long."}
     # Another website can neither save an idea nor read one.
     for named in ({}, {"Origin": "https://example.com"}, {"Origin": "null"}):
         assert site.ask("/api/ideas", "POST", json.dumps(IDEA), **named)[0] == 403
@@ -224,12 +229,19 @@ def test_it_asks_for_a_backup_folder_and_copies_after_each_idea(
     state = json.loads(site.ask("/api/backup")[2])
     assert (state["folder"], state["logs"], state["problems"]) == ("", [], [])
     other = tmp_path_factory.mktemp("stick")
-    for wrong in ("", "stick", "..", str(other / "gone"), str(site.home), 5, None):
+    for wrong in ("", "stick", "..", str(other / "gone"), str(site.home), 5, None, "C:\\\ud800"):
         status, answer = choose(wrong)
         assert status == 400 and answer["error"].startswith("Not changed: "), wrong
     inside = site.home / "a"
     inside.mkdir()
-    assert "inside the project" in choose(str(inside))[1]["error"]
+    ways = [str(inside), str(site.home)]
+    ways += ["\\\\?\\" + way for way in ways] if sys.platform == "win32" else []
+    link = other / "link"
+    with contextlib.suppress(OSError):  # Windows may not allow it
+        link.symlink_to(inside, target_is_directory=True)
+        ways.append(str(link))
+    for way in ways:
+        assert "inside the project" in choose(way)[1]["error"], way
     assert not (site.home / "registry").exists()
     sent = json.dumps({"folder": str(other)})
     assert site.ask("/api/backup", "POST", sent, Origin="https://example.com")[0] == 403
@@ -239,18 +251,85 @@ def test_it_asks_for_a_backup_folder_and_copies_after_each_idea(
     for n in (1, 2):
         assert site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)[0] == 201
         state = json.loads(site.ask("/api/backup")[2])
-        head = Ideas(other / "registry" / "ideas.jsonl").verify()[-1]["hash"]
-        assert state["logs"] == [{"name": "ideas.jsonl", "entries": n, "head": head}]
+        head = Ideas(other / COPY / "ideas.jsonl").verify()[-1]["hash"]
+        (log,) = state["logs"]
+        assert log.pop("time")[:2] == "20" and not state["busy"]
+        assert log == {"name": "ideas.jsonl", "entries": n, "head": head}
     # The next start copies what was added in between, and it remembers the folder.
     Ideas(site.home / "registry" / "ideas.jsonl").add("BTC", 1.0, "1m", "from elsewhere")
-    assert Backup(site.home).state()["logs"][0]["entries"] == 3
-    # The drive is gone: the idea is saved, and the page is told.
+    good = Backup(site.home).state()["logs"]
+    assert datetime.now(UTC) - datetime.fromisoformat(good[0]["time"]) < timedelta(minutes=1)
+    assert good[0]["entries"] == 3
+    # The drive is gone: the idea is saved, the page is told, and it still knows the last good copy.
     other.rename(other.with_name("elsewhere"))
     assert site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)[0] == 201
     state = json.loads(site.ask("/api/backup")[2])
-    assert "there is no folder" in state["problems"][0] and not other.exists()
+    assert "There is no folder" in state["problems"][0] and not other.exists()
+    assert state["logs"] == good and state["folder"] == str(other)
     (site.home / "registry" / "backup.json").write_text("{")
-    assert "is damaged. Choose the folder again" in Backup(site.home).state()["problems"][0]
+    (problem,) = Backup(site.home).state()["problems"]
+    assert "is damaged. Choose the folder again" in problem
+    other.with_name("elsewhere").rename(other)
+    status, state = choose(str(other))
+    assert status == 200 and not state["problems"] and state["logs"][0]["entries"] == 4
+
+
+def test_a_drive_that_hangs_does_not_stop_the_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home, stick = tmp_path / "home", tmp_path / "stick"
+    stick.mkdir()
+    Ideas(home / "registry" / "ideas.jsonl").add("BTC", 1.0, "1m", "why")
+    first = Backup(home)
+    first.choose(str(stick))
+    first.begin()
+    good = first.state()
+    assert good["logs"] and not good["busy"]
+    awake = threading.Event()
+
+    def asleep(registry: Path, folder: Path) -> object:
+        awake.wait(20)
+        return back_up(registry, folder)
+
+    monkeypatch.setattr("valain.app.backup.back_up", asleep)
+    monkeypatch.setattr(Backup, "patience", 0.05)
+    now = Backup(home)
+    state = now.state()
+    assert state["busy"] and state["logs"] == good["logs"] and not state["problems"]
+    with pytest.raises(ValueError, match="still running"):
+        now.choose(str(tmp_path))
+    assert all(t.daemon for t in threading.enumerate() if "work" in t.name)  # it can be closed
+    awake.set()
+    monkeypatch.setattr(Backup, "patience", 10.0)
+    assert not now.state()["busy"]
+    # The button chooses the same folder again: what is known of a log that fails now, stays.
+    (home / "registry" / "ideas.jsonl").write_text("damaged")
+    now.choose(str(stick))
+    now.begin()
+    state = now.state()
+    assert state["logs"] == good["logs"] and "Your log is damaged" in state["problems"][0]
+
+
+def test_two_apps_on_one_project_copy_one_after_the_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Else the slower one could put an older log over a newer one."""
+    home, stick = tmp_path / "home", tmp_path / "stick"
+    stick.mkdir()
+    home.mkdir()
+    Backup(home).choose(str(stick))
+    running, most = [0], [0]
+
+    def slow(*_: object) -> tuple[dict[str, tuple[int, str]], list[str]]:
+        running[0] += 1
+        most[0] = max(most[0], running[0])
+        time.sleep(0.2)
+        running[0] -= 1
+        return {}, []
+
+    monkeypatch.setattr("valain.app.backup.back_up", slow)
+    assert [a.state()["problems"] for a in [Backup(home) for _ in range(3)]] == [[]] * 3
+    assert most == [1]
 
 
 def test_it_listens_on_this_pc_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

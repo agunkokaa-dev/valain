@@ -173,7 +173,11 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/binance/{path:path}", past, methods=["GET"]),
         Mount("/static", StaticFiles(directory=STATIC)),
     ]
-    return Guard(Starlette(routes=routes), port)
+    return Guard(Starlette(routes=routes, exception_handlers={413: _too_long}), port)
+
+
+def _too_long(_: Request, e: Exception) -> JSONResponse:
+    return JSONResponse({"error": e.detail if isinstance(e, HTTPException) else str(e)}, 413)
 
 
 async def _sent(request: Request) -> bytes:

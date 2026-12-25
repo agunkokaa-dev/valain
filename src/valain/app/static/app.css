@@ -120,7 +120,7 @@ a.main{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
 .tabs button span{font-weight:400}
 .tabs button[aria-pressed=true]{border-color:var(--fill);background:var(--fill);color:#fff}
 .two{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}
-.card{min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:4px}
+.card{min-width:0;overflow-wrap:break-word;border:1px solid var(--line);border-radius:4px}
 .list{flex:3 1 560px;padding:10px 24px 14px;overflow-x:auto}
 .one{flex:2 1 340px;padding:22px 24px 24px;display:flex;flex-direction:column;align-items:flex-start;gap:18px}
 .one>div{width:100%}
@@ -130,7 +130,8 @@ a.main{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
 form{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 form label{font-size:17px;font-weight:600}
 form input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--edge);border-radius:3px;background:#0b0a10}
-#logs{display:grid;gap:2px;overflow-wrap:anywhere}
+#logs{display:grid;gap:2px}
+#when,#logs,.note{overflow-wrap:anywhere}
 #logs dd{margin-bottom:8px;font-size:13px}
 .one ol:not(.path){margin:6px 0 0;padding-left:22px;color:var(--soft)}
 #reason{font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
