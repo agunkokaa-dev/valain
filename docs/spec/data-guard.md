@@ -224,7 +224,7 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
 
 ## 10. Holdout split (P2.5)
 
-- **Split date: 2026-01-01 00:00 UTC** (D-011), one date for every pair. A row whose time is before it is research data; a row at or after it is holdout. The last research candle is the one that opens just before midnight, and it closes at the split. The funding event at 00:00 is holdout.
+- **Split date: 2026-01-01 00:00 UTC** (D-011), one date for every pair. A row whose time is before it is research data; a row at or after it is holdout. The last research candle is the one that opens just before midnight, and it closes at the split. The funding event at 00:00 is holdout. Decided since: the holdout ends on 2026-12-31 (D-036). The code doesn't know that end yet and refuses every later day too.
 - Code: `src/valain/data_guard/holdout.py`. The date is a constant, so no command can move it.
   - `split_folder(src, research, holdout)` cuts every file in two. Both target folders must be new, so a holdout is never overwritten. They get their final names only when everything is written; a crash leaves `*.part` folders.
   - `check_no_holdout(datadir)` raises if any file has a row from the holdout period. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.

@@ -467,6 +467,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 ## D-036: The held-back days end on 2026-12-31
 - Status: Accepted (human, 2026-12-25)
 - Date: 2026-12-25
+- Task: none yet; the forward test (L.2) needs it
 - Context: D-011 holds back all days from 2026-01-01 on, without an end. So every new day would be held back too, and a forward test (L.2) could never start.
 - Decision: the holdout is 2026-01-01 to 2026-12-31. Days from 2027-01-01 on are for watching live and for forward tests.
 - Consequences:

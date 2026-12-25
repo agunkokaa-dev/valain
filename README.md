@@ -55,7 +55,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 
 ### Open the app
 
-On Windows, double-click `Valain.cmd`. Anywhere else, run `make app`. It opens a page in your browser that only this PC can reach. It is new: most of its pages still say "later" ([what works](src/valain/app/README.md)).
+Run `make app`. It opens a page in your browser that only this PC can reach. It is new: its pages still say "later" ([what works](src/valain/app/README.md)). If you set Valain up in Windows itself instead of WSL (`uv sync --locked`), double-click `Valain.cmd`.
 
 ### Look at the trades
 

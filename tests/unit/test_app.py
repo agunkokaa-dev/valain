@@ -2,6 +2,7 @@
 
 import ast
 import http.client
+import mimetypes
 import re
 import socket
 import threading
@@ -91,8 +92,9 @@ def test_pages_that_are_not_built_say_later(site: Site) -> None:
 def test_other_hosts_and_websites_are_refused(site: Site, headers: dict[str, str]) -> None:
     named = {k: v.replace("{port}", str(site.port)) for k, v in headers.items()}
     for path in ("/", "/api/home", "/static/app.css", "/nothing"):
-        status, _, text = site.ask(path, **named)
+        status, found, text = site.ask(path, **named)
         assert status == 403 and text.startswith("Refused: "), path
+        assert found["content-security-policy"] and found["cache-control"] == "no-store"
 
 
 def test_its_own_pages_get_in(site: Site) -> None:
@@ -112,7 +114,10 @@ def test_only_own_files_and_the_stream_are_allowed_in_a_page(site: Site) -> None
         assert set(rules.values()) == {"'none'"} and "default-src" in rules
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["cache-control"] == "no-store"
+    # Whatever other programs wrote into the registry of Windows
+    assert mimetypes.guess_type("a.js")[0] == "text/javascript"
     assert site.ask("/static/app.css")[1]["content-type"].startswith("text/css")
+    assert site.ask("/static/icon.svg")[1]["content-type"] == "image/svg+xml"
 
 
 def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
@@ -120,7 +125,9 @@ def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
     for page in (APP / "static").glob("*.html"):
         text = page.read_text("utf-8")
         assert not re.search(r"<style|<script(?! src=\"/static/)| style=| on[a-z]+=", text), page
-        assert not re.search(r"(src|href)=\"(?!/)", text), page
+        assert not re.search(r"(src|href)=\"(?!/[^/])(?!/\")", text), page  # "//" is another site
+    for style in (APP / "static").glob("*.css"):
+        assert not re.search(r"@import|url\(", style.read_text("utf-8")), style
 
 
 def test_it_listens_on_this_pc_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -133,8 +140,21 @@ def test_it_listens_on_this_pc_only(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         return real((address[0], 0))
 
     monkeypatch.setattr(server.socket, "create_server", listen)
-    monkeypatch.setattr(server.webbrowser, "open", opened.append)
-    monkeypatch.setattr(server.uvicorn.Server, "run", lambda *_, sockets: sockets[0].close())
+    closed = threading.Event()
+
+    def browser(address: str) -> None:
+        opened.append(address)
+        closed.wait(10)  # some browsers return only when they are closed
+
+    def run(_: object, sockets: list[socket.socket]) -> None:
+        while not opened:
+            time.sleep(0.01)
+        closed.set()
+        sockets[0].close()
+        raise KeyboardInterrupt  # how the human stops it
+
+    monkeypatch.setattr(server.webbrowser, "open", browser)
+    monkeypatch.setattr(server.uvicorn.Server, "run", run)
     assert server.main(["--home", str(tmp_path)]) == 0
     assert asked == [("127.0.0.1", server.PORT)] and opened == [f"http://127.0.0.1:{server.PORT}/"]
 
@@ -149,21 +169,29 @@ def test_a_second_start_opens_the_running_app(
     # The app of another folder must not be taken for this one: an idea would go into its record.
     (tmp_path / "other").mkdir()
     assert server.main(["--home", str(tmp_path / "other"), "--port", str(site.port)]) == 1
-    assert len(opened) == 1 and "can't be used" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert len(opened) == 1 and "can't be used" in said and str(site.home) in said
+    for port in ("0", "80", "70000"):  # browsers leave 80 out of the Host
+        assert server.main(["--home", str(site.home), "--port", port]) == 1
 
 
 def test_the_app_can_not_start_a_run() -> None:
     """D-035: it imports nothing that runs, judges or tunes, and no other module imports the app."""
     allowed = ("valain.app", "valain.registry")
+    starters = ("subprocess", "importlib", "runpy", "multiprocessing", "ctypes")
     for path in (APP.parent).rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text("utf-8"))):
             names = []
             if isinstance(node, ast.Import):
                 names = [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom):
+                assert node.level == 0, f"{path}: a relative import would slip through here"
                 names = [f"{node.module}.{a.name}" for a in node.names]
+            elif isinstance(node, ast.Name) and APP in path.parents:
+                assert node.id not in ("__import__", "exec", "eval"), path
             for name in names:
                 if APP in path.parents:
                     assert not name.startswith("valain") or name.startswith(allowed), (path, name)
+                    assert not name.startswith(starters), (path, name)
                 else:
                     assert not name.startswith("valain.app"), (path, name)
