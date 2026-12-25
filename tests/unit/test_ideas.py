@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from valain.registry.ideas import LONGEST, Ideas, count_tries, main
+from valain.registry.ideas import LONGEST, Ideas, main, overview
 from valain.registry.trials import GENESIS, Registry
 
 IDEA: dict[str, Any] = {"coin": "SOL", "price": 123.0, "candle": "1m", "reason": "Größe\nzählt"}
@@ -86,13 +86,23 @@ def test_what_is_no_idea_is_not_saved(log: Ideas, wrong: dict[str, Any], why: st
     assert log.path.read_bytes() == before
 
 
-def test_the_logs_can_not_be_mixed_up(log: Ideas, tmp_path: Path) -> None:
-    with pytest.raises(ValueError):
+def test_the_tries_and_exams_of_each_idea_are_counted(log: Ideas) -> None:
+    registry = log.path.parent
+    with pytest.raises(ValueError):  # the logs can't be mixed up
         Registry(log.path).verify()
-    trials = Registry(tmp_path / "trials.jsonl")
     trial = {"kind": "backtest", "strategy": {}, "config": {}, "snapshot": "", "timerange": []}
-    for more in ({"idea": 2}, {}, {"idea": 2}, {"idea": 1}):
-        trials.finish(trials.start({**trial, **more}), "failed", {})
-    with pytest.raises(ValueError):
-        Ideas(trials.path).verify()
-    assert count_tries(trials.verify()) == {2: 2, 1: 1, None: 1}
+    exam = {"idea": 2, "exam": "first"}
+    for name, bodies in {
+        "main/trials": [{"idea": 2}, {}, exam, exam, {"idea": 1}, {"idea": 9}, {"exam": "x"}],
+        "main/bias": [exam, {"idea": 2, "exam": "crashed in the bias check"}, {"idea": 1}],
+        "dev/trials": [{"idea": 1}, {"idea": 3}, {"idea": 3}, {}],
+    }.items():
+        trials = Registry(registry / f"{name}.jsonl")
+        for more in bodies:
+            trials.finish(trials.start({**trial, **more}), "failed", {})
+        with pytest.raises(ValueError):
+            Ideas(trials.path).verify()
+    found = overview(registry)
+    counts = [(i["number"], i["tries"], i["made_up"], i["exams"]) for i in found["ideas"]]
+    assert counts == [(1, 1, 1, 0), (2, 3, 0, 2), (3, 0, 2, 0)]
+    assert (found["tries"], found["without"], found["lost"]) == (7, 2, 1)

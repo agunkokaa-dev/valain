@@ -10,6 +10,7 @@ button,textarea,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--buy);outline-offset:2px}
 [hidden]{display:none!important}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .box{background:var(--box);border-radius:6px}
 .end{margin-left:auto}
 
