@@ -419,11 +419,11 @@ def test_the_honest_numbers_are_for_information_only(
     assert report(without) == report(v)
 
     def broken(*_: object) -> None:
-        raise ValueError("no funding")
+        raise OSError("no funding")
 
     monkeypatch.setattr(module.honest, "holding", broken)
     again = judge(Scripted(), config, tiers)
-    assert again.honest["holding"] == {"problem": "no funding"} and again.problems == ()
+    assert again.honest["holding"] == {"problem": "OSError: no funding"} and again.problems == ()
 
 
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:

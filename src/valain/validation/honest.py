@@ -40,8 +40,8 @@ def numbers(
     result = math.fsum(t.profit for t in trades)
     try:
         held: dict[str, Any] = holding(config, days, fee)
-    except ValueError as e:  # it must never cost anybody the result itself
-        held = {"problem": str(e)}
+    except Exception as e:  # whatever it is: a verdict that took hours must not be lost for this
+        held = {"problem": str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"}
     balance = list(accumulate(daily, initial=config.wallet))
     top, _, fall = deepest_fall(balance)
     found = {
