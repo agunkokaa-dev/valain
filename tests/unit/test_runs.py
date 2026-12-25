@@ -36,7 +36,7 @@ def test_at_the_end_the_page_says_what_the_report_says(
     home = project(tmp_path / "home", "A")
     snapshot = next((home / "data" / "snapshots").glob("*.json")).stem
     number = files.create(home, {**ASKED, "snapshot": snapshot})
-    run(home, number, Scripted())
+    run(home, number, lambda: None, Scripted())
     told = runs.one(home, number)
     assert told["state"] == "done"
     (tmp_path / "job.json").write_text(json.dumps(told), "utf-8")
@@ -67,6 +67,35 @@ def test_an_exam_shows_only_its_number_and_its_window(site: Site) -> None:  # no
     ended = {**only, "state": "failed"}
     assert json.loads(site.ask("/api/jobs/1?after=0")[2]) == {**ended, "steps": []}
     assert json.loads(site.ask("/api/jobs")[2]) == {"jobs": [ended]}
+
+
+def test_an_odd_file_says_nothing_of_an_exam_and_hides_no_other_run(site: Site) -> None:  # noqa: F811
+    good = files.create(site.home, ASKED)
+    exam = {**ASKED, "exam": 3, "days": ["2024-01-01", "2025-12-31"]}
+    for line in (
+        b'{"event":"say","text":"2024-05-05 \xff"}',  # not a letter
+        b'{"event":"window","window":"2024-05-05","of":"secret"}',
+        b'{"event":"end","state":"secret 2024-05-05"}',
+        *(b"5", b"[]", b"{}", b'{"text":"2024-05-05"}', b'{"event":"say","text":2024-05-05}'),
+    ):
+        number = files.create(site.home, exam)
+        with files.path(site.home, number).open("ab") as f:
+            f.write(line + b"\n")
+    for asked in ({**exam, "exam": "2024-05-05"}, {k: v for k, v in exam.items() if k != "exam"}):
+        files.create(site.home, asked)
+    files.path(site.home, files.create(site.home, exam)).unlink()
+    files.path(site.home, files.numbers(site.home)[-1] + 1).mkdir()  # can't be read at all
+    told = site.ask("/api/jobs")
+    assert told[0] == 200 and len(json.loads(told[2])["jobs"]) == 12
+    assert json.loads(told[2])["jobs"][-1]["number"] == good
+    answers = [told[2]]
+    for number in files.numbers(site.home)[1:]:
+        answers += [site.ask(f"/api/jobs/{number}{more}")[2] for more in ("", "?after=0")]
+        answers += [site.ask(f"/api/jobs/{number}/stop", "POST", Origin=site.own)[2]]
+    for answer in answers:
+        shown = answer.replace(json.dumps(ASKED["source"])[1:-1], "").replace('"secret"', "", 1)
+        assert "2024-" not in shown and "2025" not in shown, answer
+        assert "secret" not in shown and "long when" not in shown, answer
 
 
 def test_a_run_can_be_watched_and_stopped_but_not_started(site: Site) -> None:  # noqa: F811

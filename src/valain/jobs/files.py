@@ -65,10 +65,13 @@ def _read(
         asked, *steps = map(json.loads, lines)
         if asked["format"] != FORMAT:
             raise ValueError(f"its format is {asked['format']}, not {FORMAT}")
+        if not isinstance(asked["exam"], int | None) or not all(s["event"] for s in steps):
+            raise ValueError("a line is not as it should be")
     except FileNotFoundError:
         raise ValueError(f"there is no job {number}") from None
-    except (KeyError, TypeError, ValueError) as e:
-        raise ValueError(f"the file of job {number} can't be read: {e!r}") from e
+    except (OSError, KeyError, TypeError, ValueError) as e:  # str(e): repr can hold all the text
+        why = f"{type(e).__name__}: {e}"
+        raise ValueError(f"the file of job {number} can't be read: {why}") from None
     return asked, tuple(steps)
 
 
@@ -80,7 +83,8 @@ def load(home: Path, number: int, whole: bool = True) -> Job:
         if number == max(numbers(home)) and (busy(home / STARTING) or busy(home / RUNNING)):
             return job
         job = Job(number, *_read(home, number, whole), "stopped")  # it may have ended in between
-    return Job(number, job.asked, job.steps, job.end.get("state", "stopped"))
+    state = job.end.get("state")
+    return Job(number, job.asked, job.steps, state if state in ("done", "failed") else "stopped")
 
 
 def progress(job: Job) -> str:

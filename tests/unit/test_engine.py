@@ -204,6 +204,22 @@ def test_every_epoch_is_a_trial(config: Config, strategy: Path) -> None:
     assert ends[2]["result"]["metrics"] == {"loss": None}
 
 
+def test_a_stop_just_after_an_epoch_was_logged_stays_a_stop(
+    config: Config, strategy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The epoch has ended then. That it can't end twice must not become the reason."""
+    finish = Registry.finish
+
+    def stopped(self: Registry, trial: int, status: str, result: dict[str, object]) -> None:
+        finish(self, trial, status, result)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Registry, "finish", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        list(tune(FakeEngine(TRADE, TRADE), config, strategy, epochs=2))
+    assert [b["status"] for b in bodies(strategy)[1::2]] == ["ok"]
+
+
 def test_an_epoch_that_fails_or_is_stopped_counts(config: Config, strategy: Path) -> None:
     bad = replace(TRADE, pair="ABCUSDT")
     with pytest.raises(ValueError, match="pair it was not given"):
