@@ -34,6 +34,7 @@ from valain.dsl.parser import Strategy, parse
 from valain.engine.base import Config, Engine, Timerange, check_config, is_real, log_folder
 from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry, locked
+from valain.validation import practice
 from valain.validation.dsr import MIN_DAYS, count_trials
 from valain.validation.verdict import (
     after_costs,
@@ -73,6 +74,10 @@ and makes these days worth less. So first ask the human whether to take one. Nev
 because of what an exam showed and call the next result new. No rule for exams is good enough yet, \
 so no full verdict is final: an exam can only turn an idea down. The human has decided that no \
 exam is taken for now (D-034), so don't suggest one.
+
+start_backtest and a practice verdict also save a page in reports/practice that shows every trade \
+on candles. Tell the human its path: seeing the trades often shows what is wrong with an idea. The \
+page is for looking only. No check uses it.
 
 Every backtest and every combination of a hyperopt is written into a registry that is never \
 edited, counts as a trial, and makes every later verdict a little stricter, on practice days too.
@@ -271,7 +276,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
     ) -> str:
         """Backtest a strategy text with its default values over these days (2023-01-31), after
         the bias checks. Every coin needs data on all these days. On real data only practice days
-        are allowed, up to 2023-12-31. Counts as one trial. Returns a job for get_result."""
+        are allowed, up to 2023-12-31. Counts as one trial. Saves a page with every trade on
+        candles. Returns a job for get_result."""
         strategy, config, run, tiers = prepare(
             source, snapshot_name, pairs, stake_amount, wallet, max_open_trades
         )
@@ -287,6 +293,8 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                 for r in run.run(path, config, days, registry)
             )
             flagged = f"{score(normal[0]):.2%}" if normal[0] else "no trades"
+            log = log_folder(registry, config.snapshot) / "trials.jsonl"
+            name = f"{path.stem}-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
             return "\n".join(
                 [
                     f"Backtest of {class_name(strategy)}, {first_day} to {last_day}.",
@@ -297,6 +305,14 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
                     "",
                     f"Trades that would have ended another way at real costs: {flagged}",
                     *_idle(config, {t.trade.pair for t in normal[0]}),
+                    _drawn(
+                        home,
+                        name,
+                        config,
+                        lambda: practice.of_backtest(
+                            strategy, config, days, normal, double, run.name(), tiers, log
+                        ),
+                    ),
                     _counted(registry, config),
                 ]
             )
@@ -431,6 +447,11 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
             except Exception as e:  # hours of work: the agent gets it anyway
                 return f"{report(v)}\nNot everything could be saved: {e}"
             also = "Beside it: a page for the browser (.html) and all daily results (.json)."
+            if v.exam is None and v.steps:  # an exam gets no candles: its days stay unseen
+                drawn = _drawn(
+                    home, path.stem, config, lambda: practice.of_verdict(v, config, path)
+                )
+                also += f"\n{drawn}"
             return f"{report(v)}\nSaved as {path}\n{also}"
 
         what = f"exam number {taken + 1}: " if open_exam else ""
@@ -453,6 +474,21 @@ def create(home: Path = ROOT, tool: Engine | None = None) -> MCPServer:
         return found.result
 
     return server
+
+
+def _drawn(
+    home: Path,
+    name: str,
+    config: Config,
+    result: Callable[[], tuple[dict[str, Any], list[practice.Part]]],
+) -> str:
+    """Save the practice page. If that fails, the agent still gets the result it belongs to."""
+    try:
+        doc, parts = result()
+        path = practice.save(doc, config, parts, home / "reports" / "practice", name)
+    except Exception as e:
+        return f"The page with the trades could not be saved: {type(e).__name__}: {e}"
+    return f"Every trade on candles, for the human to open in a browser: {path}"
 
 
 def _listing(home: Path) -> tuple[Path, Path]:

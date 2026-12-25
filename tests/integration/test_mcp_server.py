@@ -57,6 +57,10 @@ def test_backtest_and_hyperopt_over_stdio(tmp_path: Path) -> None:
 
     backtest, hyperopt = asyncio.run(main())
     assert "| After real costs, at double fees |" in backtest and "holds 1 trials" in backtest
+    (page,) = (home / "reports" / "practice").glob("*.html")  # P9.4: its trades on candles
+    result = json.loads(page.with_suffix(".json").read_text("utf-8"))
+    assert str(page) in backtest and "Nothing was left out" in page.read_text("utf-8")
+    assert f"| After real costs | {len(result['trades'])} |" in backtest
     assert "3 combinations, 3 asked for" in hyperopt and "holds 4 trials" in hyperopt
     log = Registry(home / "registry" / "dev" / "trials.jsonl").verify()
     assert [e["body"]["status"] for e in log if e["event"] == "finish"] == ["ok"] * 4

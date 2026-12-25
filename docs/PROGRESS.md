@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P9.4: trades on candles (Claude Code)
+- Did: `start_backtest` and every verdict that isn't an exam save a page in `reports/practice/`: each coin's candles with every entry, exit, stop and take-profit, what ended the trade, its profit after real costs, and the prices in the strategy's rules as lines. A list jumps to each trade. The JSON file beside it has the result without the candles. How it works: `docs/spec/practice.md`
+- Exam days and the holdout of real data are refused before a price is read. An exam gets no candle page
+- Size: at most 10 MB. If all candles are too many, the strategy's own ones are only there around the trades, and the page says what was left out. Four years of 5m candles for three coins with 6,066 trades: 7.6 MB
+- Proof: `test_no_exam_day_of_real_data_is_ever_drawn`, `test_exam_days_need_an_exam`, `test_each_line_is_what_the_rules_see` (the lines against the second implementation of the language), `test_every_candle_and_line_is_there`, `test_a_page_stays_small`. Looked at in a browser: wide, phone width, light, dark, and with the largest page
+- Shared code: `levels()` in `costs/fragility.py` is the stop and target that the cost stress already used, moved into a function. No number changes
+- Status: In review
+- Next: P9.5
+
 ## 2026-12-25: P3.6: no trade vanishes at the end of a time range (Claude Code)
 - Did: Freqtrade ends an open trade at the open of the last candle, rounded to the tick size of the month of the entry. If the tick got finer since, that price could miss the candle, and the trade was gone from the results. Compiled strategies now remember the last candle of the run and don't round there if the rounded price would miss. This covers backtests, both fees, every training and test window and each cut run of the bias gates
 - Also found: the bias gates cut the data one candle after each entry. So they could take a trade opened in the last candle of a month for one that needs later candles, and block a strategy that does nothing wrong. Fixed by the same change

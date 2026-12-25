@@ -21,6 +21,7 @@ from test_verdict import DAY, STRATEGY, Scripted
 
 from valain.costs.equity import equity
 from valain.costs.fragility import reprice
+from valain.data_guard.holdout import EXAM_START
 from valain.data_guard.snapshot import freeze
 from valain.data_guard.universe import Period
 from valain.engine.base import Config, Epoch, Result, Timerange
@@ -94,6 +95,10 @@ def trials(home: Path) -> int:
     return sum(e["event"] == "start" for e in Registry(path).verify())
 
 
+def pages(home: Path) -> list[Path]:
+    return sorted((home / "reports" / "practice").glob("*.html"))
+
+
 def rows(home: Path, days: Timerange, n: int, name: str, fee: float = 0.0005) -> tuple[float, str]:
     """The line of a table for one result, worked out again from the trades alone."""
     config = Config(home / "data/snapshots" / RUN["snapshot_name"], ("AUSDT",), "1h", 3, 1e3, 1e4)
@@ -142,6 +147,16 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert "holds 1 trials" in text and "Only start_verdict gives a verdict" in text
         log = Registry(home / "registry" / "dev" / "trials.jsonl").verify()
         assert text.endswith(f"Last hash of the registry: {log[-1]['hash']}")
+        (tested,) = pages(home)
+        assert f"Every trade on candles, for the human to open in a browser: {tested}\n" in text
+        found = json.loads(tested.with_suffix(".json").read_text("utf-8"))
+        assert (found["kind"], len(found["trades"]), found["trials"]) == ("backtest", 49, 1)
+        assert found["hashes"]["registry head"] == log[-1]["hash"]
+        assert found["days"] == ["2025-09-02", "2025-10-20"] and found["made_up"]
+        assert found["costs"][1]["profit"] == pytest.approx(
+            sum(t["profit"] for t in found["trades"])
+        )
+        assert '"n = 9, k = ' in tested.read_text("utf-8")  # the values it ran with
 
         ok, _ = await call("start_hyperopt", **RUN, **DAYS, epochs=7, seed=2)
         assert ok
@@ -158,6 +173,13 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert ok and text.startswith("# Verdict on made_up: FAIL\n") and "made-up data" in text
         name = text.rsplit("Saved as ", 1)[1].split("\n", 1)[0]
         assert (home / name).read_text("utf-8") in text
+        (page,) = set(pages(home)) - {tested}  # none for a hyperopt
+        assert page.stem == Path(name).stem and str(page) in text
+        found = json.loads(page.with_suffix(".json").read_text("utf-8"))
+        verdict_ = json.loads((home / name).with_suffix(".json").read_text("utf-8"))
+        assert [t["profit"] for t in found["trades"]] == [t["profit"] for t in verdict_["trades"]]
+        assert (found["kind"], found["answer"]) == ("verdict", "FAIL")
+        assert (page.parent / found["report"]).resolve() == (home / name).with_suffix(".html")
         assert f"| Trials counted | {trials(home)}:" in text
 
     before = trials(home)
@@ -251,11 +273,16 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
             assert (await call(tool, **given, **days))[0]
             ok, text = await call("get_result", job=n)
             assert ok and "Exams taken, all ideas together: 0." in text
+        assert len(pages(tmp_path)) == 1  # of the backtest
 
         assert (await call("start_verdict", **given, epochs=2))[0]
         ok, text = await call("get_result", job=3)
         assert ok and text.startswith("# Verdict on made_up: PRACTICE\n"), text
         assert last_day() == datetime(2023, 12, 31, tzinfo=UTC)
+        assert len(pages(tmp_path)) == 2 and any(str(p) in text for p in pages(tmp_path))
+        for path in pages(tmp_path):
+            minutes = json.loads(path.read_text("utf-8").split('id="data">')[1].split("<")[0])
+            assert minutes["days"][1] <= EXAM_START.timestamp() / 60  # and no candle after it
 
         # The exam says first what it is, and starts only when it is asked for again.
         before = len(log.verify())
@@ -272,6 +299,7 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert ok and "**Exam number 1.** All ideas together took 0" in text, text
         assert " (not final)\n" in text.split("\n\n")[0] + "\n"
         assert last_day() == datetime(2024, 2, 3, tzinfo=UTC)
+        assert "on candles" not in text and len(pages(tmp_path)) == 2  # an exam gets no candles
         ok, text = await call("start_verdict", **asked)  # it counts now, so it is another one
         assert ok and "Nothing has started yet." in text and "took 1 before" in text
         assert "all ideas together: 1." in (await call("list_data"))[1]
@@ -365,6 +393,21 @@ def test_a_verdict_that_cannot_be_saved_is_told(
         assert text.endswith("Not everything could be saved: No space left on device")
         ok, text = await call("compile_strategy", source=STRATEGY.source + "# \ud800")
         assert not ok and "surrogates not allowed" in text
+
+    talk(server.create(home, Scripted()), script)
+
+
+def test_a_page_that_cannot_be_saved_is_told(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def full(*_: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(server.practice, "chart", full)
+
+    async def script(call: Call) -> None:
+        assert (await call("start_backtest", **RUN, **DAYS))[0]
+        ok, text = await call("get_result", job=1)
+        assert ok and "| After real costs | 49 |" in text
+        assert "The page with the trades could not be saved: OSError: disk full\n" in text
 
     talk(server.create(home, Scripted()), script)
 
