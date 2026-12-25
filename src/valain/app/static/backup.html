@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup, Valain</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/backup.js"></script>
+</head>
+<body>
+<header class="box top"><span class="brand">Valain</span><h1>Backup</h1></header>
+<main class="body">
+<div class="box middle page">
+<div class="lead"><p>The record of your ideas and tries can't be rebuilt. Keep a copy in another place, in case this disk breaks.</p></div>
+<div class="two">
+<section aria-label="Folder" class="card one">
+<form id="form">
+<label for="folder">Folder for the copy</label>
+<input id="folder" type="text" spellcheck="false" autocomplete="off" aria-describedby="hint">
+<p class="soft" id="hint">The whole path of a folder that exists, for example E:\Valain. Best is another drive, a USB stick, or a folder that your cloud program copies.</p>
+<p class="warn" id="refused" role="alert"></p>
+<button class="main" id="use">Copy to this folder</button>
+</form>
+<p class="soft">Valain copies at each start and after each saved idea. It checks the record first, and never replaces a longer log with a shorter one. Runs that your agent starts are copied when Valain starts the next time, or when you press the button.</p>
+</section>
+<section aria-label="Last copy" class="card one">
+<div><h2>Last copy</h2><p class="soft" id="when">–</p></div>
+<dl id="logs"></dl>
+<div><h3>If you need it back</h3>
+<ol><li>Close Valain and your agent.</li><li>In the project folder, give the folder “registry” another name. Don't delete it.</li><li>Copy the folder “registry” from the backup to that place.</li><li>Start Valain and choose the folder again. The last hashes must be the ones you see here.</li></ol></div>
+</section>
+</div>
+</div>
+<div class="box rail right">
+<!--bar-->
+</div>
+</main>
+<footer class="box foot"><span class="end">Runs only on this PC. No orders, no API keys.</span></footer>
+</body>
+</html>

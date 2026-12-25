@@ -11,11 +11,13 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 import uvicorn
 
 from valain.app import server
+from valain.app.backup import Backup
 from valain.registry.ideas import Ideas
 from valain.registry.trials import Registry
 
@@ -58,13 +60,13 @@ def site(tmp_path: Path) -> Iterator[Site]:
     thread.join(10)
 
 
-PAGES = ("/", "/ideas", "/research", "/backtest", "/forward-test")
+PAGES = ("/", "/ideas", "/research", "/backtest", "/forward-test")  # in the page bar
 
 
 def test_every_page_has_the_page_bar_with_itself_marked(site: Site) -> None:
-    for page in PAGES:
+    for page in (*PAGES, "/backup"):
         status, _, text = site.ask(page)
-        assert status == 200
+        assert status == 200 and '<script type="module" src="/static/backup.js"></script>' in text
         links = re.findall(r'<a href="([^"]+)"( aria-current="page")? class="icon"', text)
         assert links == [(p, ' aria-current="page"' if p == page else "") for p in PAGES]
         for file in re.findall(r'(?:src|href)="(/static/[^"]+)"', text):
@@ -192,6 +194,46 @@ def test_a_damaged_log_of_ideas_is_told(site: Site) -> None:
     assert status == 500 and "ideas.jsonl, line 1: the chain is broken" in json.loads(text)["error"]
     status, _, text = site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)
     assert status != 201 and "Not saved: " in text and log.read_bytes() == damaged
+
+
+def test_it_asks_for_a_backup_folder_and_copies_after_each_idea(
+    site: Site, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    def choose(folder: object) -> tuple[int, dict[str, Any]]:
+        sent = json.dumps({"folder": folder})
+        status, _, text = site.ask("/api/backup", "POST", sent, Origin=site.own)
+        return status, json.loads(text)
+
+    state = json.loads(site.ask("/api/backup")[2])
+    assert (state["folder"], state["logs"], state["problems"]) == ("", [], [])
+    other = tmp_path_factory.mktemp("stick")
+    for wrong in ("", "stick", "..", str(other / "gone"), str(site.home), 5, None):
+        status, answer = choose(wrong)
+        assert status == 400 and answer["error"].startswith("Not changed: "), wrong
+    inside = site.home / "a"
+    inside.mkdir()
+    assert "inside the project" in choose(str(inside))[1]["error"]
+    assert not (site.home / "registry").exists()
+    sent = json.dumps({"folder": str(other)})
+    assert site.ask("/api/backup", "POST", sent, Origin="https://example.com")[0] == 403
+
+    status, state = choose(f' "{other}" ')  # as Windows copies a path
+    assert status == 200 and state["folder"] == str(other) and state["same_drive"]
+    for n in (1, 2):
+        assert site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)[0] == 201
+        state = json.loads(site.ask("/api/backup")[2])
+        head = Ideas(other / "registry" / "ideas.jsonl").verify()[-1]["hash"]
+        assert state["logs"] == [{"name": "ideas.jsonl", "entries": n, "head": head}]
+    # The next start copies what was added in between, and it remembers the folder.
+    Ideas(site.home / "registry" / "ideas.jsonl").add("BTC", 1.0, "1m", "from elsewhere")
+    assert Backup(site.home).state()["logs"][0]["entries"] == 3
+    # The drive is gone: the idea is saved, and the page is told.
+    other.rename(other.with_name("elsewhere"))
+    assert site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)[0] == 201
+    state = json.loads(site.ask("/api/backup")[2])
+    assert "there is no folder" in state["problems"][0] and not other.exists()
+    (site.home / "registry" / "backup.json").write_text("{")
+    assert "is damaged. Choose the folder again" in Backup(site.home).state()["problems"][0]
 
 
 def test_it_listens_on_this_pc_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

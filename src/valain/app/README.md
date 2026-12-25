@@ -23,6 +23,7 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
 | Research, Backtest, Forward test | later |
+| Backup (link at the bottom of every page) | The folder for the copy of your record, and how the last copy went (below) |
 
 ## Live market
 
@@ -58,6 +59,16 @@ While you watch, write down why something should work and press "Save idea". The
 An idea never changes and can't be deleted: it is a line in `registry/ideas.jsonl`, chained like the trials ([docs/spec/ideas.md](../../../docs/spec/ideas.md)). So the reason is older than the test.
 
 The Ideas page shows each idea, how far it got, and how many tries the record counts for it. "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
+
+## Backup
+
+`registry/` holds every idea and every try. It exists only on your PC and can't be rebuilt, so the app copies it to a folder you choose. Until you choose one, every page says so in orange, and also if a copy failed. Take another drive, a USB stick, or a folder that your cloud program copies.
+
+- **When:** at each start of the app, after each saved idea, and when you press the button on the Backup page. Runs that your agent starts are copied at the next of these.
+- **What:** all logs (`*.jsonl`), into `registry/` in the folder you chose. Your choice itself (`registry/backup.json`) isn't copied.
+- **Only a good log is copied.** The app checks the chain of every log first. It never replaces a copy with a log that is shorter or that says something else, and it changes a copy in one step, so a crash can't leave half of one. One bad log doesn't stop the others.
+- **To get it back:** close the app and your agent, give the folder `registry` in the project another name, and copy `registry` from the backup to that place. Start the app and choose the folder again. The last hashes must be the ones the Backup page showed. Or check them by hand: `uv run python -m valain.registry.trials registry/main/trials.jsonl`.
+- It isn't a proof against cheating: whoever changes both the record and its copy leaves no trace here. For that, note the last hash in another place (docs/spec/registry.md §4).
 
 ## What keeps others out
 

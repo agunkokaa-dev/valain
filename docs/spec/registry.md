@@ -43,4 +43,6 @@ A **hyperopt** (`kind`: `hyperopt`) has these two lines for every epoch. The `st
 - **Not detected by the chain alone:** lines cut off the end, or a log rebuilt from some line on with new hashes. Note the head somewhere else (a verdict report, a commit) and pass it as `--head`; the check fails if it is gone.
 - A damaged or half-written log is never extended or repaired. The human decides what to do.
 
+The app copies all logs to a folder that the human chooses (P10.4, `src/valain/registry/backup.py`). A copy is only replaced by a log whose chain is intact and that begins with the very same bytes.
+
 One writer at a time, through a lock on `trials.jsonl.lock`. The first append of a run checks the whole log (20,000 entries take about 3 s). Later ones check that the old part is still the same, byte for byte, and then only the new lines.

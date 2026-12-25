@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-25: P10.4: backup (Claude Code)
+- Did: the app copies all logs of `registry/` to a folder the human chooses on the new Backup page: at each start, after each saved idea, and when the button is pressed. It checks the chain first, never replaces a copy with a shorter or different log, and replaces in one step. Until a folder is chosen, or if a copy failed, every page says so in orange. How to put a copy back is on the page and in `src/valain/app/README.md`
+- Known: runs that an agent starts are copied at the next start of the app, not at once. The page warns if the folder is on the same drive as the project; it can't see that two drive letters are one disk
+- Proof: `test_backup.py`: a restored copy passes the check with the same last hash and goes on; seven kinds of damage leave the copy as it was and are told; a full disk and a missing folder too. `test_app.py`: the folder is remembered, and each saved idea is in the copy. Looked at in a browser, 1440 and 390 px wide. All with a temporary folder; the real registry has no backup folder yet, that is the human's choice
+- Status: Done
+- Next: P10.5 waits for the human
+
 ## 2026-12-25: P10.3: save idea (Claude Code)
 - Did: the Live market page saves an idea with its reason, coin, last price, candle length and the server's time, only while the price is live. New log `registry/ideas.jsonl`, format `valain-ideas-v1` (`docs/spec/ideas.md`), chained like the trials and only added to. New Ideas page: each idea, how far it got, and its tries. New MCP tool `list_ideas`; the three `start_` tools take an optional idea number that must exist, and every run and bias check then carries it in its start line, like `exam`
 - `Registry` and the new `Ideas` share the chain code (`Log` in `trials.py`). The lines of `valain-registry-v1` are the same as before, and the real registry still checks out with the same head

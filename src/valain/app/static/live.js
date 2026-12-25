@@ -1,5 +1,6 @@
 /* The Live market page (P10.2): draws the market of feed.mjs and handles the controls. */
 import { COINS, LiveFeed, Market, S5 } from '/static/feed.mjs';
+import { look } from '/static/backup.js';
 
 const $ = (id) => document.getElementById(id), all = (s) => [...document.querySelectorAll(s)];
 const store = { get(k) { try { return localStorage.getItem('valain-' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('valain-' + k, v); } catch {} } };
@@ -194,7 +195,7 @@ $('save').onclick = async () => {
     const r = await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) }), j = await r.json();
     if (!r.ok) throw Error(j.error);
     set('savedas', 'Saved as idea ' + j.number); set('savedat', shown + ', ' + day(Date.parse(j.time)) + ', ' + hms(Date.parse(j.time), false));
-    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus();
+    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus(); look();
   } catch (e) { set('notsaved', e.message.startsWith('Not saved') || e.message.startsWith('This is') ? e.message : 'Not saved: the Valain app doesn’t answer. Is its window still open?'); }
   saving = false; idea();
 };
