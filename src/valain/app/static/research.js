@@ -57,7 +57,9 @@ async function picture(mine) {
     if (r.luck) { draw('M' + ((i + .04) * wide * 1000).toFixed(1) + ' ' + (y(r.luck.sharpe) * 1000).toFixed(1) + 'H' + ((i + .96) * wide * 1000).toFixed(1), 'luck-line' + on); if (r.number === chosen) { label.className = 'luck-mark'; label.textContent = 'Luck'; Object.assign(label.style, { left: pc((i + .04) * wide), top: pc(y(r.luck.sharpe)) }); } }
   });
   $('dots').replaceChildren(...axis, svg, ...(label.textContent ? [label] : []));
-  $('picks').replaceChildren(...seen.map((r) => { const b = make('button', '', String(r.number)); b.type = 'button'; b.setAttribute('aria-pressed', String(r.number === chosen)); b.setAttribute('aria-label', 'Run ' + r.number); b.onclick = () => { chosen = r.number; turn += 1; picture(mine).then(() => $('picks').querySelector('[aria-pressed=true]')?.focus()); }; return b; }));
+  const at = $('picks').contains(document.activeElement) && document.activeElement.textContent;
+  $('picks').replaceChildren(...seen.map((r) => { const b = make('button', '', String(r.number)); b.type = 'button'; b.setAttribute('aria-pressed', String(r.number === chosen)); b.setAttribute('aria-label', 'Run ' + r.number); b.onclick = () => { chosen = r.number; turn += 1; picture(mine); }; return b; }));
+  if (at) [...$('picks').children].find((b) => b.textContent === at)?.focus();
   const r = seen.find((x) => x.number === chosen), { text, numbers } = compared(r, of(r));
   $('compared').textContent = text; $('run-name').textContent = 'Run ' + r.number;
   $('numbers').replaceChildren(...[['Tuning tries', count(of(r).tuned.length)], ['Tries over all tested days', count(of(r).whole.length)], ...numbers].map(([k, v]) => make('div', '', make('dt', '', k), make('dd', '', v))));
@@ -96,7 +98,7 @@ async function limit(most) {
   if (j.error) $('refused').textContent = j.error; else { all.ideas.find((i) => i.number === idea).most = j.most; typed = false; draw(); }
 }
 $('limit-form').onsubmit = (e) => { e.preventDefault(); if ($('most').value === '') { $('refused').textContent = 'Write a number, or press “No limit”.'; return; } limit(Number($('most').value)); };
-$('most').oninput = () => { typed = true; };
+$('most').oninput = () => { typed = true; history.replaceState(null, '', '#' + key()); }; // a new idea must not take this one's place now
 $('free').onclick = () => limit(null);
 $('which').onchange = (e) => { location.hash = e.target.value; };
 addEventListener('hashchange', () => { chosen = null; typed = false; $('refused').textContent = ''; if (all) draw(); });
@@ -110,6 +112,6 @@ for (const [id, start] of [['budget', '1000'], ['loss', '10']]) {
 let known = '';
 async function look() {
   const j = await ask('/api/research'); $('problem').textContent = j.error || '';
-  if (!j.error && JSON.stringify(j) !== known) { known = JSON.stringify(j); all = j; draw(); } else if (!j.error && j.runs.some((r) => r.state === 'running')) { turn += 1; picture(runs()); }
+  if (!j.error && JSON.stringify(j) !== known) { all = j; draw(); known = JSON.stringify(j); } else if (!j.error && j.runs.some((r) => r.state === 'running')) { turn += 1; picture(runs()); }
 }
-for (;;) { await look(); await new Promise((r) => setTimeout(r, 10000)); }
+for (;;) { await look().catch((e) => { $('problem').textContent = 'This page can’t show everything: ' + e.message; }); await new Promise((r) => setTimeout(r, 10000)); }

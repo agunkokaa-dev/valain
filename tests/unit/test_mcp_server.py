@@ -402,7 +402,7 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         Ideas(tmp_path / "registry" / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
         limit(tmp_path / "registry", 1, 5)  # said before anybody asks the human about an exam
         ok, text = await call("start_verdict", **asked, idea=1)
-        assert not ok and "this verdict needs 6 tries. Idea 1 has used 0" in text
+        assert not ok and "this verdict needs up to 6 tries. Idea 1 has used 0" in text
         for args in (asked, {**asked, "stake_amount": 500}):  # another exam, another warning
             ok, text = await call("start_verdict", **args)
             assert ok and text.startswith("Nothing has started yet. This is an exam: it shows")

@@ -60,7 +60,9 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
             before = used()
             limit(registry, 1, before + needs - 1)
             ok, text = await call(tool, **given, **more, idea=1)
-            assert not ok and f"needs {needs} tries. Idea 1 has used {before}, and the" in text
+            assert (
+                not ok and f"needs up to {needs} tries. Idea 1 has used {before}, and the" in text
+            )
             assert f"allows {before + needs - 1}. Nothing was started" in text
             assert used() == before and files.numbers(home) == list(range(1, job))
             limit(registry, 1, before + needs)
