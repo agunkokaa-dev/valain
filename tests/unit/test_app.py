@@ -129,6 +129,12 @@ def test_only_own_files_and_the_stream_are_allowed_in_a_page(site: Site) -> None
     assert site.ask("/static/icon.svg")[1]["content-type"] == "image/svg+xml"
 
 
+def test_only_the_backup_page_has_the_form_of_backup_js() -> None:
+    """That script is on every page, and takes a form with this id for its own."""
+    pages = Path(server.__file__).with_name("static").glob("*.html")
+    assert [p.name for p in pages if 'id="form"' in p.read_text("utf-8")] == ["backup.html"]
+
+
 def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
     """The browser would drop these silently."""
     for page in (APP / "static").glob("*.html"):

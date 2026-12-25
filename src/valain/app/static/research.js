@@ -95,7 +95,7 @@ async function limit(most) {
   $('refused').textContent = ''; const idea = Number(key()), j = await ask('/api/limit', { idea, most });
   if (j.error) $('refused').textContent = j.error; else { all.ideas.find((i) => i.number === idea).most = j.most; typed = false; draw(); }
 }
-$('form').onsubmit = (e) => { e.preventDefault(); if ($('most').value === '') { $('refused').textContent = 'Write a number, or press “No limit”.'; return; } limit(Number($('most').value)); };
+$('limit-form').onsubmit = (e) => { e.preventDefault(); if ($('most').value === '') { $('refused').textContent = 'Write a number, or press “No limit”.'; return; } limit(Number($('most').value)); };
 $('most').oninput = () => { typed = true; };
 $('free').onclick = () => limit(null);
 $('which').onchange = (e) => { location.hash = e.target.value; };
