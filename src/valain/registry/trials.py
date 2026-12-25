@@ -153,7 +153,7 @@ class Registry(Log):
         elif entry["event"] == "finish" and entry["body"]["trial"] in running:
             running.remove(entry["body"]["trial"])
         else:
-            return "finishes a trial that is not running"
+            return f"trial {entry['body'].get('trial')} is not running"
         return ""
 
     def start(self, trial: Mapping[str, Any]) -> int:

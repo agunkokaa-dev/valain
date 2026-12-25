@@ -131,6 +131,12 @@ def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
             r"<style|<script(?! (type=\"module\" )?src=\"/static/)| style=| on[a-z]+=", text
         ), page
         assert not re.search(r"(src|href)=\"(?!/[^/])(?!/\")", text), page  # "//" is another site
+    for script in (APP / "static").glob("*js"):  # what somebody typed goes in as text
+        found = re.search(
+            r"innerHTML|outerHTML|insertAdjacent|document\.write|DOMParser|srcdoc",
+            script.read_text("utf-8"),
+        )
+        assert not found, script
     for style in (APP / "static").glob("*.css"):
         assert not re.search(r"@import|url\(", style.read_text("utf-8")), style
 
@@ -139,7 +145,7 @@ IDEA: dict[str, object] = {"coin": "SOL", "price": 123.5, "candle": "5s", "reaso
 
 
 def test_an_idea_is_saved_and_shown_with_its_tries(site: Site) -> None:
-    empty = {"ideas": [], "tries": 0, "without": 0}
+    empty = {"ideas": [], "tries": 0, "without": 0, "lost": 0}
     assert json.loads(site.ask("/api/ideas")[2]) == empty
     assert not (site.home / "registry").exists()  # looking changes nothing
     for number in (1, 2):
@@ -182,6 +188,17 @@ def test_what_is_no_idea_is_refused(site: Site) -> None:
     assert site.ask("/api/ideas", Origin="https://example.com")[0] == 403
     assert site.ask("/api/ideas", "DELETE", Origin=site.own)[0] == 405
     assert not log.exists()
+
+
+def test_it_does_not_say_not_saved_if_it_may_be(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(_: int) -> None:
+        raise OSError("the drive is gone")
+
+    monkeypatch.setattr("valain.registry.trials.os.fsync", broken)
+    status, _, text = site.ask("/api/ideas", "POST", json.dumps(IDEA), Origin=site.own)
+    assert status == 500 and "may not be saved (the drive is gone). Look at the" in text
 
 
 def test_a_damaged_log_of_ideas_is_told(site: Site) -> None:

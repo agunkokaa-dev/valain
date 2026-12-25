@@ -9,11 +9,11 @@ import argparse
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from valain.registry.trials import GENESIS, Log
+from valain.registry.trials import GENESIS, Log, Registry
 
 CANDLES = ("5s", "1m", "5m")
 LONGEST = 2000  # letters of a reason
@@ -50,9 +50,31 @@ def _problem(idea: Mapping[str, Any], number: int) -> str:
     return ""
 
 
-def count_tries(trials: Iterable[Mapping[str, Any]]) -> Counter[int | None]:
-    """How many tries each idea has in a trial registry; None: those that name no idea."""
-    return Counter(e["body"].get("idea") for e in trials if e["event"] == "start")
+def overview(registry: Path) -> dict[str, Any]:
+    """Every idea, and what the logs in this folder say about it.
+
+    ideas: each with its body, time, `tries` on real data, tries on `made_up` data, and `exams`.
+    tries: all on real data. Of these, `without` an idea, and `lost`: for one that isn't here.
+    """
+    ideas = [{**e["body"], "time": e["time"]} for e in Ideas(registry / "ideas.jsonl").verify()]
+    real, made_up, checks = (
+        [e["body"] for e in Registry(registry / log).verify() if e["event"] == "start"]
+        for log in ("main/trials.jsonl", "dev/trials.jsonl", "main/bias.jsonl")
+    )
+    tries, others = (Counter(b.get("idea") for b in log) for log in (real, made_up))
+    exams = Counter(
+        n for n, _ in {(b.get("idea"), b["exam"]) for b in real + checks if "exam" in b}
+    )
+    for idea in ideas:
+        n = idea["number"]
+        idea |= {"tries": tries[n], "made_up": others[n], "exams": exams[n]}
+    known = sum(idea["tries"] for idea in ideas)
+    return {
+        "ideas": ideas,
+        "tries": len(real),
+        "without": tries[None],
+        "lost": len(real) - tries[None] - known,
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:

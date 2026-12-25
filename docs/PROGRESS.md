@@ -19,7 +19,8 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Did: the Live market page saves an idea with its reason, coin, last price, candle length and the server's time, only while the price is live. New log `registry/ideas.jsonl`, format `valain-ideas-v1` (`docs/spec/ideas.md`), chained like the trials and only added to. New Ideas page: each idea, how far it got, and its tries. New MCP tool `list_ideas`; the three `start_` tools take an optional idea number that must exist, and every run and bias check then carries it in its start line, like `exam`
 - `Registry` and the new `Ideas` share the chain code (`Log` in `trials.py`). The lines of `valain-registry-v1` are the same as before, and the real registry still checks out with the same head
 - Proof: `test_ideas.py` (a changed, removed or moved line is found; the hash worked out again from the spec; nothing but an idea gets in), `test_every_run_for_an_idea_is_counted_for_it` (all runs of a backtest, a hyperopt and a verdict), `test_app.py` (another website can't save or read ideas). Looked at in a browser, 1440 and 390 px wide. All tests and tries used a temporary folder; the real registry has no idea in it
-- Known: the count per idea relies on the agent giving the number. The page shows how many tries have none
+- Review by a fresh subagent: 0 critical, 0 high, 2 medium, 9 low, all fixed or written down. Medium: an idea that took an exam was still shown as "In practice"; and nothing tested the rules that live in the page, which are now in `static/words.mjs` with `tests/unit/words_check.mjs`. It also ran old and new `Registry` side by side: 150 random logs came out byte for byte the same
+- Known: any program on this PC can write into the log, so a reason is a note, not an instruction to the agent. The count per idea relies on the agent giving the number. The page shows how many tries have none
 - Status: Done
 - Next: P10.4
 

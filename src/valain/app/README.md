@@ -59,7 +59,7 @@ While you watch, write down why something should work and press "Save idea". The
 
 An idea never changes and can't be deleted: it is a line in `registry/ideas.jsonl`, chained like the trials ([docs/spec/ideas.md](../../../docs/spec/ideas.md)). So the reason is older than the test.
 
-The Ideas page shows each idea, how far it got, and how many tries the record counts for it. "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
+The Ideas page shows each idea, how far it got, how many tries the record counts for it, and whether it took an exam. "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
 
 ## What keeps others out
 

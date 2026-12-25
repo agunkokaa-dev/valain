@@ -27,8 +27,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from valain.app.market import COINS, Binance
-from valain.registry.ideas import Ideas, count_tries
-from valain.registry.trials import Registry
+from valain.registry.ideas import Ideas, overview
 
 ROOT = Path(__file__).resolve().parents[3]
 HOST = "127.0.0.1"  # never another one: other computers must not reach it
@@ -116,17 +115,6 @@ def _later(request: Request) -> HTMLResponse:
     return HTMLResponse(page.replace("{title}", title).replace("{text}", text))
 
 
-def _saved(registry: Path) -> dict[str, object]:
-    """The ideas with the tries that the record counts for each."""
-    ideas = [{**e["body"], "time": e["time"]} for e in Ideas(registry / "ideas.jsonl").verify()]
-    real, made_up = (
-        count_tries(Registry(registry / log / "trials.jsonl").verify()) for log in ("main", "dev")
-    )
-    for idea in ideas:
-        idea |= {"tries": real[idea["number"]], "made_up": made_up[idea["number"]]}
-    return {"ideas": ideas, "tries": real.total(), "without": real[None]}
-
-
 def create(home: Path, port: int) -> ASGIApp:
     """home: the project folder. port: the one it listens on, which every request must name."""
 
@@ -140,7 +128,7 @@ def create(home: Path, port: int) -> ASGIApp:
 
     def saved(_: Request) -> JSONResponse:
         try:
-            return JSONResponse(_saved(registry))
+            return JSONResponse(overview(registry))
         except (OSError, ValueError) as e:
             return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
 
@@ -190,8 +178,9 @@ def _save(registry: Path, sent: bytes) -> JSONResponse:
         )
     except (TypeError, ValueError, OverflowError, RecursionError) as e:
         return JSONResponse({"error": f"Not saved: {e}"}, 400)
-    except OSError as e:
-        return JSONResponse({"error": f"Not saved: {e}"}, 500)
+    except OSError as e:  # it may have failed after the line was written
+        why = f"This idea may not be saved ({e}). Look at the Ideas page before you try again."
+        return JSONResponse({"error": why}, 500)
     return JSONResponse({**idea["body"], "time": idea["time"]}, 201)
 
 

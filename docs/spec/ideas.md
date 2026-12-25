@@ -27,6 +27,7 @@ Check it: `uv run python -m valain.registry.ideas registry/ideas.jsonl`. It prin
 
 `start_backtest`, `start_hyperopt` and `start_verdict` take an optional `idea`, a number that must exist. Every run and bias check they start then has the key `idea` in its `start` line (registry.md §3), including all runs of a verdict.
 
-- **Tries of an idea:** the `start` lines in `registry/main/trials.jsonl` with its number. `count_tries()` counts them. Those in `registry/dev/` are shown apart, because made-up data says nothing about an idea.
+- **Tries of an idea:** the `start` lines in `registry/main/trials.jsonl` with its number. `overview()` counts them, and the exams the idea took. Those in `registry/dev/` are shown apart, because made-up data says nothing about an idea.
 - **It relies on the agent** to name the idea. A run without a number stays a try without an idea, and the Ideas page shows how many there are.
+- **A run names the number only.** If the end of the log is cut off, a new idea could get the number of a lost one, with its tries. The noted head shows that, and so does the backup: it refuses a log that differs from its copy. Tries for a number that isn't in the log are told on the Ideas page.
 - **It never changes a verdict.** The Deflated Sharpe Ratio counts all tries, with or without an idea.
