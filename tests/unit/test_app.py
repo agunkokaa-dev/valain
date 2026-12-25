@@ -119,7 +119,9 @@ def test_the_pages_need_nothing_that_the_policy_blocks() -> None:
     """The browser would drop these silently."""
     for page in (APP / "static").glob("*.html"):
         text = page.read_text("utf-8")
-        assert not re.search(r"<style|<script(?! src=\"/static/)| style=| on[a-z]+=", text), page
+        assert not re.search(
+            r"<style|<script(?! (type=\"module\" )?src=\"/static/)| style=| on[a-z]+=", text
+        ), page
         assert not re.search(r"(src|href)=\"(?!/)", text), page
 
 

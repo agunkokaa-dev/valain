@@ -17,10 +17,12 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, PlainTextResponse
+from starlette.responses import HTMLResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from valain.app.market import Binance
 
 ROOT = Path(__file__).resolve().parents[3]
 HOST = "127.0.0.1"  # never another one: other computers must not reach it
@@ -31,11 +33,11 @@ STREAM = "wss://fstream.binance.com"  # public market data, straight to the brow
 # Windows takes the types from its registry, where a program may have set another one. The browser
 # would then refuse the file.
 mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
 
 LATER = {
-    "/": ("Live market", "Candles, waiting orders and trades, as they happen."),
     "/ideas": ("Ideas", "Every idea you saved, with its reason and the tries counted for it."),
     "/research": ("Research", "All tries of an idea, side by side."),
     "/backtest": ("Backtest", "A test, while it runs."),
@@ -110,12 +112,27 @@ def _later(request: Request) -> HTMLResponse:
 def create(home: Path, port: int) -> ASGIApp:
     """home: the project folder. port: the one it listens on, which every request must name."""
 
+    binance = Binance()
+
+    def live(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("live.html", "/"))
+
     def whose(_: Request) -> PlainTextResponse:
         return PlainTextResponse(str(home))
 
+    def past(request: Request) -> Response:
+        path = "/" + request.path_params["path"]
+        try:
+            status, body = binance.ask(path, request.query_params.multi_items())
+        except ValueError as e:
+            return PlainTextResponse(f"Refused: {e}.\n", 400)
+        return Response(body, status, media_type="application/json")
+
     routes = [
+        Route("/", live),
         *(Route(path, _later) for path in LATER),
         Route("/api/home", whose),
+        Route("/binance/{path:path}", past, methods=["GET"]),
         Mount("/static", StaticFiles(directory=STATIC)),
     ]
     return Guard(Starlette(routes=routes), port)

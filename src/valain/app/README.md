@@ -19,7 +19,35 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 
 | Page | State |
 |---|---|
-| Live market, Ideas, Research, Backtest, Forward test | later |
+| Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
+| Ideas, Research, Backtest, Forward test | later |
+
+## Live market
+
+Candles of 5 seconds, 1 minute and 5 minutes, over a map of the waiting orders. Beside them: how much waits and how much was traded at each price. Below: how much more was bought than sold. Violet is bought, white is sold.
+
+- **Drawing tools** on the left: line, price level, zone, measure. Drawings belong to a coin and a candle length, and are gone when the page closes.
+- **Panels** on the right, and the marks at the bottom, can be switched off and on. The mouse wheel shows more or fewer candles.
+- **No connection:** the page says "No data", hides all numbers and tries again by itself, at most 20 seconds apart. It also does that if a connection stays open but sends nothing for 9 seconds. After a cut it loads the missing trades.
+- Times are those of your PC's clock.
+
+Where the data comes from:
+
+| What | How |
+|---|---|
+| Live trades, orders, candles, funding, forced closes | Binance's public stream, straight to the page |
+| The last trades and candles, and the order book at the start | Through our server (`market.py`): four questions, four coins, nothing else |
+
+It is public market data, asked for without a key. Nothing of it is saved, and it never becomes test data.
+
+**Is it right?** Every trade has a number. If one is missing, the page asks for it before it goes on. So the 5-second candles of a full minute add up to Binance's own 1-minute candle, for all that was traded and for what was bought. We compared them on 2026-12-25. One exception: Binance sometimes counts a trade right at the border of a minute in the neighbouring one.
+
+Limits:
+
+- Binance keeps no history of waiting orders, so their map starts empty and fills in while the page is open.
+- The 5-second candles start with the last ten minutes, or less when the market is very busy (10,000 trades).
+- Binance reports at most one forced close per second and coin, so there can be more than the page shows.
+- **Whoever watches before 2027 sees days that are held back** (D-036).
 
 ## What keeps others out
 

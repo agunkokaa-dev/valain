@@ -1,0 +1,142 @@
+"""P10.2: what the live page may ask Binance through the server, and that its feed counts right."""
+
+import http.client
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_app import Site, site  # noqa: F401  (a fixture)
+
+from valain.app import market
+
+APP = Path(market.__file__).parent
+
+
+class Fake:
+    """Stands in for the connection to Binance: notes what is asked, and answers from a list."""
+
+    made: list[str] = []
+    asked: list[tuple[str, str, dict[str, str]]] = []
+    answers: list[tuple[int, dict[str, str], bytes] | Exception] = []
+
+    def __init__(self, host: str, **_: Any) -> None:
+        self.made.append(host)
+
+    def request(self, method: str, target: str, headers: dict[str, str]) -> None:
+        self.asked.append((method, target, headers))
+
+    def getresponse(self) -> Any:
+        found = self.answers.pop(0)
+        if isinstance(found, Exception):
+            raise found
+        status, headers, body = found
+
+        class Answer:
+            will_close = False
+
+            def __init__(self) -> None:
+                self.status, self.headers = status, headers
+
+            def read(self, most: int) -> bytes:
+                return body[:most]
+
+        return Answer()
+
+    def close(self) -> None:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def binance(monkeypatch: pytest.MonkeyPatch) -> type[Fake]:
+    Fake.made, Fake.asked, Fake.answers = [], [], []
+    monkeypatch.setattr(market.http.client, "HTTPSConnection", Fake)
+    return Fake
+
+
+GOOD = [
+    "/fapi/v1/aggTrades?symbol=BTCUSDT&limit=1000",
+    "/fapi/v1/aggTrades?symbol=WIFUSDT&limit=1000&fromId=123",
+    "/fapi/v1/depth?symbol=ETHUSDT&limit=1000",
+    "/fapi/v1/klines?symbol=SOLUSDT&interval=5m&limit=300",
+    "/fapi/v1/ticker/24hr?symbol=SOLUSDT",
+]
+BAD = [
+    "/fapi/v1/aggTrades?limit=1000",  # no coin
+    "/fapi/v1/aggTrades?symbol=XRPUSDT&limit=1000",
+    "/fapi/v1/aggTrades?symbol=BTCUSDT&symbol=XRPUSDT&limit=1000",
+    "/fapi/v1/aggTrades?symbol=BTCUSDT&fromId=1%0A",
+    "/fapi/v1/aggTrades?symbol=BTCUSDT&fromId=%D9%A1",  # a digit, but not one of ours
+    "/fapi/v1/depth?symbol=BTCUSDT&limit=5000",
+    "/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=300",
+    "/fapi/v1/ticker/24hr?symbol=BTCUSDT&signature=1",
+    "/fapi/v1/order?symbol=BTCUSDT",
+    "/fapi/v2/account?symbol=BTCUSDT",
+    "/fapi/v1/../v1/order?symbol=BTCUSDT",
+    "/?symbol=BTCUSDT",
+]
+
+
+def test_only_the_questions_of_the_page_reach_binance(site: Site, binance: type[Fake]) -> None:  # noqa: F811
+    for path in GOOD:
+        binance.answers.append((200, {}, b"[1]"))
+        status, headers, body = site.ask("/binance" + path)
+        assert (status, body, headers["content-type"]) == (200, "[1]", "application/json")
+    assert binance.asked == [("GET", path, {"User-Agent": "valain"}) for path in GOOD]  # no key
+    assert binance.made == ["fapi.binance.com"]  # one connection, used again
+    for path in BAD:
+        assert site.ask("/binance" + path)[0] in (400, 404), path
+    assert site.ask("/binance" + GOOD[0], "POST", Origin=site.own)[0] == 405
+    assert site.ask("/binance" + GOOD[0], Origin="https://example.com")[0] == 403
+    assert len(binance.asked) == len(GOOD)
+
+
+def test_a_lost_connection_is_an_error_and_not_an_empty_answer(binance: type[Fake]) -> None:
+    b, ask = market.Binance(), [("symbol", "BTCUSDT")]
+    binance.answers = [(200, {}, b"1"), http.client.RemoteDisconnected(), (200, {}, b"2")]
+    assert b.ask("/fapi/v1/ticker/24hr", ask) == (200, b"1")
+    # Binance closes a connection that was idle for a while. That is no error yet.
+    assert b.ask("/fapi/v1/ticker/24hr", ask) == (200, b"2") and len(binance.made) == 2
+    binance.answers = [OSError(), OSError()]
+    status, body = b.ask("/fapi/v1/ticker/24hr", ask)
+    assert status == 502 and "no connection to Binance" in json.loads(body)["msg"]
+
+
+def test_it_is_quiet_when_binance_asks_for_it(
+    binance: type[Fake], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 100.0
+    monkeypatch.setattr(market.time, "monotonic", lambda: now)
+    b, ask = market.Binance(), [("symbol", "BTCUSDT")]
+    binance.answers = [(429, {"Retry-After": "7"}, b"{}"), (418, {}, b"{}"), (200, {}, b"1")]
+    assert b.ask("/fapi/v1/ticker/24hr", ask)[0] == 429
+    now = 106.0
+    assert b.ask("/fapi/v1/ticker/24hr", ask)[0] == 503 and len(binance.asked) == 1
+    now = 107.0
+    assert b.ask("/fapi/v1/ticker/24hr", ask)[0] == 418
+    now = 166.0
+    assert b.ask("/fapi/v1/ticker/24hr", ask)[0] == 503
+    now = 167.0
+    assert b.ask("/fapi/v1/ticker/24hr", ask) == (200, b"1")
+
+
+def test_the_page_and_the_server_know_the_same_coins() -> None:
+    text = (APP / "static" / "feed.mjs").read_text("utf-8")
+    coins = re.search(r"export const COINS = \{(.*?)\}", text)
+    assert coins and tuple(re.findall(r"(\w+):", coins[1])) == market.COINS
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_feed() -> None:
+    """Full minutes, missing trades, a broken order book, a cut and a silent connection."""
+    check = Path(__file__).with_name("feed_check.mjs")
+    ran = subprocess.run(
+        ["node", str(check), str(APP / "static" / "feed.mjs")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
