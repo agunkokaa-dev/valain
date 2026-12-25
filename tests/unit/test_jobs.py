@@ -13,13 +13,16 @@ from typing import Any
 
 import pytest
 from mcp import Client
-from test_mcp_server import RUN, project
-from test_verdict import STRATEGY
+from test_mcp_server import RUN, _short_windows, project
+from test_verdict import STRATEGY, Scripted
 
-from valain.jobs import files, start
+from valain.jobs import files, start, work
+from valain.jobs.__main__ import _told as told
+from valain.jobs.__main__ import run
 from valain.mcp_server import server
 from valain.registry.backup import COPY, Backup
 from valain.registry.trials import Registry, busy, locked
+from valain.validation import verdict
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = [sys.executable, str(ROOT / "tests" / "fixtures" / "fake_runner.py")]
@@ -126,9 +129,9 @@ def test_a_run_that_was_killed_shows_as_stopped_and_counts(
     assert ": stopped" in json.dumps(run_tool(ask, "list_jobs"))
     # The next one can start, and nothing is resumed.
     given = {**RUN, "snapshot_name": job.asked["snapshot"], "epochs": 1}
-    assert "Job 2 has started: verdict on made_up" in json.dumps(
-        run_tool(ask, "start_verdict", **given)
-    )
+    (text,) = run_tool(ask, "start_verdict", **given)
+    assert "Job 2 has started: verdict on made_up" in text
+    assert "It goes on if your session ends." in text
     until(lambda: files.load(home, 2).state != "running")
     assert files.load(home, 2).steps[0]["trials"] == counted
     # A server that starts later knows both.
@@ -144,11 +147,12 @@ def run_tool(target: Any, name: str, **args: object) -> list[str]:
     return asyncio.run(main())
 
 
-def test_the_human_can_stop_a_run(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("kind", ["verdict", "hyperopt"])
+def test_the_human_can_stop_a_run(home: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
     stick = home.parent / "stick"
     stick.mkdir()
     Backup(home).choose(str(stick))
-    number = order(home)
+    number = order(home, kind, days=["2025-09-02", "2025-10-20"])
     start.start(home, number)
     until(lambda: tries(home, number) >= 2)
     files.stop(home, number)
@@ -170,6 +174,80 @@ def test_the_human_can_stop_a_run(home: Path, monkeypatch: pytest.MonkeyPatch) -
     # The record is copied after every job, however it ended.
     copy = stick / COPY / "dev" / "trials.jsonl"
     until(lambda: copy.exists() and Registry(copy).verify() == log)
+
+
+def test_one_at_a_time_also_if_the_files_were_deleted(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The new job would get the number of the old one, and with it the result of the old one."""
+    number = order(home)
+    start.start(home, number)
+    until(lambda: tries(home, number) >= 1)
+    given = {**RUN, "snapshot_name": files.load(home, number).asked["snapshot"]}
+    pid = files.load(home, number).steps[0]["pid"]
+    files.path(home, number).unlink()
+    ask = server.create(home)
+    (text,) = run_tool(ask, "start_verdict", **given)
+    assert "a job whose file is gone is still running; one at a time" in text, text
+    until(lambda: files.path(home, number).exists())  # the old runner goes on writing
+    (text,) = run_tool(ask, "start_verdict", **given)
+    assert "still running; one at a time" in text
+    os.kill(pid, signal.SIGTERM)
+    until(lambda: not busy(home / files.RUNNING))
+
+
+def test_a_stop_comes_too_late_once_only_saving_is_left(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Otherwise a run would show as stopped, with its report in the folder of the verdicts."""
+    monkeypatch.setattr(verdict, "windows", _short_windows)
+    monkeypatch.setattr(verdict, "CONFIGURATIONS", 12)
+    done: list[str] = []
+    for name in ("save", "_drawn"):
+        real = getattr(work, name)
+
+        def noting(*args: Any, name: str = name, real: Any = real) -> Any:
+            done.append(name)
+            return real(*args)
+
+        monkeypatch.setattr(work, name, noting)
+    add = files.add
+
+    def full(home: Path, number: int, event: str, **more: object) -> None:
+        if event in ("try", "tested"):  # a step that can't be written costs no result either
+            raise OSError("the disk is full")
+        add(home, number, event, **more)
+
+    monkeypatch.setattr(files, "add", full)
+    for kind, expected in (
+        ("verdict", ["safe", "save", "_drawn", "safe"]),
+        ("backtest", ["safe", "_drawn", "safe"]),
+        ("hyperopt", ["safe"]),
+    ):
+        done.clear()
+        number = order(home, kind, days=["2025-09-02", "2025-10-20"])
+        run(home, number, lambda: done.append("safe"), Scripted())
+        assert (files.load(home, number).state, done) == ("done", expected)
+        assert tries(home, number) == 0
+    before = trials(home)
+    with pytest.raises(ValueError, match="job 1 was done before"):  # an exam would count twice
+        run(home, 1, lambda: None, Scripted())
+    assert trials(home) == before
+
+
+def test_what_the_runner_says_about_the_backup(home: Path, tmp_path: Path) -> None:
+    backup = Backup(home)
+    assert told(backup.state()) == "none, no folder is chosen"
+    backup.choose(str(tmp_path))
+    backup.begin()
+    assert told(backup.state()) == "done"
+    assert told({**backup.state(), "busy": True}) == "not done, the folder doesn't answer"
+    (home / "registry" / "dev").mkdir()
+    (home / "registry" / "dev" / "trials.jsonl").write_text("{}\n")
+    (home / "registry" / "backup.json.part").mkdir()  # so the note can't be written
+    backup.begin()
+    said = told(backup.state())
+    assert "It was not copied" in said and "backup.json.part" in said, said
 
 
 def test_a_runner_that_can_not_start_is_told(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

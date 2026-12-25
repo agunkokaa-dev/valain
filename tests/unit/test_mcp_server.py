@@ -50,13 +50,14 @@ def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return project(tmp_path_factory.mktemp("home"), "A")
 
 
-def in_a_thread(engine: Engine) -> Callable[[Path, int], None]:
+def in_a_thread(engine: Engine) -> Callable[[Path, int], bool]:
     """Does a job here, with a made-up engine. test_jobs.py starts the real program."""
 
-    def start(home: Path, number: int) -> None:
-        Thread(target=run, args=(home, number, engine), daemon=True).start()
+    def start(home: Path, number: int) -> bool:
+        Thread(target=run, args=(home, number, lambda: None, engine), daemon=True).start()
         while not files.load(home, number).steps:
             time.sleep(0.01)
+        return False
 
     return start
 
@@ -213,6 +214,17 @@ def test_every_tool_works(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
         # The file of the job says the same as the saved results, step by step.
         steps = files.load(home, 3).steps
+        planned = [{k: w[k] for k in ("train", "test", "pairs")} for w in verdict_["windows"]]
+        assert next(s["windows"] for s in steps if s["event"] == "plan") == planned
+        picked = [s["params"] for s in steps if s["event"] == "test"]
+        assert picked == [w["params"] for w in verdict_["windows"]] and all(picked)
+        at = next(i for i, s in enumerate(steps) if s["event"] == "configurations")
+        found_ = [s for s in steps[at:] if s["event"] == "try"]
+        for one, saved in zip(found_, verdict_["configurations"], strict=True):
+            assert one["params"] == saved["params"]
+            assert one["profit"] == pytest.approx(saved["profit"])
+            yearly = track(saved["days"]).sharpe * math.sqrt(365)
+            assert one["sharpe"] == pytest.approx(yearly)
         for window, tested_ in zip(
             verdict_["windows"], (s for s in steps if s["event"] == "tested"), strict=True
         ):
@@ -394,6 +406,7 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert len(log.verify()) == before and last_day() < datetime(2024, 1, 1, tzinfo=UTC)
         ok, text = await call("start_verdict", **asked)
         assert ok and "Job 4 has started: exam number 1: verdict on made_up" in text
+        assert "it dies if your session ends" in text and "It goes on" not in text  # as here
         ok, text = await call("get_result", job=4)
         assert ok and "**Exam number 1.** All ideas together took 0" in text, text
         assert " (not final)\n" in text.split("\n\n")[0] + "\n"
@@ -412,6 +425,17 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         ok, text = await call("start_verdict", **asked)  # it counts now, so it is another one
         assert ok and "Nothing has started yet." in text and "took 1 before" in text
         assert "all ideas together: 1." in (await call("list_data"))[1]
+
+        # One that crashes counts too, and its file doesn't say on which day.
+        def crash(*_: object) -> Result:
+            raise RuntimeError("nothing on 2024-01-20")
+
+        with monkeypatch.context() as broken:
+            broken.setattr(engine, "_run", crash)
+            assert (await call("start_verdict", **asked))[0]
+            assert "2024-01-20" in (await call("get_result", job=5))[1]
+        assert "2024" not in files.path(tmp_path, 5).read_text("utf-8")
+        assert "all ideas together: 2." in (await call("list_data"))[1]
         with log.path.open(
             "a", encoding="utf-8"
         ) as f:  # a torn line hides the count, not the coins
@@ -461,8 +485,9 @@ def test_delisted_coins_need_their_files(tmp_path: Path, monkeypatch: pytest.Mon
 
     monkeypatch.setattr(work.engine, "default", default)
 
-    def start(home: Path, number: int) -> None:
-        run(home, number)
+    def start(home: Path, number: int) -> bool:
+        run(home, number, lambda: None)
+        return True
 
     async def script(call: Call) -> None:
         ok, text = await call("start_backtest", **given)

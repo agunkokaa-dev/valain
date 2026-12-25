@@ -7,6 +7,7 @@ Run: python -m valain.registry.trials FILE [--head HASH]
 """
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -35,18 +36,20 @@ def _hash(entry: Mapping[str, Any]) -> str:
 
 
 @contextmanager
-def locked(path: Path, wait: bool = True) -> Iterator[None]:
-    """One process at a time. The system releases the lock if the process dies.
-
-    wait=False: raises OSError at once if somebody else has it.
-    """
+def locked(path: Path) -> Iterator[None]:
+    """One process at a time; the others wait. The system releases the lock if the process dies."""
     with path.open("ab") as f:
         if sys.platform == "win32":
             import msvcrt
 
             f.seek(0)
-            # LK_LOCK gives up with OSError after 10 s
-            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
+            while True:
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError as e:
+                    if e.errno != errno.EDEADLOCK:  # it gives up after 10 s
+                        raise
             try:
                 yield
             finally:
@@ -55,7 +58,7 @@ def locked(path: Path, wait: bool = True) -> Iterator[None]:
         else:
             import fcntl
 
-            fcntl.flock(f, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(f, fcntl.LOCK_EX)
             yield
 
 

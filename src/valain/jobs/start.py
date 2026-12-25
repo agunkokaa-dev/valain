@@ -12,12 +12,13 @@ from valain.jobs import files
 
 ROOT = Path(__file__).resolve().parents[3]
 PROGRAM = [sys.executable, "-m", "valain.jobs"]
+PATIENCE = 120.0  # seconds that the runner gets to begin
 
 
-def start(home: Path, number: int) -> None:
-    """Returns once the job has begun. From then on the runner needs neither us nor our parent.
+def start(home: Path, number: int) -> bool:
+    """Returns once the job has begun: whether the runner now needs neither us nor our parent.
 
-    RuntimeError if it ended before that.
+    RuntimeError if it didn't begin.
     """
     # A program in between, which ends at once: whoever ends the agent's program together with all
     # that it started can't find the runner through it (`taskkill /T` on Windows).
@@ -30,6 +31,7 @@ def start(home: Path, number: int) -> None:
     )
     if between.returncode:
         raise RuntimeError(between.stderr.decode("utf-8", errors="replace").strip()[-1000:])
+    return not between.stdout
 
 
 def _started(command: list[str], log: Path) -> subprocess.Popen[bytes]:
@@ -51,6 +53,7 @@ def _started(command: list[str], log: Path) -> subprocess.Popen[bytes]:
         return popen(alone | subprocess.CREATE_BREAKAWAY_FROM_JOB)
     except PermissionError:
         # shortcut: an agent's program can forbid that, and then a run ends with it: README.md
+        print("tied")
         return popen(alone)
 
 
@@ -58,10 +61,15 @@ def main(command: list[str]) -> int:
     home, number = Path(command[-2]), int(command[-1])
     log = files.path(home, number, "log")
     runner = _started(command, log)
-    while not files.load(home, number).steps:
+    until = time.monotonic() + PATIENCE
+    while not any(s["event"] == "begin" for s in files.load(home, number).steps):
         if runner.poll() is not None:
             said = log.read_text("utf-8", errors="replace").strip()
             print(f"the runner ended before it began: {said}", file=sys.stderr)
+            return 1
+        if time.monotonic() > until:
+            runner.kill()
+            print("the runner did not begin: another one is still at work", file=sys.stderr)
             return 1
         time.sleep(0.1)
     return 0

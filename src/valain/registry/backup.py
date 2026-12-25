@@ -169,13 +169,15 @@ class Backup:
 
     def _copy(self) -> tuple[list[str], bool]:
         """What kept it from being tried or written down, and whether the folder is on our drive."""
+        problems: list[str] = []
         try:
             if not self._choice.exists():
                 return [], False
             # Two programs on one project: the slower must not put an older log over a newer one
             with locked(self.registry / "backup.json.lock"):
                 note = self._note()
-                held, note["problems"] = back_up(self.registry, Path(note["folder"]))
+                held, problems = back_up(self.registry, Path(note["folder"]))
+                note["problems"] = problems
                 now = f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}"
                 for name, (entries, head) in held.items():
                     note["logs"][name] = {"time": now, "entries": entries, "head": head}
@@ -184,7 +186,7 @@ class Backup:
             here = self.registry.stat().st_dev
             return [], folder.is_dir() and os.stat(folder).st_dev == here
         except Exception as e:  # whatever it is, the human must see that there is no good copy
-            return [str(e) or type(e).__name__], False
+            return [*problems, str(e) or type(e).__name__], False
 
     def _note(self) -> dict[str, Any]:
         """ValueError if it is damaged."""
