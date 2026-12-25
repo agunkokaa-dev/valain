@@ -9,14 +9,15 @@ const HISTORY = 10 * 60e3, MAXBARS = 720, REACH = 0.01, SILENT = 9000;
 
 export class Market {
   constructor(coin) {
-    Object.assign(this, { coin, bids: new Map(), asks: new Map(), bookOk: false, tick: 0, base: 0, cols: new Map(), off: null,
+    Object.assign(this, { coin, bids: new Map(), asks: new Map(), bookOk: false, reach: null, tick: 0, base: 0, cols: new Map(), off: null, id: null,
       m1: [], m5: [], liqs: [], last: 0, chg: null, fund: null, next: 0, vol: 0 });
     this.clearTrades();
   }
   clearTrades() { this.s5 = []; this.tape = []; this.bigs = []; this.prof = new Map(); this.since = 0; }
   now() { return Date.now() + (this.off || 0); }
-  /* How far Binance's clock is ahead of this PC's. */
-  clock(E) { const d = E - Date.now(); this.off = this.off === null ? d : Math.max(d, this.off - 0.05); }
+  /* How far Binance's clock is ahead of this PC's: as much as its fastest message says. It may slowly
+     shrink again, half a millisecond per second, because clocks drift. */
+  clock(E) { const t = Date.now(), d = E - t; this.off = this.off === null ? d : Math.max(d, this.off - Math.max(0, t - this.heard) * 0.0005); this.heard = t; }
   setTick(prices) {
     const a = [...new Set(prices)].sort((x, y) => x - y); let t = Infinity;
     for (let i = 1; i < a.length; i++) t = Math.min(t, a[i] - a[i - 1]);
@@ -37,7 +38,7 @@ export class Market {
       if (a.length > MAXBARS) a.splice(0, a.length - MAXBARS);
     }
     b.h = Math.max(b.h, p); b.l = Math.min(b.l, p); b.c = p; b[sell ? 's' : 'b'] += usd;
-    if (this.base) this.addProfile(p, usd, sell);
+    this.addProfile(p, usd, sell);
     let e = this.tape[this.tape.length - 1];
     if (e && !e.liq && e.T === T && e.sell === sell) { e.usd += usd; e.p = p; }
     else { this.tape.push(e = { T, p, usd, sell }); if (this.tape.length > 3000) this.tape.splice(0, 1000); }
@@ -55,7 +56,12 @@ export class Market {
     for (const p of this.asks.keys()) if (p < a) a = p;
     return [b, a];
   }
-  /* One look at the whole book, added to the column of these five seconds. */
+  /* Binance's answer has 1,000 prices per side. Farther ones are only known if they changed since, so
+     they say nothing. reach: from where to where the book is complete, and the price at that time. */
+  knows(p) { return this.bookOk && p >= this.reach.lo && p <= this.reach.hi; }
+  /* The price has gone half the way to an end of what is known. */
+  leaving() { const { lo, hi, mid } = this.reach, p = this.last; return p > 0 && (p - lo < (mid - lo) / 2 || hi - p < (hi - mid) / 2); }
+  /* One look at the known part of the book, added to the column of these five seconds. */
   sample(at) {
     const [b, a] = this.best(); if (!b || a === Infinity) return;
     const mid = (a + b) / 2, t = Math.floor(at / S5) * S5; let c = this.cols.get(t);
@@ -65,10 +71,10 @@ export class Market {
       if (this.cols.size > MAXBARS) this.cols.delete(this.cols.keys().next().value);
     }
     c.n++;
-    for (const side of [this.bids, this.asks]) for (const [p, q] of side) {
+    for (const side of [this.bids, this.asks]) for (const [p, q] of side) if (this.knows(p)) {
       const i = Math.floor(p / this.base + 1e-6) - c.lo;
-      if (i >= 0 && i < c.a.length) c.a[i] += p * q; else if (Math.abs(p / mid - 1) > 0.05) side.delete(p);
-    }
+      if (i >= 0 && i < c.a.length) c.a[i] += p * q;
+    } else if (Math.abs(p / mid - 1) > 0.05) side.delete(p);
   }
   setBar(name, bar) {
     const a = this[name], l = a[a.length - 1];
@@ -77,7 +83,7 @@ export class Market {
 }
 
 /* Says 'live' once everything is there: the order book, the trades of the last minutes without a gap,
-   and the candles. Says 'none' as soon as anything is missing, and then tries again until stop(). */
+   and the candles. Says 'none' if one of them is missing or old, and then tries again until stop(). */
 export class LiveFeed {
   constructor(m, onStatus) { this.m = m; this.on = onStatus; this.dead = false; this.tries = 0; this.open(); }
   stop() { this.dead = true; this.close(); }
@@ -88,11 +94,12 @@ export class LiveFeed {
   }
   fail(why) {
     if (this.dead) return;
-    this.close(); this.m.bookOk = false; this.on('none', why);
+    if (this.isLive && Date.now() - this.liveAt > 60e3) this.tries = 0;   /* a connection that keeps dropping gets longer pauses */
+    this.isLive = false; this.close(); this.m.bookOk = false; this.on('none', why);
     this.again = setTimeout(() => this.open(), Math.min(20e3, 1500 * 2 ** this.tries++));
   }
   ready() {
-    if (!this.isLive && this.m.bookOk && this.hasTrades && this.hasCandles) { this.isLive = true; this.tries = 0; this.on('live'); }
+    if (!this.isLive && this.m.bookOk && this.hasTrades && this.hasCandles) { this.isLive = true; this.liveAt = Date.now(); this.on('live'); }
   }
   async get(path) {
     const r = await fetch('/binance' + path);
@@ -101,45 +108,61 @@ export class LiveFeed {
   }
   open() {
     this.close(); const run = this.run, m = this.m, s = m.coin.toLowerCase() + 'usdt', S = m.coin + 'USDT';
-    Object.assign(this, { queue: [], pending: [], missed: 0, lastId: null, lastU: null, checked: false, asking: false, asked: 0,
-      filling: false, isLive: false, hasTrades: false, hasCandles: false });
-    const heard = [];
+    Object.assign(this, { queue: [], lastId: null, filling: false, done: 0, goal: 0, behind: 0,
+      changes: [], lastU: null, answer: null, missed: 0, asking: false, asked: 0, noBook: Date.now(),
+      isLive: false, hasTrades: false, hasCandles: false, heard: [] });
+    m.off = null; const heard = this.heard;
     const sock = (path, streams, hear) => {
       const n = heard.push(Date.now()) - 1;
       let w; try { w = new WebSocket(STREAM + path + '/stream?streams=' + streams.map((x) => s + '@' + x).join('/')); } catch { this.again = setTimeout(() => this.fail('no connection')); return; }
-      w.onmessage = (e) => { if (run !== this.run) return; heard[n] = Date.now(); hear(JSON.parse(e.data).data); };
+      w.onmessage = (e) => { if (run !== this.run) return; const d = JSON.parse(e.data).data; m.clock(d.E); heard[n] = Math.min(Date.now(), d.E - m.off); hear(d); };
       w.onerror = w.onclose = () => { if (run === this.run) this.fail('connection closed'); };
       this.ws.push(w);
     };
-    sock('public', ['depth@100ms'], (d) => { m.clock(d.E); this.depth(d, S, run); });
+    sock('public', ['depth@100ms'], (d) => this.depth(d, S, run));
     sock('market', ['aggTrade', 'markPrice@1s', 'ticker', 'forceOrder', 'kline_1m', 'kline_5m'], (d) => this.market(d, S, run));
-    /* A socket can stay open and send nothing, so silence counts as a failure too: each of the two
-       has something to say at least once a second. */
-    this.watch = setInterval(() => { if (heard.some((t) => Date.now() - t > SILENT)) this.fail('silent'); }, 1000);
+    this.watch = setInterval(() => this.check(), 1000);
     for (const part of [this.history(S, run), this.candles(S, run)]) part.catch(() => { if (run === this.run) this.fail('no past data'); });
   }
-  async depth(d, S, run) {
+  /* A connection can stay open and send nothing, or only old news. Each of the two has something to
+     say every second or two. Trades can pause, but ticker and candles name the newest one. */
+  check() {
+    if (!this.ws.length) return;   /* it is waiting to try again */
+    const old = (t) => t > 0 && Date.now() - t > SILENT;
+    if (this.heard.some(old)) this.fail('silent or late');
+    else if (old(this.behind)) this.fail('trades are missing');
+    else if (this.isLive && !this.m.bookOk && old(this.noBook)) this.fail('no order book');
+  }
+  /* The order book is a snapshot and the changes after it. Every change names the one before it. If
+     one is missing, the book is wrong from there on, and a new snapshot is needed. */
+  depth(d, S, run) {
     const m = this.m;
-    if (this.lastU === null) {
-      this.pending.push(d);
-      if (this.asking || Date.now() - this.asked < 1500 * 2 ** this.missed) return;   /* never hammer Binance */
-      this.asking = true; this.asked = Date.now();
-      let j; try { j = await this.get('/fapi/v1/depth?symbol=' + S + '&limit=1000'); } catch { if (run === this.run) { this.asking = false; if (++this.missed > 3) this.fail('no order book'); } return; }
-      if (run !== this.run) return;
-      this.asking = false;
-      const rest = this.pending.filter((x) => x.u >= j.lastUpdateId); this.pending = [];
-      if (rest.length && rest[0].U > j.lastUpdateId) return;   /* the snapshot is too old: ask again at a later message */
-      m.bids = new Map(j.bids.map(([p, q]) => [+p, +q])); m.asks = new Map(j.asks.map(([p, q]) => [+p, +q]));
-      if (!m.base) { m.setTick([...m.bids.keys(), ...m.asks.keys()]); for (const t of m.tape) if (!t.liq) m.addProfile(t.p, t.usd, t.sell); }
-      this.lastU = j.lastUpdateId;
-      for (const x of rest) { this.apply(x); this.lastU = x.u; }
-      this.checked = rest.length > 0; m.bookOk = true; this.ready();
-      return;
-    }
-    if (d.u < this.lastU) return;
-    /* Every change names the one before it. If one is missing, the book is wrong from there on. */
-    if (this.checked && d.pu !== this.lastU) { this.lastU = null; this.checked = false; m.bookOk = false; return this.depth(d, S, run); }
-    this.checked = true; this.apply(d); this.lastU = d.u;
+    if (this.lastU !== null && d.pu !== this.lastU) { this.changes = []; if (m.bookOk) { m.bookOk = false; this.noBook = Date.now(); } }
+    this.lastU = d.u;
+    if (m.bookOk) this.apply(d);
+    if (m.bookOk && !m.leaving() && !this.asking && !this.answer) return;
+    this.changes.push(d);
+    if (this.answer) this.join();
+    else if (!this.asking && Date.now() - this.asked >= 1500 * 2 ** this.missed) this.snapshot(S, run);   /* never hammer Binance */
+  }
+  async snapshot(S, run) {
+    this.asking = true; this.asked = Date.now(); this.changes = this.changes.slice(-1);
+    let j = null; try { j = await this.get('/fapi/v1/depth?symbol=' + S + '&limit=1000'); } catch {}
+    if (run !== this.run) return;
+    this.asking = false; this.answer = j;
+    if (j) this.join(); else if (++this.missed > 3) { this.missed = 3; if (!this.m.bookOk) this.fail('no order book'); }
+  }
+  join() {
+    const m = this.m, j = this.answer, rest = this.changes.filter((x) => x.u >= j.lastUpdateId);
+    if (!rest.length) return;   /* the change that follows is still to come */
+    this.answer = null; this.changes = [];
+    if (rest[0].U > j.lastUpdateId) return;   /* the snapshot is too old: ask again at a later change */
+    const sides = [j.bids, j.asks].map((side) => new Map(side.map(([p, q]) => [+p, +q])));
+    if (!m.base) m.setTick([...sides[0].keys(), ...sides[1].keys()]);
+    [m.bids, m.asks] = sides; for (const x of rest) this.apply(x);
+    const [b, a] = m.best();
+    m.reach = { lo: j.bids.length < 1000 ? 0 : +j.bids.at(-1)[0], hi: j.asks.length < 1000 ? Infinity : +j.asks.at(-1)[0], mid: m.last || (a + b) / 2 };
+    this.missed = 0; m.bookOk = true; this.ready();
   }
   apply(d) {
     for (const [side, rows] of [[this.m.bids, d.b], [this.m.asks, d.a]]) for (const [p, q] of rows) +q ? side.set(+p, +q) : side.delete(+p);
@@ -148,11 +171,16 @@ export class LiveFeed {
     const m = this.m;
     if (d.e === 'aggTrade') { this.queue.push(d); this.drain(S, run); }
     else if (d.e === 'markPriceUpdate') { m.fund = +d.r; m.next = d.T; }
-    else if (d.e === '24hrTicker') { m.chg = +d.P; m.vol = +d.q; m.last = m.last || +d.c; }
+    else if (d.e === '24hrTicker') { m.chg = +d.P; m.vol = +d.q; m.last = m.last || +d.c; this.newest(d.L); }
     else if (d.e === 'forceOrder') { const o = d.o, e = { T: o.T, p: +o.ap || +o.p, usd: (+o.ap || +o.p) * +o.z, sell: o.S === 'SELL', liq: true }; m.liqs.push(e); if (m.liqs.length > 2000) m.liqs.splice(0, 1000); m.tape.push(e); }
-    else if (d.e === 'kline') { const k = d.k; m.setBar(k.i === '1m' ? 'm1' : 'm5', { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, b: +k.Q, s: k.q - k.Q }); }
+    else if (d.e === 'kline') { const k = d.k; m.setBar(k.i === '1m' ? 'm1' : 'm5', { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, b: +k.Q, s: k.q - k.Q }); this.newest(k.L); }
   }
-  agg(d) { if (d.a > this.lastId) { this.lastId = d.a; this.m.trade(d.T, +d.p, +d.q, d.m); } }
+  /* L: the number of a trade that has happened. It must arrive here too. */
+  newest(L) { if (this.done && !this.goal && L > this.done) { this.goal = L; this.behind = Date.now(); } }
+  agg(d) {
+    if (d.a > this.lastId) { this.lastId = this.m.id = d.a; this.m.trade(d.T, +d.p, +d.q, d.m); }
+    this.done = Math.max(this.done, d.l); if (this.done >= this.goal) this.goal = this.behind = 0;
+  }
   /* Trades are numbered without gaps. So a missing one shows, and is asked for before going on. */
   async drain(S, run) {
     if (this.lastId === null || this.filling) return;
@@ -170,21 +198,25 @@ export class LiveFeed {
     this.filling = false;
     if (!this.hasTrades) { this.hasTrades = true; this.ready(); }
   }
-  /* The last ten minutes of trades, as far as ten requests reach. */
+  /* The last ten minutes of trades, or after a cut all since then, as far as ten requests reach. */
   async history(S, run) {
-    let all = [];
+    const m = this.m, had = m.id; let all = [];
     for (let i = 0; i < 10; i++) {
       const j = await this.get('/fapi/v1/aggTrades?symbol=' + S + '&limit=1000' + (all.length ? '&fromId=' + Math.max(0, all[0].a - 1000) : ''));
       if (run !== this.run) return;
       all = (all.length ? j.filter((x) => x.a < all[0].a) : j).concat(all);
-      if (j.length < 1000 || all[0].T < Date.now() + (this.m.off || 0) - HISTORY) break;
+      if (j.length < 1000 || (had === null ? all[0].T < m.now() - HISTORY : all[0].a <= had + 1)) break;
     }
     if (!all.length) throw Error('no trades');
-    const liqs = this.m.tape.filter((e) => e.liq);
-    this.m.clearTrades(); this.lastId = all[0].a - 1;
-    const from = Math.ceil(all[0].T / S5) * S5;   /* the first five seconds are only partly here */
+    while (!m.base) { await new Promise((r) => setTimeout(r, 100)); if (run !== this.run) return; }   /* the price steps come with the order book */
+    let from = 0;
+    if (had !== null && all[0].a <= had + 1) this.lastId = had;   /* nothing is missing in between: go on */
+    else {
+      const liqs = m.tape.filter((e) => e.liq); m.clearTrades(); m.tape = liqs;
+      this.lastId = all[0].a - 1; from = Math.ceil(all[0].T / S5) * S5;   /* the first five seconds are only partly here */
+    }
     for (const x of all) if (x.T >= from) this.agg(x); else this.lastId = x.a;
-    this.m.tape = this.m.tape.concat(liqs).sort((a, b) => a.T - b.T);
+    m.tape.sort((a, b) => a.T - b.T);
     await this.drain(S, run);
   }
   /* Just after a candle has ended, Binance may still answer with an unfinished one. Its amounts only

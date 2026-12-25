@@ -26,7 +26,7 @@
 </header>
 
 <main class="body">
-<div role="toolbar" aria-label="Drawing tools" class="box rail left">
+<div role="group" aria-label="Drawing tools" class="box rail left">
 <button type="button" class="icon" data-tool="look" data-tip="Look" aria-label="Look"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M11 2.500v6M11 13.500v6M2.500 11h6M13.500 11h6"/></svg></button>
 <button type="button" class="icon" data-tool="line" data-tip="Line" aria-label="Line"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M6.200 15.800l9.600-9.600"/><circle cx="4.800" cy="17.200" r="1.900"/><circle cx="17.200" cy="4.800" r="1.900"/></svg></button>
 <button type="button" class="icon" data-tool="level" data-tip="Price level" aria-label="Price level"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M2.500 11h5.600M13.900 11h5.600"/><circle cx="11" cy="11" r="1.900"/><path d="M4 5.500h14M4 16.500h14" stroke-dasharray="1.500 3"/></svg></button>
@@ -41,7 +41,7 @@
 <section aria-label="Chart" class="box middle chart">
 <div class="bar"><h2 id="title">BTC perpetual</h2><span id="ohlc"></span></div>
 <div class="stage" id="stage">
-<canvas id="c" role="img" aria-label="Candles over a map of waiting orders, a price ladder, and buyers minus sellers added up"></canvas>
+<canvas id="c" role="img" tabindex="0" aria-label="Candles over a map of waiting orders, a price ladder, and buyers minus sellers added up. Plus and minus change how many candles there are."></canvas>
 <p class="help" id="help"></p>
 <div class="nodata" id="nodata" hidden><strong>No data</strong><span id="why"></span></div>
 </div>
