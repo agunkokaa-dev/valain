@@ -55,10 +55,13 @@ saved.set('valain-loss', '20'); answers = all;
 /* The scripts of the page itself, only with addresses that node can load */
 mkdirSync(join(tmp, 'static')); writeFileSync(join(tmp, 'static', 'package.json'), '{"type":"module"}');
 for (const name of readdirSync(folder)) if (/\.m?js$/.test(name)) writeFileSync(join(tmp, 'static', name), text(folder, name).replaceAll("'/static/", "'./"));
+for (const part of page.all()) if (part.tag === 'script') assert.equal(part.kept.type, 'module'); // a browser can't load them otherwise
 for (const part of page.all()) if (part.tag === 'script') import(pathToFileURL(join(tmp, part.kept.src))).catch((e) => { console.error(e); process.exit(1); }); // research.js goes on asking, so it never ends
 await settled(); assert.equal(said('problem'), '');
 assert.deepEqual(['idea', 'choose', 'title', 'table', 'luck', 'could', 'fall', 'bar', 'starts', 'fresh', 'limit', 'none', 'norun'].filter((id) => !seen(id)), ['none', 'norun']);
 
+const slider = (id) => [$(id).tag, $(id).kept.type, $(id).kept.step];
+assert.deepEqual([$('which').tag, slider('loss')], ['select', ['input', 'range', '1']]);
 /* The table has the largest fall in percent, and never the other one instead */
 assert.deepEqual($('runs').children.map((row) => [Number.parseInt(cells(row)[0], 10), cells(row)[3]]), [[3, '25.00%'], [2, '–'], [1, 'not known']]);
 assert.equal(said('compared').startsWith('The best white dot reached '), true);
