@@ -1,6 +1,6 @@
 /* What the Research page says about the runs of an idea (P10.7). Nothing here touches a page, so
    node can test it. Nothing here ranks runs: the best try is told only beside the luck line. */
-import { count, money, some } from './runs.mjs';
+import { count, money, ranges, some, ticks } from './runs.mjs';
 
 export const REAL = 'After real costs';
 export const result = (r) => r.costs?.find((c) => c.name === REAL);
@@ -33,7 +33,30 @@ export function dots(steps) {
   return found;
 }
 
-const ratio = (v) => v.toFixed(2).replace('-', '−');
+/* The same tries with their settings, for the map (P10.13): first the fixed ones of a verdict (window: null), then what each search tried. A try whose search is missing in the file is left out. */
+export function settings(steps) {
+  const found = []; let here = null;
+  for (const s of steps) {
+    if (s.event === 'train' || s.event === 'configurations') found.push(here = { window: s.window ?? null, of: s.of ?? null, tries: [] });
+    else if (s.event === 'test') here = null;
+    else if (s.event === 'try') here?.tries.push({ params: s.params, sharpe: s.sharpe, trades: s.trades, profit: s.profit });
+  }
+  return found.filter((v) => v.tries.length).sort((a, b) => (a.window !== null) - (b.window !== null));
+}
+
+/* Where each try lies on the map, from 0 to 1, in order from left to right: across goes one value, up a second one, or the Sharpe ratio if there is no second one. The axes are the ranges in the rules, so what was never tried stays empty. */
+export function laid(tries, source, across, up) {
+  const asked = Object.fromEntries(ranges(source).map(([name, ...ends]) => [name, ends.map(Number)])), of = (t, name) => name ? t.params['p_' + name] : t.sharpe;
+  const axis = (name) => {
+    const all = [...tries.map((t) => of(t, name)), ...(name ? asked[name] ?? [] : [0])], marks = ticks(Math.min(...all), Math.max(...all));
+    const [low, high] = name ? [Math.min(...all), Math.max(...all)] : [marks[0], marks.at(-1)];
+    return { low, high, marks: marks.filter((m) => m >= low && m <= high), place: (v) => high > low ? (v - low) / (high - low) : .5 };
+  };
+  const x = axis(across), y = axis(up);
+  return { x, y, dots: tries.map((t) => ({ ...t, x: x.place(of(t, across)), y: y.place(of(t, up)) })).sort((a, b) => a.x - b.x || a.y - b.y) };
+}
+
+export const ratio = (v) => v.toFixed(2).replace('-', '−');
 /* The sentence under the picture, and the figures beside it */
 export function compared(run, { whole }) {
   if (!run.luck || !whole.length) return { text: run.answer ? 'This verdict has no luck line: its tries could not be compared.' : 'There is no luck line for this run yet: it takes a finished verdict.', numbers: [] };

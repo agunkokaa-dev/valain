@@ -47,6 +47,23 @@
 <aside aria-label="Chosen run"><h3 id="run-name"></h3><dl id="numbers"></dl><p class="soft" id="outcome"></p></aside>
 </section>
 
+<section class="card picture" id="map" aria-labelledby="map-name" hidden>
+<div class="charts"><h3 id="map-name">Settings map</h3>
+<p class="warn" id="lost"></p>
+<div id="mapped">
+<p class="soft">Each dot is one try with its own values. If the good ones form a wide area, the exact value hardly matters. A lone good one is probably luck.</p>
+<div class="axes"><label>Tries <select id="view"></select></label><label id="for-across">Across <select id="across"></select></label><label id="for-up">Up <select id="up"></select></label></div>
+<p class="soft" id="about"></p>
+<h4 id="upwards"></h4>
+<div class="plot map" id="places" role="img"></div>
+<h4 id="sideways"></h4>
+<p class="soft signs"><span class="plus">Above 0</span><span class="minus">0 or less</span><span id="strength"></span></p>
+<input type="range" id="one-try" min="1" step="1" aria-label="Go through the tries, from left to right">
+<p>Changing the range after looking at this is a new try on days you have already seen.</p>
+</div></div>
+<aside aria-label="Chosen try" id="one"><p class="soft" id="which-try"></p><h3 id="its-values"></h3><dl id="its-numbers"></dl></aside>
+</section>
+
 <div class="two">
 <section class="card half" id="limit" aria-labelledby="limit-name">
 <h3 id="limit-name">Most tries for this idea</h3>

@@ -1,7 +1,7 @@
 /* The Research page (P10.7): the runs of an idea side by side, next to what luck alone would give. */
 import { look as backup } from '/static/backup.js';
-import { coins, count, money, some, span, ticks } from '/static/runs.mjs';
-import { changed, compared, dots, fell, left, live, result } from '/static/tries.mjs';
+import { coins, count, money, some, span, ticks, values } from '/static/runs.mjs';
+import { changed, compared, dots, fell, laid, left, live, ratio, result, settings } from '/static/tries.mjs';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); return e; };
@@ -22,6 +22,10 @@ function fill(box, list, build) {
   box.dataset.shown = text; box.replaceChildren(...list.map(build)); if (at) box.querySelector('[href="' + CSS.escape(at) + '"]')?.focus();
 }
 const runs = () => all.runs.filter((r) => String(r.idea ?? 'none') === key());
+const figures = (list) => list.map(([k, v]) => make('div', '', make('dt', '', k), make('dd', '', v)));
+const short = (m) => String(Number(m.toPrecision(6))).replace('-', '−');
+/* The lines of a picture, with their numbers at the right. y: 0 at the top, 1 at the bottom */
+const lines = (marks, y) => marks.flatMap((m) => { const l = make('i', m ? 'rule' : 'rule zero'), s = make('span', 'mark', short(m)); l.style.top = s.style.top = pc(y(m)); return [l, s]; });
 
 function table(mine) {
   $('table').hidden = !mine.length; $('norun').hidden = mine.length > 0;
@@ -36,36 +40,69 @@ function table(mine) {
 }
 
 async function picture(mine) {
-  const now = turn, drawn = mine.slice(0, DRAWN).reverse();
+  const now = turn, drawn = mine.slice(0, DRAWN).reverse(), lost = [];
   for (const r of drawn) if (!tries.has(r.number)) {
     const j = await ask('/api/jobs/' + r.number); if (now !== turn) return;
-    const d = dots(j.steps || []); if (r.state === 'running') r.dots = d; else if (j.steps) tries.set(r.number, d);
+    if (!j.steps) lost.push('The settings of run ' + r.number + ' can’t be shown: ' + j.error);
+    const d = { ...dots(j.steps || []), maps: settings(j.steps || []) }; if (r.state === 'running') r.dots = d; else if (j.steps) tries.set(r.number, d);
   }
-  const of = (r) => tries.get(r.number) || r.dots || { tuned: [], whole: [] };
+  const of = (r) => tries.get(r.number) || r.dots || { tuned: [], whole: [], maps: [] };
   const seen = drawn.filter((r) => of(r).tuned.length + of(r).whole.length);
-  $('luck').hidden = !seen.length; if (!seen.length) return;
-  if (!seen.some((r) => r.number === chosen)) chosen = seen.at(-1).number;
+  $('luck').hidden = !seen.length; if (!seen.some((r) => r.number === chosen)) chosen = seen.at(-1)?.number;
+  const r = seen.find((x) => x.number === chosen); map(r, r ? of(r).maps : [], lost.join(' ')); if (!r) return;
   const values = seen.flatMap((r) => [...of(r).tuned, ...of(r).whole, ...(r.luck ? [r.luck.sharpe] : [])]), marks = ticks(Math.min(0, ...values), Math.max(0, ...values));
   const low = marks[0], high = marks.at(-1), y = (v) => (high - v) / (high - low), wide = 1 / seen.length;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), label = make('div', '');
   svg.setAttribute('viewBox', '0 0 1000 1000'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'The tries of ' + some(seen.length, 'run', 'runs') + ', and the luck line of each verdict. The sentence below says how they compare.');
   const draw = (d, cls) => { const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); svg.append(p); };
-  const axis = marks.flatMap((m) => { const l = make('i', m ? 'rule' : 'rule zero'), s = make('span', 'mark', String(Number(m.toPrecision(6))).replace('-', '−')); l.style.top = s.style.top = pc(y(m)); return [l, s]; });
   seen.forEach((r, i) => {
     const { tuned, whole } = of(r), n = tuned.length + whole.length, x = (k) => (i + .04 + .92 * (k + .5) / n) * wide * 1000, on = r.number === chosen ? '' : ' dim';
     const path = (list, from) => list.map((v, k) => 'M' + x(from + k).toFixed(1) + ' ' + (y(v) * 1000).toFixed(1) + 'h.01').join('');
     draw(path(tuned, 0), 'tuned' + on); draw(path(whole, tuned.length), 'whole' + on);
     if (r.luck) { draw('M' + ((i + .04) * wide * 1000).toFixed(1) + ' ' + (y(r.luck.sharpe) * 1000).toFixed(1) + 'H' + ((i + .96) * wide * 1000).toFixed(1), 'luck-line' + on); if (r.number === chosen) { label.className = 'luck-mark'; label.textContent = 'Luck'; Object.assign(label.style, { left: pc((i + .04) * wide), top: pc(y(r.luck.sharpe)) }); } }
   });
-  $('dots').replaceChildren(...axis, svg, ...(label.textContent ? [label] : []));
+  $('dots').replaceChildren(...lines(marks, y), svg, ...(label.textContent ? [label] : []));
   const at = $('picks').contains(document.activeElement) && document.activeElement.textContent;
   $('picks').replaceChildren(...seen.map((r) => { const b = make('button', '', String(r.number)); b.type = 'button'; b.setAttribute('aria-pressed', String(r.number === chosen)); b.setAttribute('aria-label', 'Run ' + r.number); b.onclick = () => { chosen = r.number; turn += 1; picture(mine); }; return b; }));
   if (at) [...$('picks').children].find((b) => b.textContent === at)?.focus();
-  const r = seen.find((x) => x.number === chosen), { text, numbers } = compared(r, of(r));
+  const { text, numbers } = compared(r, of(r));
   $('compared').textContent = text; $('run-name').textContent = 'Run ' + r.number;
-  $('numbers').replaceChildren(...[['Tuning tries', count(of(r).tuned.length)], ['Tries over all tested days', count(of(r).whole.length)], ...numbers].map(([k, v]) => make('div', '', make('dt', '', k), make('dd', '', v))));
+  $('numbers').replaceChildren(...figures([['Tuning tries', count(of(r).tuned.length)], ['Tries over all tested days', count(of(r).whole.length)], ...numbers]));
   $('outcome').textContent = r.answer ? 'The verdict said ' + r.answer + '.' : '';
 }
+
+/* The settings map (P10.13). on: what the human chose to see, for this run only. It starts with the fixed settings and the try farthest left: none is called the best. */
+let on = {}, near = () => {};
+function map(r, maps, lost) {
+  $('map').hidden = !maps.length && !lost; $('lost').textContent = lost; $('mapped').hidden = $('one').hidden = !maps.length; if (!maps.length) return;
+  if (on.run !== r.number) on = { run: r.number };
+  const again = () => map(r, maps, lost), choose = (id, list, now) => fill($(id), list.map(([v, text]) => [v, text, v === now]), ([v, text, is]) => { const o = make('option', '', text); o.value = v; o.selected = is; return o; });
+  const seen = maps.find((m) => String(m.window) === on.view) || maps[0], fixed = seen.window === null, names = Object.keys(seen.tries[0].params).map((p) => p.slice(2));
+  const across = on.across || names[0], up = names.length < 2 ? null : on.up || names[1], { x, y, dots } = laid(seen.tries, r.source, across, up), most = Math.max(...dots.map((d) => Math.abs(d.sharpe))) || 1;
+  choose('view', maps.map((m) => [String(m.window), m.window === null ? some(m.tries.length, 'fixed setting', 'fixed settings') : m.of === 1 ? 'This search' : 'Search in window ' + m.window + ' of ' + m.of]), String(seen.window));
+  $('for-across').hidden = $('for-up').hidden = names.length < 3; choose('across', names.map((n) => [n, n]), across); choose('up', names.map((n) => [n, n]), up);
+  $('view').onchange = (e) => { on = { ...on, view: e.target.value, dot: null }; again(); };
+  $('across').onchange = (e) => { on.up = e.target.value === up ? across : up; on.across = e.target.value; again(); };
+  $('up').onchange = (e) => { on.across = e.target.value === across ? up : across; on.up = e.target.value; again(); };
+  const ends = (name, a) => name + ', from ' + short(a.low) + ' to ' + short(a.high);
+  $('map-name').textContent = 'Settings map of run ' + r.number;
+  $('about').textContent = fixed ? 'These were drawn at random and cover all the tested days, so this is the fair picture. They are the white dots above, and the luck line belongs to them.' : 'These are the days the run was tuned on. After its first 30 tries a search goes where results were good, so many dots in one place don’t mean that the place is good.';
+  $('upwards').textContent = '↑ ' + (up ? ends(up, y) : 'Sharpe ratio per year'); $('sideways').textContent = '→ ' + ends(across, x);
+  $('strength').textContent = 'The stronger the colour, the farther from 0. Full colour here: ' + ratio(most) + ' above or below it.';
+  const marks = dots.map((d) => { const e = make('b', d.sharpe > 0 ? 'plus' : 'minus'); e.style.left = pc(d.x); e.style.top = pc(1 - d.y); e.style.setProperty('--much', pc(Math.abs(d.sharpe) / most)); return e; });
+  const below = x.marks.map((m) => { const s = make('span', 'under', short(m)); s.style.left = pc(x.place(m)); return s; });
+  $('places').replaceChildren(...lines(y.marks, (v) => 1 - y.place(v)), ...below, ...marks);
+  $('places').setAttribute('aria-label', some(dots.length, 'try', 'tries') + ' by ' + (up ? across + ' and ' + up : across) + '. The slider below goes through them, and says the numbers of each.');
+  const slider = $('one-try'), pick = (i) => {
+    const d = dots[i]; on.dot = JSON.stringify(d.params); marks.forEach((m, k) => m.classList.toggle('picked', k === i)); slider.value = i + 1;
+    slider.setAttribute('aria-valuetext', values(d.params) + ': Sharpe ratio ' + ratio(d.sharpe) + ', ' + some(d.trades, 'trade', 'trades') + ', ' + money(d.profit) + ' USDT');
+    $('which-try').textContent = (i + 1) + ' of ' + dots.length + ', from left to right'; $('its-values').textContent = values(d.params);
+    $('its-numbers').replaceChildren(...figures([['Sharpe ratio per year', ratio(d.sharpe)], ['Trades', count(d.trades)], ['After costs, USDT', money(d.profit)]]));
+  };
+  slider.max = dots.length; slider.oninput = () => pick(slider.value - 1); pick(Math.max(0, dots.findIndex((d) => JSON.stringify(d.params) === on.dot)));
+  near = (e) => { const b = $('places').getBoundingClientRect(), far = (d) => Math.hypot(b.x + d.x * b.width - e.clientX, b.y + (1 - d.y) * b.height - e.clientY); pick(dots.reduce((a, d, i) => far(d) < far(dots[a]) ? i : a, 0)); };
+}
+$('places').onpointermove = $('places').onpointerdown = (e) => near(e);
 
 function you(mine) {
   const run = mine.find((r) => r.honest?.fall_share != null), budget = Math.max(0, Number($('budget').value) || 0), limit = Number($('loss').value), l = live(run, budget, limit), [bar, mark] = $('fall').children;
@@ -89,6 +126,8 @@ function draw() {
   $('used').textContent = 'Try as often as you like. ' + some(real.length, 'run', 'runs') + ' so far' + (idea ? ', ' + some(idea.tries, 'try', 'tries') + ' counted' + (idea.exams ? ', those of exams too.' : '.') : '.');
   $('exam').textContent = idea?.exams ? 'Taken ' + (idea.exams === 1 ? 'once' : count(idea.exams) + ' times') + '. Its days and results aren’t shown here.' : 'Closed for now. Nobody looks at these days.';
   $('made').hidden = real.length === mine.length;
+  const kept = idea && !idea.exams ? idea.tries + idea.made_up : 0; // tries without a file: it was deleted, or the run is older than the job runner
+  $('norun').textContent = kept ? 'The files of its runs aren’t in build/jobs/, so there is nothing to show. ' + (kept === 1 ? 'Its try still counts.' : 'Its ' + count(kept) + ' tries still count.') : 'No run yet. Your agent starts them.';
   table(mine); you(mine); turn += 1; picture(mine);
   $('limit').hidden = !idea; if (!idea) return;
   if (!typed) $('most').value = idea.most ?? '';

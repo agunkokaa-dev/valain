@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const { changed, compared, dots, fell, left, live, result } = await import(pathToFileURL(process.argv[2]));
+const { changed, compared, dots, fell, laid, left, live, result, settings } = await import(pathToFileURL(process.argv[2]));
 const [told, job, verdict] = process.argv.slice(3).map((f) => JSON.parse(readFileSync(f, 'utf8')));
 
 /* The page compares what the verdict compared: the configurations over all its tested days. */
@@ -20,6 +20,32 @@ assert.equal(said['Luck alone, about'], figure(run.luck.sharpe));
 assert.equal(said['Tries counted by then'], verdict.trials.counted.toLocaleString('en-US'));
 assert.equal(said['Step by step, as judged'], figure(verdict.costs[1].sharpe));
 assert.equal(result(run).profit, verdict.costs[1].profit);
+
+/* The settings map: each dot is its saved step, none is lost and none is new, and dots() stays plain numbers */
+const same = (a, b) => assert.deepEqual(a, b), plain = ({ params, sharpe, trades, profit }) => ({ params, sharpe, trades, profit });
+const saved = job.steps.filter((s) => s.event === 'try').map(plain), maps = settings(job.steps), [fixed, ...searches] = maps;
+same([maps.map((m) => m.window), maps.map((m) => m.of)], [[null, 1, 2], [null, 2, 2]]); // the fixed ones first
+same([...searches.flatMap((m) => m.tries), ...fixed.tries], saved);
+same(fixed.tries.map((t) => t.params), verdict.configurations.map((c) => c.params)); fixed.tries.forEach((t, i) => near(t.profit, verdict.configurations[i].profit));
+same([found.whole, found.tuned], [fixed.tries.map((t) => t.sharpe), searches.flatMap((m) => m.tries.map((t) => t.sharpe))]);
+for (const { tries } of maps) { // the rules have n from 2 to 40 and k from -1.5 to 3
+  const { x, y, dots: drawn } = laid(tries, run.source, 'n', 'k'); same([x.low, x.high, y.low, y.high], [2, 40, -1.5, 3]);
+  same(drawn.map((d) => JSON.stringify(plain(d))).sort(), tries.map((t) => JSON.stringify(t)).sort());
+  for (const d of drawn) { near(2 + d.x * 38, d.params.p_n); near(-1.5 + d.y * 4.5, d.params.p_k); }
+}
+/* One value: the Sharpe ratio goes up. Three: two are chosen, and tries at one place stay apart in the list. Fewer than 30 settings are fine. */
+const of3 = (a, b, c, sharpe) => ({ params: { p_a: a, p_b: b, p_c: c }, sharpe, trades: 1, profit: sharpe }), text3 = 'let a = ??(0..10, default 5)\n# let b = ??(7..8, default 7)\nlet b = ??(0.1..0.5, default 0.1)\nlet c = ??(1..3, default 1)';
+const three = [of3(10, 0.5, 1, -2), of3(0, 0.1, 3, 1), of3(0, 0.1, 1, 0.5), of3(5, 0.3, 2, 0)], place = ({ dots: d }) => d.map((e) => [e.x, Number(e.y.toFixed(9)), e.sharpe]);
+same(place(laid(three, text3, 'a', 'b')), [[0, 0, 1], [0, 0, 0.5], [0.5, 0.5, 0], [1, 1, -2]]);
+same(place(laid(three, text3, 'c', 'a')), [[0, 0, 0.5], [0, 1, -2], [0.5, 0.5, 0], [1, 0, 1]]);
+const single = laid(three, text3, 'a', null); same([single.y.low, single.y.high, single.y.marks], [-2, 1, [-2, -1, 0, 1]]);
+same(place(single).map(([x, y]) => [x, y]), [[0, Number((2.5 / 3).toFixed(9))], [0, 1], [0.5, Number((2 / 3).toFixed(9))], [1, 0]]);
+same(place(laid([of3(5, 1, 1, 1)], 'let a = ??(5..5, default 5)', 'a', null)), [[0.5, 1, 1]]); // one possible value: in the middle
+/* Of an exam the file has only its windows, and a try whose search is missing isn't put to another one */
+same(settings([{ event: 'begin' }, { event: 'window', window: 1, of: 21 }, { event: 'end', state: 'done' }]), []);
+const step = (event, more) => ({ event, ...more }), tried = (v) => step('try', three[v]);
+same(settings([tried(0), step('train', { window: 1, of: 2 }), tried(1), step('test', { window: 1 }), step('tested', { window: 1 }), tried(2), step('configurations'), tried(3)]).map((m) => [m.window, m.tries]), [[null, [three[3]]], [1, [three[1]]]]);
+same(settings([step('train', { window: 1, of: 1 })]), []); // begun, but nothing tried yet
 
 /* Above the line is no proof, below it is no evidence, and without a verdict nothing is best. */
 const made = (sharpe) => ({ luck: { trials: 1520, sharpe }, costs: [] });
