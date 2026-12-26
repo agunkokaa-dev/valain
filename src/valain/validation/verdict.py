@@ -454,7 +454,10 @@ def verdict(
         trades=tuple(paid),
         tries=tries,
         coins=coins,
-        honest=honest.numbers(strategy, config, _traded(steps), trades[False], changes[False]),
+        honest=honest.numbers(
+            *(strategy, config, _traded(steps), trades[False], changes[False], changes[True]),
+            exam=number is not None,
+        ),
     )
 
 

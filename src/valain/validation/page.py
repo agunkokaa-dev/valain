@@ -344,14 +344,74 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
         if stops["when"]
         else ""
     )
+    largest = ""  # not known for an exam, and in a file from before P9.6
+    if (share := h.get("worst_fall_share")) is not None:
+        largest = f" The largest fall in percent is {share:.1%}."
+        if share > h["deepest_fall_share"] + 1e-9:
+            largest += " That is another one, from a time when the account was smaller."
     return [
         *parts,
         f"<p>The deepest fall is {h['deepest_fall_share']:.1%} of the highest balance before it, "
-        "at the end of a day. If every trade open at one time had hit its stop, about "
+        f"at the end of a day.{largest} If every trade open at one time had hit its stop, about "
         f"{_usd(stops['loss'])} would have been lost at once, {stops['share']:.1%} of the wallet."
         f"{at} Fees are in it, but no market impact, no funding and no price that jumps past a "
         "stop. So a real loss can be larger.</p>",
+        *_survival(h),
     ]
+
+
+def _survival(h: Mapping[str, Any]) -> list[str]:
+    """How accounts that started in different months would have done (P9.6)."""
+    if (s := h.get("survival")) is None:  # an exam, or a file from before P9.6
+        return []
+    head, watched = "<h3>Account survival</h3>", s["watched"]
+    if not s["starts"]:
+        return [
+            head,
+            f"<p>Not known: each account is watched for {watched} days, and only {s['tested']:,} "
+            "days were tested.</p>",
+        ]
+    fees = {"": s} | ({" at double fees": s["double"]} if s["double"] else {})
+    rows = [
+        [
+            f"{same[0]['limit']}%",
+            *(
+                _n(x)
+                for row in same
+                for x in (
+                    f"{row['hit']} of {s['starts']}",
+                    "never" if row["quickest"] is None else _in_days(row["quickest"]),
+                )
+            ),
+        ]
+        for same in zip(*(f["limits"] for f in fees.values()), strict=True)
+        if same[0]["limit"] % 5 == 0
+    ]
+    columns = [_n(f"{x}{at}") for at in fees for x in ("Starts that hit it", "Quickest")]
+    worst = " ".join(
+        f"The worst start{at} was {_t(f['worst']['start'])}: it fell {f['worst']['share']:.1%}."
+        for at, f in fees.items()
+    )
+    overlap = "The starts overlap, so {0} starts are not {0} separate proofs. ".format(s["starts"])
+    if s["starts"] == 1:
+        overlap = ""
+    return [
+        head,
+        f"<p>What if you had started in another month? A fresh account of {_usd(s['wallet'])} "
+        "starts on the first tested day, and one on the first day of each month after it: "
+        f"{s['starts']} in all, each watched for {watched} days. It hits a limit when it has "
+        "fallen that far from its own highest balance, at the end of a day.</p>",
+        _table(["Limit", *columns], rows),
+        f"<p>{worst} The JSON file next to this page has every whole percent from "
+        f"{s['limits'][0]['limit']}% to {s['limits'][-1]['limit']}%.</p>",
+        f"<p>{overlap}Even an idea without skill can show 0: this describes pain, not skill. It "
+        f"also depends on the wallet and the {_usd(s['stake'])} per trade: with a larger wallet "
+        "and the same money per trade, every fall looks smaller.</p>",
+    ]
+
+
+def _in_days(days: int) -> str:
+    return f"{days} day{'s' * (days != 1)}"
 
 
 def _windows(doc: Mapping[str, Any]) -> list[str]:

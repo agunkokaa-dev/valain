@@ -1,4 +1,4 @@
-# Practice pages (P9.4, P9.5)
+# Practice pages (P9.4 to P9.6)
 
 Code: `src/valain/validation/practice.py`, `practice.js` and `practice.css`; the price lines: `lines.py`; the numbers next to holding the coins: `honest.py`. A page is for a person who wants to see what a strategy did. **Nothing on it is a check, and nothing on it changes a result.**
 
@@ -58,7 +58,9 @@ They are on the practice page and on the page of every verdict, under "Next to s
 | The same money | The most the idea could have in its trades at the same time: the money per trade × the most trades that can be open at once. That is the smallest of the setting, the number of coins tested on the same days, and what 99% of the wallet can pay (Freqtrade keeps 1% back). With the whole wallet instead, the result grows in proportion; the page shows that too |
 | The idea | Its profit after real costs, from the same trades as everywhere else |
 | Losing trades in a row | The longest run of trades that lost money after real costs, in the order they ended |
-| Deepest fall | The largest fall of the account from an earlier high, at the end of a day. Falls within a day can be deeper |
+| Deepest fall | The largest fall of the account from an earlier high, in USDT and as a share of that high, at the end of a day. Falls within a day can be deeper |
+| Largest fall in percent | The largest fall as a share of the highest balance before it (`worst_fall_share`). It can be another fall than the deepest one in USDT: 1,000 → 750 → 2,000 → 1,700 has a deepest fall of 300 USDT or 15%, but was down 25% before |
+| Account survival | How many of the accounts that start in different months fall as far as a limit. See below |
 | All open stops hit | For every trade: the way from its entry to its stop, and both fees. The page shows the highest sum of the trades that were open at one time |
 
 The page says plainly if the idea did worse than holding. Two warnings:
@@ -74,6 +76,34 @@ A payment at the very end of the last day isn't counted. Its rate and price belo
 
 If any of these numbers can't be calculated, the page says why. The result itself is never lost for it.
 
+### Account survival (P9.6, D-038)
+
+The deepest fall is that of somebody who started on the first day. Who started in a worse month had another experience.
+
+1. A fresh account with the full wallet starts on the first tested day, and one on the first day of every month after it. Each gets the daily results after real costs.
+2. Each is watched for exactly 180 days. A start with fewer days left isn't counted, so that all have the same chance. The number of starts comes from the data: with BTC the practice tests begin on 2020-12-23, and there are 32.
+3. It hits a limit on the first day on which it is that share **or more** below its own highest balance so far, at the end of the day.
+4. This is done for every whole percent from 2% to 40%. The JSON file has all of them, the page shows every fifth.
+
+**Example:** wallet 1,000, daily results +100, -50, -200, +100, +150, +300, a start on each day, watched for 3 days. Four starts have enough days. Their largest falls are 22.7%, 25%, 20% and 0%. So 3 of 4 hit a limit of 20%, the quickest after 1 day, and 1 of 4 hits a limit of 25%, after 2 days (`test_survival_as_in_the_plan`).
+
+| Key in `honest` | What it holds |
+|---|---|
+| `worst_fall_share` | The largest fall in percent, as a share |
+| `survival` | `watched` (180), `tested` (days), `wallet` and `stake` (USDT), `starts`, `limits` (for each: `limit` in percent, `hit`, and `quickest` in days or `null`), and `worst`: the day and the largest fall of the worst start. `double` has `starts`, `limits` and `worst` at double fees. It is `null` for a backtest, and if that run broke off |
+
+An exam has neither key, and its page shows nothing of this. With fewer than 180 tested days there are no starts, and the page says so. Files from before P9.6 have neither key, and their page leaves this part out.
+
+**It describes pain, not skill.** The starts overlap, so 32 starts are not 32 separate proofs. In 2,000 made-up histories of three years, with 31 starts, daily swings of 1% and a limit of 20%:
+
+| True yearly Sharpe ratio | Typical starts that hit the limit | 8 in 10 histories |
+|---|---|---|
+| 0 (no skill) | 5 to 6 of 31 | 0 to 12 |
+| 1 | 1 of 31 | 0 to 6 |
+| 2 | 0 of 31 | 0 to 3 |
+
+So even an idea without skill can show 0.
+
 ## 6. The overview
 
 `reports/practice/index.html` lists every result of the folder, newest first: idea, days, coins, trades, result, the result of holding, and how many trials there were by then. It is written anew after each result. It has no ranking and no way to sort by profit: of many attempts, one always looks good by luck.
@@ -83,6 +113,9 @@ If any of these numbers can't be calculated, the page says why. The result itsel
 - Holding is compared without market impact, which would make it a little worse. The idea pays it.
 - "The same money" goes by the wallet at the start. An idea that has earned something may have room for one more trade later.
 - A coin that was delisted and launched again is held as if it had traded on.
+- Account survival doesn't see falls within a day, so the real number of starts that hit a limit can be higher.
+- It goes by the wallet and the stake of the run. With a larger wallet and the same stake every fall looks smaller. A larger stake can't simply be multiplied, because market impact doesn't grow in proportion.
+- A trade that is open when an account starts counts in it from that day on.
 - A stop can be passed by a jump of the price, and the loss at all stops leaves out funding and market impact. So real losses can be larger, also those of single trades in the list.
 - The page of an exam shows what holding made too, with the first and last price of each coin.
 - The chart shows the last prices, not the mark prices that decide about a liquidation.

@@ -414,9 +414,14 @@ def test_the_honest_numbers_are_for_information_only(
     assert v.honest["result"] == pytest.approx(v.costs["After real costs"].profit)
     assert results(v)["honest"] == v.honest
 
-    without = replace(v, honest={})
-    assert (without.checks(), without.decision()) == (v.checks(), v.decision())
-    assert report(without) == report(v)
+    new = ("worst_fall_share", "survival")  # P9.6
+    assert v.honest["survival"]["starts"] == 0  # type: ignore[index]  # only 60 days
+    for less in ({}, {k: x for k, x in v.honest.items() if k not in new}):
+        without = replace(v, honest=less)
+        assert (without.checks(), without.decision()) == (v.checks(), v.decision())
+        assert report(without) == report(v)
+        rest = {k: x for k, x in results(v).items() if k != "honest"}
+        assert rest == {k: x for k, x in results(without).items() if k != "honest"}
 
     def broken(*_: object) -> None:
         raise OSError("no funding")
@@ -426,6 +431,37 @@ def test_the_honest_numbers_are_for_information_only(
     again = judge(Scripted(), config, tiers)
     assert again.honest["holding"] == {"problem": "OSError: no funding"} and again.problems == ()
     assert again.costs == v.costs and "stops" not in again.honest
+
+
+def test_the_survival_of_the_account_changes_no_verdict(
+    config: Config, tiers: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P9.6: one verdict with it and one without, each with an empty registry before."""
+
+    def broken(*_: object) -> None:
+        raise OSError("oh no")
+
+    monkeypatch.setattr(module.honest, "WATCHED", 20)
+    seen = judge(Scripted(), config, tiers, registry=tmp_path / "seen")
+    by_hand = module.honest.survival
+    monkeypatch.setattr(module.honest, "survival", broken)
+    lost = judge(Scripted(), config, tiers, registry=tmp_path / "lost")
+
+    # Tested from October 1 to November 29, 2025: a start on October 1 and one on November 1.
+    found, days = seen.honest["survival"], {0: "2025-10-01", 31: "2025-11-01"}
+    for changes, there in zip(seen.changes, (found, found["double"]), strict=True):  # type: ignore[index]
+        same = by_hand(changes, list(days), config.wallet, 20)
+        assert (there["limits"], there["starts"]) == (same["limits"], 2)
+        assert there["worst"]["share"] == same["worst"]["share"] > 0
+        assert there["worst"]["start"] == days[same["worst"]["start"]]
+    assert "stops" in lost.honest and not {"survival", "worst_fall_share"} & lost.honest.keys()
+
+    assert (seen.checks(), seen.decision()) == (lost.checks(), lost.decision())
+    assert seen.dsr is not None and seen.pbo is not None and seen.problems == lost.problems == ()
+    first, second = results(seen), results(lost)
+    for doc in (first, second):
+        del doc["honest"], doc["hashes"]["registry_head"]  # type: ignore[attr-defined]  # has times
+    assert first == second
 
 
 def test_the_decision(judged: tuple[Scripted, Verdict, Path]) -> None:
@@ -728,6 +764,8 @@ def test_practice_and_exam(
     )
     assert doc["coins"]["AUSDT"]["last"] == "2023-12-31T23:00Z" and doc["tested"][1] == "2023-12-31"
     assert '"days":"practice"' in text and exams() == 0
+    assert {"worst_fall_share", "survival"} < doc["honest"].keys()
+    assert "Account survival" in page(doc) and "largest fall in percent" in page(doc)
 
     with pytest.raises(ValueError, match=r"no practice days for CUSDT \(starts 2024-01-05\)"):
         judge(Scripted(), replace(config, pairs=("AUSDT", "CUSDT")), tiers, **given)
@@ -748,6 +786,8 @@ def test_practice_and_exam(
     assert v.exam == doc["exam"] == exams() == 3 and "took 2 before this one" in report(v)
     assert "| Exam number | 3, among the exams of all ideas |" in report(v)
     assert "<b>Exam number 3.</b> All ideas together took 2 before" in page(doc)
+    assert "stops" in doc["honest"] and not {"worst_fall_share", "survival"} & doc["honest"].keys()
+    assert "Account survival" not in page(doc) and "largest fall in percent" not in page(doc)
 
     monkeypatch.setattr(module, "EXAM_START", datetime(2024, 6, 1, tzinfo=UTC))
     with pytest.raises(ValueError, match="this snapshot has no exam days"):

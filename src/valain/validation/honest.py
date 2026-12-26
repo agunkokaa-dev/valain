@@ -1,4 +1,4 @@
-"""Honest numbers (P9.5): a result next to simply holding the same coins, and the risk in it.
+"""Honest numbers (P9.5, P9.6): a result next to simply holding the same coins, and the risk in it.
 
 For a person to read. No check of the verdict uses them. Rules and limits: docs/spec/practice.md §5.
 """
@@ -24,6 +24,8 @@ from valain.validation.page import deepest_fall
 FEW = 30  # trades; under that a warning
 LOPSIDED = 5  # a stop more than this many times the take-profit
 FEE = 0.0005  # per side, as in the pinned engine, if there is no trade that says it
+WATCHED = 180  # days that each fresh account is watched (D-038)
+LIMITS = range(2, 41)  # percent, as on the slider of the Research page
 
 
 def numbers(
@@ -32,10 +34,13 @@ def numbers(
     days: Mapping[str, Timerange],
     trades: Sequence[Repriced],
     daily: Sequence[float],
+    double: Sequence[float] = (),
+    exam: bool = False,
 ) -> dict[str, Any]:
     """All of them, for the JSON file and the page.
 
     days: when the idea could trade each coin. daily: what the account won or lost on each day.
+    double: the same at double fees, if there is such a run. An exam gets nothing of P9.6 (D-038).
     """
     fee = trades[0].trade.fee_open if trades else FEE
     found: dict[str, Any] = {"trades": len(trades), "result": sum(t.profit for t in trades)}
@@ -57,7 +62,14 @@ def numbers(
     except Exception as e:
         found["words"] += [f"The risk could not be calculated: {_why(e)}."]
         return found
-    return found | risk
+    found |= risk
+    if exam:
+        return found
+    try:
+        return found | _survived(config, days, daily, double)
+    except Exception as e:
+        found["words"] += [f"The survival of the account could not be calculated: {_why(e)}."]
+        return found
 
 
 def _why(e: Exception) -> str:
@@ -107,6 +119,72 @@ def holding(config: Config, days: Mapping[str, Timerange], fee: float) -> dict[s
         "wallet": config.wallet,
         "with_wallet": profit * config.wallet / money,
         "coins": coins,
+    }
+
+
+def _survived(
+    config: Config,
+    days: Mapping[str, Timerange],
+    daily: Sequence[float],
+    double: Sequence[float],
+) -> dict[str, Any]:
+    """The largest fall in percent, and survival() for a start on the first tested day and on the
+    first day of every month after it."""
+    if not all(map(math.isfinite, [*daily, *double])):
+        raise ValueError("the result of a day is not a number")
+    first = min((span.start for span in days.values()), default=datetime.min)
+    dates = [f"{first + timedelta(days=i):%Y-%m-%d}" for i in range(len(daily))]
+    starts = [i for i, date in enumerate(dates) if i == 0 or date.endswith("-01")]
+
+    def lived(changes: Sequence[float]) -> dict[str, Any]:
+        found = survival(changes, starts, config.wallet, WATCHED)
+        if worst := found["worst"]:
+            worst["start"] = dates[worst["start"]]
+        return found
+
+    return {
+        "worst_fall_share": max(fall_shares(daily, config.wallet)),
+        "survival": {
+            "watched": WATCHED,
+            "tested": len(daily),
+            "wallet": config.wallet,
+            "stake": config.stake_amount,
+            **lived(daily),
+            # Not if that run broke off earlier: it would have fewer starts.
+            "double": lived(double) if len(double) == len(daily) else None,
+        },
+    }
+
+
+def fall_shares(daily: Sequence[float], wallet: float) -> list[float]:
+    """How far the account is below its highest balance so far, as a share of that: at the start,
+    and at the end of each day."""
+    balance = list(accumulate(daily, initial=wallet))
+    return [(top - now) / top for now, top in zip(balance, accumulate(balance, max), strict=True)]
+
+
+def survival(
+    daily: Sequence[float], starts: Sequence[int], wallet: float, watched: int
+) -> dict[str, Any]:
+    """A fresh account with the full wallet for each start, a day in `daily`, 0 for the first one.
+    For each limit: how many of them fell that far from their own highest balance or further, and
+    after how many days the quickest one did.
+
+    A start with fewer than `watched` days left isn't counted, so that all have the same chance.
+    """
+    falls = {i: fall_shares(daily[i : i + watched], wallet) for i in starts}
+    falls = {i: shares for i, shares in falls.items() if len(shares) == watched + 1}
+    limits = []
+    for limit in LIMITS if falls else ():
+        # Not `share * 100 >= limit`: 0.29 * 100 is a little less than 29.
+        hits = [[d for d, x in enumerate(f) if x >= limit / 100] for f in falls.values()]
+        quickest = min((days[0] for days in hits if days), default=None)
+        limits.append({"limit": limit, "hit": sum(map(bool, hits)), "quickest": quickest})
+    worst = max(falls, key=lambda i: max(falls[i]), default=None)
+    return {
+        "starts": len(falls),
+        "limits": limits,
+        "worst": None if worst is None else {"start": worst, "share": max(falls[worst])},
     }
 
 

@@ -1,8 +1,10 @@
-"""P9.5: every number next to a calculation by hand, on made-up prices."""
+"""P9.5 and P9.6: every number next to a calculation by hand, on made-up prices."""
 
 import json
+import random
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -126,6 +128,164 @@ def test_all_open_stops_hit_at_once(config: Config) -> None:
     assert honest.all_stops([], S, config) == {"loss": 0, "share": 0, "trades": 0, "when": None}
 
 
+def limits(found: dict[str, Any]) -> dict[int, tuple[int, int | None]]:
+    """For each limit: how many starts hit it, and the days until the quickest one did."""
+    return {row["limit"]: (row["hit"], row["quickest"]) for row in found["limits"]}
+
+
+def test_survival_as_in_the_plan() -> None:
+    """The example of docs/plan-from-video.md."""
+    daily = [100.0, -50.0, -200.0, 100.0, 150.0, 300.0]
+    # 1,100, 1,050, 850: 250 of 1,100. 950, 750, 850: 250 of 1,000. 800, 900, 1,050: 200 of 1,000.
+    falls = [max(honest.fall_shares(daily[i : i + 3], 1000.0)) for i in range(4)]
+    assert falls == pytest.approx([250 / 1100, 0.25, 0.2, 0])
+    found = honest.survival(daily, range(6), wallet=1000.0, watched=3)
+    assert found["starts"] == 4  # the last two have fewer than three days
+    by_limit = limits(found)
+    assert list(by_limit) == list(range(2, 41))
+    assert {k: by_limit[k] for k in (18, 20, 22, 23, 25, 26)} == {
+        18: (3, 1), 20: (3, 1), 22: (2, 2), 23: (1, 2), 25: (1, 2), 26: (0, None),
+    }  # fmt: skip
+    assert found["worst"] == {"start": 1, "share": 0.25}
+
+
+def test_exactly_at_the_limit_is_hit() -> None:
+    for percent in range(2, 40):  # 29 goes wrong with `share * 100 >= limit`
+        by_limit = limits(honest.survival([-10.0 * percent], [0], wallet=1000.0, watched=1))
+        assert (by_limit[percent], by_limit[percent + 1]) == ((1, 1), (0, None)), percent
+
+
+def test_a_higher_limit_never_gives_more_hits() -> None:
+    rng = random.Random(1)
+    for swing in (5, 15, 40):
+        daily = [rng.gauss(0, swing) for _ in range(400)]
+        starts = sorted(rng.sample(range(400), 20))
+        found = honest.survival(daily, starts, wallet=1000.0, watched=90)
+        rows = found["limits"]
+        assert found["starts"] == sum(i + 90 <= 400 for i in starts) > 0
+        for low, high in pairwise(rows):
+            assert low["hit"] >= high["hit"]
+            assert high["quickest"] is None or low["quickest"] <= high["quickest"]
+        for row in rows:  # the slow way: each day against every day before it
+            days = []
+            for i in starts[: found["starts"]]:
+                balance = [1000 + sum(daily[i : i + d]) for d in range(91)]
+                days += [
+                    next(d for d in range(91) if fallen[d])
+                    for fallen in [[max(balance[: d + 1]) - b >= row["limit"] / 100 *
+                                    max(balance[: d + 1]) for d, b in enumerate(balance)]]
+                    if any(fallen)
+                ]  # fmt: skip
+            assert (row["hit"], row["quickest"]) == (len(days), min(days, default=None))
+
+
+def since(day: datetime, daily: list[float], config: Config, **other: Any) -> dict[str, Any]:
+    """numbers() for these days from `day` on. There are no prices for them."""
+    days = {"AUSDT": Timerange(day, day + len(daily) * DAY)}
+    return honest.numbers(S, config, days, [], daily, **other)
+
+
+def test_the_largest_fall_in_percent(config: Config) -> None:
+    found = since(START, [-250.0, 1250.0, -300.0], config)  # 1,000, 750, 2,000, 1,700
+    assert (found["deepest_fall"], found["deepest_fall_share"]) == (300, 0.15)
+    assert found["worst_fall_share"] == 0.25
+    text = words("".join(page.honest({"honest": found})))
+    assert (
+        "The deepest fall is 15.0% of the highest balance before it, at the end of a day. The "
+        "largest fall in percent is 25.0%. That is another one, from a time when the account was "
+        "smaller. If every trade" in text
+    )
+    found = since(START, [100.0, -110.0, 5.0], config)
+    text = words("".join(page.honest({"honest": found})))
+    assert "The largest fall in percent is 10.0%. If every trade" in text
+    assert since(START, [5.0], config)["worst_fall_share"] == 0
+
+
+def test_a_start_on_the_first_day_and_in_every_month(config: Config) -> None:
+    """BTC's tested practice days: starts from 2020-12-23, and from January 2021 to July 2023."""
+    first, end = datetime(2020, 12, 23, tzinfo=UTC), datetime(2024, 1, 1, tzinfo=UTC)
+    daily = [0.0] * ((end - first) // DAY)
+    last = (datetime(2023, 7, 1, tzinfo=UTC) - first) // DAY
+    daily[last + 179] = -100.0  # the last day on which the last start is watched
+    daily[last + 180] = -900.0  # nobody is there to see it
+    double = [x - 0.5 for x in daily]
+    survival = since(first, daily, config, double=double)["survival"]
+    assert (survival["starts"], survival["watched"], survival["tested"]) == (32, 180, 1104)
+    assert (survival["wallet"], survival["stake"]) == (1000, 300)
+    assert limits(survival)[10] == (1, 180) and limits(survival)[11] == (0, None)
+    assert survival["worst"] == {"start": "2023-07-01", "share": 0.1}
+    # At double fees everybody loses 90 in 180 days, and the last start 100 more.
+    twice = survival["double"]
+    assert twice["starts"] == 32 and twice["worst"]["start"] == "2023-07-01"
+    assert limits(twice)[9] == (32, 180) and limits(twice)[19] == (1, 180)
+    # A run at double fees that broke off would have fewer starts, so it isn't there.
+    assert since(first, daily, config, double=double[:-1])["survival"]["double"] is None
+    # The first tested day is a first of a month itself: that is one start, not two.
+    assert since(START, [0.0] * 220, config)["survival"]["starts"] == 2  # March and April
+
+
+def test_survival_on_the_page(config: Config) -> None:
+    # From March 2025 on, so two starts: the loss is on day 101 of March's, on day 70 of April's.
+    # At double fees April's has 1,000 - 70 - 200 = 730 then, and 700 on its day 100.
+    daily = [0.0] * 100 + [-200.0] + [0.0] * 110
+    found = since(START, daily, config, double=[x - 1 for x in daily])
+    text = words("".join(page.honest({"honest": found})))
+    for part in (
+        "Account survival What if you had started in another month? A fresh account of 1,000.00 "
+        "USDT starts on the first tested day",
+        "2 in all, each watched for 180 days.",
+        "Limit Starts that hit it Quickest Starts that hit it at double fees Quickest at double "
+        "fees",
+        "15% 2 of 2 70 days 2 of 2 70 days",
+        "25% 0 of 2 never 2 of 2 70 days 30% 0 of 2 never 2 of 2 100 days",
+        "The worst start was 2025-03-01: it fell 20.0%. The worst start at double fees was "
+        "2025-03-01: it fell 38.0%. The JSON file next to this page has every whole percent from "
+        "2% to 40%.",
+        "The starts overlap, so 2 starts are not 2 separate proofs. Even an idea without skill "
+        "can show 0: this describes pain, not skill.",
+        "the 300.00 USDT per trade: with a larger wallet and the same money per trade, every fall "
+        "looks smaller.",
+    ):
+        assert part in text, (part, text)
+    # A backtest has no survival at double fees, and here only one start has enough days.
+    text = words("".join(page.honest({"honest": since(START, [-200.0] + [0.0] * 180, config)})))
+    assert "20% 1 of 1 1 day 25%" in text and "1 in all" in text
+    assert "double fees" not in text and "overlap" not in text
+
+
+def test_too_few_days_for_survival(config: Config) -> None:
+    found = since(START, [-400.0] * 2 + [0.0] * 177, config)
+    assert found["survival"]["starts"] == 0 and found["survival"]["limits"] == []
+    assert found["survival"]["worst"] is None and found["worst_fall_share"] == 0.8
+    text = words("".join(page.honest({"honest": found})))
+    assert (
+        "Account survival Not known: each account is watched for 180 days, and only 179 days were "
+        "tested." in text
+    )
+    assert "Starts that hit it" not in text and "survival" not in " ".join(found["words"])
+
+
+def test_nothing_new_for_an_exam(config: Config) -> None:
+    daily = [-250.0, 1250.0, -300.0] + [0.0] * 300
+    known, exam = (since(START, daily, config, double=daily, exam=x) for x in (False, True))
+    assert known.keys() - exam.keys() == {"worst_fall_share", "survival"}
+    assert exam == {k: v for k, v in known.items() if k in exam}
+    text = words("".join(page.honest({"honest": exam})))
+    assert "Account survival" not in text and "in percent" not in text
+    assert (
+        "The deepest fall is 15.0% of the highest balance before it, at the end of a day. If "
+        in (text)
+    )
+
+
+def test_a_day_without_a_number_is_said(config: Config) -> None:
+    found = since(START, [1.0, float("nan"), *[0.0] * 200], config)
+    assert "survival" not in found and "worst_fall_share" not in found
+    assert found["words"][-1] == (
+        "The survival of the account could not be calculated: the result of a day is not a number."
+    )
+
+
 def test_the_numbers_and_their_words(config: Config) -> None:
     days = {"AUSDT": DAYS, "BUSDT": DAYS}
     daily = [100.0, -50.0, -10.0, 5.0, -20.0]  # 1,100, 1,050, 1,040, 1,045, 1,025
@@ -194,7 +354,10 @@ def test_both_pages_show_them(config: Config) -> None:
     assert page.honest({}) == []  # a verdict from before P9.5
 
 
-@pytest.mark.parametrize("broken", ["holding", "losing_streak", "all_stops", "deepest_fall"])
+@pytest.mark.parametrize(
+    "broken",
+    ["holding", "losing_streak", "all_stops", "deepest_fall", "fall_shares", "survival"],
+)
 @pytest.mark.parametrize("error", [OSError, MemoryError, ZeroDivisionError, AttributeError])
 def test_no_error_costs_a_result(
     config: Config, monkeypatch: pytest.MonkeyPatch, broken: str, error: type[Exception]
@@ -207,7 +370,9 @@ def test_no_error_costs_a_result(
     assert found["result"] == found["trades"] == 1
     text = words("".join(page.honest({"honest": found})))
     assert f"could not be calculated: {error.__name__}: oh no." in " ".join(found["words"])
-    assert "oh no" in text and ("Losing trades" in text) == (broken == "holding")
+    new = broken in ("fall_shares", "survival")  # an error there leaves all others as they are
+    assert "oh no" in text and ("Losing trades" in text) == (broken == "holding" or new)
+    assert ("Account survival" in text) == ("survival" in found) == (broken == "holding")
     assert ("simply holding the coins: 1.00 USDT against" in text) == (broken != "holding")
     assert "Warning: only 1 trade. With" in text
     json.dumps(found)
