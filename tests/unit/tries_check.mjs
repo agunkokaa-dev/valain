@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const { changed, compared, dots, fell, laid, left, live, result, settings } = await import(pathToFileURL(process.argv[2]));
+const { changed, compared, dots, fall, fell, laid, left, live, result, settings } = await import(pathToFileURL(process.argv[2]));
 const [told, job, verdict] = process.argv.slice(3).map((f) => JSON.parse(readFileSync(f, 'utf8')));
 
 /* The page compares what the verdict compared: the configurations over all its tested days. */
@@ -90,6 +90,14 @@ assert.equal(live(early, 1000, 26).title, 'Yes. Over all tested days it stayed w
 const old = { number: 7, honest: { fall_share: 0.15, fall: 300, holding: 1 } };
 for (const limit of [2, 20, 40]) assert.deepEqual([live(old, 1000, limit).title, live(old, 1000, limit).share, live(old, 1000, limit).starts], ['Not known', null, '']);
 assert.deepEqual([fell(old), fell(early), fell({ honest: null })], [null, 0.25, null]);
+assert.deepEqual([fall(old), fall(early), fall({ honest: null }), fall({ honest: { fall_share: null } })], ['not known', '25.00%', '–', '–']);
+for (const damaged of ['x', NaN, null]) assert.equal(live(down(damaged), 1000, 40).title, 'Not known');
+/* Just within the limit doesn't look as if it were at it, and a hundredth of a millionth isn't within it */
+assert.deepEqual([live(down(0.1996), 100, 20).text, fall(down(0.1996))], ['At its worst, 100 USDT would have lost 19 USDT. Your limit is 20 USDT.', '19.96%']);
+assert.deepEqual([live(down(0.1996), 100, 20).over, live(down(0.2 - 1e-12), 100, 20).over], [false, true]);
+/* A verdict that broke off after its first window has fewer days, and the answer says how many */
+assert.equal(live(down(0.01, { starts: 0, watched: 180, tested: 90 }), 1000, 20).title, 'Yes. Over all 90 tested days it stayed within your limit');
+assert.equal(live(down(0.3, { starts: 0, watched: 180, tested: 1 }), 1000, 20).title, 'No. Over the one tested day it hit your limit');
 
 /* The sentence is the row of the saved table */
 const limits = [{ limit: 2, hit: 32, quickest: 1 }, { limit: 20, hit: 2, quickest: 41 }, { limit: 21, hit: 1, quickest: 1 }, { limit: 40, hit: 0, quickest: null }];
@@ -98,7 +106,8 @@ assert.equal(said_(2), 'Of 32 starting months, 32 would have hit your limit of 2
 assert.equal(said_(20), 'Of 32 starting months, 2 would have hit your limit of 20% within 180 days. The quickest took 41 days.');
 assert.equal(said_(21), 'Of 32 starting months, 1 would have hit your limit of 21% within 180 days. It took 1 day.');
 assert.equal(said_(40), 'Of 32 starting months, none would have hit your limit of 40% within 180 days.');
-assert.equal(said_(20, { starts: 0, tested: 115, limits: [] }), 'How many starting months would have hit your limit is not known: each is watched for 180 days, and only 115 were tested.');
+assert.equal(said_(20, { starts: 0, tested: 115, limits: [] }), 'How many starting months would have hit your limit is not known: each is watched for 180 days, and only 115 days were tested.');
+assert.match(said_(20, { starts: 0, tested: 1, limits: [] }), /and only 1 day was tested\.$/);
 const { survival } = run.honest; let hits = 0;
 assert.deepEqual(survival.limits.map((r) => r.limit), Array.from({ length: 39 }, (_, i) => i + 2)); // every place of the slider
 for (const { limit, hit, quickest } of survival.limits) {

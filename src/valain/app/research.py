@@ -58,7 +58,7 @@ def _runs(home: Path, total: dict[bool, int | None]) -> list[dict[str, Any]]:
     """Newest first, without exams and without those whose file can't be read. tries: how many the
     registry holds for this run, also if it died; None if that isn't known. total: how many it
     holds now, on made-up data or not."""
-    found = []
+    found: list[dict[str, Any]] = []
     for number in range(max(files.numbers(home), default=0), 0, -1):
         try:
             job = files.load(home, number, whole=False)
@@ -76,6 +76,13 @@ def _runs(home: Path, total: dict[bool, int | None]) -> list[dict[str, Any]]:
                 tries = after - before
             about = {k: job.asked.get(k) for k in ABOUT} | {k: job.end.get(k) for k in FOUND}
             found.append({"number": number, "state": job.state, "tries": tries, **about})
+    # The page asks every few seconds and needs this long table only for the newest result.
+    told = set()
+    for run in found:
+        if (honest := run["honest"]) and honest.get("fall_share") is not None:
+            if run["idea"] in told:
+                honest.pop("survival", None)
+            told.add(run["idea"])
     return found
 
 
