@@ -120,14 +120,18 @@ def test_a_small_verdict_by_hand() -> None:
 
 def test_a_coin_that_only_the_random_combinations_could_trade() -> None:
     """B's first day is the last one of window 1. The pick may trade it from window 3 on. C is gone
-    before the first test, and D comes after the last."""
+    after window 1. D was listed too late for any window, so nothing trades it."""
     fixed = {1: swing(0.1, 90), 2: swing(0.2, 90)}
     doc = made([(30, {"p_n": 1})] * 3, fixed, swing(0.1, 90))
-    ends = {"B": ("2025-01-30", "2026"), "C": ("2024-01-01", "2024-12-31"), "D": ("2025-04-01", "")}
-    for pair, (a, b) in ends.items():
+    lives = {
+        "B": ("2025-01-30", "2026-01-01"),
+        "C": ("2024-01-01", "2025-01-30"),
+        "D": ("2025-01-20", "2026-01-01"),
+    }
+    for pair, (a, b) in lives.items():
         doc["coins"][f"{pair}<USDT"] = {"first": f"{a}T05:00Z", "last": f"{b}T00:00Z", "gaps": {}}
-    for w, pairs in zip(doc["windows"], ("A", "A", "AB"), strict=True):
-        w["pairs"] = ["AUSDT", *(["B<USDT"] if "B" in pairs else [])]
+    for w, others in zip(doc["windows"], ("C", "", "B"), strict=True):
+        w["pairs"] = ["AUSDT", *(f"{pair}<USDT" for pair in others)]
     assert [p.new for p in picks(doc)[0]] == [("B<USDT",), ("B<USDT",), ()]
     text = words(page(doc))
     assert "2025-01-01 to 2025-01-30 * n = 1" in text and "2025-03-02 to 2025-03-31 n = 1" in text

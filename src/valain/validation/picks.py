@@ -44,6 +44,7 @@ def picks(doc: Mapping[str, Any]) -> tuple[list[Pick], int]:
         raise ValueError(f"Not known: it takes a complete test, and this one had a problem: {why}.")
     first = date.fromisoformat(doc["tested"][0])
     days, found = [d["normal"] for d in doc["days"]], []
+    traded = {pair for w in doc["windows"] for pair in w["pairs"]}  # by the fixed settings too
     for w in doc["windows"]:
         start, end = w["test"]
         a, b = ((date.fromisoformat(day) - first).days for day in (start, end))
@@ -59,7 +60,9 @@ def picks(doc: Mapping[str, Any]) -> tuple[list[Pick], int]:
         new = tuple(
             pair
             for pair, had in doc["coins"].items()
-            if pair not in w["pairs"] and had["first"][:10] <= end and had["last"][:10] >= start
+            if pair in traded - set(w["pairs"])
+            and had["first"][:10] <= end
+            and had["last"][:10] >= start
         )
         found.append(Pick((start, end), w["params"], len(others), place(own, others), new))
     if not found:
