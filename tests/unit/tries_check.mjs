@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const { changed, compared, dots, left, live, result } = await import(pathToFileURL(process.argv[2]));
+const { changed, compared, dots, fell, left, live, result } = await import(pathToFileURL(process.argv[2]));
 const [told, job, verdict] = process.argv.slice(3).map((f) => JSON.parse(readFileSync(f, 'utf8')));
 
 /* The page compares what the verdict compared: the configurations over all its tested days. */
@@ -50,8 +50,34 @@ assert.equal(left(1200, 1500), '1,200 tries used, 300 left.');
 for (const used of [500, 700]) assert.match(left(used, 500), /none left\. Now your agent has to ask you\./);
 
 /* About the human only */
-const fell = (fall_share) => ({ honest: { fall_share } });
-assert.deepEqual([live(fell(0.118), 1000, 10).over, live(fell(0.118), 1000, 12).over, live(fell(0), 1000, 2).over], [true, false, false]);
-assert.equal(live(fell(0.118), 1000, 10).text, 'At its worst, 1,000 USDT would have lost 118 USDT. Your limit is 100 USDT.');
-for (const none of [undefined, { honest: null }, fell(null)]) assert.equal(live(none, 1000, 10).title, 'Not known yet');
+const down = (worst_fall_share, survival) => ({ number: 7, honest: { fall_share: 0.01, worst_fall_share, survival } });
+assert.deepEqual([live(down(0.118), 1000, 10).over, live(down(0.118), 1000, 12).over, live(down(0), 1000, 2).over], [true, false, false]);
+assert.equal(live(down(0.118), 1000, 10).text, 'At its worst, 1,000 USDT would have lost 118 USDT. Your limit is 100 USDT.');
+for (const none of [undefined, { honest: null }, { honest: { fall_share: null } }]) assert.equal(live(none, 1000, 10).title, 'Not known yet');
+/* Exactly at the limit is a hit, also at 29%, which goes wrong with share * 100 */
+for (let limit = 2; limit <= 40; limit++) assert.deepEqual([live(down(limit * 10 / 1000), 1, limit).over, live(down(limit * 10 / 1000), 1, limit + 1).over], [true, false], limit);
+/* 1,000, 750, 2,000, 1,700: the largest fall in USDT is 15%, but it was down 25% before */
+const early = { number: 7, honest: { fall_share: 0.15, worst_fall_share: 0.25, survival: null } };
+assert.equal(live(early, 1000, 20).title, 'No. Over all tested days it hit your limit');
+assert.equal(live(early, 1000, 26).title, 'Yes. Over all tested days it stayed within your limit');
+/* A run from before P9.6 has only the first number: never a "Yes" */
+const old = { number: 7, honest: { fall_share: 0.15, fall: 300, holding: 1 } };
+for (const limit of [2, 20, 40]) assert.deepEqual([live(old, 1000, limit).title, live(old, 1000, limit).share, live(old, 1000, limit).starts], ['Not known', null, '']);
+assert.deepEqual([fell(old), fell(early), fell({ honest: null })], [null, 0.25, null]);
+
+/* The sentence is the row of the saved table */
+const limits = [{ limit: 2, hit: 32, quickest: 1 }, { limit: 20, hit: 2, quickest: 41 }, { limit: 21, hit: 1, quickest: 1 }, { limit: 40, hit: 0, quickest: null }];
+const table = (more) => down(0.25, { starts: 32, watched: 180, tested: 1104, limits, ...more }), said_ = (limit, more) => live(table(more), 1000, limit).starts;
+assert.equal(said_(2), 'Of 32 starting months, 32 would have hit your limit of 2% within 180 days. The quickest took 1 day.');
+assert.equal(said_(20), 'Of 32 starting months, 2 would have hit your limit of 20% within 180 days. The quickest took 41 days.');
+assert.equal(said_(21), 'Of 32 starting months, 1 would have hit your limit of 21% within 180 days. It took 1 day.');
+assert.equal(said_(40), 'Of 32 starting months, none would have hit your limit of 40% within 180 days.');
+assert.equal(said_(20, { starts: 0, tested: 115, limits: [] }), 'How many starting months would have hit your limit is not known: each is watched for 180 days, and only 115 were tested.');
+const { survival } = run.honest; let hits = 0;
+assert.deepEqual(survival.limits.map((r) => r.limit), Array.from({ length: 39 }, (_, i) => i + 2)); // every place of the slider
+for (const { limit, hit, quickest } of survival.limits) {
+  const [all, some_, at, watched, first] = live(run, 1000, limit).starts.replace('none', '0').match(/\d+/g).map(Number); hits += hit;
+  assert.deepEqual([all, some_, at, watched, first ?? null], [survival.starts, hit, limit, 5, quickest]);
+}
+assert.ok(hits > 0 && survival.limits.at(-1).hit === 0);
 console.log('OK');

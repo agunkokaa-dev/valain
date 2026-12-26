@@ -21,6 +21,7 @@ from valain.registry.backup import COPY
 from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit, limits
 from valain.registry.trials import Registry
+from valain.validation import honest as numbers
 from valain.validation import verdict
 from valain.validation.dsr import expected_best
 
@@ -43,9 +44,11 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
-    home: Path, tmp_path: Path
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(numbers, "WATCHED", 5)  # of 40 tested days, so there are two starts
     given = {**RUN, "snapshot_name": next((home / "data/snapshots").glob("*.json")).stem}
+    given |= {"wallet": 40.0, "stake_amount": 1.0}  # so small that a limit is hit
     registry = home / "registry"
     asked: list[tuple[str, dict[str, Any], int]] = [
         ("start_backtest", DAYS, 1),
@@ -106,6 +109,8 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         assert run["honest"] == {
             "fall": honest["deepest_fall"],
             "fall_share": honest["deepest_fall_share"],
+            "worst_fall_share": honest["worst_fall_share"],
+            "survival": {k: v for k, v in honest["survival"].items() if k != "double"},
             "holding": honest["holding"]["profit"],
         }
         shown = research.practice_page(home, run["saved"])

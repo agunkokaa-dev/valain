@@ -44,11 +44,25 @@ export function compared(run, { whole }) {
 
 export const left = (used, most) => most == null ? 'No limit. It has used ' + some(used, 'try', 'tries') + '.' : some(used, 'try', 'tries') + ' used, ' + (used < most ? count(most - used) + ' left.' : 'none left. Now your agent has to ask you.');
 
-/* About the human only: could they stand the deepest fall of this run? share: of the balance. */
+/* The largest fall of a run in percent, as a share. Runs from before P9.6 only have the one of the largest fall in USDT, which can be smaller. */
+export const fell = (run) => run.honest?.worst_fall_share ?? null;
+
+/* How many of the accounts that start in different months would have hit the limit: the row of the table that P9.6 saved, nothing is worked out again here */
+function starts({ survival }, limit) {
+  if (!survival) return '';
+  const { starts: all, watched, tested, limits } = survival, row = limits.find((r) => r.limit === limit);
+  if (!all) return 'How many starting months would have hit your limit is not known: each is watched for ' + watched + ' days, and only ' + count(tested) + ' were tested.';
+  if (!row) return '';
+  return 'Of ' + some(all, 'starting month', 'starting months') + ', ' + (row.hit || 'none') + ' would have hit your limit of ' + limit + '% within ' + watched + ' days.' + (row.hit ? (row.hit === 1 ? ' It took ' : ' The quickest took ') + some(row.quickest, 'day', 'days') + '.' : '');
+}
+
+/* About the human only: could they stand the largest fall of this run? Exactly at the limit counts as hit, as in honest.py. */
 export function live(run, budget, limit) {
-  const share = run?.honest?.fall_share;
-  if (share == null) return { title: 'Not known yet', text: 'It takes a finished backtest or verdict.', share: null, over: false };
-  const over = share * 100 > limit, usdt = (v) => money(v).replace('+', '').replace(/\.\d+$/, '');
-  return { title: over ? 'No, it fell past your limit' : 'Yes, it stayed within your limit', share, over,
+  const none = { share: null, over: false, starts: '' };
+  if (run?.honest?.fall_share == null) return { ...none, title: 'Not known yet', text: 'It takes a finished backtest or verdict.' };
+  const share = fell(run);
+  if (share == null) return { ...none, title: 'Not known', text: 'Run ' + run.number + ' has no largest fall in percent. It takes a new run.' };
+  const over = share >= limit / 100, usdt = (v) => money(v).replace('+', '').replace(/\.\d+$/, '');
+  return { title: over ? 'No. Over all tested days it hit your limit' : 'Yes. Over all tested days it stayed within your limit', share, over, starts: starts(run.honest, limit),
     text: 'At its worst, ' + usdt(budget) + ' USDT would have lost ' + usdt(budget * share) + ' USDT. Your limit is ' + usdt(budget * limit / 100) + ' USDT.' };
 }
