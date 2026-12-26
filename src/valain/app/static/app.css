@@ -321,7 +321,7 @@ input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#
 .fall i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:#7a63ff}
 .fall .over{background:var(--warn)}
 .fall b{position:absolute;top:-5px;width:3px;height:24px;margin-left:-1px;background:var(--text)}
-@media (max-width:600px){.page{padding:18px 14px 24px}.list{padding:6px 12px}.one{padding:18px 14px}th,td{padding-inline:6px}.half :is(th,td){padding-inline:0}
+@media (max-width:600px){.map{margin-left:12px}.page{padding:18px 14px 24px}.list{padding:6px 12px}.one{padding:18px 14px}th,td{padding-inline:6px}.half :is(th,td){padding-inline:0}
 .inner{padding:0}.runs,.charts,.half,.answer,.terminal,.learn,.facts,.picture aside{padding-inline:14px}.picture aside{border-left:0;border-top:1px solid var(--line)}.name h2{font-size:28px}.controls{flex:1 1 100%}
 .log{font-size:13px;line-height:22px}}
 

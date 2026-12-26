@@ -72,7 +72,7 @@ same([title({ number: 6 }, maps), title(null, [])], ['Settings map of run 6', 'S
 same([without({ number: 6 }, 0), without({ number: 6 }, 1), without({ number: 6 }, 40)], ['', '1 try of run 6 isn’t on this map: in its file a step or a number is missing.', '40 tries of run 6 aren’t on this map: in its file a step or a number is missing.']);
 assert.match(about({ luck: {} }, true), /fair picture\. .* and the luck line belongs to them\.$/); assert.ok(!/luck/.test(about({ luck: null }, true)) && /tuned on/.test(about({ luck: {} }, false)));
 same([[], [3], [5, 3], [5, 4, 3, 2, 1], [8, 7, 6, 5, 4, 3], [9, 8, 7, 6, 5, 4, 3]].map((n) => gone(n).split(/ (?:isn|aren)’t/)[0]), ['', 'Run 3', 'Runs 5 and 3', 'Runs 5, 4, 3, 2 and 1', 'Runs 8, 7, 6, 5, 4 and 1 other', 'Runs 9, 8, 7, 6, 5 and 2 others']);
-assert.equal(gone([3]), 'Run 3 isn’t shown: its file is gone or can’t be read. It may belong to this idea.');
+assert.equal(gone([3]), 'Run 3 isn’t shown: its file is gone or can’t be read. It may belong here.');
 const idea = (tries, made_up, exams) => nothing({ tries, made_up, exams });
 same([idea(0, 0, 0), nothing(undefined)], ['No run yet. Your agent starts them.', 'No run yet. Your agent starts them.']);
 assert.equal(idea(1, 0, 0), 'There is no practice run to show, but the record keeps 1 try. The files of those runs are gone or can’t be read.');

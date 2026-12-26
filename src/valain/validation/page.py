@@ -350,9 +350,13 @@ def honest(doc: Mapping[str, Any]) -> list[str]:
     )
     largest = ""  # not known for an exam, and in a file from before P9.6
     if (share := h.get("worst_fall_share")) is not None:
-        largest = f" The largest fall in percent is {share:.1%}."
-        if share > h["deepest_fall_share"] + 1e-9:
-            largest += " That is another one, from a time when the account was smaller."
+        other = share > h["deepest_fall_share"] + 1e-9
+        largest = (
+            f" The largest fall in percent is {share:.2%}. That is another one, from a time when "
+            "the account was smaller."
+            if other
+            else f" It is also the largest fall in percent: {share:.2%}."
+        )
     return [
         *parts,
         f"<p>The deepest fall is {h['deepest_fall_share']:.1%} of the highest balance before it, "

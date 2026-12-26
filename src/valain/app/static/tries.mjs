@@ -83,7 +83,7 @@ export const read = (d) => values(d.params) + ': Sharpe ratio ' + ratio(d.sharpe
 export function gone(numbers) {
   if (!numbers.length) return '';
   const one = numbers.length === 1, more = numbers.length - 5, names = numbers.slice(0, 5), last = more > 0 ? some(more, 'other', 'others') : names.pop();
-  return (one ? 'Run ' : 'Runs ') + (names.length ? names.join(', ') + ' and ' : '') + last + (one ? ' isn’t shown: its file is gone or can’t be read. It' : ' aren’t shown: their files are gone or can’t be read. They') + ' may belong to this idea.';
+  return (one ? 'Run ' : 'Runs ') + (names.length ? names.join(', ') + ' and ' : '') + last + (one ? ' isn’t shown: its file is gone or can’t be read. It' : ' aren’t shown: their files are gone or can’t be read. They') + ' may belong here.';
 }
 /* For an idea without a run to show. What it used is in the registry, with or without a file. */
 export function nothing(idea) {
