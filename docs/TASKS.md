@@ -128,6 +128,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6 | The values equal Binance's own files, and gaps are reported | L1 | Waits for the human |
 | P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
 | P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | Done | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
+| P10.11 | Live page: candles that are good to watch and to analyse | Done | Claude Code 2026-12-26 | — | P10.2 | The candles fill the chart; one can look back about a day and zoom at the mouse; averages and volume are there; no older day can be asked for | — | Asked for by the human. No new package. Longer candles (15 min, 1 h) would show more held-back days: the human decides |
 
 ## V: Validation (human-owned)
 

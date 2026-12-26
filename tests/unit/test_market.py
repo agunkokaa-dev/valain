@@ -64,6 +64,7 @@ GOOD = [
     "/fapi/v1/aggTrades?symbol=WIFUSDT&limit=1000&fromId=123",
     "/fapi/v1/depth?symbol=ETHUSDT&limit=1000",
     "/fapi/v1/klines?symbol=SOLUSDT&interval=5m&limit=300",
+    "/fapi/v1/klines?symbol=SOLUSDT&interval=1m&limit=1000",
     "/fapi/v1/ticker/24hr?symbol=SOLUSDT",
 ]
 BAD = [
@@ -74,6 +75,7 @@ BAD = [
     "/fapi/v1/aggTrades?symbol=BTCUSDT&fromId=%D9%A1",  # a digit, but not one of ours
     "/fapi/v1/depth?symbol=BTCUSDT&limit=5000",
     "/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=300",
+    "/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=1000&endTime=1",  # no older days
     "/fapi/v1/ticker/24hr?symbol=BTCUSDT&signature=1",
     "/fapi/v1/order?symbol=BTCUSDT",
     "/fapi/v2/account?symbol=BTCUSDT",

@@ -119,18 +119,25 @@ skip.add(sent + 5); hang = true; await run(12e3); assert.equal(said.at(-1), 'non
 feed.stop(); const n = said.length, q = asked.length; await run(30e3); assert.equal(said.length, n); assert.equal(asked.length, q);
 
 /* The arithmetic of the chart: times and prices there and back, on the candles that were just made. */
-const { ladder, lastMinute, money, near, scale, span } = await import(new URL('scale.mjs', pathToFileURL(process.argv[2])));
+const { AHEAD, ema, stop, visible, ladder, lastMinute, money, near, scale, span } = await import(new URL('scale.mjs', pathToFileURL(process.argv[2])));
 const close = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' is not ' + b);
 { const list = m.s5.slice(-120), s = scale(list, 120, 5000, 610, 22, 420, m.base, null), b = list.at(-1);
-  close(s.X(b.t) + 2 * s.bw, 610 - s.bw); close(s.time(s.X(b.t)), b.t); close(s.price(s.Y(100.3)), 100.3); assert.ok(s.Y(100.4) < s.Y(100.3) && s.X(b.t) > s.X(list[0].t));
+  close(s.X(b.t) + (AHEAD + 1) * s.bw, 610); close(s.time(s.X(b.t)), b.t); close(s.price(s.Y(100.3)), 100.3); assert.ok(s.Y(100.4) < s.Y(100.3) && s.X(b.t) > s.X(list[0].t));
   for (const x of list) assert.ok(s.Y(x.h) >= 22 && s.Y(x.l) <= 442);
-  for (const p of [100, 100.3, 100.65]) { const r = s.row(p + s.step * 1e-6); assert.ok(s.low(r) <= p + 1e-9 && p < s.low(r) + s.step); assert.ok(s.Y(p) <= 22 + (r + 1) * s.rh + 1e-6 && s.Y(p) >= 22 + r * s.rh - 1e-6); } assert.deepEqual([s.row(1), s.row(1e6)], [-1, -1]);
+  for (const p of [100, 100.3, 100.55]) { const r = s.row(p + s.step * 1e-6); assert.ok(s.low(r) <= p + 1e-9 && p < s.low(r) + s.step); assert.ok(s.Y(p) <= 22 + (r + 1) * s.rh + 1e-6 && s.Y(p) >= 22 + r * s.rh - 1e-6); } assert.deepEqual([s.row(1), s.row(1e6)], [-1, -1]);
   /* The range stands still for a new candle inside it, moves for one outside, and is made anew for another length. */
   const more = (h) => [...list, { ...b, t: b.t + 5000, h }]; assert.equal(scale(more(b.h), 120, 5000, 610, 22, 420, m.base, s.view).view, s.view);
   const high = scale(more(103), 120, 5000, 610, 22, 420, m.base, s.view); assert.notEqual(high.view, s.view); assert.ok(high.Y(103) >= 22); assert.notEqual(scale(list, 60, 5000, 610, 22, 420, m.base, s.view).view, s.view);
+  /* The candles fill the height, whatever the prices are, and the range doesn't jump from one look to the next. */
+  for (const h of [1, 1.3, 2.1, 3.7, 5.2, 9, 47, 333]) for (const ph of [150, 300, 420, 700]) { const l = [{ t: 0, l: 100 - h / 3, h: 100 + h / 3 }, { t: 1, l: 100, h: 100 + h }], a = scale(l, 9, 1, 500, 22, ph, 0.01, null); assert.ok(a.Y(100 - h / 3) - a.Y(100 + h) > ph * 0.55, h + ' in ' + ph); assert.ok(a.Y(100 + h) >= 22 && a.Y(100 - h / 3) <= 22 + ph); assert.equal(scale(l, 9, 1, 500, 22, ph, 0.01, a.view).view, a.view); }
+  /* Looking back: never past what is loaded, and back at the newest it follows again. */
+  const t = (i) => list[i].t; assert.equal(stop(list, 40, t(60) + 7), t(60) + 7); assert.equal(stop(list, 40, 0), t(39)); assert.equal(stop(list, 40, t(119)), null); assert.equal(stop(list, 500, 0), null);
+  assert.deepEqual(visible(list, 3, t(60) + 7).map((x) => x.t), [t(58), t(59), t(60)]); assert.deepEqual(visible(list, 3, null), list.slice(-3));
+  { const back = scale(visible(list, 40, t(60) + 7), 40, 5000, 610, 22, 420, m.base, null, t(60) + 7); close(back.X(t(60) + 7) + (AHEAD + 1) * back.bw, 610); }
+  assert.deepEqual(ema([1, 2, 3, 5].map((c) => ({ c })), 3), [null, null, 2.25, 3.625]);
   /* The ladder: every known order and every trade once, and nothing where the book isn't known */
-  const k = { bids: new Map([[100, 2], [99.99, 1]]), asks: new Map([[100.1, 3], [100.6, 9]]), prof: m.prof, base: m.base, knows: (p) => p < 100.5 }, l = ladder(k, s), all = (a) => a.reduce((n, x) => n + x, 0), total = m.s5.reduce((n, x) => n + x.b + x.s, 0);
-  close(l.wait[s.row(100.1 + 1e-6)], 300.3); assert.equal(l.wait[s.row(100.6 + 1e-6)], null); close(all(l.done.flat()), total, 1e-3); }
+  const k = { bids: new Map([[100, 2], [99.99, 1]]), asks: new Map([[100.1, 3], [100.55, 9]]), prof: m.prof, base: m.base, knows: (p) => p < 100.5 }, l = ladder(k, s), all = (a) => a.reduce((n, x) => n + x, 0), total = m.s5.reduce((n, x) => n + x.b + x.s, 0);
+  close(l.wait[s.row(100.1 + 1e-6)], 300.3); assert.equal(l.wait[s.row(100.55 + 1e-6)], null); close(all(l.done.flat()), total, 1e-3); }
 close(near({ bids: new Map([[100, 1], [99.95, 1], [99.5, 5]]), asks: new Map([[100.1, 1], [102, 5]]), best: () => [100, 100.1], knows: () => true })[0], 199.95);
 assert.equal(near({ bids: new Map(), asks: new Map(), best: () => [100, 100.1], knows: (p) => p > 99.96 }), null);
 /* Trades of the same moment and side are one, and big from a certain size on. */

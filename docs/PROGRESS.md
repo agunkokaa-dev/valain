@@ -15,6 +15,15 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-26: P10.11: live candles that are good to watch (Claude Code)
+- Did: the human found the live candles bad to watch. The page now starts with 1-minute candles instead of 5 seconds, the candles fill the height and the width, and they are drawn on whole pixels. New: dragging and arrow keys to look back, zoom at the mouse, "Back to now", EMA 20 and EMA 50, volume per candle, the highest and lowest price on the screen, the time until the candle ends. Big trades are see-through. The map of waiting orders and the price ladder are off until switched on. The page remembers the switches and panels
+- 1-minute candles reach back 1,000 instead of 300, about 17 hours. That is within the 25 hours that the 5-minute candles already showed. Nothing older can be asked for, because those days are held back or exam days (D-033, D-036)
+- Proof: `test_the_scripts_of_the_pages` (candles fill the height, looking back stops at what is loaded, averages by hand), `test_only_the_questions_of_the_page_reach_binance` (an older day is refused). Looked at in a browser with live data: BTC and WIF, all three lengths, 1440 and 390 px wide
+- No test runs `live.js` itself, only the functions it uses. No other agent reviewed it
+- Status: Done
+- Decisions: none
+- Next: the human decides whether longer candles are worth seeing more held-back days
+
 ## 2026-12-25: P10.10: the limits are in the backup, and the page says what a run takes (Claude Code)
 - Did: the backup now copies `registry/limits.json` too, and the app also makes a copy when a limit is saved. Putting `registry` back from the backup brings the limits back with it. The Backup page lists the file
 - It is no log, so a human may change it to anything at any time. Its copy is replaced by any whole file, but never by a damaged one, and the page says so. If the file is gone while its copy is there, the page says to put it back. The limits name the ideas by number, so they are only copied along with `ideas.jsonl`: those of another project, or of a record that starts again, can't take the place of the good ones
