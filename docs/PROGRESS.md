@@ -32,7 +32,8 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - `dots()` and the words of the luck line are as before. No package, no new run, nothing of an exam
 - Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs`: each dot against its saved step with 1, 2 and 3 values, the marks of the axes, missing steps, and every sentence. `test_tries_of_a_run_that_died_and_nothing_of_an_exam`: a missing file is named. In a browser with made-up runs, 1440 and 390 px wide and without colours: each dot of 13 views read back through the slider equals its step in the job file, also with 12 possible settings; an exam shows nothing
 - Review by a fresh subagent: 0 critical, 1 high, 6 medium, 6 low, all fixed. High: a run whose file was gone got no sentence. Medium: tries at the same place covered each other; the sentence for an idea without runs was wrong in three cases; tries could vanish without a word if a step was missing in the file; a running verdict took the view away from under the reader; an error could stand under the name of another run; and the drawing had no tests
-- Known: no test runs `research.js` itself, only the functions it uses. If the newest files are gone, nobody can tell that there were more runs, only that the registry holds more tries
+- New: `tests/unit/page_check.mjs` runs `research.js` itself in node, for the map too: every try of every view at its place and with its numbers, three values, tries at one place, the mouse, a running verdict that takes neither the view nor the try away, a lost answer, no runs. 19 mistakes made on purpose in the script each make it fail
+- Known: that stand-in has no layout, so how the page looks is only checked in a browser. If the newest files are gone, nobody can tell that there were more runs, only that the registry holds more tries
 - Status: Done
 - Decisions: none
 - Next: P9.7
@@ -42,7 +43,8 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Below it one sentence follows the slider: how many of the accounts that start in different months would have hit your limit within 180 days. It is the row of the table that P9.6 saved; the browser works nothing out. The page says why the two answers can differ
 - Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs` (the sentence against the saved table at every limit from 2% to 40%, 25% early and 15% later, older runs), `test_the_fall_in_percent_and_not_the_other_one`, `test_budget_and_limit_stay_in_the_browser`. In a browser with made-up data, 1440 and 390 px wide: all 39 places of the slider equal the saved table, and moving it sends nothing
 - Review by a fresh subagent: 0 critical, 0 high, 3 medium, 7 low, all fixed. Medium: a verdict that broke off got a "Yes" for "all tested days" (now the number of days is named); the reason why the two answers differ left out falls in the last weeks, which no start is watched for; and no test noticed if the old number was sent to the page
-- Known: no test runs `research.js` itself, only the functions it uses and what it may ask for
+- New: `tests/unit/page_check.mjs` runs `research.js` itself in node, on a stand-in for the page. The review had shown that the table could go back to the old number, the sentence could disappear and the budget could be sent without any test noticing. Now each of these fails, and so do four more mistakes made on purpose
+- Known: a stand-in has no layout, so how the page looks is only checked in a browser
 - Status: Done
 - Decisions: none
 - Next: P10.13
