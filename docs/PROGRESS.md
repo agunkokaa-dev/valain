@@ -15,6 +15,37 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-27: P10.13: settings map (Claude Code)
+- Did: the Research page draws every try of a run at the place of its values, from the steps its job saved. It starts with the fixed settings of a verdict, which are the fair picture; the search of each window is the second view. A wide area of good dots means that the exact value hardly matters, a lone one is probably luck. No setting is called the best, and the page says that changing the range after looking is a new try on days already seen
+- Filled is above 0 and hollow is 0 or less, so it can be read without colours. A slider goes through the tries for the keyboard, and the mouse or a finger takes the nearest one. With three values or more, tries at the same place are set side by side
+- `dots()` and the words of the luck line are as before. No package, no new run, nothing of an exam
+- Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs`: each dot against its saved step with 1, 2 and 3 values, the marks of the axes, missing steps, and every sentence. `test_tries_of_a_run_that_died_and_nothing_of_an_exam`: a missing file is named. In a browser with made-up runs, 1440 and 390 px wide and without colours: each dot of 13 views read back through the slider equals its step in the job file, also with 12 possible settings; an exam shows nothing
+- Review by a fresh subagent: 0 critical, 1 high, 6 medium, 6 low, all fixed. High: a run whose file was gone got no sentence. Medium: tries at the same place covered each other; the sentence for an idea without runs was wrong in three cases; tries could vanish without a word if a step was missing in the file; a running verdict took the view away from under the reader; an error could stand under the name of another run; and the drawing had no tests
+- Known: no test runs `research.js` itself, only the functions it uses. If the newest files are gone, nobody can tell that there were more runs, only that the registry holds more tries
+- Status: Done
+- Decisions: none
+- Next: P9.7
+
+## 2026-12-26: P10.12: account survival in "Could you live with it?" (Claude Code)
+- Did: the answer on the Research page goes by the largest fall in percent. Before, it went by the fall that cost the most USDT, so an account that was down 25% early could get a "Yes" at a limit of 20%. The table shows the same number, and its column is now called "Largest fall", because the practice page calls another one the deepest. A run without that number says "Not known", never "Yes"
+- Below it one sentence follows the slider: how many of the accounts that start in different months would have hit your limit within 180 days. It is the row of the table that P9.6 saved; the browser works nothing out. The page says why the two answers can differ
+- Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs` (the sentence against the saved table at every limit from 2% to 40%, 25% early and 15% later, older runs), `test_the_fall_in_percent_and_not_the_other_one`, `test_budget_and_limit_stay_in_the_browser`. In a browser with made-up data, 1440 and 390 px wide: all 39 places of the slider equal the saved table, and moving it sends nothing
+- Review by a fresh subagent: 0 critical, 0 high, 3 medium, 7 low, all fixed. Medium: a verdict that broke off got a "Yes" for "all tested days" (now the number of days is named); the reason why the two answers differ left out falls in the last weeks, which no start is watched for; and no test noticed if the old number was sent to the page
+- Known: no test runs `research.js` itself, only the functions it uses and what it may ask for
+- Status: Done
+- Decisions: none
+- Next: P10.13
+
+## 2026-12-26: P9.6: account survival (Claude Code)
+- Did: the human accepted `docs/plan-from-video.md` with its three decisions (D-038). The page of a practice result now also answers "what if you had started in another month?": a fresh account on the first tested day and on the first day of each month after it, each watched for 180 days, and how many of them fell as far as a loss limit. New next to the deepest fall: the largest fall in percent, which can be another fall. A verdict has both at double fees as well (`src/valain/validation/honest.py`, `page.py`)
+- For information only. In `verdict.py` only the call of `honest.numbers()` changed: no limit, check or answer. An exam has neither key, in the JSON and on the page, and an error in them costs only their own sentence
+- Proof: `test_survival_as_in_the_plan`, `test_the_largest_fall_in_percent`, `test_a_higher_limit_never_gives_more_hits` (against a slow second calculation), `test_too_few_days_for_survival`, `test_nothing_new_for_an_exam`, `test_practice_and_exam`, `test_the_survival_of_the_account_changes_no_verdict`, `test_no_error_costs_a_result`. For BTC's tested days `test_a_start_on_the_first_day_and_in_every_month` gives the 32 starts of the plan. 2,000 made-up histories agree with the table in practice.md §5
+- Review by a fresh subagent: 0 critical, 0 high, 1 medium, 5 low, all fixed. Medium: the page didn't say that starts with fewer than 180 days left aren't counted, so its own sentence gave 37 starts where it showed 32. Low: a fall of exactly the limit could be missed by rounding; a bad number in the run at double fees also took away the normal ones; a "worst start" was named when nothing fell; "1 days"; and the docs didn't say that a trade that is open at a start brings all its costs with it
+- Known: falls within a day aren't seen, so the real number of starts that hit a limit can be higher (practice.md §7)
+- Status: Done
+- Decisions: D-038
+- Next: P10.12
+
 ## 2026-12-26: P10.11: live candles that are good to watch (Claude Code)
 - Did: the human found the live candles bad to watch. The page now starts with 1-minute candles instead of 5 seconds, the candles fill the height and the width, and they are drawn on whole pixels. New: dragging and arrow keys to look back, zoom at the mouse, "Back to now", EMA 20 and EMA 50, volume per candle, the highest and lowest price on the screen, the time until the candle ends. Big trades are see-through. The map of waiting orders and the price ladder are off until switched on. The page remembers the switches and panels
 - 1-minute candles reach back 1,000 instead of 300, about 17 hours. That is within the 25 hours that the 5-minute candles already showed. Nothing older can be asked for, because those days are held back or exam days (D-033, D-036)

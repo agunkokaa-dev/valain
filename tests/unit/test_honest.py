@@ -153,6 +153,9 @@ def test_exactly_at_the_limit_is_hit() -> None:
     for percent in range(2, 40):  # 29 goes wrong with `share * 100 >= limit`
         by_limit = limits(honest.survival([-10.0 * percent], [0], wallet=1000.0, watched=1))
         assert (by_limit[percent], by_limit[percent + 1]) == ((1, 1), (0, None)), percent
+    # These three add up to 99.99999999999989.
+    by_limit = limits(honest.survival([-33.3, -33.3, -33.4], [0], wallet=1000.0, watched=3))
+    assert (by_limit[10], by_limit[11]) == ((1, 3), (0, None))
 
 
 def test_a_higher_limit_never_gives_more_hits() -> None:
@@ -220,6 +223,9 @@ def test_a_start_on_the_first_day_and_in_every_month(config: Config) -> None:
     assert limits(twice)[9] == (32, 180) and limits(twice)[19] == (1, 180)
     # A run at double fees that broke off would have fewer starts, so it isn't there.
     assert since(first, daily, config, double=double[:-1])["survival"]["double"] is None
+    # Neither is one with a day that has no number, and the normal numbers stay.
+    broken = since(first, daily, config, double=[*double[:-1], float("nan")])
+    assert broken["survival"] == {**survival, "double": None}
     # The first tested day is a first of a month itself: that is one start, not two.
     assert since(START, [0.0] * 220, config)["survival"]["starts"] == 2  # March and April
 
@@ -233,13 +239,14 @@ def test_survival_on_the_page(config: Config) -> None:
     for part in (
         "Account survival What if you had started in another month? A fresh account of 1,000.00 "
         "USDT starts on the first tested day",
-        "2 in all, each watched for 180 days.",
+        "and one on the first day of each month after it. Each is watched for 180 days. Starts "
+        "with fewer days left aren't counted, and that leaves 2. An account hits a limit",
         "Limit Starts that hit it Quickest Starts that hit it at double fees Quickest at double "
         "fees",
         "15% 2 of 2 70 days 2 of 2 70 days",
         "25% 0 of 2 never 2 of 2 70 days 30% 0 of 2 never 2 of 2 100 days",
-        "The worst start was 2025-03-01: it fell 20.0%. The worst start at double fees was "
-        "2025-03-01: it fell 38.0%. The JSON file next to this page has every whole percent from "
+        "The worst start was 2025-03-01: it fell 20.00%. The worst start at double fees was "
+        "2025-03-01: it fell 38.00%. The JSON file next to this page has every whole percent from "
         "2% to 40%.",
         "The starts overlap, so 2 starts are not 2 separate proofs. Even an idea without skill "
         "can show 0: this describes pain, not skill.",
@@ -249,8 +256,13 @@ def test_survival_on_the_page(config: Config) -> None:
         assert part in text, (part, text)
     # A backtest has no survival at double fees, and here only one start has enough days.
     text = words("".join(page.honest({"honest": since(START, [-200.0] + [0.0] * 180, config)})))
-    assert "20% 1 of 1 1 day 25%" in text and "1 in all" in text
-    assert "double fees" not in text and "overlap" not in text
+    assert "20% 1 of 1 1 day 25%" in text and "and that leaves 1." in text
+    assert "double fees" not in text and "overlap" not in text and "another month" not in text
+    # Just under a limit isn't at it. And without a fall there is no worst start.
+    nearly = since(START, [-199.6] + [0.0] * 210, config, double=[0.0] * 211)
+    text = words("".join(page.honest({"honest": nearly})))
+    assert "20% 0 of 2 never 0 of 2 never" in text and "it fell 19.96%." in text
+    assert "No start at double fees fell below its highest balance." in text
 
 
 def test_too_few_days_for_survival(config: Config) -> None:
@@ -263,6 +275,8 @@ def test_too_few_days_for_survival(config: Config) -> None:
         "tested." in text
     )
     assert "Starts that hit it" not in text and "survival" not in " ".join(found["words"])
+    text = words("".join(page.honest({"honest": since(START, [1.0], config)})))
+    assert "watched for 180 days, and only 1 day was tested." in text
 
 
 def test_nothing_new_for_an_exam(config: Config) -> None:

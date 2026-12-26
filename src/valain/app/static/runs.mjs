@@ -15,7 +15,7 @@ export const coins = (pairs) => pairs.map((p) => p.replace(/USDT$/, '')).join(',
 export const values = (params) => Object.entries(params).map(([k, v]) => k.replace(/^p_/, '') + ' = ' + Number(v.toPrecision(10))).join(', ');
 export const candle = (tf) => { const n = parseInt(tf, 10); return some(n, ...{ m: ['minute', 'minutes'], h: ['hour', 'hours'], d: ['day', 'days'] }[tf.at(-1)]); };
 /* The values that a search may change, from the text of the strategy: each with its name, and its lowest and highest as written there */
-export const ranges = (source) => [...source.replace(/#.*/g, '').matchAll(/let\s+(\w+)\s*=\s*\?\?\(\s*(-?[\d.]+?)\s*\.\.\s*(-?[\d.]+)/g)].map((found) => found.slice(1));
+export const ranges = (source) => [...source.replace(/#.*/g, '').matchAll(/let\s+(\w+)\s*=\s*\?\?\(\s*(-?\s*[\d.]+?)\s*\.\.\s*(-?\s*[\d.]+)/g)].map((found) => found.slice(1).map((part) => part.replace(/\s/g, '')));
 export const tuned = (source) => ranges(source).map(([name, low, high]) => name + ' from ' + low + ' to ' + high);
 
 /* The run so far. windows: each with its days, its tries and, once it was tested, its result.
@@ -90,7 +90,7 @@ export function account(run) {
 
 /* Round numbers for an axis from low to high, both of which it holds. */
 export function ticks(low, high) {
-  if (low === high) return [low, low + 1];
+  if (!(low < high)) return [low, low + 1]; // also if one is no number: the loop below would never end
   const range = high - low, ten = 10 ** Math.floor(Math.log10(range / 2)), size = [1, 2, 5, 10].map((k) => k * ten).find((k) => range / k <= 3), found = [];
   for (let k = Math.floor(low / size + 1e-9); ; k += 1) { found.push(k * size); if (k * size >= high - 1e-9 * size) return found; }
 }

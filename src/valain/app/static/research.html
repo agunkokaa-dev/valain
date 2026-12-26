@@ -30,9 +30,10 @@
 <h3 id="runs-name">Practice runs</h3>
 <p class="soft">Every change is kept, also the bad ones. Each try makes a PASS harder. Newest first, this is no ranking.</p>
 <div class="wide" id="table" tabindex="0" role="region" aria-labelledby="runs-name" hidden><table>
-<thead><tr><th scope="col">What changed</th><th scope="col">Tries</th><th scope="col">After costs, USDT</th><th scope="col">Deepest fall</th><th scope="col">Just holding, USDT</th><th scope="col">Look closer</th></tr></thead>
+<thead><tr><th scope="col">What changed</th><th scope="col">Tries</th><th scope="col">After costs, USDT</th><th scope="col">Largest fall</th><th scope="col">Just holding, USDT</th><th scope="col">Look closer</th></tr></thead>
 <tbody id="runs"></tbody></table></div>
 <p id="norun">No run yet. Your agent starts them.</p>
+<p class="soft" id="gone"></p>
 <p>A good practice result is not proof. Only new days can give that.</p>
 </section>
 
@@ -82,7 +83,7 @@
 <div class="fall" id="fall" aria-hidden="true"><i></i><b></b></div>
 <p class="soft" id="bar"></p>
 <p id="starts"></p>
-<p class="soft" id="fresh" hidden>Each start begins with a fresh wallet, so the same loss weighs more than after the account has grown.</p>
+<p class="soft" id="fresh" hidden>Each start begins with a fresh wallet, so the same loss weighs more than after the account has grown. But not all of a fall is in it if it takes longer than these days, or comes in the last weeks: no start is watched there.</p>
 </section>
 </div>
 </div>

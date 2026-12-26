@@ -50,20 +50,22 @@ def everything(home: Path) -> dict[str, Any]:
     registry = home / "registry"
     known, most = _checked(registry), limits(registry)
     ideas = [{**idea, "most": most.get(idea["number"])} for idea in known["ideas"]]
-    runs = _runs(home, {False: known["tries"], True: known["made_up"]})
-    return {**known, "ideas": ideas, "runs": runs}
+    runs, gone = _runs(home, {False: known["tries"], True: known["made_up"]})
+    return {**known, "ideas": ideas, "runs": runs, "gone": gone}
 
 
-def _runs(home: Path, total: dict[bool, int | None]) -> list[dict[str, Any]]:
-    """Newest first, without exams and without those whose file can't be read. tries: how many the
-    registry holds for this run, also if it died; None if that isn't known. total: how many it
-    holds now, on made-up data or not."""
-    found = []
+def _runs(home: Path, total: dict[bool, int | None]) -> tuple[list[dict[str, Any]], list[int]]:
+    """Newest first, without exams; and the numbers of those whose file is gone or can't be read.
+    tries: how many the registry holds for this run, also if it died; None if that isn't known.
+    total: how many it holds now, on made-up data or not."""
+    found: list[dict[str, Any]] = []
+    gone = []
     for number in range(max(files.numbers(home), default=0), 0, -1):
         try:
             job = files.load(home, number, whole=False)
         except ValueError:  # gone or damaged: how many tries it had can't be told from the others'
             total = {False: None, True: None}
+            gone.append(number)
             continue
         # One run at a time: what a log held when the next run began, less what it held at first.
         made_up = job.asked["made_up"]
@@ -76,7 +78,14 @@ def _runs(home: Path, total: dict[bool, int | None]) -> list[dict[str, Any]]:
                 tries = after - before
             about = {k: job.asked.get(k) for k in ABOUT} | {k: job.end.get(k) for k in FOUND}
             found.append({"number": number, "state": job.state, "tries": tries, **about})
-    return found
+    # The page asks every few seconds and needs this long table only for the newest result.
+    told = set()
+    for run in found:
+        if (honest := run["honest"]) and honest.get("fall_share") is not None:
+            if run["idea"] in told:
+                honest.pop("survival", None)
+            told.add(run["idea"])
+    return found, gone
 
 
 def practice_page(home: Path, name: str) -> bytes | None:

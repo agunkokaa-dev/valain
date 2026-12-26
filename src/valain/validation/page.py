@@ -371,8 +371,8 @@ def _survival(h: Mapping[str, Any]) -> list[str]:
     if not s["starts"]:
         return [
             head,
-            f"<p>Not known: each account is watched for {watched} days, and only {s['tested']:,} "
-            "days were tested.</p>",
+            f"<p>Not known: each account is watched for {watched} days, and only "
+            f"{_in_days(s['tested'])} {'was' if s['tested'] == 1 else 'were'} tested.</p>",
         ]
     fees = {"": s} | ({" at double fees": s["double"]} if s["double"] else {})
     rows = [
@@ -392,18 +392,21 @@ def _survival(h: Mapping[str, Any]) -> list[str]:
     ]
     columns = [_n(f"{x}{at}") for at in fees for x in ("Starts that hit it", "Quickest")]
     worst = " ".join(
-        f"The worst start{at} was {_t(f['worst']['start'])}: it fell {f['worst']['share']:.1%}."
+        f"The worst start{at} was {_t(f['worst']['start'])}: it fell {f['worst']['share']:.2%}."
+        if f["worst"]["share"]
+        else f"No start{at} fell below its highest balance."
         for at, f in fees.items()
     )
+    asked = "What if you had started in another month? "
     overlap = "The starts overlap, so {0} starts are not {0} separate proofs. ".format(s["starts"])
     if s["starts"] == 1:
-        overlap = ""
+        asked = overlap = ""
     return [
         head,
-        f"<p>What if you had started in another month? A fresh account of {_usd(s['wallet'])} "
-        "starts on the first tested day, and one on the first day of each month after it: "
-        f"{s['starts']} in all, each watched for {watched} days. It hits a limit when it has "
-        "fallen that far from its own highest balance, at the end of a day.</p>",
+        f"<p>{asked}A fresh account of {_usd(s['wallet'])} starts on the first tested day, and "
+        f"one on the first day of each month after it. Each is watched for {watched} days. Starts "
+        f"with fewer days left aren't counted, and that leaves {s['starts']}. An account hits a "
+        "limit when it has fallen that far from its own highest balance, at the end of a day.</p>",
         _table(["Limit", *columns], rows),
         f"<p>{worst} The JSON file next to this page has every whole percent from "
         f"{s['limits'][0]['limit']}% to {s['limits'][-1]['limit']}%.</p>",
