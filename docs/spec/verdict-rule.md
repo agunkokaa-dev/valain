@@ -194,11 +194,13 @@ It is local only, like the report: it holds single prices from the snapshot (Rul
 
 - **The place** goes from 0 (behind all) to 1 (ahead of all): the share of the other settings that did worse. A tie counts half. **Example:** the winner has 0.10, the others 0.05, 0.10, 0.20 and -0.10. Two did worse and one is a tie, so its place is 2.5 / 4 = 0.625.
 - **Not against itself.** A search draws the same fixed settings first, so the winner is often one of them. That one is left out.
-- **Only windows of 30 days or more**, because Valain gives no Sharpe ratio for fewer (`MIN_DAYS`). With BTC that is 12 of 13 in practice. The page says how many were left out. A setting without a trade in these days has a Sharpe ratio of 0, as everywhere in the verdict.
+- **Equal trades are a tie.** Both Sharpe ratios are rounded to 9 digits first. Every window begins with the whole wallet, so adding up its account rounds a little differently from a fixed setting that goes through all days.
+- **Only windows of 30 days or more**, because Valain gives no Sharpe ratio for fewer (`MIN_DAYS`). With BTC that is 12 of 13 in practice. A window in which a setting has the same result every day has none either. The page says how many were left out. A setting without a trade in these days has a Sharpe ratio of 0, as everywhere in the verdict.
 - **The average** of the places: about 0.5 means that picking the winner was no better than picking at random, clearly above 0.5 that it helped on later days. With fewer than 5 windows there is no average.
 - **What luck alone gives:** in 95% of the cases 0.5 ± 1.96 × √((m + 2) / (12 × m × n)), for n windows and m other settings. For 12 windows and 30 others that is 0.33 to 0.67. If m differs between the windows, their variances (m + 2) / (12 × m) are added up. It takes the windows as independent, so it is only a rough guide.
-- **Limits:** 90 days is short, so single windows jump around. An idea that works with every value lands near 0.5 too, and that is no fault. The fixed settings trade a new coin earlier than the walk-forward does, and they run through all windows without a fresh start.
-- An exam shows nothing of it, and neither does a file on real data from before P7.9: both can hold exam days. If the walk-forward broke off, there are no fixed settings, and the page says so.
+- **Limits:** 90 days is short, so single windows jump around. An idea that works with every value lands near 0.5 too, and that is no fault. The fixed settings run through all windows without a fresh start.
+- **New coins move the place.** The fixed settings trade a coin from its first day, the pick only after a whole training. If such a coin loses, all fixed settings lose, and the pick gets ahead without any skill; if it earns, the pick falls behind. The luck range doesn't cover that. The page marks these windows with a star. With BTC and SOL they are the first 3 of the 12.
+- An exam shows nothing of it, and neither does a file on real data from before P7.9: both can hold exam days. If the test broke off at any point, also during the fixed settings, the page says so and shows no place.
 
 **Limits**
 - A verdict on real data takes hours and can't be resumed. After an interruption it starts again, and the runs so far stay in the count.

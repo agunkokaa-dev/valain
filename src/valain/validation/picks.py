@@ -25,6 +25,7 @@ class Pick:
     params: Mapping[str, float]
     others: int  # fixed settings that it is compared with
     place: float  # 0 behind all of them, 1 ahead of all
+    new: tuple[str, ...] = ()  # coins that only the fixed settings could trade in these days
 
 
 def place(winner: float, others: Sequence[float]) -> float:
@@ -34,31 +35,45 @@ def place(winner: float, others: Sequence[float]) -> float:
 
 def picks(doc: Mapping[str, Any]) -> tuple[list[Pick], int]:
     """Of each window, by the Sharpe ratio on its test days; and how many windows were left out
-    because they have too few days for one. doc: what validation.verdict.results() returns.
+    because there is none. doc: what validation.verdict.results() returns.
 
     ValueError, as a sentence for a person, if there is nothing to compare.
     """
-    first, last = map(date.fromisoformat, doc["tested"])
-    fixed, days = doc["configurations"], [d["normal"] for d in doc["days"]]
-    if not fixed or len(days) != (last - first).days + 1:
-        raise ValueError(
-            "The test broke off before the fixed settings had run, so there is nothing to compare "
-            "the picks with."
-        )
-    found = []
+    if doc["problems"] and doc["trials"]["variance_measured"] is None:  # it takes all settings
+        why = " ".join(doc["problems"][0].split()).removesuffix(".")
+        raise ValueError(f"Not known: it takes a complete test, and this one had a problem: {why}.")
+    first = date.fromisoformat(doc["tested"][0])
+    days, found = [d["normal"] for d in doc["days"]], []
     for w in doc["windows"]:
-        a, b = ((date.fromisoformat(day) - first).days for day in w["test"])
+        start, end = w["test"]
+        a, b = ((date.fromisoformat(day) - first).days for day in (start, end))
         if b + 1 - a < MIN_DAYS:
             continue
         # A search draws the fixed settings first, so the winner is often one of them.
-        others = [sharpe(c["days"][a : b + 1]) for c in fixed if c["params"] != w["params"]]
-        if not others:
-            raise ValueError("The rules have only one setting, so there is nothing to compare.")
-        where = place(sharpe(days[a : b + 1]), others)
-        found.append(Pick((w["test"][0], w["test"][1]), w["params"], len(others), where))
+        rest = [c["days"] for c in doc["configurations"] if c["params"] != w["params"]]
+        try:
+            own, *others = (_ratio(changes[a : b + 1]) for changes in (days, *rest))
+        except ValueError:  # one had the same result every day
+            continue
+        # The walk-forward trades a coin once it has a whole training behind it.
+        new = tuple(
+            pair
+            for pair, had in doc["coins"].items()
+            if pair not in w["pairs"] and had["first"][:10] <= end and had["last"][:10] >= start
+        )
+        found.append(Pick((start, end), w["params"], len(others), place(own, others), new))
     if not found:
-        raise ValueError(f"No window has the {MIN_DAYS} days that a Sharpe ratio takes.")
+        raise ValueError(
+            f"No window has a Sharpe ratio for all settings: it takes {MIN_DAYS} days that aren't "
+            "all the same."
+        )
     return found, len(doc["windows"]) - len(found)
+
+
+def _ratio(changes: Sequence[float]) -> float:
+    """Rounded, or equal trades would not be a tie: every window begins with the whole wallet, so
+    adding up its account rounds differently from one that goes through all days."""
+    return round(sharpe(changes), 9)
 
 
 def average(found: Sequence[Pick]) -> tuple[float, float] | None:

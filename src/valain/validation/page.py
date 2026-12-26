@@ -15,6 +15,7 @@ from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
+from valain.validation.dsr import MIN_DAYS
 from valain.validation.picks import average, picks
 
 MARKS = {"PASS": "&#10003;", "NOT PROVEN": "&#8211;", "FAIL": "&#10005;", "PRACTICE": "&#8211;"}
@@ -487,7 +488,12 @@ def _picks(doc: Mapping[str, Any]) -> list[str]:
         return f'<div class="meter"><i style="width:{place:.2%}"></i><u style="left:50%"></u></div>'
 
     rows = [
-        [_t(" to ".join(p.test)), _t(_values(p.params)), bar(p.place), _n(f"{p.place:.2f}")]
+        [
+            _t(" to ".join(p.test) + " *" * bool(p.new)),
+            _t(_values(p.params)),
+            bar(p.place),
+            _n(f"{p.place:.2f}"),
+        ]
         for p in found
     ]
     luck = "With fewer than 5 such windows an average would say little, so there is none."
@@ -499,19 +505,35 @@ def _picks(doc: Mapping[str, Any]) -> list[str]:
             f"{0.5 - spread:.2f} and {0.5 + spread:.2f} in 95% of the cases. That is a rough "
             "guide: it takes the windows as independent."
         )
-    left_out = f" Left out: {short} with fewer days than a Sharpe ratio takes." if short else ""
+    left_out = (
+        f" Left out: {short} without a Sharpe ratio, which takes {MIN_DAYS} days that aren't all "
+        "the same."
+        if short
+        else ""
+    )
+    new = sorted({pair for p in found for pair in p.new})
+    marked = (
+        "<p>* In these days the random combinations could already trade "
+        f"{_t(' and '.join(new))}, but the pick couldn't: a coin first needs a whole training. "
+        "That alone can move the place up or down, and the average with it.</p>"
+        if new
+        else ""
+    )
     return [
         head,
         '<p class="soft">For information. No check uses these numbers.</p>',
-        f"<p>Each window picked a winner on its training days. Here it is compared with the "
-        f"{max(p.others for p in found)} fixed settings of this verdict on the test days after "
-        "them, by Sharpe ratio after real costs. Its place goes from 0, behind all, to 1, ahead of "
-        f"all. The upright line is 0.5, the middle.{left_out}</p>",
+        "<p>Each window picked a winner on its training days. Here it is compared with the "
+        f"{len(doc['configurations'])} random combinations of this verdict, on the test days after "
+        "them, by Sharpe ratio after real costs. If it is one of them itself, that one isn't "
+        "counted. Its place goes from 0, behind all, to 1, ahead of all. "
+        f'<span class="roomy">The upright line is 0.5, the middle.</span>{left_out}</p>',
         f"<p>{luck}</p>",
         _table(["Test", "Values picked", "", _n("Place")], rows),
+        marked,
         "<p>About 0.5 means that picking the winner was no better than picking at random. That is "
         "no fault of an idea that works with every value. Clearly above 0.5 means that picking "
-        "helped on later days. A single window says little: its days are few.</p>",
+        "helped on later days, clearly below that the winners fell behind. A single window says "
+        "little: its days are few.</p>",
     ]
 
 
