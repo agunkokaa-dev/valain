@@ -114,7 +114,7 @@ function you(mine) {
 
 function draw() {
   const mine = runs(), idea = all.ideas.find((i) => String(i.number) === key()), real = mine.filter((r) => !r.made_up);
-  const none = !all.ideas.length && !all.runs.length;
+  const none = !all.ideas.length && !all.runs.length && !all.gone.length;
   $('none').hidden = !none; $('idea').hidden = none; $('choose').hidden = none; if (none) return;
   const names = [...all.ideas].reverse().map((i) => [i.number, i.number + '. ' + i.reason.split('\n')[0].slice(0, 60)]);
   if (all.runs.some((r) => r.idea == null) || !all.ideas.length) names.push(['none', 'Runs without an idea']);
@@ -149,8 +149,9 @@ for (const [id, start] of [['budget', '1000'], ['loss', '10']]) {
 }
 
 let known = '';
+/* gone: missing if the app still runs the code from before an update */
 async function look() {
   const j = await ask('/api/research'); $('problem').textContent = j.error || '';
-  if (!j.error && JSON.stringify(j) !== known) { all = j; draw(); known = JSON.stringify(j); } else if (!j.error && (retry || j.runs.some((r) => r.state === 'running'))) { turn += 1; picture(runs()); }
+  if (!j.error && JSON.stringify(j) !== known) { all = { gone: [], ...j }; draw(); known = JSON.stringify(j); } else if (!j.error && (retry || j.runs.some((r) => r.state === 'running'))) { turn += 1; picture(runs()); }
 }
 for (;;) { await look().catch((e) => { $('problem').textContent = 'This page can’t show everything: ' + e.message; }); await new Promise((r) => setTimeout(r, 10000)); }

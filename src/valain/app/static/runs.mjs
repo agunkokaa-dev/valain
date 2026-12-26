@@ -15,7 +15,7 @@ export const coins = (pairs) => pairs.map((p) => p.replace(/USDT$/, '')).join(',
 export const values = (params) => Object.entries(params).map(([k, v]) => k.replace(/^p_/, '') + ' = ' + Number(v.toPrecision(10))).join(', ');
 export const candle = (tf) => { const n = parseInt(tf, 10); return some(n, ...{ m: ['minute', 'minutes'], h: ['hour', 'hours'], d: ['day', 'days'] }[tf.at(-1)]); };
 /* The values that a search may change, from the text of the strategy: each with its name, and its lowest and highest as written there */
-export const ranges = (source) => [...source.replace(/#.*/g, '').matchAll(/let\s+(\w+)\s*=\s*\?\?\(\s*(-?\s*[\d.]+?)\s*\.\.\s*(-?\s*[\d.]+)/g)].map((found) => found.slice(1).map((part) => part.replace(/\s/g, '')));
+export const ranges = (source) => [...source.replace(/#.*/g, '').matchAll(/let\s+(\w+)\s*=\s*\?\?\s*\(\s*(-?\s*[\d.]+?)\s*\.\.\s*(-?\s*[\d.]+)/g)].map((found) => found.slice(1).map((part) => part.replace(/\s/g, '')));
 export const tuned = (source) => ranges(source).map(([name, low, high]) => name + ' from ' + low + ' to ' + high);
 
 /* The run so far. windows: each with its days, its tries and, once it was tested, its result.
