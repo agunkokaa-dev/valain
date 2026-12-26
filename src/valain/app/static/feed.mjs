@@ -229,8 +229,8 @@ export class LiveFeed {
   /* Just after a candle has ended, Binance may still answer with an unfinished one. Its amounts only
      grow, so the fuller one is right, and a second look a little later finds what was missing. */
   async bars(S, run) {
-    for (const [name, i] of [['m1', '1m'], ['m5', '5m']]) {
-      const j = await this.get('/fapi/v1/klines?symbol=' + S + '&interval=' + i + '&limit=300'); if (run !== this.run) return;
+    for (const [name, i, n] of [['m1', '1m', 1000], ['m5', '5m', 300]]) {   /* about a day at most: older days are held back (D-036) */
+      const j = await this.get('/fapi/v1/klines?symbol=' + S + '&interval=' + i + '&limit=' + n); if (run !== this.run) return;
       const have = new Map(this.m[name].map((b) => [b.t, b])), end = j[j.length - 1][0];
       this.m[name] = j.map((k) => { const b = { t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], b: +k[10], s: k[7] - k[10] }, h = have.get(b.t); return h && h.b + h.s >= b.b + b.s ? h : b; }).concat(this.m[name].filter((b) => b.t > end));
     }

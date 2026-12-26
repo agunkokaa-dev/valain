@@ -18,7 +18,7 @@ COINS = ("BTC", "ETH", "SOL", "WIF")
 PATHS = {  # what may be asked, and with which values
     "/fapi/v1/aggTrades": {"limit": "1000", "fromId": r"[0-9]{1,18}"},
     "/fapi/v1/depth": {"limit": "1000"},
-    "/fapi/v1/klines": {"interval": "1m|5m", "limit": "300"},
+    "/fapi/v1/klines": {"interval": "1m|5m", "limit": "300|1000"},
     "/fapi/v1/ticker/24hr": {},
 }
 LARGEST = 5_000_000  # bytes; the longest real answer is about 150,000

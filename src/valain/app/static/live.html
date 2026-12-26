@@ -42,9 +42,19 @@
 <section aria-label="Chart" class="box middle chart">
 <div class="bar"><h2 id="title">BTC perpetual</h2><span id="ohlc"></span></div>
 <div class="stage" id="stage">
-<canvas id="c" role="img" tabindex="0" aria-label="Candles over a map of waiting orders, a price ladder, and buyers minus sellers added up. Plus and minus change how many candles there are."></canvas>
-<p class="help" id="help"></p>
+<canvas id="c" role="img" tabindex="0" aria-label="Price candles, with what was traded in each. Plus and minus change how many there are, the left and right arrows move back and forward, End comes back to now."></canvas>
+<p class="help"><span id="ema20"></span><span id="ema50"></span><span id="help"></span></p>
+<button type="button" class="main back" id="back" hidden>Back to now</button>
 <div class="nodata" id="nodata" hidden><strong>No data</strong><span id="why"></span></div>
+</div>
+<div role="group" aria-label="Shown on the chart" class="layers">
+<button type="button" class="layer" data-layer="avg"><svg aria-hidden="true" width="22" height="12"><path d="M0 9C7 9 9 3 22 2" fill="none" stroke="#4fd1c5" stroke-width="1.600"/><path d="M0 11C9 11 12 8 22 7" fill="none" stroke="#ff7ab8" stroke-width="1.600"/></svg>Averages</button>
+<button type="button" class="layer" data-layer="vol"><svg aria-hidden="true" width="18" height="12"><path d="M0 12V6h4v6zM7 12V1h4v11zM14 12V4h4v8z" fill="#7a63ff"/></svg>Volume</button>
+<button type="button" class="layer" data-layer="sum"><svg aria-hidden="true" width="22" height="12"><path d="M0 10l6-5 5 3L21 2" fill="none" stroke="#9682ff" stroke-width="1.600"/></svg>Buyers minus sellers</button>
+<button type="button" class="layer" data-layer="heat"><svg aria-hidden="true" width="30" height="12"><rect width="10" height="12" fill="#1b1540"/><rect x="10" width="10" height="12" fill="#271d63"/><rect x="20" width="10" height="12" fill="#4a37c9"/></svg>Waiting orders</button>
+<button type="button" class="layer" data-layer="big"><svg aria-hidden="true" width="30" height="14"><circle cx="7" cy="7" r="6" fill="#9682ff"/><circle cx="22" cy="7" r="6" fill="#f4f2fb"/></svg><span id="bigcap">Big buy, big sell</span></button>
+<button type="button" class="layer" data-layer="liq"><svg aria-hidden="true" width="14" height="14"><path d="M7 1l6 6-6 6-6-6z" fill="#000" stroke="#ff9b45" stroke-width="1.600"/></svg>Forced closes</button>
+<button type="button" class="layer" data-layer="ladder"><svg aria-hidden="true" width="20" height="12"><path d="M0 0h20v3H0zM0 4.500h11v3H0zM0 9h15v3H0z" fill="#4a37c9"/></svg>Price ladder</button>
 </div>
 </section>
 
@@ -86,9 +96,6 @@
 </main>
 
 <footer class="box foot">
-<button type="button" class="layer" data-layer="heat"><svg aria-hidden="true" width="30" height="12"><rect width="10" height="12" fill="#1b1540"/><rect x="10" width="10" height="12" fill="#271d63"/><rect x="20" width="10" height="12" fill="#4a37c9"/></svg>Waiting orders</button>
-<button type="button" class="layer" data-layer="big"><svg aria-hidden="true" width="30" height="14"><circle cx="7" cy="7" r="6" fill="#9682ff"/><circle cx="22" cy="7" r="6" fill="#f4f2fb"/></svg><span id="bigcap">Big buy, big sell</span></button>
-<button type="button" class="layer" data-layer="liq"><svg aria-hidden="true" width="14" height="14"><path d="M7 1l6 6-6 6-6-6z" fill="#000" stroke="#ff9b45" stroke-width="1.600"/></svg>Forced closes</button>
 <span class="end">Runs only on this PC. No orders, no API keys.</span>
 <span class="clock" id="clock"></span>
 </footer>

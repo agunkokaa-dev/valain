@@ -5,16 +5,32 @@ export const digits = (step) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9)
 export const span = (ms) => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return s < 60 ? s + ' sec' : h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min' + (s % 60 ? ' ' + s % 60 + ' sec' : ''); };
 const nice = (min, base) => { let k = 10 ** Math.floor(Math.log10(Math.max(min, base))); for (;;) { for (const f of [1, 2, 5]) if (f * k >= min * 0.9999 && f * k >= base * 0.9999) return Number((f * k).toPrecision(1)); k *= 10; } };
 
+/* The candles on the screen: n of them, up to the time `end`, or up to the newest if end is null. */
+export const visible = (bars, n, end) => (end === null ? bars : bars.filter((b) => b.t <= end)).slice(-n);
+/* The time at which the screen ends if somebody asks for `want`: never older than what is loaded, and null, which
+   follows the market, once it reaches the newest. */
+export function stop(bars, n, want) {
+  const t = Math.max(bars[Math.min(n, bars.length) - 1].t, want);
+  return t >= bars[bars.length - 1].t ? null : t;
+}
+/* Exponential moving average of the closes, null until it has seen n candles. */
+export function ema(bars, n) {
+  let e; return bars.map((b, i) => { e = i ? e + (b.c - e) * 2 / (n + 1) : b.c; return i < n - 1 ? null : e; });
+}
+
 /* Where a time and a price are on the chart, and back. list: the candles, n: room for how many,
    tf: their length, cw: width, top and ph: where the prices begin and how high they are, base: the
-   smallest step. The price range stands still (old.view) until the price needs more room, or far less. */
-export function scale(list, n, tf, cw, top, ph, base, old) {
-  const bw = cw / (n + 2), t0 = list[list.length - 1].t - (n - 1) * tf, rows = Math.max(8, Math.floor(ph / 21)), rh = ph / rows, k = tf + ' ' + rows + ' ' + n;
+   smallest step. The candles fill the height. The price range stands still (old.view) until the price
+   needs more room, or far less. end: where the last candle's place is, by default at the last one. */
+export const AHEAD = 5;   /* empty places after the newest candle */
+export function scale(list, n, tf, cw, top, ph, base, old, end = list[list.length - 1].t) {
+  const bw = cw / (n + AHEAD), t0 = end - (n - 1) * tf, most = Math.max(8, Math.floor(ph / 23)), k = tf + ' ' + ph + ' ' + n;
   let lo = Infinity, hi = -Infinity; for (const b of list) { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); }
-  const need = Math.max((hi - lo) * 1.12, base * rows * 0.6), step = nice(need / rows, base); let v = old;
-  if (!v || v.k !== k || hi > v.hi - v.step * 0.4 || lo < v.lo + v.step * 0.4 || need * 1.3 < v.step * rows && step < v.step) {
-    const up = Math.ceil(((hi + lo) / 2 + step * rows / 2) / step); v = { k, step, hi: Number((up * step).toPrecision(12)), lo: (up - rows) * step };
+  const need = Math.max((hi - lo) * 1.12, base * most * 0.6), step = nice(need / most, base), fit = Math.ceil(need / step) + 2; let v = old;
+  if (!v || v.k !== k || hi > v.hi - v.step * 0.1 || lo < v.lo + v.step * 0.1 || fit * step < v.rows * v.step * 0.75) {
+    const up = Math.ceil(((hi + lo) / 2 + step * fit / 2) / step); v = { k, step, rows: fit, hi: Number((up * step).toPrecision(12)), lo: (up - fit) * step };
   }
+  const rows = v.rows, rh = ph / rows;
   return { view: v, step: v.step, bw, t0, rows, rh, cw, top, ph,
     X: (t) => (t - t0) / tf * bw, Y: (p) => top + (v.hi - p) / v.step * rh,
     time: (x) => t0 + x / bw * tf, price: (y) => v.hi - (y - top) / rh * v.step,
