@@ -130,8 +130,10 @@ def _survived(
 ) -> dict[str, Any]:
     """The largest fall in percent, and survival() for a start on the first tested day and on the
     first day of every month after it."""
-    if not all(map(math.isfinite, [*daily, *double])):
+    if not all(map(math.isfinite, daily)):
         raise ValueError("the result of a day is not a number")
+    # That run can break off earlier, and then it has fewer starts.
+    whole = len(double) == len(daily) and all(map(math.isfinite, double))
     first = min((span.start for span in days.values()), default=datetime.min)
     dates = [f"{first + timedelta(days=i):%Y-%m-%d}" for i in range(len(daily))]
     starts = [i for i, date in enumerate(dates) if i == 0 or date.endswith("-01")]
@@ -150,8 +152,7 @@ def _survived(
             "wallet": config.wallet,
             "stake": config.stake_amount,
             **lived(daily),
-            # Not if that run broke off earlier: it would have fewer starts.
-            "double": lived(double) if len(double) == len(daily) else None,
+            "double": lived(double) if whole else None,
         },
     }
 
@@ -176,8 +177,9 @@ def survival(
     falls = {i: shares for i, shares in falls.items() if len(shares) == watched + 1}
     limits = []
     for limit in LIMITS if falls else ():
-        # Not `share * 100 >= limit`: 0.29 * 100 is a little less than 29.
-        hits = [[d for d, x in enumerate(f) if x >= limit / 100] for f in falls.values()]
+        # A fall of exactly the limit is a hit, also if adding up the days made it 9.99999999%.
+        at = limit / 100 - 1e-9
+        hits = [[d for d, x in enumerate(f) if x >= at] for f in falls.values()]
         quickest = min((days[0] for days in hits if days), default=None)
         limits.append({"limit": limit, "hit": sum(map(bool, hits)), "quickest": quickest})
     worst = max(falls, key=lambda i: max(falls[i]), default=None)
