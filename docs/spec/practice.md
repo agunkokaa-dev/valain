@@ -90,7 +90,7 @@ The deepest fall is that of somebody who started on the first day. Who started i
 | Key in `honest` | What it holds |
 |---|---|
 | `worst_fall_share` | The largest fall in percent, as a share |
-| `survival` | `watched` (180), `tested` (days), `wallet` and `stake` (USDT), `starts`, `limits` (for each: `limit` in percent, `hit`, and `quickest` in days or `null`), and `worst`: the day and the largest fall of the worst start. `double` has `starts`, `limits` and `worst` at double fees. It is `null` for a backtest, and if that run broke off |
+| `survival` | `watched` (180), `tested` (days), `wallet` and `stake` (USDT), `starts`, `limits` (for each: `limit` in percent, `hit`, and `quickest` in days or `null`), and `worst`: the day and the largest fall of the worst start. `double` has `starts`, `limits` and `worst` at double fees. It is `null` for a backtest, and if that run broke off or has a day without a number |
 
 An exam has neither key, and its page shows nothing of this. With fewer than 180 tested days there are no starts, and the page says so. Files from before P9.6 have neither key, and their page leaves this part out.
 
@@ -115,7 +115,7 @@ So even an idea without skill can show 0.
 - A coin that was delisted and launched again is held as if it had traded on.
 - Account survival doesn't see falls within a day, so the real number of starts that hit a limit can be higher.
 - It goes by the wallet and the stake of the run. With a larger wallet and the same stake every fall looks smaller. A larger stake can't simply be multiplied, because market impact doesn't grow in proportion.
-- A trade that is open when an account starts counts in it from that day on.
+- A trade that is open when an account starts counts in it from that day on. Its fees, market impact and funding count on the day it ends, also what it paid before the start ([cost-overlay.md](cost-overlay.md) §5).
 - A stop can be passed by a jump of the price, and the loss at all stops leaves out funding and market impact. So real losses can be larger, also those of single trades in the list.
 - The page of an exam shows what holding made too, with the first and last price of each coin.
 - The chart shows the last prices, not the mark prices that decide about a liquidation.
