@@ -195,12 +195,18 @@ def test_the_largest_fall_in_percent(config: Config) -> None:
     text = words("".join(page.honest({"honest": found})))
     assert (
         "The deepest fall is 15.0% of the highest balance before it, at the end of a day. The "
-        "largest fall in percent is 25.0%. That is another one, from a time when the account was "
+        "largest fall in percent is 25.00%. That is another one, from a time when the account was "
         "smaller. If every trade" in text
     )
-    found = since(START, [100.0, -110.0, 5.0], config)
+    # The table below says "never" at 20%, so 20.0% alone would not go with it.
+    found = since(START, [0.0, -199.6, *[0.0] * 200], config)
     text = words("".join(page.honest({"honest": found})))
-    assert "The largest fall in percent is 10.0%. If every trade" in text
+    assert (
+        "at the end of a day. It is also the largest fall in percent: 19.96%. If every trade"
+        in text
+    )
+    assert "20% 0 of 1 never" in text
+    assert "it fell 19.96%." in text
     assert since(START, [5.0], config)["worst_fall_share"] == 0
 
 
