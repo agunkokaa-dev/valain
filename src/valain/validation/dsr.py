@@ -62,6 +62,11 @@ def track(changes: Sequence[float]) -> Track:
     return Track(days, mean / math.sqrt(m2), m3 / m2**1.5, m4 / m2**2)
 
 
+def sharpe(changes: Sequence[float]) -> float:
+    """Per day; 0 without a single trade, as in the PBO."""
+    return track(changes).sharpe if any(changes) else 0.0
+
+
 def expected_best(trials: int, variance: float) -> float:
     """The daily Sharpe ratio that the best of so many tries reaches by luck alone (SR0).
 

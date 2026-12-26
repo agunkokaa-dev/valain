@@ -113,7 +113,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P9.4 | Trades on candles: a page in `reports/practice/` for every backtest and practice verdict | Done | Claude Code 2026-12-25 | — | P9.3, P7.9 | Entries, exits, stops, targets and the strategy's price lines on candles; pages under 10 MB; drawing an exam or holdout day of real data is refused | L4 | An exam gets no candle page |
 | P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | Done | Claude Code 2026-12-25 | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them. "The same money" and the page of an exam stay as built (human, 2026-12-25) |
 | P9.6 | Account survival: a start every month, watched for 180 days, for loss limits of 2% to 40%; and the largest fall in percent | In progress | Claude Code 2026-12-26 | — | P9.5 | The example in docs/plan-from-video.md comes out; a higher limit never gives more hits; no answer of a verdict changes | L4 | For information only. Not for exams. D-038 |
-| P9.7 | Did the pick stay on top? The place of each window's winner among the fixed settings on the test days | To do | | — | P7.7 | Matches a calculation by hand; pure luck averages 0.5 | L4 | For information only. Not for exams |
+| P9.7 | Did the pick stay on top? The place of each window's winner among the fixed settings on the test days | In progress | Claude Code 2026-12-26 | — | P7.7 | Matches a calculation by hand; pure luck averages 0.5 | L4 | For information only. Not for exams |
 
 ## Phase 10: The local app
 

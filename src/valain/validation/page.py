@@ -15,6 +15,8 @@ from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
+from valain.validation.picks import average, picks
+
 MARKS = {"PASS": "&#10003;", "NOT PROVEN": "&#8211;", "FAIL": "&#10005;", "PRACTICE": "&#8211;"}
 GAPS = 10  # listed per coin and file
 
@@ -111,6 +113,7 @@ def page(doc: Mapping[str, Any]) -> str:
         *_balance(doc),
         *honest(doc),
         *_windows(doc),
+        *_picks(doc),
         *_sources(doc),
         *_attempts(doc),
         *_data(doc),
@@ -432,13 +435,12 @@ def _windows(doc: Mapping[str, Any]) -> list[str]:
             f'<i title="{_t(days)}: {_t(_usd(p))}"><b class="{side}" '
             f'style="bottom:{place:.2f}%;height:{100 * abs(p) / height:.2f}%"></b></i>'
         )
-        values = ", ".join(f"{k[2:]} = {v:.10g}" for k, v in w["params"].items())
         rows.append(
             [
                 _t(" to ".join(w["train"])),
                 _t(days),
                 _t(", ".join(w["pairs"])),
-                _t(values),
+                _t(_values(w["params"])),
                 _n(f"{w['trades']:,}"),
                 _n(f"{p:,.2f}"),
                 _n(f"{balance:,.2f}"),
@@ -463,6 +465,55 @@ def _windows(doc: Mapping[str, Any]) -> list[str]:
         _table(head, rows),
         "</div>",
     ]
+
+
+def _picks(doc: Mapping[str, Any]) -> list[str]:
+    """How the winner of each window did on the days after it was picked (P9.7). Not for an exam or
+    a file from before P7.9: those can hold exam days."""
+    if not (doc.get("practice") or doc["made_up"]):
+        return []
+    head = "<h2>Did the pick stay on top?</h2>"
+    try:
+        found, short = picks(doc)
+    except ValueError as e:
+        return [head, f"<p>{_t(e)}</p>"]
+    except Exception as e:  # the page must not be lost for it
+        return [head, f"<p>It could not be worked out: {_t(type(e).__name__)}: {_t(e)}.</p>"]
+
+    def bar(place: float) -> str:
+        return f'<div class="meter"><i style="width:{place:.2%}"></i><u style="left:50%"></u></div>'
+
+    rows = [
+        [_t(" to ".join(p.test)), _t(_values(p.params)), bar(p.place), _n(f"{p.place:.2f}")]
+        for p in found
+    ]
+    luck = "With fewer than 5 such windows an average would say little, so there is none."
+    if (of_all := average(found)) is not None:
+        mean, spread = of_all
+        rows.append([f"<b>Average of {len(found)}</b>", "", bar(mean), _n(f"<b>{mean:.2f}</b>")])
+        luck = (
+            f"The average place is {mean:.2f}. If picking helped nothing, it would be between "
+            f"{0.5 - spread:.2f} and {0.5 + spread:.2f} in 95% of the cases. That is a rough "
+            "guide: it takes the windows as independent."
+        )
+    left_out = f" Left out: {short} with fewer days than a Sharpe ratio takes." if short else ""
+    return [
+        head,
+        '<p class="soft">For information. No check uses these numbers.</p>',
+        f"<p>Each window picked a winner on its training days. Here it is compared with the "
+        f"{max(p.others for p in found)} fixed settings of this verdict on the test days after "
+        "them, by Sharpe ratio after real costs. Its place goes from 0, behind all, to 1, ahead of "
+        f"all. The upright line is 0.5, the middle.{left_out}</p>",
+        f"<p>{luck}</p>",
+        _table(["Test", "Values picked", "", _n("Place")], rows),
+        "<p>About 0.5 means that picking the winner was no better than picking at random. That is "
+        "no fault of an idea that works with every value. Clearly above 0.5 means that picking "
+        "helped on later days. A single window says little: its days are few.</p>",
+    ]
+
+
+def _values(params: Mapping[str, float]) -> str:
+    return ", ".join(f"{k[2:]} = {v:.10g}" for k, v in params.items())
 
 
 def _sources(doc: Mapping[str, Any]) -> list[str]:

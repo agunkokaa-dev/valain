@@ -21,7 +21,7 @@ from valain.jobs import files
 from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry
 from valain.validation import practice
-from valain.validation.dsr import count_trials, expected_best
+from valain.validation.dsr import count_trials, expected_best, sharpe
 from valain.validation.verdict import (
     Costs,
     after_costs,
@@ -29,7 +29,6 @@ from valain.validation.verdict import (
     cost_table,
     report,
     save,
-    sharpe,
     verdict,
 )
 from valain.validation.walk_forward import DAY
