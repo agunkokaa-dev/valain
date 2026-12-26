@@ -133,7 +133,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | Done | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
 | P10.11 | Live page: candles that are good to watch and to analyse | Done | Claude Code 2026-12-26 | — | P10.2 | The candles fill the chart; one can look back about a day and zoom at the mouse; averages and volume are there; no older day can be asked for | — | Asked for by the human. No new package. Longer candles (15 min, 1 h) would show more held-back days: the human decides |
 | P10.12 | Account survival in "Could you live with it?", and its answer goes by the largest fall in percent | Done | Claude Code 2026-12-26 | — | P9.6 | The sentence equals the saved table at 2%, 20% and 40%; a fall of 25% is never "within" a limit of 20% | — | Budget and limit stay in the browser |
-| P10.13 | Settings map on the Research page, from the saved tries | In progress | Claude Code 2026-12-26 | — | P10.7 | Each dot equals its saved step; works with 1, 2 and 3 values; exams show nothing | — | No best setting is named |
+| P10.13 | Settings map on the Research page, from the saved tries | Done | Claude Code 2026-12-26 | — | P10.7 | Each dot equals its saved step; works with 1, 2 and 3 values; exams show nothing | — | No best setting is named |
 
 ## V: Validation (human-owned)
 

@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-27: P10.13: settings map (Claude Code)
+- Did: the Research page draws every try of a run at the place of its values, from the steps its job saved. It starts with the fixed settings of a verdict, which are the fair picture; the search of each window is the second view. A wide area of good dots means that the exact value hardly matters, a lone one is probably luck. No setting is called the best, and the page says that changing the range after looking is a new try on days already seen
+- Filled is above 0 and hollow is 0 or less, so it can be read without colours. A slider goes through the tries for the keyboard, and the mouse or a finger takes the nearest one. With three values or more, tries at the same place are set side by side
+- `dots()` and the words of the luck line are as before. No package, no new run, nothing of an exam
+- Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs`: each dot against its saved step with 1, 2 and 3 values, the marks of the axes, missing steps, and every sentence. `test_tries_of_a_run_that_died_and_nothing_of_an_exam`: a missing file is named. In a browser with made-up runs, 1440 and 390 px wide and without colours: each dot of 13 views read back through the slider equals its step in the job file, also with 12 possible settings; an exam shows nothing
+- Review by a fresh subagent: 0 critical, 1 high, 6 medium, 6 low, all fixed. High: a run whose file was gone got no sentence. Medium: tries at the same place covered each other; the sentence for an idea without runs was wrong in three cases; tries could vanish without a word if a step was missing in the file; a running verdict took the view away from under the reader; an error could stand under the name of another run; and the drawing had no tests
+- Known: no test runs `research.js` itself, only the functions it uses. If the newest files are gone, nobody can tell that there were more runs, only that the registry holds more tries
+- Status: Done
+- Decisions: none
+- Next: P9.7
+
 ## 2026-12-26: P10.12: account survival in "Could you live with it?" (Claude Code)
 - Did: the answer on the Research page goes by the largest fall in percent. Before, it went by the fall that cost the most USDT, so an account that was down 25% early could get a "Yes" at a limit of 20%. The table shows the same number, and its column is now called "Largest fall", because the practice page calls another one the deepest. A run without that number says "Not known", never "Yes"
 - Below it one sentence follows the slider: how many of the accounts that start in different months would have hit your limit within 180 days. It is the row of the table that P9.6 saved; the browser works nothing out. The page says why the two answers can differ

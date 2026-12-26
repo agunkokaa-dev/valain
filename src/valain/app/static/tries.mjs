@@ -1,6 +1,6 @@
 /* What the Research page says about the runs of an idea (P10.7). Nothing here touches a page, so
    node can test it. Nothing here ranks runs: the best try is told only beside the luck line. */
-import { count, money, ranges, some, ticks } from './runs.mjs';
+import { count, money, ranges, some, ticks, values } from './runs.mjs';
 
 export const REAL = 'After real costs';
 export const result = (r) => r.costs?.find((c) => c.name === REAL);
@@ -33,27 +33,63 @@ export function dots(steps) {
   return found;
 }
 
-/* The same tries with their settings, for the map (P10.13): first the fixed ones of a verdict (window: null), then what each search tried. A try whose search is missing in the file is left out. */
+/* The same tries with their settings, for the map (P10.13). maps: first the fixed ones of a verdict (window: null), then what each search tried.
+   out: how many are left out, because a step or a number is missing in the file: a step that couldn't be written isn't there. */
 export function settings(steps) {
-  const found = []; let here = null;
+  const maps = [], many = Math.max(1, ...steps.map((s) => Object.keys(s.params ?? {}).length)); let here = null, out = 0;
   for (const s of steps) {
-    if (s.event === 'train' || s.event === 'configurations') found.push(here = { window: s.window ?? null, of: s.of ?? null, tries: [] });
-    else if (s.event === 'test') here = null;
-    else if (s.event === 'try') here?.tries.push({ params: s.params, sharpe: s.sharpe, trades: s.trades, profit: s.profit });
+    if (s.event === 'train' || s.event === 'configurations') maps.push(here = { window: s.window ?? null, of: s.of ?? null, tries: [] });
+    else if (s.event === 'test' || s.event === 'tested') here = null;
+    else if (s.event === 'try') {
+      const { params, sharpe, trades, profit } = s, own = Object.values(params ?? {});
+      if (here && own.length === many && [...own, sharpe, trades, profit].every(Number.isFinite)) here.tries.push({ params, sharpe, trades, profit }); else out += 1;
+    }
   }
-  return found.filter((v) => v.tries.length).sort((a, b) => (a.window !== null) - (b.window !== null));
+  return { maps: maps.filter((v) => v.tries.length).sort((a, b) => (a.window !== null) - (b.window !== null)), out };
 }
 
-/* Where each try lies on the map, from 0 to 1, in order from left to right: across goes one value, up a second one, or the Sharpe ratio if there is no second one. The axes are the ranges in the rules, so what was never tried stays empty. */
+/* Where each try lies on the map, in order from left to right: x from 0 at the left to 1, y from 0 at the top to 1. Across goes one value, up a second one, or the Sharpe ratio if there is no second one. The axes are the ranges in the rules, so what was never tried stays empty.
+   With three values or more, several tries can have the same place. Then they are set side by side: `same` of them, each `beside` its place by so many pixels.
+   look and much: which side of 0 it is on, and how far from it, 1 for the farthest one here. */
 export function laid(tries, source, across, up) {
   const asked = Object.fromEntries(ranges(source).map(([name, ...ends]) => [name, ends.map(Number)])), of = (t, name) => name ? t.params['p_' + name] : t.sharpe;
-  const axis = (name) => {
+  const axis = (name, place) => {
     const all = [...tries.map((t) => of(t, name)), ...(name ? asked[name] ?? [] : [0])], marks = ticks(Math.min(...all), Math.max(...all));
     const [low, high] = name ? [Math.min(...all), Math.max(...all)] : [marks[0], marks.at(-1)];
-    return { low, high, marks: marks.filter((m) => m >= low && m <= high), place: (v) => high > low ? (v - low) / (high - low) : .5 };
+    const at = (v) => place(high > low ? (v - low) / (high - low) : .5), room = 1e-9 * (high - low); // 0.1 + 2 * 0.1 is a little more than 0.3
+    return { low, high, at, marks: marks.filter((m) => m >= low - room && m <= high + room).map((m) => ({ value: m, at: at(m) })) };
   };
-  const x = axis(across), y = axis(up);
-  return { x, y, dots: tries.map((t) => ({ ...t, x: x.place(of(t, across)), y: y.place(of(t, up)) })).sort((a, b) => a.x - b.x || a.y - b.y) };
+  const x = axis(across, (v) => v), y = axis(up, (v) => 1 - v), most = Math.max(...tries.map((t) => Math.abs(t.sharpe))) || 1;
+  const dots = tries.map((t) => ({ ...t, x: x.at(of(t, across)), y: y.at(of(t, up)), look: t.sharpe > 0 ? 'plus' : 'minus', much: Math.abs(t.sharpe) / most })).sort((a, b) => a.x - b.x || b.y - a.y);
+  for (let i = 0, same; i < dots.length; i += same) {
+    same = dots.slice(i).filter((d) => d.x === dots[i].x && d.y === dots[i].y).length;
+    for (let k = 0; k < same; k += 1) Object.assign(dots[i + k], { same, beside: same < 2 ? 0 : (k - (same - 1) / 2) * Math.min(10, 30 / (same - 1)) });
+  }
+  return { x, y, most, dots };
+}
+
+/* The words of the map. title and lost also without a single try. */
+export const title = (run, maps) => 'Settings map' + (maps.length ? ' of run ' + run.number : '');
+export const without = (run, out) => out ? some(out, 'try', 'tries') + ' of run ' + run.number + (out === 1 ? ' isn’t' : ' aren’t') + ' on this map: in its file a step or a number is missing.' : '';
+export const about = (run, fixed) => fixed
+  ? 'These were drawn at random and cover all the tested days, so this is the fair picture. They are the white dots above' + (run.luck ? ', and the luck line belongs to them.' : '.')
+  : 'A search made these tries, on the days it was tuned on. After its first 30 tries it goes where results were good, so many dots in one place don’t mean that the place is good.';
+export const ends = (name, { low, high }) => name + ', from ' + exact(low) + ' to ' + exact(high);
+export const exact = (v) => String(Number(v.toPrecision(10))).replace('-', '−');
+export const nth = (dots, i) => (i + 1) + ' of ' + dots.length + ', from left to right' + (dots[i].same > 1 ? '. ' + dots[i].same + ' tries have this place, so they are set side by side.' : '');
+export const read = (d) => values(d.params) + ': Sharpe ratio ' + ratio(d.sharpe) + ', ' + some(d.trades, 'trade', 'trades') + ', ' + money(d.profit) + ' USDT';
+
+/* Runs that can't be told: nobody knows whose they were. numbers: newest first. */
+export function gone(numbers) {
+  if (!numbers.length) return '';
+  const one = numbers.length === 1, more = numbers.length - 5, names = numbers.slice(0, 5), last = more > 0 ? some(more, 'other', 'others') : names.pop();
+  return (one ? 'Run ' : 'Runs ') + (names.length ? names.join(', ') + ' and ' : '') + last + (one ? ' isn’t shown: its file is gone or can’t be read. It' : ' aren’t shown: their files are gone or can’t be read. They') + ' may belong to this idea.';
+}
+/* For an idea without a run to show. What it used is in the registry, with or without a file. */
+export function nothing(idea) {
+  const used = [idea?.tries && some(idea.tries, 'try', 'tries') + (idea.exams ? ' (those of exams too)' : ''), idea?.made_up && some(idea.made_up, 'try', 'tries') + ' on made-up data'].filter(Boolean);
+  if (!used.length) return 'No run yet. Your agent starts them.';
+  return 'There is no practice run to show, but the record keeps ' + used.join(' and ') + '. ' + (idea.exams ? 'Exams aren’t shown here, and the files of any other runs are gone or can’t be read.' : 'The files of those runs are gone or can’t be read.');
 }
 
 export const ratio = (v) => v.toFixed(2).replace('-', '−');

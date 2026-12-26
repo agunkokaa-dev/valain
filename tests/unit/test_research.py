@@ -96,6 +96,7 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
 
     told = research.everything(home)
     assert [(i["number"], i["made_up"], i["most"]) for i in told["ideas"]] == [(1, 12, 12)]
+    assert told["gone"] == []
     newest, judged, searched, first = told["runs"]
     assert [(r["number"], r["idea"], r["tries"]) for r in told["runs"]] == [
         *((4, None, 1), (3, 1, 9), (2, 1, 2), (1, 1, 1)),
@@ -190,8 +191,9 @@ def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
     for change in (Path.unlink, lambda path: path.write_text("damaged\n")):
         files.path(home, 3).write_bytes(text)
         change(files.path(home, 3))
-        tries = {r["number"]: r["tries"] for r in research.everything(home)["runs"]}
-        assert tries == {5: 2, 4: 0, 2: None, 1: None}
+        told = research.everything(home)
+        assert {r["number"]: r["tries"] for r in told["runs"]} == {5: 2, 4: 0, 2: None, 1: None}
+        assert told["gone"] == [3]  # and the page says so
 
 
 def test_the_logs_are_checked_again_only_if_they_changed(
