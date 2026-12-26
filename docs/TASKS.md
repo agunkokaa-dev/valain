@@ -93,6 +93,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P7.8 | Three answers: PASS, NOT PROVEN, FAIL | Done | Claude Code 2026-12-24 | — | P7.7 | The report says in one sentence which check decided; PASS keeps its conditions; made-up data never gives PASS | L4 | Decided by the human: D-031. `decision()` in `validation/verdict.py` |
 | P7.9 | Research mode: practise freely on the days up to 2023, take a counted exam on 2024 and 2025 | Done | Claude Code 2026-12-25 | — | P7.8, D-033 | On real snapshots a backtest and a hyperopt refuse exam days. A verdict uses practice days only, is titled PRACTICE and is never a PASS. A full one needs `open_exam`, says first how many exams there were, shows its number and is not final until an exam rule is accepted. Exams are counted from the registry (format unchanged), with crashed ones and the first real verdict. `list_data` and the agent instructions explain it. A test for each refusal and for the count | L4, L5 | Decided by the human: D-033. `EXAM_START`, `registry/exams.py`, verdict-rule.md §4 |
 | P7.10 | Study: which rule on the exam days alone tells skill from luck, if each new exam raises the bar? Simulation only | Done | Claude Code 2026-12-25 | — | P7.9 | Design committed before any result; results table; a fresh subagent tried to beat the leader; `docs/spec/exam-rule.md` and a D-entry (Proposed) | L4 | None of three rules is good enough, and a fresh subagent beat the leading one with ideas that make few trades. D-034: no rule for now, and no exam. The verdict rule didn't change |
+| P7.11 | Study: is a Reality Check or SPA test a better second check than the PBO? Simulation only | Blocked | | — | P7.6 | Design committed before any result; results table; a fresh subagent tried to trick the leader; a D-entry (Proposed) | L4 | Waits for the human: D-034 |
 
 ## Phase 8: MCP server
 
@@ -111,6 +112,8 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 | P9.3 | Report page: one self-contained HTML file per verdict | Done | Claude Code 2026-12-24 | — | P7.7, P7.8 | An example with the demo data, looked at in a browser | L5 | `validation/page.py`, saved next to every report. Example: `docs/example-report.html` |
 | P9.4 | Trades on candles: a page in `reports/practice/` for every backtest and practice verdict | Done | Claude Code 2026-12-25 | — | P9.3, P7.9 | Entries, exits, stops, targets and the strategy's price lines on candles; pages under 10 MB; drawing an exam or holdout day of real data is refused | L4 | An exam gets no candle page |
 | P9.5 | Honest numbers: compare every result with simply holding the coins, show the risk in it, and list all practice results | Done | Claude Code 2026-12-25 | — | P9.4 | Each number matches a calculation by hand; `reports/practice/index.html` without any ranking | L4 | For information only: no check uses them. "The same money" and the page of an exam stay as built (human, 2026-12-25) |
+| P9.6 | Account survival: a start every month, watched for 180 days, for loss limits of 2% to 40%; and the largest fall in percent | In progress | Claude Code 2026-12-26 | — | P9.5 | The example in docs/plan-from-video.md comes out; a higher limit never gives more hits; no answer of a verdict changes | L4 | For information only. Not for exams. D-038 |
+| P9.7 | Did the pick stay on top? The place of each window's winner among the fixed settings on the test days | To do | | — | P7.7 | Matches a calculation by hand; pure luck averages 0.5 | L4 | For information only. Not for exams |
 
 ## Phase 10: The local app
 
@@ -129,6 +132,8 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
 | P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | Done | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
 | P10.11 | Live page: candles that are good to watch and to analyse | Done | Claude Code 2026-12-26 | — | P10.2 | The candles fill the chart; one can look back about a day and zoom at the mouse; averages and volume are there; no older day can be asked for | — | Asked for by the human. No new package. Longer candles (15 min, 1 h) would show more held-back days: the human decides |
+| P10.12 | Account survival in "Could you live with it?", and its answer goes by the largest fall in percent | To do | | — | P9.6 | The sentence equals the saved table at 2%, 20% and 40%; a fall of 25% is never "within" a limit of 20% | — | Budget and limit stay in the browser |
+| P10.13 | Settings map on the Research page, from the saved tries | To do | | — | P10.7 | Each dot equals its saved step; works with 1, 2 and 3 values; exams show nothing | — | No best setting is named |
 
 ## V: Validation (human-owned)
 
