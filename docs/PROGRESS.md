@@ -31,7 +31,8 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Below it one sentence follows the slider: how many of the accounts that start in different months would have hit your limit within 180 days. It is the row of the table that P9.6 saved; the browser works nothing out. The page says why the two answers can differ
 - Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs` (the sentence against the saved table at every limit from 2% to 40%, 25% early and 15% later, older runs), `test_the_fall_in_percent_and_not_the_other_one`, `test_budget_and_limit_stay_in_the_browser`. In a browser with made-up data, 1440 and 390 px wide: all 39 places of the slider equal the saved table, and moving it sends nothing
 - Review by a fresh subagent: 0 critical, 0 high, 3 medium, 7 low, all fixed. Medium: a verdict that broke off got a "Yes" for "all tested days" (now the number of days is named); the reason why the two answers differ left out falls in the last weeks, which no start is watched for; and no test noticed if the old number was sent to the page
-- Known: no test runs `research.js` itself, only the functions it uses and what it may ask for
+- New: `tests/unit/page_check.mjs` runs `research.js` itself in node, on a stand-in for the page. The review had shown that the table could go back to the old number, the sentence could disappear and the budget could be sent without any test noticing. Now each of these fails, and so do four more mistakes made on purpose
+- Known: a stand-in has no layout, so how the page looks is only checked in a browser
 - Status: Done
 - Decisions: none
 - Next: P10.13

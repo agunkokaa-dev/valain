@@ -134,6 +134,16 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         ["node", check, *given_], capture_output=True, text=True, encoding="utf-8", timeout=60
     )
     assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+    # And the script of the page itself, with the same answers.
+    check = check.with_name("page_check.mjs")
+    ran = subprocess.run(
+        ["node", check, PAGE, tmp_path],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
 
 
 def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
