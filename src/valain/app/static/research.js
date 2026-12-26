@@ -125,7 +125,7 @@ function draw() {
   $('used').textContent = 'Try as often as you like. ' + some(real.length, 'run', 'runs') + ' so far' + (idea ? ', ' + some(idea.tries, 'try', 'tries') + ' counted' + (idea.exams ? ', those of exams too.' : '.') : '.');
   $('exam').textContent = idea?.exams ? 'Taken ' + (idea.exams === 1 ? 'once' : count(idea.exams) + ' times') + '. Its days and results aren’t shown here.' : 'Closed for now. Nobody looks at these days.';
   $('made').hidden = real.length === mine.length;
-  $('norun').textContent = nothing(idea); $('gone').textContent = gone(all.gone);
+  $('norun').textContent = idea || !all.gone.length ? nothing(idea) : 'No run to show.'; $('gone').textContent = gone(all.gone);
   table(mine); you(mine); turn += 1; picture(mine);
   $('limit').hidden = !idea; if (!idea) return;
   if (!typed) $('most').value = idea.most ?? '';

@@ -131,7 +131,7 @@ location.hash = '1'; await again({ ...all, '/api/research': { ...told, runs: [] 
 assert.deepEqual([seen('table'), seen('norun'), said('norun').startsWith('There is no practice run to show, but the record keeps '), seen('luck'), seen('map')], [false, true, true, false, false]);
 /* Nothing but a file that can't be read: it is named, instead of "No ideas and no runs yet" */
 await again({ ...all, '/api/research': { ideas: [], runs: [], gone: [1] } });
-assert.deepEqual([seen('none'), seen('gone'), said('gone')], [false, true, 'Run 1 isn’t shown: its file is gone or can’t be read. It may belong here.']);
+assert.deepEqual([seen('none'), said('norun'), seen('gone'), said('gone')], [false, 'No run to show.', true, 'Run 1 isn’t shown: its file is gone or can’t be read. It may belong here.']);
 await again({ ...all, '/api/research': { ideas: [], runs: [], gone: [] } }); assert.deepEqual([seen('none'), seen('idea'), said('problem')], [true, false, '']);
 /* An app that wasn't restarted after an update sends nothing about lost files */
 const { gone, ...before13 } = told; await again({ ...all, '/api/research': before13 }); assert.deepEqual([said('problem'), seen('table'), said('gone')], ['', true, '']);
