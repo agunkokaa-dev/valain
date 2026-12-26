@@ -1,7 +1,7 @@
 /* The Research page (P10.7): the runs of an idea side by side, next to what luck alone would give. */
 import { look as backup } from '/static/backup.js';
 import { coins, count, money, some, span, ticks } from '/static/runs.mjs';
-import { changed, compared, dots, fell, left, live, result } from '/static/tries.mjs';
+import { changed, compared, dots, fall, left, live, result } from '/static/tries.mjs';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); return e; };
@@ -31,7 +31,7 @@ function table(mine) {
     watch.href = '/backtest#' + r.number; watch.setAttribute('aria-label', 'Steps of run ' + r.number);
     if (r.saved) { page.href = '/practice/' + encodeURIComponent(r.saved); page.target = '_blank'; page.rel = 'noopener'; page.setAttribute('aria-label', 'Trades of run ' + r.number + ', in a new tab'); links.append(' ', page); }
     const state = { running: 'running', failed: 'failed', stopped: 'stopped' }[r.state];
-    return make('tr', '', th, make('td', '', r.tries == null ? 'not known' : count(r.tries)), make('td', 'much', got ? money(got.profit) : state || '–'), make('td', '', h.fall_share == null ? '–' : fell(r) == null ? 'not known' : (fell(r) * 100).toFixed(1) + '%'), make('td', '', h.holding == null ? '–' : money(h.holding)), links);
+    return make('tr', '', th, make('td', '', r.tries == null ? 'not known' : count(r.tries)), make('td', 'much', got ? money(got.profit) : state || '–'), make('td', '', fall(r)), make('td', '', h.holding == null ? '–' : money(h.holding)), links);
   });
 }
 
@@ -73,7 +73,7 @@ function you(mine) {
   $('starts').textContent = l.starts; $('fresh').hidden = !run?.honest.survival?.starts;
   if (l.share == null) return;
   bar.className = l.over ? 'over' : ''; bar.style.width = pc(Math.min(1, l.share / .4)); mark.style.left = pc(limit / 40);
-  $('bar').textContent = 'Bar: deepest fall in run ' + run.number + (run.made_up ? ', on made-up data' : '') + ', the newest with a result. Upright line: your limit. A real fall can be deeper.';
+  $('bar').textContent = 'Bar: largest fall in run ' + run.number + (run.made_up ? ', on made-up data' : '') + ', the newest with a result. Upright line: your limit. A real fall can be deeper.';
 }
 
 function draw() {

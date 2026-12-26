@@ -15,6 +15,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-26: P10.12: account survival in "Could you live with it?" (Claude Code)
+- Did: the answer on the Research page goes by the largest fall in percent. Before, it went by the fall that cost the most USDT, so an account that was down 25% early could get a "Yes" at a limit of 20%. The table shows the same number, and its column is now called "Largest fall", because the practice page calls another one the deepest. A run without that number says "Not known", never "Yes"
+- Below it one sentence follows the slider: how many of the accounts that start in different months would have hit your limit within 180 days. It is the row of the table that P9.6 saved; the browser works nothing out. The page says why the two answers can differ
+- Proof: `test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others` with `tries_check.mjs` (the sentence against the saved table at every limit from 2% to 40%, 25% early and 15% later, older runs), `test_the_fall_in_percent_and_not_the_other_one`, `test_budget_and_limit_stay_in_the_browser`. In a browser with made-up data, 1440 and 390 px wide: all 39 places of the slider equal the saved table, and moving it sends nothing
+- Review by a fresh subagent: 0 critical, 0 high, 3 medium, 7 low, all fixed. Medium: a verdict that broke off got a "Yes" for "all tested days" (now the number of days is named); the reason why the two answers differ left out falls in the last weeks, which no start is watched for; and no test noticed if the old number was sent to the page
+- Known: no test runs `research.js` itself, only the functions it uses and what it may ask for
+- Status: Done
+- Decisions: none
+- Next: P10.13
+
 ## 2026-12-26: P9.6: account survival (Claude Code)
 - Did: the human accepted `docs/plan-from-video.md` with its three decisions (D-038). The page of a practice result now also answers "what if you had started in another month?": a fresh account on the first tested day and on the first day of each month after it, each watched for 180 days, and how many of them fell as far as a loss limit. New next to the deepest fall: the largest fall in percent, which can be another fall. A verdict has both at double fees as well (`src/valain/validation/honest.py`, `page.py`)
 - For information only. In `verdict.py` only the call of `honest.numbers()` changed: no limit, check or answer. An exam has neither key, in the JSON and on the page, and an error in them costs only their own sentence
