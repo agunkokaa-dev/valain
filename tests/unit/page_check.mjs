@@ -58,11 +58,12 @@ saved.set('valain-loss', '20'); answers = { ...running, '/api/jobs/3': undefined
 /* The scripts of the page itself, only with addresses that node can load */
 mkdirSync(join(tmp, 'static')); writeFileSync(join(tmp, 'static', 'package.json'), '{"type":"module"}');
 for (const name of readdirSync(folder)) if (/\.m?js$/.test(name)) writeFileSync(join(tmp, 'static', name), text(folder, name).replaceAll("'/static/", "'./"));
+for (const part of page.all()) if (part.tag === 'script') assert.equal(part.kept.type, 'module'); // a browser can't load them otherwise
 for (const part of page.all()) if (part.tag === 'script') import(pathToFileURL(join(tmp, part.kept.src))).catch((e) => { console.error(e); process.exit(1); }); // research.js goes on asking, so it never ends
 await settled(); assert.equal(said('problem'), '');
 
 /* The settings map. A lost answer is named and asked for again. */
-const slide = (i) => { $('one-try').value = i; $('one-try').oninput(); }, marks = () => $('places').children.filter((m) => m.tag === 'b'), option = (id) => $(id).children.filter((o) => o.selected).map((o) => o.value);
+const slide = (i) => { $('one-try').value = String(i); $('one-try').oninput(); /* text, as in a browser */ }, marks = () => $('places').children.filter((m) => m.tag === 'b'), option = (id) => $(id).children.filter((o) => o.selected).map((o) => o.value);
 const shown = () => [said('its-values'), ...$('its-numbers').children.map((row) => row.children[1].textContent)], figures = (s) => [values(s.params), ratio(s.sharpe), count(s.trades), money(s.profit)];
 assert.deepEqual([seen('lost'), seen('mapped'), seen('one'), said('map-name'), said('lost').startsWith('The settings of run 3 can’t be shown: ')], [true, false, false, 'Settings map', true]);
 /* While the verdict goes on, the view and the try that a human looks at stay */
@@ -99,6 +100,8 @@ assert.ok(seen('gone') && said('gone').startsWith('Run 9 isn’t shown'));
 await again(all);
 
 assert.deepEqual(['idea', 'choose', 'title', 'table', 'luck', 'could', 'fall', 'bar', 'starts', 'fresh', 'limit', 'none', 'norun'].filter((id) => !seen(id)), ['none', 'norun']);
+const slider = (id) => [$(id).tag, $(id).kept.type, $(id).kept.step];
+assert.deepEqual([...['which', 'view', 'across', 'up'].map((id) => $(id).tag), slider('loss'), slider('one-try')], ['select', 'select', 'select', 'select', ['input', 'range', '1'], ['input', 'range', '1']]);
 /* The table has the largest fall in percent, and never the other one instead */
 assert.deepEqual($('runs').children.map((row) => [Number.parseInt(cells(row)[0], 10), cells(row)[3]]), [[3, '25.00%'], [2, '–'], [1, 'not known']]);
 assert.equal(said('compared').startsWith('The best white dot reached '), true);
