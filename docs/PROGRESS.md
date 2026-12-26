@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-27: P9.7: did the pick stay on top? (Claude Code)
+- Did: the page of a verdict now says where the winner of each window landed among the random combinations of that verdict, on the test days after it was picked: 0 is behind all, 1 ahead of all. With 5 windows or more also the average, next to what luck alone gives. New file `src/valain/validation/picks.py`; it works from the saved JSON, so nothing new is saved and older practice results have it too, once their page is made again
+- `sharpe()` moved from `verdict.py` to `dsr.py`, unchanged. No limit, check or answer of a verdict changed. An exam, and a file on real data from before P7.9, show nothing of it
+- Both example pages in `docs/` are made again with the final code, on made-up prices through the pinned Freqtrade: `example-report.html` over 535 tested days in 6 windows, `example-practice.html` over 214 days, so that both show the new parts
+- Proof: `test_the_place_of_the_plan`, `test_a_small_verdict_by_hand`, `test_the_places_of_a_real_verdict` (through the real `verdict()`: the places against a second calculation, values that change nothing are ties, a test that breaks off, and the same verdict if this part breaks), `test_what_luck_alone_gives` (400 made-up verdicts without any skill average 0.5), `test_nothing_of_an_exam_and_of_an_older_file`, `test_when_there_is_nothing_to_compare`
+- Review by a fresh subagent: 0 critical, 1 high, 4 medium, 4 low, all fixed. High: equal trades weren't a tie in a real verdict, because the last digits of the two accounts differ, so an idea that works with every value got 0 or 1 by chance. Medium: a coin that joins later moves the place without any skill (those windows now have a star); a test that broke off during the random combinations was compared with the few that had run; the page named the wrong number of them; and no test went through a real verdict
+- Known: with BTC and SOL the first 3 of the 12 windows get a star, because SOL wasn't listed long enough. They stay in the average, as the plan has it. The luck range takes the windows as independent, so it is a rough guide
+- Status: Done
+- Decisions: none
+- Next: the human merges P9.6, P10.12, P10.13 and P9.7 in this order. P10.8, P10.9 and L.2 wait for the human
+
 ## 2026-12-27: P10.13: settings map (Claude Code)
 - Did: the Research page draws every try of a run at the place of its values, from the steps its job saved. It starts with the fixed settings of a verdict, which are the fair picture; the search of each window is the second view. A wide area of good dots means that the exact value hardly matters, a lone one is probably luck. No setting is called the best, and the page says that changing the range after looking is a new try on days already seen
 - Filled is above 0 and hollow is 0 or less, so it can be read without colours. A slider goes through the tries for the keyboard, and the mouse or a finger takes the nearest one. With three values or more, tries at the same place are set side by side
