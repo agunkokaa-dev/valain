@@ -11,7 +11,7 @@ from valain.jobs.files import RUNNING
 from valain.registry import backup
 from valain.registry.backup import COPY, back_up, back_up_results
 from valain.registry.ideas import Ideas
-from valain.registry.limits import limit, limits
+from valain.registry.limits import ALL, limit, limits
 from valain.registry.trials import Registry, locked
 
 TRIAL = {"kind": "backtest", "strategy": {}, "config": {}, "snapshot": "", "timerange": []}
@@ -138,6 +138,21 @@ def test_the_limits_come_back_with_the_record(registry: Path, folder: Path) -> N
     log.write_bytes(ideas)
     (copy / "limits.json").write_bytes(b"{")
     assert back_up(registry, folder)[1] == [] and limits(copy) == {1: 9}
+
+
+def test_a_ceiling_is_copied_without_any_idea(registry: Path, folder: Path) -> None:
+    """P10.16. The human may set it before the first idea is saved."""
+    (registry / "ideas.jsonl").unlink()
+    for most in (8300, 5):
+        limit(registry, ALL, most)
+        held, problems = back_up(registry, folder)
+        assert not problems and held["limits.json"] == (1, "")
+        assert limits(folder / COPY) == {ALL: most}
+    Ideas(registry / "ideas.jsonl").add("SOL", 1.0, "5s", "the first")
+    limit(registry, 1, 70)
+    assert back_up(registry, folder)[1] == [] and limits(folder / COPY) == {ALL: 5, 1: 70}
+    (registry / "ideas.jsonl").unlink()  # now its limit would belong to no idea
+    assert len(back_up(registry, folder)[1]) == 2
 
 
 def test_a_write_that_fails_leaves_the_old_copy(

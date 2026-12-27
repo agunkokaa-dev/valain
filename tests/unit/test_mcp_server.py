@@ -31,7 +31,7 @@ from valain.jobs import files, work
 from valain.jobs.__main__ import run
 from valain.mcp_server import server
 from valain.registry.ideas import Ideas
-from valain.registry.limits import limit
+from valain.registry.limits import ALL, limit
 from valain.registry.trials import Registry
 from valain.validation import verdict
 from valain.validation.dsr import daily_changes, track
@@ -346,8 +346,9 @@ def test_every_run_for_an_idea_is_counted_for_it(
     talk(create(tmp_path, Scripted()), script)
 
 
-def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """On real data, as far as the code can tell: 61 practice days for A, and none for C."""
+def real(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """A project with real data, as far as the code can tell: 61 practice days for A, none for C.
+    The name of its snapshot."""
     november = int(datetime(2023, 11, 1, tzinfo=UTC).timestamp() * 1000)
     raw, data = tmp_path / "raw" / "futures", tmp_path / "data"
     clean(raw, "A_USDT_USDT", 95, november)
@@ -360,6 +361,104 @@ def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
     monkeypatch.setattr(verdict, "EPOCHS", 2)
     monkeypatch.setattr(verdict, "windows", lambda period, *_: _short_windows(period, 30))
+    return name
+
+
+PRACTICE = {"first_day": "2023-11-05", "last_day": "2023-12-31"}
+
+
+def test_the_ceiling_holds_back_every_run_on_real_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P10.16: with an idea and without, before anything is written down."""
+    name, registry = real(tmp_path, monkeypatch), tmp_path / "registry"
+    day = int(START.timestamp() * 1000)
+    clean(tmp_path / "raw2" / "futures", "A_USDT_USDT", 70, day)
+    made_up = freeze(
+        tmp_path / "raw2", ["AUSDT"], tmp_path / "data" / "snapshots", made_up=True
+    ).name
+    given = {"source": STRATEGY.source, "snapshot_name": name, "pairs": ["AUSDT"]}
+    log, engine = Registry(registry / "main" / "trials.jsonl"), Scripted()
+    runs: list[tuple[str, dict[str, Any], int]] = [
+        ("start_backtest", PRACTICE, 1),
+        ("start_hyperopt", {**PRACTICE, "epochs": 2}, 2),
+        ("start_verdict", {"epochs": 2}, 6),
+    ]
+
+    def used() -> int:
+        return sum(e["event"] == "start" for e in log.verify())
+
+    async def refused(call: Call, tool: str, why: str, **args: Any) -> None:
+        before = used(), files.numbers(tmp_path), len(engine.calls)
+        ok, text = await call(tool, **args)
+        assert not ok and why in text, text
+        assert (used(), files.numbers(tmp_path), len(engine.calls)) == before
+
+    async def script(call: Call) -> None:
+        Ideas(registry / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
+        job = 0
+        for tool, more, needs in runs:
+            for idea in ({}, {"idea": 1}):
+                before = used()
+                limit(registry, ALL, before + needs - 1)
+                why = f"needs up to {needs} tries. All runs on real data together have used "
+                why += f"{before}, and the human allows {before + needs - 1}. Nothing was started."
+                await refused(call, tool, why, **given, **more, **idea)
+                limit(registry, ALL, before + needs)  # just enough
+                ok, text = await call(tool, **given, **more, **idea)
+                assert ok, text
+                job += 1
+                assert (await call("get_result", job=job))[0] and used() == before + needs
+        # The limit of an idea still holds below the ceiling, and it says which one it was.
+        limit(registry, ALL, 1000)
+        limit(registry, 1, 3)
+        why = "Idea 1 has used 9, and the human allows 3. Nothing was started."
+        await refused(call, "start_backtest", why, **given, **PRACTICE, idea=1)
+        # Made-up data has no ceiling, not even with a damaged file.
+        limit(registry, ALL, 0)
+        away = {**given, "snapshot_name": made_up, **DAYS}
+        for damage in (None, "{", '{"all": "many"}', '{"all": -1}'):
+            if damage:
+                (registry / "limits.json").write_text(damage)
+                for idea in ({}, {"idea": 1}):
+                    why = "limits.json is damaged"
+                    await refused(call, "start_backtest", why, **given, **PRACTICE, **idea)
+            before, job = used(), job + 1
+            assert (await call("start_backtest", **away))[0]
+            assert (await call("get_result", job=job))[0] and used() == before
+        # Without a ceiling all is as before.
+        (registry / "limits.json").unlink()
+        assert (await call("start_backtest", **given, **PRACTICE))[0]
+        assert (await call("get_result", job=job + 1))[0]
+
+    talk(create(tmp_path, engine), script)
+
+
+def test_no_exam_is_started_however_often_it_is_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-034, P10.16. With a made-up engine."""
+    given = {"source": STRATEGY.source, "snapshot_name": real(tmp_path, monkeypatch)}
+    given |= {"pairs": ["AUSDT"], "epochs": 2, "open_exam": True}
+    engine = Scripted()
+
+    async def script(call: Call) -> None:
+        Ideas(tmp_path / "registry" / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
+        for more in ({}, {}, {"idea": 1}, {"idea": 1}, {"stake_amount": 500}, {}):
+            ok, text = await call("start_verdict", **given, **more)
+            assert not ok and "no exam is taken for now" in text and "D-034" in text, text
+        assert engine.calls == [] and files.numbers(tmp_path) == []
+        assert not (tmp_path / "registry" / "main").exists()
+        assert "are exam days: closed for now" in (await call("list_data"))[1]
+
+    talk(create(tmp_path, engine), script)
+    assert "EXAMS_OPEN = False\n" in Path(server.__file__).read_text("utf-8")  # it is no setting
+
+
+def test_exam_days_need_an_exam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """How exams work once the human has opened them."""
+    monkeypatch.setattr(server, "EXAMS_OPEN", True)
+    name = real(tmp_path, monkeypatch)
     given = {"source": STRATEGY.source, "snapshot_name": name, "pairs": ["AUSDT"]}
     log = Registry(tmp_path / "registry" / "main" / "trials.jsonl")
     engine = Scripted()

@@ -51,7 +51,7 @@ Run this yourself, not through an agent. The one command runs the whole data gua
 
 The archive of Binance Vision is licensed for non-commercial use (CC BY-NC-SA 4.0). You download it for yourself. Don't pass on the data or a snapshot made from it.
 
-Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours. By default it is practice: it uses the days up to 2023-12-31 and can't be a PASS. The exam on 2024 and 2025 needs the argument `open_exam`; the agent should ask you before each one.
+Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) to this folder instead of the demo. A verdict on real data takes hours. By default it is practice: it uses the days up to 2023-12-31 and can't be a PASS. The exam on 2024 and 2025 is closed for now: the server refuses it (D-034).
 
 ### Open the app
 

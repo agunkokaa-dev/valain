@@ -87,6 +87,15 @@
 </section>
 </div>
 </div>
+<div class="two" id="ceiling" hidden>
+<section class="card half" aria-labelledby="ceiling-name">
+<h3 id="ceiling-name">Ceiling for all tries</h3>
+<p class="soft">For all runs on real data together, with an idea or without. A run of your agent that would go past it is refused. It changes no result. Every try makes a PASS harder for all ideas, so look at what you have before you raise it.</p>
+<form id="ceiling-form"><label for="most-all">Most tries of all runs</label><input id="most-all" type="number" min="0" max="1000000" step="1" inputmode="numeric">
+<div class="controls"><button type="submit" class="main">Save</button><button type="button" class="plain" id="free-all">No ceiling</button></div></form>
+<p id="left-all" role="status"></p><p class="warn" id="refused-all" role="alert"></p>
+</section>
+</div>
 </div>
 <div class="box rail right">
 <!--bar-->

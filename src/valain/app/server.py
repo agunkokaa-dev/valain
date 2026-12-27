@@ -261,7 +261,7 @@ def _limit(registry: Path, sent: bytes) -> JSONResponse:
     try:
         given = json.loads(sent)
         if not isinstance(given, dict) or set(given) != {"idea", "most"}:
-            raise ValueError("it takes an idea and the most tries")
+            raise ValueError("it takes an idea, or all, and the most tries")
         limit(registry, given["idea"], given["most"])
     except (OSError, ValueError, RecursionError) as e:
         return JSONResponse({"error": f"Not changed: {e}"}, 400)
