@@ -43,6 +43,9 @@ WINDOWS = (12, 24, 48, 72, 120, 168, 240)  # candles of 1h
 WARMUP, YEAR = 2_494, 365 * 24  # candles: the most a text may need, and the year that is traded
 LEAST = 5  # trades in that year on one coin: about 45 in three years on three coins
 FEE = 0.0005
+LATE = (
+    0.0025  # coin() jumps 12 times an hour, on average this far past a stop: else stops would gain
+)
 WORLDS, SHARES = 40, (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)  # for `luck`
 
 Pair = tuple[str, str]  # the condition for one side, and its mirror image for the other
@@ -207,8 +210,9 @@ def lucky(world: int, some: list[str] | None = None) -> int:
         for number in range(3):
             candles = coin(world, number, 3)[0]
             opened = dict(zip(candles["date"], candles["open"], strict=True))
-            for begin, _, short, _, price in trades(s, world, number, 3):
-                gains.append((-1 if short else 1) * (price / opened[begin] - 1) - 0.0011)
+            for begin, _, short, why, price in trades(s, world, number, 3):
+                costs = 0.0011 + (LATE if why == "stop_loss" else 0)
+                gains.append((-1 if short else 1) * (price / opened[begin] - 1) - costs)
         earned += len(gains) >= 30 and sum(gains) > 0
     return earned
 

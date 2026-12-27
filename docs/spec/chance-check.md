@@ -58,11 +58,13 @@ The conditions are drawn from twelve kinds, each at most once per text. The firs
 |---|---|
 | The bias gates block the text | Didn't earn. It isn't started again |
 | It has 10 trades or fewer, too few for the gates | Didn't earn: it can't have 30. It isn't started again |
-| Docker or the engine failed | Docker, power and memory are checked first, and the same text is started **once** more when they are fine. If it fails again: didn't earn |
-| Three runs in a row failed | That is the PC and not the texts. All stops until it is repaired. Then these texts begin anew |
-| The human stopped it, the PC went off, a limit refused it, or Valain's own code has a mistake | No result. All stops, and the same text runs again once the reason is gone |
+| Valain can't price a trade because of a hole in the data ("no trading in the 24 hours", "hours without a mark price") | Didn't earn: it would come back every time. It isn't started again |
+| The message begins with "Freqtrade failed" or "Docker isn't running" | Docker, power and memory are checked first, and the same text is started **once** more when they are fine. If it fails like this again: didn't earn |
+| Three runs in a row failed like in the row above | That is the PC and not the texts. All stops until it is repaired. Then these texts begin anew, also one that was already counted |
+| The human stopped it, the PC went off, a limit refused it, or any other error | No result. All stops, and the same text runs again once the reason is gone |
 
 4. All 57 are run, also if the answer is clear earlier. Nothing is counted up before that, and no text, seed or measure changes after the first run.
+5. If Valain's own code has to be repaired in between, and the repair could change a result that is there already, old and new results are never mixed. Then the human decides whether all texts run again with the new code.
 
 ### The measure
 
@@ -86,7 +88,7 @@ If 26 or more random texts earn, Claude can't reach it any more. The table is Fi
 ### What it can't tell
 
 - **It is no proof of skill.** Claude was trained on texts about 2021 to 2023 and may know what worked then. So this check can stop the loop, and never confirm it.
-- **Most likely it says "not reached", even if Claude has a real advantage.** The plan gave an example in which 10% of the random ideas earn. The review found that this is far too low, and we measured it: on 40 made-up worlds where nothing can be earned but by luck, **12.2 of the 30 random texts earned** on average, between 4 and 18. With so few trades of 1,000 USDT, luck is larger than the costs. So the bar for Claude will be high, and this is how often a real advantage is noticed:
+- **Unless Claude's advantage is large, it most likely says "not reached".** The plan gave an example in which 10% of the random ideas earn. The review found that this is far too low, and we measured it: on 40 made-up worlds where nothing can be earned but by luck, **10.1 of the 30 random texts earned** on average, about a third, between 2 and 17. With so few trades of 1,000 USDT, luck is larger than the costs. At 10 lucky ones Claude needs 18 of 30. This is how often a real advantage is noticed:
 
 | Random ones that earn, in truth | Claude 40% | 50% | 60% | 70% | 80% | 90% |
 |---|---|---|---|---|---|---|
@@ -97,9 +99,10 @@ If 26 or more random texts earn, Claude can't reach it any more. The table is Fi
 | 50% | 0% | 3% | 12% | 36% | 71% | 95% |
 
 - **"Not reached" doesn't mean that Claude is no better than chance.** It means that 30 ideas couldn't show it. The loop stops then all the same, because that is what was decided.
-- In the same worlds 12.0 of Claude's texts earned on average, and the check gave a false "reached" in 0 of 40. So the frames are about equally lucky. The worlds are a guess at real ones: 3 coins that move together, 3 years, 0.11% costs per trade, funding payments left out. `python tests/fixtures/random_rules.py luck` repeats it for the random texts.
+- In the same worlds 9.6 of Claude's texts earned on average, and the check gave a false "reached" in 1 of 40. So the frames are about equally lucky. The worlds are a guess at real ones: 3 coins that move together, 3 years, 0.11% costs per trade, stops that fill a little late, funding payments left out. `python tests/fixtures/random_rules.py luck` repeats it for the random texts.
 - **The 5% is a rough guide.** All 60 trade the same coins on the same days, so they rise and fall together.
 - **Chance here means these twelve kinds of conditions.** Claude wrote the program that draws them, and it knew the first three results.
+- **How often the random texts really trade isn't known.** The made-up funding rate is a guess, and texts 5 and 9 depend on it most: with a stronger link to the price they could stay below 30 trades. Some of Claude's ideas are as rare.
 - It says nothing about whether Claude learns from round to round, because all ideas were written at once.
 
 ### The 60 texts

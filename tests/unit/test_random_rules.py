@@ -84,14 +84,16 @@ def test_who_earns_by_luck(monkeypatch: pytest.MonkeyPatch) -> None:
     price = pl.DataFrame({"date": range(100), "open": [100.0] * 100})
     monkeypatch.setattr(chance, "coin", lambda *_: (price, price))
     worlds = {
-        (10, False, 100.12): 1,  # ten on each of three coins, each 0.12% up: more than the costs
-        (10, False, 100.10): 0,
-        (10, True, 99.88): 1,
-        (10, True, 100.12): 0,
-        (9, False, 200.0): 0,  # 27 trades
+        (10, False, "roi", 100.12): 1,  # ten on each of three coins, 0.12% up: more than the costs
+        (10, False, "roi", 100.10): 0,
+        (10, True, "roi", 99.88): 1,
+        (10, True, "roi", 100.12): 0,
+        (10, False, "stop_loss", 100.37): 1,  # a stop fills 0.25% late
+        (10, False, "stop_loss", 100.35): 0,
+        (9, False, "roi", 200.0): 0,  # 27 trades
     }
-    for (many, short, end), earned in worlds.items():
-        deals = [(i, i + 1, short, "roi", end) for i in range(many)]
+    for (many, short, why, end), earned in worlds.items():
+        deals = [(i, i + 1, short, why, end) for i in range(many)]
         monkeypatch.setattr(chance, "trades", lambda *_, deals=deals: deals)
         assert chance.lucky(1, chance.saved()[:1]) == earned
 
