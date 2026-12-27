@@ -132,6 +132,13 @@ assert.deepEqual([sent(), said('refused-all'), said('left-all')], [[{ idea: 'all
 answers['/api/limit'] = { error: 'Not changed: x' }; $('free-all').onclick(); await new Promise((r) => wait(r, 50));
 assert.deepEqual([sent().at(-1), said('refused-all'), said('refused'), said('left-all')], [{ idea: 'all', most: null }, 'Not changed: x', '', '0 tries used, 8,300 left.']);
 
+/* Both forms, each with its own text: the limit of the idea goes out with the number of the idea, and saving one form leaves what is being typed in the other. */
+move('most', 70); move('most-all', 9000); await again(all); assert.deepEqual([$('most').value, $('most-all').value], ['70', '9000']);
+answers['/api/limit'] = { idea: 1, most: 70 }; await press('limit-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most-all').value], [{ idea: 1, most: 70 }, '9000']);
+move('most', 80); answers['/api/limit'] = { idea: 'all', most: 9000 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most').value], [{ idea: 'all', most: 9000 }, '80']);
+await again({ ...all, '/api/research': { ...told, most: 5 } }); assert.deepEqual([$('most').value, String($('most-all').value)], ['80', '5']); // the saved ceiling isn't typed text any more
+answers['/api/limit'] = { idea: 1, most: null }; $('free').onclick(); await new Promise((r) => wait(r, 50)); assert.deepEqual(sent().at(-1), { idea: 1, most: null }); await again(all);
+
 /* If the newest result has no such number, there is no answer, no bar and no sentence */
 const older = structuredClone(told); for (const r of older.runs) if (r.honest) { delete r.honest.worst_fall_share; delete r.honest.survival; }
 await again({ ...all, '/api/research': older });
