@@ -503,3 +503,27 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - They come from saved results. No new run, so the trial count stays the same (Rule I1).
   - Nothing new is worked out or shown for an exam.
   - Another length or another way to count the limit needs a new entry here.
+
+## D-039: The research loop: Claude drafts ideas, Valain judges them, and one test says if that beats chance
+- Status: Accepted (human, 2026-12-28)
+- Date: 2026-12-28
+- Task: P7.12, P10.15 to P10.17
+- Context: [plan-research-loop.md](plan-research-loop.md) asks the human five questions. An answer that is given after a result was seen is worth less, so this entry says what was known at each one.
+- Decision: the human accepts the plan and its five answers.
+
+| # | Question | Answer | Accepted |
+|---|---|---|---|
+| 1 | How large is a round? | Up to 3 ideas, one backtest each, at most one verdict. Backtests always on BTC, SOL and SXP, 2021-01-01 to 2023-12-31 | Before round 1 |
+| 2 | The first ceiling for all tries? | 8,300, and then a review | Before round 1 |
+| 3 | Does the server refuse every exam while D-034 stands? | Yes | After the three backtests of round 1 were known, while its verdict was running |
+| 4 | When does the forward test (L.2) begin to be built? | When the first idea earned money in a practice verdict | As 3 |
+| 5 | When does the loop stop for good? | If Claude's ideas miss the table in section 4 of the plan, or after 10 rounds without an idea that earned money in a verdict | As 3 |
+
+- Two changes to the plan, accepted together with 3 to 5 ([research-loop-rest.md](research-loop-rest.md)):
+  - Rounds 2 to 10 are one batch of 27 ideas, all written down before any of them runs. The human doesn't read in between, so no lesson is used.
+  - They get no verdict. P7.12 needs only their backtests: 57 tries with the random ones, not about 12,000.
+- Consequences:
+  - P7.12 can say whether Claude's ideas beat chance. It can't say whether Claude learns from round to round.
+  - The 27 ideas were written after all of round 1 was known, its verdict too.
+  - In that verdict slow_breakout earned money after real costs, but missed the DSR and the PBO. So the trigger of answer 4 is met. L.2 still stays `After go` until the human says so, because it also changes the rule for the held-back days (D-036).
+  - No check, limit or cost of a verdict changes (Rule I7), and no exam is taken (D-034).
