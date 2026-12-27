@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-27: P10.14: a guided form for an idea, with a testability badge (Claude Code)
+- Did: the one box on the Live market page is now a form: what I saw, who acts, what should happen, what would prove me wrong, two optional fields, and boxes for the data the idea needs. A badge says from the boxes and the coin whether that can be tested. The parts are joined into the same `reason`, a labelled line each (docs/spec/ideas.md §2.1). The logic is in `words.mjs` as pure functions; `live.js` only reads the fields and shows the answers
+- `valain-ideas-v1`, the server, the MCP server and every rule stay as they were. The app still can't start a run
+- In a wide window the panels beside the chart now scroll: the form is longer than the window, and the chart would have become as tall as the form. So "Right now" and "Trades" are below the form until one scrolls or hides it with the pencil
+- Proof: `test_the_scripts_of_the_pages[words]` (`words_check.mjs`: each required field, the missing numbers, 2,000 and 2,001 letters, twelve kinds of line breaks, the badge for all 4 coins with all 128 sets of boxes, and that `live.html` has the same fields and boxes), `test_a_text_made_by_the_form_comes_back_unchanged` (made by the page's own code, saved, checked and read back, next to old free texts; page and server count letters the same way), `test_the_badge_knows_which_coins_have_practice_days` (against `universe.json` and `EXAM_START`)
+- Looked at in Chrome with live prices and made-up data (`--home build/demo`), 1440 and 390 px wide, with keys only: one idea saved, shown on the Ideas page and returned by `/api/ideas`, no console error; a save that fails keeps what was typed. No idea was saved in the real `registry/`
+- Status: Done. Claimed on the branch, not on `main`, as in the last tasks
+- Decisions: none
+- Known: "with a number" only means a digit. A half-filled form is gone after a reload. At 390 px the page bar is 12 px wider than a window with a scroll bar; that was so before. `test_a_run_that_was_killed_shows_as_stopped_and_counts` was said to fail inside the Claude app. In this session it passed, 4 of 4 times on `main` and 3 of 3 on the branch, so nobody knows yet when it fails
+- Next: the human merges, and writes the first real idea
+
 ## 2026-12-27: P9.7: did the pick stay on top? (Claude Code)
 - Did: the page of a verdict now says where the winner of each window landed among the random combinations of that verdict, on the test days after it was picked: 0 is behind all, 1 ahead of all. With 5 windows or more also the average, next to what luck alone gives. New file `src/valain/validation/picks.py`; it works from the saved JSON, so nothing new is saved and older practice results have it too, once their page is made again
 - `sharpe()` moved from `verdict.py` to `dsr.py`, unchanged. No limit, check or answer of a verdict changed. An exam, and a file on real data from before P7.9, show nothing of it

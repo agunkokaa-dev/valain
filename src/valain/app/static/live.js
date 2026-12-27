@@ -1,7 +1,7 @@
 /* The Live market page (P10.2): draws the market of feed.mjs and handles the controls. */
 import { COINS, LiveFeed, Market, S5 } from '/static/feed.mjs';
 import { look } from '/static/backup.js';
-import { along } from '/static/words.mjs';
+import { FIELDS, along, badge, left, missing, reason, room } from '/static/words.mjs';
 import { AHEAD, digits, ema, ladder, lastMinute, money, near, scale, span, stop, visible } from '/static/scale.mjs';
 
 const $ = (id) => document.getElementById(id), all = (s) => [...document.querySelectorAll(s)];
@@ -202,23 +202,30 @@ function tape() {
 /* ---------- saving an idea ---------- */
 /* What is saved with it is what the page shows at that moment, not a price that came in since. */
 let saving = false, shown = null;
+const fields = FIELDS.map(([name]) => $(name)), boxes = all('#data input');
 function idea() {
-  shown = along(ui.state, ui.coin, M.last, ui.tf);
-  set('with', shown ? 'Saved with it: ' + shown.coin + ' at ' + px(shown.price) + ', ' + day(Date.now()) + ', ' + hms(Date.now(), false) : 'Without live data nothing can be saved.');
-  $('save').disabled = !shown || saving || !$('why-text').value.trim();
+  const typed = Object.fromEntries(fields.map((e) => [e.id, e.value])), data = boxes.filter((e) => e.checked).map((e) => e.value);
+  const can = badge(ui.coin, data), text = reason(ui.coin, typed, data), now = along(ui.state, ui.coin, M.last, ui.tf);
+  shown = now && { ...now, reason: text };
+  $('badge').dataset.can = can.state; set('sign', can.sign); set('can', can.name + '.'); set('because', can.why);
+  set('left', room(left(text))); $('left').classList.toggle('warn', left(text) < 0);
+  set('with', shown ? 'Saved with it: ' + shown.coin + ' at ' + px(shown.price) + ', ' + day(Date.now()) + ', ' + hms(Date.now(), false) : '');
+  set('missing', missing(!!shown, typed, data, left(text)));
+  $('writing').disabled = saving; $('save').disabled = !!$('missing').textContent;
 }
-$('why-text').oninput = idea;
+$('writing').oninput = idea;
 $('save').onclick = async () => {
-  const sent = { ...shown, reason: $('why-text').value }, words = shown.coin + ' at ' + px(shown.price); saving = true; set('notsaved', ''); idea();
+  const sent = shown, words = shown.coin + ' at ' + px(shown.price); saving = true; set('notsaved', ''); idea();
   let j; try { j = await (await fetch('/api/ideas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) })).json(); } catch { j = { error: 'Not saved: the Valain app doesn’t answer. Is its window still open?' }; }
-  if (j.error) set('notsaved', j.error);
+  saving = false; $('writing').disabled = false;
+  if (j.error) { set('notsaved', j.error); $('save').focus(); }
   else {
     set('savedas', 'Saved as idea ' + j.number); set('savedat', words + ', ' + day(Date.parse(j.time)) + ', ' + hms(Date.parse(j.time), false));
-    $('why-text').value = ''; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus(); look();
+    for (const e of fields) e.value = ''; for (const e of boxes) e.checked = false; $('writing').hidden = true; $('saved').hidden = false; $('savedas').focus(); look();
   }
-  saving = false; idea();
+  idea();
 };
-$('another').onclick = () => { $('saved').hidden = true; $('writing').hidden = false; $('why-text').focus(); };
+$('another').onclick = () => { $('saved').hidden = true; $('writing').hidden = false; fields[0].focus(); };
 
 /* ---------- controls ---------- */
 function controls() {

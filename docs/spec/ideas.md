@@ -17,11 +17,42 @@ Code: `src/valain/registry/ideas.py`. An idea is what the human saw in the marke
 | `coin` | 1 to 20 capital letters and digits. The app saves `BTC`, `ETH`, `SOL` or `WIF`: the USDT perpetual on Binance |
 | `price` | The last price on the screen, in USDT. A decimal number (`123.0`, not `123`), more than 0 |
 | `candle` | Length of the candles on the screen: `5s`, `1m` or `5m` |
-| `reason` | Why it should work, 1 to 2,000 letters, without spaces around it |
+| `reason` | Why it should work, 1 to 2,000 letters, without spaces around it. The form writes it (§2.1) |
 
 There are no other keys. The time is that of the server when it saves (UTC), not one the page sends. The price comes from the page. Nobody checks it against Binance, so it is a note and never data for a test.
 
 Check it: `uv run python -m valain.registry.ideas registry/ideas.jsonl`. It prints the number of ideas and the head. As with the trials, lines cut off the end only show if you noted the head: `--head`.
+
+### 2.1 What the form writes
+
+Since P10.14 the page has a form instead of one box, and joins its parts into `reason`: one line each, in this order. The format doesn't change. An older idea is free text and stays valid, and the server takes any text: these lines are a habit of the page, not a rule of the log.
+
+| Line | From the field | Must be there |
+|---|---|---|
+| `Saw: ` | What I saw | yes, with a number |
+| `Who acts, and why: ` | Who is forced or tempted to act, and why | yes |
+| `Should happen: ` | What should happen next, and within how long | yes, with a number |
+| `Wrong if: ` | What result would prove me wrong | yes |
+| `Should not work when: ` | When it should not work | no |
+| `Boring explanations: ` | Two boring explanations | no |
+| `Data needed: ` | The ticked boxes | yes, at least one |
+| `Can it be tested: ` | The answer of the badge at that moment | yes |
+
+- An optional field that is empty has no line. A line break inside a field becomes a space, so no field can begin a line with the label of another one.
+- The 2,000 letters are for the whole text, with the labels and the badge. Nothing is cut: a text that is too long can't be saved.
+- "With a number" means that there is a digit. Whether it is a sensible one, nobody checks.
+
+**The badge** follows only from the boxes and the coin (`badge()` in `src/valain/app/static/words.mjs`). It says whether the data is there, not whether the idea is good. The first row that fits counts:
+
+| Boxes and coin | Answer |
+|---|---|
+| Open interest, forced closes or waiting orders | Can’t be tested: there is no test data about it |
+| Buyers minus sellers | Not yet: it waits for P10.8 and P10.9 |
+| Only candles, volume or funding, for ETH | Not on ETH: it isn't in the test data |
+| The same, for WIF | Not on WIF: it was listed after the practice days end (D-033) |
+| The same, for BTC or SOL | Can be tested today |
+
+An idea that can't be tested may be saved all the same. The saved answer is the one of that day: it doesn't change when new data comes.
 
 ## 3. Tries of an idea
 

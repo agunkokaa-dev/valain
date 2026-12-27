@@ -83,12 +83,26 @@ text-align:center;pointer-events:none}
 .nodata span{padding:4px 12px;border-radius:3px;background:#000}
 [data-state=none] :is(#ohlc,#ema20,#ema50,.stage canvas,.rows,.vals,.split){opacity:.3}
 .side{flex:none;width:300px;display:flex;flex-direction:column;gap:4px}
+/* The panels scroll beside the chart. Without this a long form would make the chart as tall as itself. */
+@media (min-width:901px){.side{contain:size;overflow-y:auto;scrollbar-width:thin}}
 .panel{padding:14px 16px 16px}
 .panel h2,.panel label{display:block;font-size:17px;font-weight:600}
 .soft{font-size:14px;color:var(--soft)}
 textarea{display:block;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--edge);border-radius:3px;background:#0c0a12;
 line-height:1.4;resize:vertical}
-textarea+.soft{margin-top:8px}
+#writing,.data{min-width:0;margin:0;padding:0;border:0}
+#writing>:is(label,.data){margin-top:14px;font-size:15px}
+#writing textarea{min-height:44px;margin-top:4px;field-sizing:content}
+.data legend{padding:0;font-weight:600}
+.data .soft,#writing label .soft{font-weight:400}
+.data p{margin-top:6px}
+.data label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:16px;font-size:15px;font-weight:400}
+.data input{width:20px;height:20px;margin:0;accent-color:#7a63ff}
+.badge{margin:10px 0;padding:10px 12px;border:1px solid var(--warn);border-radius:3px;font-size:14px}
+.badge strong{display:block;font-size:15px}
+[data-can=today]{border-color:var(--buy)}
+[data-can=none]{border-color:var(--edge)}
+#writing p.soft+p.soft{margin-top:6px}
 .main{min-height:44px;padding:0 18px;border:0;border-radius:3px;background:var(--fill);color:#fff;font-weight:600}
 .main:disabled{opacity:.45;cursor:default}
 .panel .main{width:100%;margin-top:12px}
