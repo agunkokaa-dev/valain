@@ -3,24 +3,28 @@
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from test_app import Site, site  # noqa: F401  (a fixture)
+from test_honest import START, S
 from test_mcp_server import DAYS, RUN, Call, create, project, talk
 from test_verdict import DAY, Scripted
 
 from valain.app import research, runs
 from valain.engine.base import Config, Timerange
-from valain.jobs import files
+from valain.jobs import files, work
 from valain.registry.backup import COPY
 from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit, limits
 from valain.registry.trials import Registry
+from valain.validation import honest as numbers
 from valain.validation import verdict
 from valain.validation.dsr import expected_best
 
@@ -33,6 +37,10 @@ def two_windows(period: Timerange, *_: object) -> tuple[verdict.Window, ...]:
     return first, verdict.Window(Timerange(period.start + 20 * DAY, b), Timerange(b, period.end))
 
 
+def normal(survival: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in survival.items() if k != "double"}
+
+
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(verdict, "CONFIGURATIONS", 3)
@@ -43,9 +51,11 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
-    home: Path, tmp_path: Path
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(numbers, "WATCHED", 5)  # of 40 tested days, so there are two starts
     given = {**RUN, "snapshot_name": next((home / "data/snapshots").glob("*.json")).stem}
+    given |= {"wallet": 40.0, "stake_amount": 1.0}  # so small that a limit is hit
     registry = home / "registry"
     asked: list[tuple[str, dict[str, Any], int]] = [
         ("start_backtest", DAYS, 1),
@@ -86,6 +96,7 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
 
     told = research.everything(home)
     assert [(i["number"], i["made_up"], i["most"]) for i in told["ideas"]] == [(1, 12, 12)]
+    assert told["gone"] == []
     newest, judged, searched, first = told["runs"]
     assert [(r["number"], r["idea"], r["tries"]) for r in told["runs"]] == [
         *((4, None, 1), (3, 1, 9), (2, 1, 2), (1, 1, 1)),
@@ -106,6 +117,9 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         assert run["honest"] == {
             "fall": honest["deepest_fall"],
             "fall_share": honest["deepest_fall_share"],
+            "worst_fall_share": honest["worst_fall_share"],
+            # only of the newest result, because the page needs no other
+            **({"survival": normal(honest["survival"])} if run is judged else {}),
             "holding": honest["holding"]["profit"],
         }
         shown = research.practice_page(home, run["saved"])
@@ -120,6 +134,40 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         ["node", check, *given_], capture_output=True, text=True, encoding="utf-8", timeout=60
     )
     assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+    # And the script of the page itself, with the same answers.
+    check = check.with_name("page_check.mjs")
+    ran = subprocess.run(
+        ["node", check, PAGE, tmp_path],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+
+
+def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
+    """1,000, 750, 2,000, 1,700: down 25% early, and 15% in the fall that cost more USDT."""
+    days = {"AUSDT": Timerange(START, START + 3 * DAY)}
+    config = Config(home / "no prices", ("AUSDT",), "1h", 1, 300.0, 1000.0)
+    honest = numbers.numbers(S, config, days, [], [-250.0, 1250.0, -300.0])
+    facts: dict[str, Any] = {}
+    order = cast(Any, SimpleNamespace(home=home, config=config))
+    work._drawn(order, "x", lambda: ({"honest": honest}, ()), facts)
+    assert facts["honest"]["fall_share"] == 0.15 and facts["honest"]["worst_fall_share"] == 0.25
+    assert facts["honest"]["survival"] == normal(honest["survival"])
+    assert "double" in honest["survival"] and "double" not in facts["honest"]["survival"]
+
+
+def test_budget_and_limit_stay_in_the_browser() -> None:
+    """All that the page asks the app for: the runs, one job, and the most tries of an idea."""
+    script = (PAGE / "research.js").read_text("utf-8")
+    assert re.findall(r"\bask\((.*?)\)[,;]", script) == [
+        "'/api/jobs/' + r.number",
+        "'/api/limit', { idea, most }",
+        "'/api/research'",
+    ]
+    assert len(re.findall(r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket", script)) == 1  # in ask()
 
 
 def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
@@ -153,8 +201,9 @@ def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
     for change in (Path.unlink, lambda path: path.write_text("damaged\n")):
         files.path(home, 3).write_bytes(text)
         change(files.path(home, 3))
-        tries = {r["number"]: r["tries"] for r in research.everything(home)["runs"]}
-        assert tries == {5: 2, 4: 0, 2: None, 1: None}
+        told = research.everything(home)
+        assert {r["number"]: r["tries"] for r in told["runs"]} == {5: 2, 4: 0, 2: None, 1: None}
+        assert told["gone"] == [3]  # and the page says so
 
 
 def test_the_logs_are_checked_again_only_if_they_changed(

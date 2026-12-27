@@ -40,7 +40,14 @@ from valain.engine.base import (
 from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry
 from valain.validation import honest, page
-from valain.validation.dsr import MIN_DAYS, count_trials, daily_changes, deflated_sharpe, track
+from valain.validation.dsr import (
+    MIN_DAYS,
+    count_trials,
+    daily_changes,
+    deflated_sharpe,
+    sharpe,
+    track,
+)
 from valain.validation.pbo import pbo
 from valain.validation.walk_forward import DAY, Window, windows
 
@@ -454,7 +461,10 @@ def verdict(
         trades=tuple(paid),
         tries=tries,
         coins=coins,
-        honest=honest.numbers(strategy, config, _traded(steps), trades[False], changes[False]),
+        honest=honest.numbers(
+            *(strategy, config, _traded(steps), trades[False], changes[False], changes[True]),
+            exam=number is not None,
+        ),
     )
 
 
@@ -535,11 +545,6 @@ def cost_table(costs: Mapping[str, Costs]) -> list[str]:
 
 def _json(doc: Mapping[str, object]) -> str:
     return json.dumps(doc, sort_keys=True, separators=(",", ":"))
-
-
-def sharpe(changes: Sequence[float]) -> float:
-    """Per day; 0 without a single trade, as in the PBO."""
-    return track(changes).sharpe if any(changes) else 0.0
 
 
 def _luck(days: Timerange) -> float:

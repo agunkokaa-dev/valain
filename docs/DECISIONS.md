@@ -488,3 +488,18 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - The files in `build/jobs/` may be deleted. Then the steps are gone, but no try is.
   - An exam leaves no dates, values or results in its steps, only its number and the window it is at (D-034).
   - The most tries of an idea, the budget and the loss limit are for the human. None of them changes a result or a check.
+
+## D-038: Account survival: 180 days, from the highest balance; the Reality Check study waits
+- Status: Accepted (human, 2026-12-26)
+- Date: 2026-12-26
+- Task: P9.6, P10.12, P10.13, P9.7
+- Context: [plan-from-video.md](plan-from-video.md) takes four ideas from a video about backtesting. Its numbers depend on two choices. They are made here before any real result is shown, so that nobody picks the value that looks best.
+- Decision: the human accepts the plan, and these three answers:
+  1. **How long is each start watched?** 180 days. With 365, BTC would give only 26 starts instead of 32.
+  2. **Is the limit counted from the highest balance or from the start?** From the highest balance of that account so far, in percent.
+  3. **Does the Reality Check study (P7.11) wait?** Yes, as D-034 says: until an idea has earned money in practice after real costs.
+- Consequences:
+  - All four parts are for information only. No check, limit or answer of a verdict changes (Rule I7).
+  - They come from saved results. No new run, so the trial count stays the same (Rule I1).
+  - Nothing new is worked out or shown for an exam.
+  - Another length or another way to count the limit needs a new entry here.

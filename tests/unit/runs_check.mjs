@@ -14,6 +14,9 @@ assert.deepEqual(['1h', '15m', '1d', '1m'].map(candle), ['1 hour', '15 minutes',
 assert.equal(length(['2020-02-01', '2020-03-01']), 30);
 assert.equal(values({ p_n: 84, p_k: 0.30000000000000004 }), 'n = 84, k = 0.3');
 assert.deepEqual(tuned('let n = ??(20..100, default 55) # let m = ??(1..2, default 1)\nlet k=??( -1.5 .. 3.0 ,default 2.0)\nlet z = 3'), ['n from 20 to 100', 'k from -1.5 to 3.0']);
+assert.deepEqual(tuned('let k = ??(- 5..- 1, default -2)'), ['k from -5 to -1']); // the parser takes the space too
+assert.deepEqual(tuned('let n = ?? (20..100, default 55)\nlet k = ??\n  (1..2, default 1)'), ['n from 20 to 100', 'k from 1 to 2']);
+assert.equal(ticks(NaN, NaN).length, 2); // and doesn't go on for ever
 for (const [low, high] of [[0, 0], [0, 5073.15], [-1930.9, 1602.5], [-0.02, 0], [0, 1e6], [-3, 200]]) {
   const t = ticks(low, high);
   assert.ok(t[0] <= low && t.at(-1) >= high && t.length > 1 && t.length < 7 && t.some((v) => v === 0), String([low, high, t]));

@@ -21,7 +21,7 @@ from valain.jobs import files
 from valain.registry.exams import count_exams
 from valain.registry.trials import GENESIS, Registry
 from valain.validation import practice
-from valain.validation.dsr import count_trials, expected_best
+from valain.validation.dsr import count_trials, expected_best, sharpe
 from valain.validation.verdict import (
     Costs,
     after_costs,
@@ -29,7 +29,6 @@ from valain.validation.verdict import (
     cost_table,
     report,
     save,
-    sharpe,
     verdict,
 )
 from valain.validation.walk_forward import DAY
@@ -252,9 +251,13 @@ def _drawn(
         doc, parts = result()
         honest = doc["honest"]
         words = honest["words"]
+        survival = honest.get("survival")
         facts["honest"] = {
             "fall": honest.get("deepest_fall"),
             "fall_share": honest.get("deepest_fall_share"),
+            "worst_fall_share": honest.get("worst_fall_share"),
+            # at normal fees, like all the other numbers here
+            "survival": survival and {k: v for k, v in survival.items() if k != "double"},
             "holding": honest["holding"].get("profit"),
         }
         path = practice.save(doc, o.config, parts, folder, name)
