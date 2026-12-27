@@ -13,7 +13,7 @@ function show(s) {
   note.hidden = !said; link.textContent = said || !good ? 'Backup' : 'Backup: ' + time(good);
   if (here) return;
   $('folder').value ||= s.folder;
-  $('when').textContent = !s.folder ? 'None yet.' : 'In “valain-backup” in ' + s.folder + '.' + (s.logs.length ? '' : ' Nothing was copied yet.') + (s.same_drive ? ' This is the same drive as the project. If it breaks, both are gone, unless a cloud program copies this folder.' : '');
+  $('when').textContent = !s.folder ? 'None yet.' : 'In “valain-backup” in ' + s.folder + '.' + (s.logs.length ? '' : ' Nothing was copied yet.') + (s.waits ? ' The results wait until the run that goes on now has ended.' : '') + (s.same_drive ? ' This is the same drive as the project. If it breaks, both are gone, unless a cloud program copies this folder.' : '');
   $('when').className = s.same_drive ? 'warn' : 'soft';
   $('logs').replaceChildren(...s.logs.flatMap((l) => [make('dt', '', l.name + ', ' + l.entries.toLocaleString('en-US') + (l.head ? ' line' : l.name === 'limits.json' ? ' limit' : ' file') + (l.entries === 1 ? '' : 's')), make('dd', 'soft', 'Copied ' + time(l.time) + '.' + (l.head && ' Last hash ' + l.head))]));
 }
