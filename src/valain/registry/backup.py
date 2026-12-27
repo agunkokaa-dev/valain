@@ -1,11 +1,14 @@
-"""Copy the logs of registry/ to another folder (P10.4). They exist nowhere else and can't be
-rebuilt.
+"""Copy the logs of registry/ and the saved results to another folder (P10.4, P10.15). They exist
+nowhere else and can't be rebuilt.
 
 A copy only ever grows. If the log here is shorter than its copy, or says something else, the copy
 stays as it is: then the human must look, and most likely restore it.
 
 limits.json is no log (P10.10): the human may change it at any time, so its copy is replaced by any
 file that is whole. It names the ideas by number, so it is only copied along with their log.
+
+A result never changes once it is saved, so its first copy stays for ever. The file of a job grows
+like a log, and a round file is written by hand, so its newest version counts.
 """
 
 import contextlib
@@ -13,11 +16,13 @@ import json
 import os
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from valain.jobs.files import RUNNING
 from valain.registry.ideas import Ideas
 from valain.registry.limits import FILE as LIMITS
 from valain.registry.limits import limits
@@ -27,6 +32,15 @@ from valain.registry.trials import GENESIS, Log, Registry, busy, locked
 COPY = Path("valain-backup", "registry")
 # A cloud program may leave files of its own beside a copy, such as trials-MYPC.jsonl
 LOGS = ("ideas.jsonl", "*/trials.jsonl", "*/bias.jsonl")
+# By folder of the project. Pages (.html) stay out: they are large, and the JSON has every number
+JOBS, ROUNDS = "build/jobs", "reports/rounds"
+RESULTS = {
+    JOBS: ("*.jsonl",),
+    "reports/practice": ("*.json",),
+    ROUNDS: ("*.md",),
+    "reports/verdicts": ("*.json", "*.md"),
+}
+NAMED = 3  # files that a problem names, of all that have it
 RUNS = "a copy is still running. Try again in 10 minutes. If that doesn't help, start Valain again"
 
 
@@ -53,6 +67,47 @@ def back_up(registry: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], l
             )
         except ValueError as e:
             problems.append(str(e))
+    return held, problems
+
+
+def back_up_results(home: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    """The same for the saved results: how many files of each kind have a good copy. While a run is
+    going nothing is copied, because a file may be half written; its runner does it at the end.
+    Nothing in a file is shown to anybody: some are of an exam."""
+    # shortcut: it reads every file and its copy each time, some 100 KB per run. Compare sizes and
+    # times instead once thousands of runs make that slow.
+    if not folder.is_dir() or busy(home / RUNNING):
+        return {}, []
+    held, problems = {}, []
+    for kind, patterns in RESULTS.items():
+        good, odd = 0, []
+        copies = folder / COPY.parent / kind
+        for source in sorted(p for pattern in patterns for p in (home / kind).glob(pattern)):
+            target = copies / source.name
+            try:
+                raw = source.read_bytes()
+                old = target.read_bytes() if target.exists() else None
+                grown = kind == JOBS and old is not None and raw.startswith(old)
+                newer = kind == ROUNDS and raw.strip(b"\0\r\n\t ")  # a crash can empty a file
+                if old is None or (raw != old and (grown or newer)):
+                    _put(raw, target)
+                elif raw != old:
+                    odd.append(source.name)
+                    continue
+                good += 1
+            except (OSError, ValueError) as e:  # a full drive has no room for the others either
+                why = (isinstance(e, OSError) and e.strerror) or e
+                problems.append(f"{target} could not be written: {why}. It is tried again later.")
+                break
+        if odd:
+            more = f" and {len(odd) - NAMED:,} more" if len(odd) > NAMED else ""
+            problems.append(
+                f"In {home / kind}, {', '.join(odd[:NAMED])}{more} differ from the copy in "
+                f"{copies}. Nothing was replaced. Look which one is right. If it is yours, give "
+                "the copy another name, then a new one is made."
+            )
+        if good:
+            held[kind] = (good, "")
     return held, problems
 
 
@@ -105,6 +160,21 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
         raise ValueError(" ".join(said))
     if target.exists() and raw == old:
         return _held(target)
+
+    def checked(new: Path) -> tuple[int, str]:
+        try:
+            return _held(new)
+        except ValueError as e:
+            why = str(e).replace(str(new), str(source))
+            raise ValueError(f"{why}. It was not copied.") from e
+
+    return _put(raw, target, checked)
+
+
+def _put(
+    raw: bytes, target: Path, check: Callable[[Path], tuple[int, str]] = lambda _: (1, "")
+) -> tuple[int, str]:
+    """Write the copy in one step. check: says what is in the new file, or that it is damaged."""
     target.parent.mkdir(parents=True, exist_ok=True)
     new = target.with_name(target.name + ".part")
     try:
@@ -112,11 +182,7 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
             f.write(raw)
             f.flush()
             os.fsync(f.fileno())
-        try:
-            held = _held(new)
-        except ValueError as e:
-            why = str(e).replace(str(new), str(source))
-            raise ValueError(f"{why}. It was not copied.") from e
+        held = check(new)
         if new.read_bytes() != raw:
             raise ValueError(f"{target} could not be written correctly.")
         _replace(new, target)
@@ -140,8 +206,9 @@ class Backup:
     """Copies in a thread of its own, because a drive that is asleep or gone can take long.
 
     registry/backup.json holds the folder the human chose, and of each log the last good copy: when
-    it was made, its entries and its last hash. So the page can tell them when the drive isn't
-    there. problems: of the last copy, whoever made it, the app or the runner of a job.
+    it was made, its entries and its last hash. Of the results: how many files. So the page can tell
+    them when the drive isn't there. problems: of the last copy, whoever made it, the app or the
+    runner of a job.
     """
 
     patience = 3.0  # seconds that state() waits for a copy that is still running
@@ -197,6 +264,8 @@ class Backup:
             with locked(self.registry / "backup.json.lock"):
                 note = self._note()
                 held, problems = back_up(self.registry, Path(note["folder"]))
+                results, more = back_up_results(self.home, Path(note["folder"]))
+                held, problems = held | results, problems + more
                 note["problems"] = problems
                 now = f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}"
                 for name, (entries, head) in held.items():
