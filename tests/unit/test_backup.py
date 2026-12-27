@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from valain.jobs.__main__ import _told as told
 from valain.jobs.files import RUNNING
 from valain.registry import backup
 from valain.registry.backup import COPY, back_up, back_up_results
@@ -325,6 +326,12 @@ def home(tmp_path: Path) -> Path:
     return home
 
 
+def copied(home: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    found = back_up_results(home, folder)
+    assert found is not None
+    return found
+
+
 RESULTS = (
     "build/jobs/000001.jsonl",
     "reports/practice/a.json",
@@ -339,18 +346,18 @@ def test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy(
     home: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     copies = folder / COPY.parent
-    held, problems = back_up_results(home, folder)
+    held, problems = copied(home, folder)
     assert not problems and {k: n for k, (n, _) in held.items()} == COUNTS
     good = files(copies)
     assert good == {name: (home / name).read_bytes() for name in RESULTS}  # and nothing else
     with monkeypatch.context() as m:
         m.setattr(backup.os, "replace", lambda *_: pytest.fail("written again"))
-        assert back_up_results(home, folder) == (held, [])
+        assert copied(home, folder) == (held, [])
 
     for name in ("reports/practice/a.json", "reports/verdicts/b.json", "reports/verdicts/b.md"):
         for change in (b"", good[name] + b"more", good[name].replace(b"r", b"R")):
             (home / name).write_bytes(change)
-            held, (problem,) = back_up_results(home, folder)
+            held, (problem,) = copied(home, folder)
             kind, _, file = name.rpartition("/")
             assert str(home / kind) in problem and f", {file} differ from the copy" in problem
             assert files(copies) == good and (home / name).read_bytes() == change  # both stay
@@ -360,37 +367,86 @@ def test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy(
     # A job grows like a log.
     job, copy = home / "build/jobs/000001.jsonl", copies / "build/jobs/000001.jsonl"
     job.write_bytes(good["build/jobs/000001.jsonl"] + b"one more step\n")
-    assert back_up_results(home, folder)[1] == [] and copy.read_bytes() == job.read_bytes()
+    assert copied(home, folder)[1] == [] and copy.read_bytes() == job.read_bytes()
     longer = copy.read_bytes()
     for change in (longer[:-5], b"", b"another job with this number\n" * 9):
         job.write_bytes(change)
-        (problem,) = back_up_results(home, folder)[1]
+        (problem,) = copied(home, folder)[1]
         assert "000001.jsonl differ from the copy" in problem and copy.read_bytes() == longer
     copy.rename(copy.with_name("old one"))  # what the page says to do
-    assert back_up_results(home, folder)[1] == [] and copy.read_bytes() == job.read_bytes()
+    assert copied(home, folder)[1] == [] and copy.read_bytes() == job.read_bytes()
 
     # Of a round file the newest version counts, but not an empty one.
     note, copy = home / "reports/rounds/01.md", copies / "reports/rounds/01.md"
-    for text in (b"longer than before\n", b"short\n"):
+    for text in (b"this text is longer than before\n", b"short\n"):
         note.write_bytes(text)
-        assert back_up_results(home, folder)[1] == [] and copy.read_bytes() == text
+        assert copied(home, folder)[1] == [] and copy.read_bytes() == text
+    # A shorter one may be another round with this number: the older one stays under another name.
+    (older,) = copy.parent.glob("01.md.before-*")
+    assert older.read_bytes() == b"this text is longer than before\n"
     for text in (b"", b"\0" * 50, b" \n"):
         note.write_bytes(text)
-        assert "01.md differ" in back_up_results(home, folder)[1][0]
+        assert "01.md differ" in copied(home, folder)[1][0]
         assert copy.read_bytes() == b"short\n"
     note.write_bytes(b"short\n")
 
     before = files(copies)
     (home / "reports/practice/a.json").unlink()  # the human may delete a result
-    assert back_up_results(home, folder)[1] == [] and files(copies) == before
+    assert copied(home, folder)[1] == [] and files(copies) == before
 
 
 def test_no_result_is_copied_while_a_run_may_be_writing_it(home: Path, folder: Path) -> None:
     with locked(home / RUNNING):
-        assert back_up_results(home, folder) == ({}, []) and not files(folder)
-    assert len(back_up_results(home, folder)[0]) == 4
-    assert back_up_results(home, folder / "gone") == ({}, [])  # back_up() has said so
-    assert not (folder / "gone").exists()
+        assert back_up_results(home, folder) is None and not files(folder)
+    assert len(copied(home, folder)[0]) == 4
+
+
+def test_the_page_hears_of_a_result_and_of_one_that_waits(home: Path, folder: Path) -> None:
+    (home / "registry").mkdir()
+    here = backup.Backup(home)
+
+    def state() -> tuple[list[str], bool, str]:
+        here.begin()
+        now = here.state()
+        return now["problems"], now["waits"], told(now)
+
+    here.choose(str(folder))
+    assert state() == ([], False, "done")
+    (home / "reports/practice/a.json").write_text("changed")
+    (problem,), waits, said = state()
+    assert ", a.json differ from the copy" in problem and not waits and said == problem
+    with locked(home / RUNNING):  # a run that is going doesn't make it right
+        assert state() == ([problem], True, problem)
+    (home / "reports/practice/a.json").write_bytes(b"reports/practice/a.json\n")
+    assert state() == ([], False, "done")
+    with locked(home / RUNNING):
+        problems, waits, said = state()
+        assert not problems and waits and "the results wait for the end of the run" in said
+    shutil.rmtree(folder)  # its drive is gone: that is said once
+    (problem,), _, _ = state()
+    assert "There is no folder" in problem and not folder.exists()
+
+
+def test_one_bad_file_does_not_keep_the_others_from_being_copied(
+    home: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("b", "c", "d"):
+        (home / f"reports/practice/{name}.json").write_text("{}")
+    copies = folder / COPY.parent / "reports/practice"
+    real = Path.read_bytes
+
+    def broken(path: Path) -> bytes:
+        if path in (home / "reports/practice/b.json", copies / "c.json"):
+            raise PermissionError(13, "Permission denied")
+        return real(path)
+
+    monkeypatch.setattr(Path, "read_bytes", broken)
+    held, (problem,) = copied(home, folder)
+    assert held["reports/practice"] == (2, "") and (copies / "d.json").exists()
+    source = home / "reports/practice/b.json"
+    assert problem == f"{source} could not be read: Permission denied, and 1 more like it. " + (
+        "It is tried again later."
+    )
 
 
 def test_many_results_with_one_fault_are_one_problem(
@@ -404,12 +460,12 @@ def test_many_results_with_one_fault_are_one_problem(
 
     with monkeypatch.context() as m:
         m.setattr(backup.os, "fsync", full)
-        held, problems = back_up_results(home, folder)
+        held, problems = copied(home, folder)
     assert not held and len(problems) == 4 and not files(folder)  # one for each kind
     assert "0.json could not be written: No space left on device. It is tried again" in problems[1]
-    assert back_up_results(home, folder)[1] == []
+    assert copied(home, folder)[1] == []
     for n in range(5):
         (home / f"reports/practice/{n}.json").write_text("[]")
-    held, (problem,) = back_up_results(home, folder)
+    held, (problem,) = copied(home, folder)
     assert "0.json, 1.json, 2.json and 2 more differ" in problem
     assert held["reports/practice"] == (1, "")

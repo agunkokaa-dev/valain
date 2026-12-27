@@ -525,5 +525,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences:
   - P7.12 can say whether Claude's ideas beat chance. It can't say whether Claude learns from round to round.
   - The 27 ideas were written after all of round 1 was known, its verdict too.
+  - Git can't prove what was known when. The plan and this entry were first committed after round 1; the times come from the human's messages and the times of the jobs.
+  - The second half of answer 5 can't stop the loop any more: rounds 2 to 10 get no verdict, and an idea has already earned money in one. Only the comparison in P7.12 can.
   - In that verdict slow_breakout earned money after real costs, but missed the DSR and the PBO. So the trigger of answer 4 is met. L.2 still stays `After go` until the human says so, because it also changes the rule for the held-back days (D-036).
   - No check, limit or cost of a verdict changes (Rule I7), and no exam is taken (D-034).
