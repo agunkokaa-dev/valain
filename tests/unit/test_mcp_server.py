@@ -378,6 +378,7 @@ def test_the_ceiling_holds_back_every_run_on_real_data(
         tmp_path / "raw2", ["AUSDT"], tmp_path / "data" / "snapshots", made_up=True
     ).name
     given = {"source": STRATEGY.source, "snapshot_name": name, "pairs": ["AUSDT"]}
+    away = {**given, "snapshot_name": made_up, **DAYS}
     log, engine = Registry(registry / "main" / "trials.jsonl"), Scripted()
     runs: list[tuple[str, dict[str, Any], int]] = [
         ("start_backtest", PRACTICE, 1),
@@ -396,7 +397,10 @@ def test_the_ceiling_holds_back_every_run_on_real_data(
 
     async def script(call: Call) -> None:
         Ideas(registry / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
-        job = 0
+        limit(registry, 1, 1000)  # an idea with room of its own is held back by the ceiling too
+        job = 1
+        assert (await call("start_backtest", **away))[0]  # tries on made-up data don't count here
+        assert (await call("get_result", job=job))[0]
         for tool, more, needs in runs:
             for idea in ({}, {"idea": 1}):
                 before = used()
@@ -416,7 +420,9 @@ def test_the_ceiling_holds_back_every_run_on_real_data(
         await refused(call, "start_backtest", why, **given, **PRACTICE, idea=1)
         # Made-up data has no ceiling, not even with a damaged file.
         limit(registry, ALL, 0)
-        away = {**given, "snapshot_name": made_up, **DAYS}
+        assert (await call("start_backtest", **away, idea=1))[0]
+        job += 1
+        assert (await call("get_result", job=job))[0]
         for damage in (None, "{", '{"all": "many"}', '{"all": -1}'):
             if damage:
                 (registry / "limits.json").write_text(damage)

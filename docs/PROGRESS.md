@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.16: a ceiling for all tries, and no exam through the server (Claude Code)
+- Did: on the Research page the human can set one number for all tries on real data together, with an idea or without. The MCP server refuses a run that would go past it, before its job is written. Without a ceiling all is as before. It is `"all"` in `registry/limits.json`, so the backup has it, now also if no idea was ever saved. If that file is damaged, no run on real data starts
+- `start_verdict` with `open_exam` is refused on real data as long as D-034 stands. That is the constant `EXAMS_OPEN` in `mcp_server/server.py` and no setting: opening it takes a decision and a pull request. The texts for the agent say so
+- No count, no check and no answer changes. It only holds back an agent that can't change files
+- Proof: `test_the_ceiling_holds_back_every_run_on_real_data` (backtest, search and verdict, with and without an idea: one try too few is refused and nothing is written, just enough starts), `test_no_exam_is_started_however_often_it_is_asked_for`, `test_a_ceiling_is_copied_without_any_idea`, and the ceiling in `page_check.mjs`. All with made-up data and a made-up engine. The page was looked at in headless Chrome on an empty project
+- Review by a fresh subagent: 0 critical, 0 high, 1 medium, 5 low. It found no way past the ceiling and no way to an exam. Medium, fixed: no test had an idea with a limit of its own under the ceiling. Low, fixed: two more gaps in that test, both forms of the page, and two sentences in the docs
+- Not changed: `research-round.md` says to leave an idea out if a run is refused because of a limit. If the ceiling refuses it, the next ones are refused too, and the server says to ask the human
+- Status: Done
+- Decisions: D-039
+- Next: the human merges P10.15 and this one, sets the ceiling, and starts a new session, because a server that is running keeps the old limits
+
 ## 2026-12-28: P10.15: the backup also copies the results (Claude Code)
 - Did: the backup copies `reports/practice/*.json`, `reports/verdicts/*.json` and `*.md`, `reports/rounds/*.md` and `build/jobs/*.jsonl` too, into the same folders in `valain-backup/`. A saved result never changes, so its first copy is never replaced: if the two differ, both stay and the Backup page says so. The file of a job grows like a log. Of a round file the newest version counts, unless it is empty; if it is shorter, the older copy stays beside it. While a run is going the results wait, and its runner copies them at the end
 - The page says that the folder has to be your own and not shared (Rule D5), how to put everything back, and what doesn't come back
