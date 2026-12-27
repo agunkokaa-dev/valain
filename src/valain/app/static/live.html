@@ -60,13 +60,36 @@
 
 <aside aria-label="Open panels" class="side" id="side">
 <section aria-label="Save an idea" class="box panel" id="p-idea">
-<div id="writing">
-<label for="why-text">Why should this work?</label>
-<textarea id="why-text" rows="5" maxlength="2000"></textarea>
+<fieldset id="writing">
+<h2>Write down an idea</h2>
+<label for="saw">What I saw <span class="soft">with a number</span></label>
+<textarea id="saw" rows="2" required></textarea>
+<label for="who">Who is forced or tempted to act, and why</label>
+<textarea id="who" rows="2" required></textarea>
+<label for="then">What should happen next, and within how long <span class="soft">with a number</span></label>
+<textarea id="then" rows="2" required></textarea>
+<label for="wrong">What result would prove me wrong</label>
+<textarea id="wrong" rows="2" required></textarea>
+<label for="not">When it should not work <span class="soft">optional</span></label>
+<textarea id="not" rows="2"></textarea>
+<label for="boring">Two boring explanations <span class="soft">optional</span></label>
+<textarea id="boring" rows="2"></textarea>
+<fieldset class="data" id="data">
+<legend>Data needed <span class="soft">at least one</span></legend>
+<p class="soft">Can be tested today</p>
+<label><input type="checkbox" value="candles">Candles</label><label><input type="checkbox" value="volume">Volume</label><label><input type="checkbox" value="funding">Funding</label>
+<p class="soft">Not yet, waits for P10.8 and P10.9</p>
+<label><input type="checkbox" value="buyers minus sellers">Buyers minus sellers</label>
+<p class="soft">Can’t be tested</p>
+<label><input type="checkbox" value="open interest">Open interest</label><label><input type="checkbox" value="forced closes">Forced closes</label><label><input type="checkbox" value="waiting orders">Waiting orders</label>
+</fieldset>
+<p class="badge" id="badge" role="status"><strong><span aria-hidden="true" id="sign"></span> <span id="can"></span></strong> <span id="because"></span></p>
+<p class="soft" id="left"></p>
 <p class="soft" id="with"></p>
+<p class="soft" id="missing" role="status"></p>
 <p class="warn" id="notsaved" role="alert"></p>
 <button type="button" class="main" id="save" disabled>Save idea</button>
-</div>
+</fieldset>
 <div id="saved" hidden>
 <h2 id="savedas" tabindex="-1"></h2>
 <p class="soft" id="savedat"></p>

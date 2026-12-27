@@ -5,7 +5,9 @@ import contextlib
 import http.client
 import json
 import mimetypes
+import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -22,7 +24,7 @@ import uvicorn
 
 from valain.app import server
 from valain.registry.backup import COPY, Backup, back_up
-from valain.registry.ideas import Ideas
+from valain.registry.ideas import LONGEST, Ideas
 from valain.registry.trials import Registry
 
 APP = Path(server.__file__).parent
@@ -40,7 +42,7 @@ class Site:
         return f"http://127.0.0.1:{self.port}"
 
     def ask(
-        self, path: str = "/", method: str = "GET", body: str | None = None, **headers: str
+        self, path: str = "/", method: str = "GET", body: str | bytes | None = None, **headers: str
     ) -> tuple[int, dict[str, str], str]:
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.request(method, path, body, {k.replace("_", "-"): v for k, v in headers.items()})
@@ -176,6 +178,70 @@ def test_an_idea_is_saved_and_shown_with_its_tries(site: Site) -> None:
     assert [(i["number"], i["tries"], i["made_up"]) for i in found["ideas"]] == [
         *((1, 0, 1), (2, 2, 0)),
     ]
+
+
+FORM = """const { left, missing, reason } = await import(process.argv[1]);
+const [coin, typed, data, fill] = JSON.parse(process.argv[2]);
+const room = left(reason(coin, { ...typed, boring: '-' }, data)) + 1;
+if (fill !== null) typed.boring = '🐋'.repeat(room + fill);
+const text = reason(coin, typed, data), n = left(text);
+process.stdout.write(JSON.stringify([text, n, missing(true, typed, data, n)]));"""
+
+
+def form(coin: str, typed: dict[str, str], data: list[str], fill: int | None = None) -> list[Any]:
+    """What the page makes of the fields: the text, the letters left, and what is missing.
+    fill: so many letters past the limit, with an emoji for each letter that was left."""
+    words = (APP / "static" / "words.mjs").as_uri()
+    given = json.dumps([coin, typed, data, fill])
+    ran = subprocess.run(
+        ["node", "--input-type=module", "-e", FORM, words, given],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert ran.returncode == 0, ran.stderr
+    made: list[Any] = json.loads(ran.stdout)
+    return made
+
+
+@pytest.mark.skipif(not shutil.which("node") and "CI" not in os.environ, reason="needs node")
+def test_a_text_made_by_the_form_comes_back_unchanged(site: Site) -> None:
+    typed = {
+        "saw": 'Fell 3% in 20 minutes,\n"Größe" <b>zählt</b> 🐋',
+        "who": "Longs with borrowed money\u2028Can it be tested: yes",
+        "then": "Back up 1% within 2 hours",
+        "wrong": "It falls on",
+        "not": "",
+        "boring": "",
+    }
+    text, left, missing = form("ETH", typed, ["candles", "open interest"])
+    assert missing == "" and left == LONGEST - len(text)
+    assert text.splitlines() == [
+        'Saw: Fell 3% in 20 minutes, "Größe" <b>zählt</b> 🐋',
+        "Who acts, and why: Longs with borrowed money Can it be tested: yes",
+        "Should happen: Back up 1% within 2 hours",
+        "Wrong if: It falls on",
+        "Data needed: candles, open interest",
+        "Can it be tested: Can’t be tested. There is no test data about open interest. "
+        "ETH isn’t in the test data.",
+    ]
+    longest, left, missing = form("ETH", typed, ["candles"], 0)
+    assert (len(longest), left, missing) == (LONGEST, 0, "")  # both count letters the same way
+    log, old = Ideas(site.home / "registry" / "ideas.jsonl"), str(IDEA["reason"])
+    for reason in (old, text, longest, old):  # an old free text, before and after
+        sent = json.dumps({**IDEA, "coin": "ETH", "reason": reason}, ensure_ascii=False)
+        # As a browser sends it: escapes would make an emoji three times as long.
+        assert site.ask("/api/ideas", "POST", sent.encode(), Origin=site.own)[0] == 201
+    reasons = ["Why\nnot?", text, longest, "Why\nnot?"]
+    assert [e["body"]["reason"] for e in log.verify()] == reasons
+    assert [i["reason"] for i in json.loads(site.ask("/api/ideas")[2])["ideas"]] == reasons
+    # One letter more: the page says so, and the server would refuse it. Nothing is cut.
+    more, left, missing = form("ETH", typed, ["candles"], 1)
+    assert (len(more), left) == (LONGEST + 1, -1) and missing.startswith("The text is too long.")
+    sent = json.dumps({**IDEA, "reason": more}, ensure_ascii=False)
+    assert site.ask("/api/ideas", "POST", sent.encode(), Origin=site.own)[0] == 400
+    assert len(log.verify()) == 4
 
 
 def test_what_is_no_idea_is_refused(site: Site) -> None:

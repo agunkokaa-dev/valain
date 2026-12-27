@@ -13,6 +13,8 @@ import pytest
 from test_app import Site, site  # noqa: F401  (a fixture)
 
 from valain.app import market
+from valain.data_guard.holdout import EXAM_START
+from valain.data_guard.universe import universe
 
 APP = Path(market.__file__).parent
 
@@ -142,6 +144,16 @@ def test_the_page_and_the_server_know_the_same_coins() -> None:
     text = (APP / "static" / "feed.mjs").read_text("utf-8")
     coins = re.search(r"export const COINS = \{(.*?)\}", text)
     assert coins and tuple(re.findall(r"(\w+):", coins[1])) == market.COINS
+
+
+def test_the_badge_knows_which_coins_have_practice_days() -> None:
+    text = (APP / "static" / "words.mjs").read_text("utf-8")
+    off, said = re.search(r"export const OFF = \{(.*?)\};", text), "only be tried on BTC and SOL."
+    pairs = universe()
+    can = [c for c in market.COINS if any(p.listed < EXAM_START for p in pairs.get(f"{c}USDT", ()))]
+    assert off and [c for c in market.COINS if c not in re.findall(r"(\w+): '", off[1])] == can
+    assert can == ["BTC", "SOL"] and said in text
+    assert "ETHUSDT" not in pairs and "WIFUSDT" in pairs  # what the two sentences say
 
 
 @pytest.mark.skipif(not shutil.which("node") and "CI" not in os.environ, reason="needs node")

@@ -62,7 +62,13 @@ Limits:
 
 ## Ideas
 
-While you watch, write down why something should work and press "Save idea". The coin, the last price, the candle length and the time are saved with it. Without a live price nothing can be saved.
+While you watch, fill in the form beside the chart and press "Save idea". The coin, the last price, the candle length and the time are saved with it.
+
+- **You have to say** what you saw and what should happen next, both with a number, who is forced or tempted to act, what result would prove you wrong, and which data the idea needs. When it should not work, and two boring explanations, are optional.
+- **The badge** says whether the idea can be tested. Only the data you tick and the coin decide. Candles, volume and funding can be tested today. Buyers minus sellers can't yet (P10.8, P10.9), and there is no test data about open interest, forced closes or waiting orders. ETH isn't in the test data, and WIF has no practice days. The badge doesn't say whether an idea is good, and you may save one that can't be tested.
+- **"Save idea" stays off** until all of that is there, the text has at most 2,000 letters and the price is live. The page says what is missing. It never cuts a text, and if saving fails, what you typed stays. It is gone if you reload the page.
+- Each part becomes a line of the reason ([docs/spec/ideas.md](../../../docs/spec/ideas.md) §2.1). A line break inside a field becomes a space.
+- In a wide window the panels scroll beside the chart. The pencil on the right hides the form.
 
 An idea never changes and can't be deleted: it is a line in `registry/ideas.jsonl`, chained like the trials ([docs/spec/ideas.md](../../../docs/spec/ideas.md)). So the reason is older than the test.
 
