@@ -2,10 +2,10 @@ dsl 1
 strategy random_01
 timeframe 1h
 
-long when funding_rate < 0.00005
-short when funding_rate > 0.00015
-exit long when ema(close, 48) < ema(close, 120)
-exit short when ema(close, 48) > ema(close, 120)
+long when close > ago(close, 12)
+short when close < ago(close, 12)
+exit long when funding_rate < -0.0001
+exit short when funding_rate > 0.0003
 
 stoploss 10%
 
@@ -13,10 +13,10 @@ dsl 1
 strategy random_02
 timeframe 1h
 
-long when funding_rate < 0.00005 and (close - sma(close, 48)) / stdev(close, 48) > 2.0
-short when funding_rate > 0.00015 and (close - sma(close, 48)) / stdev(close, 48) < -2.0
-exit long when ema(close, 24) > ema(close, 48)
-exit short when ema(close, 24) < ema(close, 48)
+long when ema(close, 72) < ema(close, 120) and close > ago(close, 168)
+short when ema(close, 72) > ema(close, 120) and close < ago(close, 168)
+exit long when (close - sma(close, 72)) / stdev(close, 72) > 1.0
+exit short when (close - sma(close, 72)) / stdev(close, 72) < -1.0
 
 stoploss 6%
 max_hold 72h
@@ -46,8 +46,8 @@ dsl 1
 strategy random_05
 timeframe 1h
 
-long when close - open < -1.5 * atr(24) and close > ago(close, 168) and ema(close, 24) < ema(close, 168)
-exit long when (close - sma(close, 72)) / stdev(close, 72) > 2.0
+long when funding_rate < 0.00005 and atr(24) < 1.0 * atr(168) and (close - sma(close, 120)) / stdev(close, 120) > 1.0
+exit long when close < ago(close, 168)
 
 stoploss 6%
 max_hold 120h
@@ -56,8 +56,8 @@ dsl 1
 strategy random_06
 timeframe 1h
 
-long when rsi(close, 14) > 70 and funding_rate > 0.0003
-short when rsi(close, 14) < 30 and funding_rate < -0.0001
+long when rsi(close, 24) > 65 and close - open > 1.5 * atr(24)
+short when rsi(close, 24) < 35 and close - open < -1.5 * atr(24)
 
 stoploss 6%
 max_hold 48h
@@ -66,10 +66,10 @@ dsl 1
 strategy random_07
 timeframe 1h
 
-long when ema(close, 12) < ema(close, 240) and funding_rate > 0.0003
-short when ema(close, 12) > ema(close, 240) and funding_rate < -0.0001
-exit long when close < ema(close, 240) or close - open > 1.5 * atr(24)
-exit short when close > ema(close, 240) or close - open < -1.5 * atr(24)
+long when close - open < -1.5 * atr(24) and close < ago(lowest(low, 72), 1)
+short when close - open > 1.5 * atr(24) and close > ago(highest(high, 72), 1)
+exit long when funding_rate > 0.0002 or ema(close, 120) > ema(close, 168)
+exit short when funding_rate < 0 or ema(close, 120) < ema(close, 168)
 
 stoploss 8%
 
@@ -77,10 +77,10 @@ dsl 1
 strategy random_08
 timeframe 1h
 
-long when close - open > 1.5 * atr(24) and ema(close, 72) > ema(close, 120)
-short when close - open < -1.5 * atr(24) and ema(close, 72) < ema(close, 120)
-exit long when close < ema(close, 240)
-exit short when close > ema(close, 240)
+long when funding_rate > 0.0003 and rsi(close, 24) > 60
+short when funding_rate < -0.0001 and rsi(close, 24) < 40
+exit long when close - open > 1.5 * atr(24)
+exit short when close - open < -1.5 * atr(24)
 
 stoploss 5%
 max_hold 72h
@@ -89,8 +89,8 @@ dsl 1
 strategy random_09
 timeframe 1h
 
-long when (close - sma(close, 240)) / stdev(close, 240) > 2.0 and funding_rate < -0.0001
-short when (close - sma(close, 240)) / stdev(close, 240) < -2.0 and funding_rate > 0.0003
+long when close < ago(lowest(low, 120), 1) and funding_rate > 0.0002
+short when close > ago(highest(high, 120), 1) and funding_rate < 0
 
 stoploss 5%
 max_hold 24h
@@ -99,10 +99,10 @@ dsl 1
 strategy random_10
 timeframe 1h
 
-long when (close - sma(close, 12)) / stdev(close, 12) < -1.5 and volume > 2.0 * sma(volume, 72)
-short when (close - sma(close, 12)) / stdev(close, 12) > 1.5 and volume > 2.0 * sma(volume, 72)
-exit long when rsi(close, 14) < 35
-exit short when rsi(close, 14) > 65
+long when (close - sma(close, 72)) / stdev(close, 72) < -1.0 and funding_rate > 0.00015
+short when (close - sma(close, 72)) / stdev(close, 72) > 1.0 and funding_rate < 0.00005
+exit long when ema(close, 72) > ema(close, 168)
+exit short when ema(close, 72) < ema(close, 168)
 
 stoploss 5%
 max_hold 72h
@@ -164,10 +164,10 @@ dsl 1
 strategy random_16
 timeframe 1h
 
-long when ema(close, 12) > ema(close, 240) and close - open < -1.5 * atr(24)
-short when ema(close, 12) < ema(close, 240) and close - open > 1.5 * atr(24)
-exit long when close > ago(highest(high, 120), 1)
-exit short when close < ago(lowest(low, 120), 1)
+long when (close - sma(close, 240)) / stdev(close, 240) > 1.5 and hour >= 12 and hour < 20
+short when (close - sma(close, 240)) / stdev(close, 240) < -1.5 and hour >= 12 and hour < 20
+exit long when rsi(close, 24) < 35
+exit short when rsi(close, 24) > 65
 
 stoploss 8%
 max_hold 168h
@@ -186,8 +186,8 @@ dsl 1
 strategy random_18
 timeframe 1h
 
-long when rsi(close, 14) < 45 and close > ago(close, 12) and close - open < -1.0 * atr(24)
-short when rsi(close, 14) > 55 and close < ago(close, 12) and close - open > 1.0 * atr(24)
+long when close > ema(close, 240) and rsi(close, 24) > 55 and close - open < -1.0 * atr(24)
+short when close < ema(close, 240) and rsi(close, 24) < 45 and close - open > 1.0 * atr(24)
 
 stoploss 4%
 max_hold 6h
@@ -196,8 +196,8 @@ dsl 1
 strategy random_19
 timeframe 1h
 
-long when rsi(close, 24) > 70 and hour >= 20 and hour < 21
-short when rsi(close, 24) < 30 and hour >= 20 and hour < 21
+long when close < ago(lowest(low, 120), 1) and ema(close, 12) > ema(close, 168)
+short when close > ago(highest(high, 120), 1) and ema(close, 12) < ema(close, 168)
 
 stoploss 4%
 max_hold 48h
@@ -218,8 +218,8 @@ dsl 1
 strategy random_21
 timeframe 1h
 
-long when funding_rate < -0.0001 and close - open > 1.0 * atr(24)
-short when funding_rate > 0.0003 and close - open < -1.0 * atr(24)
+long when close - open > 1.0 * atr(24) and rsi(close, 24) > 70
+short when close - open < -1.0 * atr(24) and rsi(close, 24) < 30
 
 stoploss 7%
 max_hold 96h
@@ -238,7 +238,7 @@ dsl 1
 strategy random_23
 timeframe 1h
 
-long when close < ago(lowest(low, 48), 1) and ema(close, 48) > ema(close, 168) and (close - sma(close, 72)) / stdev(close, 72) < -1.5
+long when ema(close, 120) > ema(close, 240) and (close - sma(close, 72)) / stdev(close, 72) > 1.5 and weekday >= 5
 
 stoploss 6%
 max_hold 96h
@@ -279,8 +279,8 @@ dsl 1
 strategy random_27
 timeframe 1h
 
-long when funding_rate < -0.0001 and (close - sma(close, 240)) / stdev(close, 240) > 2.0
-short when funding_rate > 0.0003 and (close - sma(close, 240)) / stdev(close, 240) < -2.0
+long when close < ago(lowest(low, 48), 1) and funding_rate > 0.0002
+short when close > ago(highest(high, 48), 1) and funding_rate < 0
 
 stoploss 4%
 max_hold 10h
@@ -289,10 +289,10 @@ dsl 1
 strategy random_28
 timeframe 1h
 
-long when close - open < -1.0 * atr(24) and atr(24) < 1.2 * atr(168)
-short when close - open > 1.0 * atr(24) and atr(24) < 1.2 * atr(168)
-exit long when ema(close, 24) > ema(close, 48) or rsi(close, 14) > 65
-exit short when ema(close, 24) < ema(close, 48) or rsi(close, 14) < 35
+long when ema(close, 72) < ema(close, 120) and (close - sma(close, 120)) / stdev(close, 120) > 2.0
+short when ema(close, 72) > ema(close, 120) and (close - sma(close, 120)) / stdev(close, 120) < -2.0
+exit long when close < ema(close, 12) or funding_rate > 0.00015
+exit short when close > ema(close, 12) or funding_rate < 0.00005
 
 stoploss 8%
 max_hold 168h

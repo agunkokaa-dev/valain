@@ -15,6 +15,16 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P7.12, first part: the design of "do Claude's ideas beat chance?" (Claude Code)
+- Did: docs/spec/chance-check.md fixes everything before the first run: the hashes of 30 ideas by Claude and 30 random texts, how the random ones are drawn, the order of the 57 runs, what a failed run means, and the measure with its whole table. `tests/fixtures/random_rules.py` draws the texts, `random_rules.txt` has them. Random text i has the sides, the number of conditions, the stop, the longest hold and about the trade frequency of Claude's idea i. Only the conditions are chance
+- **What the human should know before the merge:** the check will most likely say "not reached", also if Claude has a real advantage. The example in the plan, on which decision 5 was made, has 10% of the random ideas earning. On 40 made-up worlds where only luck can earn, 12.2 of 30 did (40%), and 12.0 of Claude's. Then Claude needs about 20 of 30, and a true share of 60% is noticed in only 35% of the cases. The table and the decision stay as they were accepted. Whoever wants another measure has to say so before the first run
+- No text ran, no real data was read, and no try was added: still 2,840
+- Proof: `tests/unit/test_random_rules.py` (the same seed gives the same 30 texts, the design has their hashes, each has the frame of its idea, the table against a count of every deal, the power against the two numbers of the plan). `compile_strategy` of the MCP server gave the hash of the design for all 60
+- Review by a fresh subagent: 0 critical, 1 high, 5 medium, 4 low. High, fixed: the design used the 10% example and didn't say how likely luck is. Medium, fixed: the made-up funding rate was unrealistic, so two random texts would hardly ever have traded (all 30 were drawn again); a fault of the PC could have counted against one side; two results by Claude are known already and both are wins, which the design now weighs; one wrong sentence about long trades; and nothing had checked the frames against Claude's texts. The low ones are fixed too, except that no test pins the settings table
+- Status: In progress
+- Decisions: —
+- Next: the human merges P10.15, P10.16 and this one in this order, sets the ceiling to 8,300, and starts a new session with the same goal
+
 ## 2026-12-28: P10.16: a ceiling for all tries, and no exam through the server (Claude Code)
 - Did: on the Research page the human can set one number for all tries on real data together, with an idea or without. The MCP server refuses a run that would go past it, before its job is written. Without a ceiling all is as before. It is `"all"` in `registry/limits.json`, so the backup has it, now also if no idea was ever saved. If that file is damaged, no run on real data starts
 - `start_verdict` with `open_exam` is refused on real data as long as D-034 stands. That is the constant `EXAMS_OPEN` in `mcp_server/server.py` and no setting: opening it takes a decision and a pull request. The texts for the agent say so

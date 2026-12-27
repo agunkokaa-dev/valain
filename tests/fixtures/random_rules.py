@@ -3,14 +3,17 @@
 The design was committed before any of them ran: docs/spec/chance-check.md §1. Its numbers are here.
 Usage: python tests/fixtures/random_rules.py        draw the texts again: random_rules.txt
        python tests/fixtures/random_rules.py table  how many of its 30 Claude needs
+       python tests/fixtures/random_rules.py luck   how many earn by luck alone, on made-up coins
 """
 
 import math
 import random
 import sys
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 from functools import cache
+from itertools import count
 from math import comb
 from pathlib import Path
 
@@ -25,21 +28,22 @@ FILE = Path(__file__).with_name("random_rules.txt")
 # hours is one), conditions to exit, longest hold in hours (0: none), stop in percent, and how often
 # it trades on coin(). Random text i gets frame i, so only the conditions differ.
 FRAMES = (
-    *(("LS", 1, 1, 0, 10, 36), ("LS", 2, 1, 72, 6, 8), ("L", 2, 1, 48, 8, 22)),
-    *(("LS", 2, 1, 0, 5, 55), ("L", 3, 1, 120, 6, 4), ("LS", 2, 0, 48, 6, 24)),
-    *(("LS", 2, 2, 0, 8, 8), ("LS", 2, 1, 72, 5, 123), ("LS", 2, 0, 24, 5, 37)),
-    *(("LS", 2, 1, 72, 5, 39), ("LS", 2, 0, 8, 4, 137), ("LS", 2, 1, 96, 4, 79)),
-    *(("LS", 1, 1, 0, 8, 37), ("L", 2, 1, 96, 7, 14), ("LS", 3, 0, 5, 4, 41)),
-    *(("LS", 2, 1, 168, 8, 81), ("S", 3, 2, 120, 5, 54), ("LS", 3, 0, 6, 4, 43)),
-    *(("LS", 2, 0, 48, 4, 4), ("LS", 2, 1, 72, 5, 115), ("LS", 2, 0, 96, 7, 28)),
-    *(("LS", 2, 0, 120, 8, 27), ("L", 3, 0, 96, 6, 15), ("LS", 2, 0, 6, 4, 267)),
-    *(("LS", 1, 1, 0, 10, 41), ("LS", 2, 1, 0, 8, 151), ("LS", 2, 0, 10, 4, 35)),
-    *(("LS", 2, 2, 168, 8, 73), ("LS", 3, 0, 96, 5, 67), ("LS", 3, 0, 24, 5, 58)),
+    *(("LS", 1, 1, 0, 10, 32), ("LS", 2, 1, 72, 6, 57), ("L", 2, 1, 48, 8, 21)),
+    *(("LS", 2, 1, 0, 5, 52), ("L", 3, 1, 120, 6, 5), ("LS", 2, 0, 48, 6, 26)),
+    *(("LS", 2, 2, 0, 8, 36), ("LS", 2, 1, 72, 5, 112), ("LS", 2, 0, 24, 5, 30)),
+    *(("LS", 2, 1, 72, 5, 30), ("LS", 2, 0, 8, 4, 156), ("LS", 2, 1, 96, 4, 83)),
+    *(("LS", 1, 1, 0, 8, 37), ("L", 2, 1, 96, 7, 9), ("LS", 3, 0, 5, 4, 42)),
+    *(("LS", 2, 1, 168, 8, 42), ("S", 3, 2, 120, 5, 61), ("LS", 3, 0, 6, 4, 140)),
+    *(("LS", 2, 0, 48, 4, 4), ("LS", 2, 1, 72, 5, 105), ("LS", 2, 0, 96, 7, 30)),
+    *(("LS", 2, 0, 120, 8, 27), ("L", 3, 0, 96, 6, 13), ("LS", 2, 0, 6, 4, 277)),
+    *(("LS", 1, 1, 0, 10, 51), ("LS", 2, 1, 0, 8, 154), ("LS", 2, 0, 10, 4, 40)),
+    *(("LS", 2, 2, 168, 8, 32), ("LS", 3, 0, 96, 5, 63), ("LS", 3, 0, 24, 5, 47)),
 )
 WINDOWS = (12, 24, 48, 72, 120, 168, 240)  # candles of 1h
 WARMUP, YEAR = 2_494, 365 * 24  # candles: the most a text may need, and the year that is traded
 LEAST = 5  # trades in that year on one coin: about 45 in three years on three coins
 FEE = 0.0005
+WORLDS, SHARES = 40, (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)  # for `luck`
 
 Pair = tuple[str, str]  # the condition for one side, and its mirror image for the other
 
@@ -138,40 +142,75 @@ def draw(i: int, attempt: int) -> str:
 
 
 @cache
-def coin() -> tuple[pl.DataFrame, pl.DataFrame]:
-    """A made-up coin without any pattern to earn from: only quiet and wild times take turns."""
-    r = random.Random(f"{SEED} coin")
+def coin(world: int = 0, number: int = 0, years: int = 1) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """A made-up coin without any pattern to earn from: on average the price stays where it is, and
+    only quiet and wild times take turns. The coins of one world move together (0.6), as real ones.
+
+    The funding rate follows Binance's formula: exactly 0.0001 while the premium is within 0.05% of
+    it. The premium lasts for days and is higher after a rise. How much so is a guess."""
+    market, own = (random.Random(f"{SEED} {world} {who}") for who in ("market", number))
     start = int(datetime(2020, 1, 1, tzinfo=UTC).timestamp() * 1000)
-    rows, price, mood = [], 100.0, 0.0
-    for i in range(WARMUP + YEAR):
-        mood = 0.98 * mood + r.gauss(0, 0.1)
+    rows, rates, price, mood, crowd = [], [], 100.0, 0.0, 0.0
+    for i in range(WARMUP + years * YEAR):
+        if i % 8 == 0:
+            crowd = 0.85 * crowd + 0.527 * own.gauss(0, 1)
+            rise = math.log(price / rows[-72][4]) / 0.085 if i >= 72 else 0.0
+            premium = 0.0001 + 0.0007 * (0.5 * rise + 0.866 * crowd)
+            rates.append(premium + min(max(0.0001 - premium, -0.0005), 0.0005))
+        mood = 0.98 * mood + market.gauss(0, 0.1)
+        swing = 0.008 * math.exp(mood) / math.sqrt(12)
         path = [price]
         for _ in range(12):
-            path.append(path[-1] * math.exp(r.gauss(0, 0.008 * math.exp(mood) / math.sqrt(12))))
-        size = 1000 * math.exp(mood + r.gauss(0, 0.5))
+            step = swing * (0.775 * market.gauss(0, 1) + 0.632 * own.gauss(0, 1))
+            path.append(path[-1] * math.exp(step - swing**2 / 2))
+        size = 1000 * math.exp(mood + own.gauss(0, 0.5))
         rows.append((start + i * H, price, max(path), min(path), path[-1], size))
         price = path[-1]
     names = ["date", "open", "high", "low", "close", "volume"]
-    times = range(start, start + len(rows) * H, 8 * H)
-    rates = {"date": times, "funding_rate": [r.gauss(0.0001, 0.00015) for _ in times]}
-    return pl.DataFrame(rows, schema=names, orient="row"), pl.DataFrame(rates)
+    funding = {"date": range(start, start + len(rows) * H, 8 * H), "funding_rate": rates}
+    return pl.DataFrame(rows, schema=names, orient="row"), pl.DataFrame(funding)
 
 
-def trades(s: Strategy) -> int:
-    candles, rates = coin()
-    return len(simulate(s, Reference(s, candles, candles, rates), WARMUP, FEE))
+def trades(s: Strategy, *which: int) -> list[tuple]:
+    candles, rates = coin(*which)
+    return simulate(s, Reference(s, candles, candles, rates), WARMUP, FEE)
 
 
 def texts() -> list[str]:
-    """The 30. One that trades less than half or more than twice as often as Claude's on the made-up
-    coin is drawn again: else the costs of trading more would decide, and not the conditions."""
-    out = []
+    """The 30. One is drawn again if on the made-up coin it trades less than half or more than twice
+    as often as Claude's: else the costs of trading more would decide, and not the conditions. And
+    if an earlier one enters by the same conditions."""
+    out, known = [], set()
     for i, (*_, often) in enumerate(FRAMES, 1):
-        attempt = 1
-        while not max(LEAST, often / 2) <= trades(parse(text := draw(i, attempt))) <= 2 * often:
-            attempt += 1
+        for attempt in count(1):
+            text = draw(i, attempt)
+            if (rule := entry_rule(text)) in known:
+                continue
+            if max(LEAST, often / 2) <= len(trades(parse(text))) <= 2 * often:
+                break
+        known.add(rule)
         out.append(text)
     return out
+
+
+def entry_rule(text: str) -> frozenset[str]:
+    way, _, rule = text.split("\n")[4].partition(" when ")
+    return frozenset((way, *rule.split(" and ")))
+
+
+def lucky(world: int, some: list[str] | None = None) -> int:
+    """How many of the 30 texts earn in a world where only luck can earn: three coins, three years,
+    0.11% costs per trade. What is paid for funding is left out."""
+    earned = 0
+    for s in map(parse, some or saved()):
+        gains = []
+        for number in range(3):
+            candles = coin(world, number, 3)[0]
+            opened = dict(zip(candles["date"], candles["open"], strict=True))
+            for begin, _, short, _, price in trades(s, world, number, 3):
+                gains.append((-1 if short else 1) * (price / opened[begin] - 1) - 0.0011)
+        earned += len(gains) >= 30 and sum(gains) > 0
+    return earned
 
 
 def saved() -> list[str]:
@@ -189,8 +228,28 @@ def needed(chance: int, n: int = 30) -> int | None:
     return None
 
 
+def noticed(claude: float, chance: float, n: int = 30) -> float:
+    """How often the check notices it if in truth these shares of the ideas earn."""
+
+    def exactly(k: int, share: float) -> float:
+        return comb(n, k) * share**k * (1 - share) ** (n - k)
+
+    return sum(
+        exactly(c, chance) * sum(exactly(k, claude) for k in range(least, n + 1))
+        for c in range(n + 1)
+        if (least := needed(c, n)) is not None
+    )
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["table"]:
         print(*(f"{c} {needed(c)}" for c in range(31)), sep="\n")
+    elif sys.argv[1:] == ["luck"]:
+        with ProcessPoolExecutor(4) as pool:
+            found = list(pool.map(lucky, range(1, WORLDS + 1)))
+        print(sorted(found), f"on average {sum(found) / WORLDS:.1f} of 30")
+        for chance in (0.1, 0.2, 0.3, 0.4, 0.5):
+            told = (f"{share:.0%}: {noticed(share, chance):.0%}" for share in SHARES)
+            print(f"random {chance:.0%}, noticed if Claude's is", ", ".join(told))
     else:
         FILE.write_text("\n".join(texts()), "utf-8", newline="\n")

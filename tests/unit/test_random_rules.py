@@ -1,9 +1,10 @@
 """P7.12: the random texts and the table are the ones that the design fixed before any run."""
 
 import re
-from itertools import combinations
+from itertools import combinations, pairwise, product
 from pathlib import Path
 
+import polars as pl
 import pytest
 import random_rules as chance
 
@@ -28,7 +29,6 @@ def test_the_design_fixes_all_60_texts() -> None:
 
 
 def test_each_random_text_has_the_frame_of_an_idea_by_claude() -> None:
-    rules = set()
     for i, (text, frame) in enumerate(zip(chance.saved(), chance.FRAMES, strict=True), 1):
         s = parse(text)
         assert generate(s) and (s.name, s.timeframe, s.lets) == (f"random_{i:02}", "1h", ())
@@ -43,8 +43,7 @@ def test_each_random_text_has_the_frame_of_an_idea_by_claude() -> None:
         if len(ways) == 2:
             assert lines["long"] != lines["short"]  # else nothing would ever open
         assert (s.stoploss, s.max_hold, s.take_profit) == (str(stop), hold * 60 or None, None)
-        rules.add(str(s.rules))
-    assert len(rules) == 30
+    assert len({chance.entry_rule(t) for t in chance.saved()}) == 30
 
 
 def test_the_number_that_claude_needs() -> None:
@@ -65,6 +64,45 @@ def test_the_number_that_claude_needs() -> None:
     )
     assert earned == list(range(26)) and needs == [chance.needed(c) for c in earned]
     assert chance.needed(26) is None
+
+
+def test_how_often_an_advantage_is_noticed() -> None:
+    """The two numbers of the plan, and for small numbers every pair of results by itself."""
+    assert [round(chance.noticed(x, 0.1), 2) for x in (0.4, 0.2)] == [0.8, 0.16]
+    n = 5
+    total = 0.0
+    for deal in product((0, 1), repeat=2 * n):
+        claude, random_ones = sum(deal[:n]), sum(deal[n:])
+        least = chance.needed(random_ones, n)
+        if least is not None and claude >= least:
+            total += 0.7**claude * 0.3 ** (n - claude) * 0.2**random_ones * 0.8 ** (n - random_ones)
+    assert chance.noticed(0.7, 0.2, n) == pytest.approx(total)
+
+
+def test_who_earns_by_luck(monkeypatch: pytest.MonkeyPatch) -> None:
+    """30 trades or more and above 0 after costs. A price of 100 at every opening."""
+    price = pl.DataFrame({"date": range(100), "open": [100.0] * 100})
+    monkeypatch.setattr(chance, "coin", lambda *_: (price, price))
+    worlds = {
+        (10, False, 100.12): 1,  # ten on each of three coins, each 0.12% up: more than the costs
+        (10, False, 100.10): 0,
+        (10, True, 99.88): 1,
+        (10, True, 100.12): 0,
+        (9, False, 200.0): 0,  # 27 trades
+    }
+    for (many, short, end), earned in worlds.items():
+        deals = [(i, i + 1, short, "roi", end) for i in range(many)]
+        monkeypatch.setattr(chance, "trades", lambda *_, deals=deals: deals)
+        assert chance.lucky(1, chance.saved()[:1]) == earned
+
+
+def test_the_made_up_coins_have_funding_like_the_real_formula() -> None:
+    rates = chance.coin()[1]["funding_rate"]
+    usual = [abs(r - 0.0001) < 1e-12 for r in rates]
+    assert 0.4 < sum(usual) / len(usual) < 0.7
+    both = sum(a and b for a, b in pairwise(usual)) / (len(usual) - 1)
+    assert both > 1.2 * (sum(usual) / len(usual)) ** 2  # it lasts: more often twice in a row
+    assert not chance.coin(1, 0)[0]["close"].equals(chance.coin(1, 1)[0]["close"])
 
 
 def test_the_directions_are_a_coin_flip(monkeypatch: pytest.MonkeyPatch) -> None:
