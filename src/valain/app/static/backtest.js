@@ -1,13 +1,14 @@
 /* The Backtest page (P10.6, P10.18): the run that goes on now, and the ended ones. The answer first, then the account, its falls and its trades on one time axis.
    It can ask a run to stop. It can't start one. */
-import { account, around, date, groups, joined, lanes, move, nearest, number, periods, placed, totals, within } from '/static/account.mjs';
+import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, totals, within } from '/static/account.mjs';
 import { $, ask, button, clock, ended, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
 import { candle, coins, count, day, length, money, read, some, span, tuned, values } from '/static/runs.mjs';
+import { live } from '/static/tries.mjs';
 
 const SPEEDS = { 1: 3, 3: 8, 8: 1 }, STATES = { running: 'running', done: 'finished', failed: 'failed', stopped: 'stopped' }, KEEP = ' All its tries stay in the record and count.';
 let list = [], job = null, steps = [], saved = null, sure = false, wrong = ''; // saved: the trades of an ended run, or why there are none. wrong: why it couldn't be stopped
 let place = null, speed = 1, timer = null; // place: how many steps are shown while it is played again
-let sel = null, pin = null, at = null, now = null; // sel: the chosen days, pin: the chosen trade, at: the day that is read. now: what is on the page
+let sel = null, part = null, pin = null, at = null, now = null, rows = 60; // sel: the chosen days, part: only these trades, as ['Coin', 'SOL'], pin: the chosen trade, at: the day that is read. now: what is on the page. rows: how many the table shows
 const hidden = () => $('hide').checked && (job.state === 'running' || place !== null), limit = () => Number($('loss').value) / 100;
 
 const wanted = () => Number(/^#\d{1,9}$/.test(location.hash) && location.hash.slice(1)) || list[0]?.number;
@@ -50,16 +51,16 @@ function answer(run, over) {
 /* ---------- the numbers ---------- */
 function sums(run, over) {
   const { a, trades } = now, days = sel ?? (a ? [a.first, a.last] : null), end = over ? run.end ?? {} : {}, off = hidden(), known = a && !run.missing ? totals(a, trades && within(trades, sel), days) : { profit: end.costs?.[1]?.profit ?? null, fall: end.honest?.worst_fall_share ?? null, trades: trades && trades.length, won: trades && trades.filter((t) => t.profit > 0).length, costs: trades && trades.reduce((s, t) => s + t.profit - move(t), 0) };
-  const all = !sel && over ? end.costs?.[1] : null, n = known.trades ?? all?.trades ?? (sel ? null : run.trades), held = !sel && end.honest?.holding, none = '–';
-  say('scope', sel ? span(sel.map(date)) : over ? 'All tested days' + (a && !run.missing ? ', ' + span([date(a.first), date(a.first + a.days.length - 1)]) : '') : 'So far, ' + some(a?.days.length ?? 0, 'tested day', 'tested days'));
+  const all = !sel && !part && over ? end.costs?.[1] : null, n = known.trades ?? all?.trades ?? (sel ? null : run.trades), held = !sel && !part && end.honest?.holding, none = '–', some_ = part ? 'not known for some trades only' : 'not known';
+  show('every', part); say('scope', (part ? 'Only ' + part[1] + ': ' : '') + (sel ? span(sel.map(date)) : over ? 'All tested days' + (a && !run.missing ? ', ' + span([date(a.first), date(a.first + a.days.length - 1)]) : '') : 'So far, ' + some(a?.days.length ?? 0, 'tested day', 'tested days')));
   const rows = [['After real costs', all ? money(all.profit) : known.profit === null ? none : money(known.profit), 'USDT'],
-    ['Just holding', held == null || held === false ? none : money(held), sel ? 'known for all days only' : held == null || held === false ? 'not known' : 'USDT, the same coins and money'],
+    ['Just holding', held == null || held === false ? none : money(held), sel || part ? 'known for all days and trades only' : held == null ? 'not known' : 'USDT, the same coins and money'],
     ['Trades', n == null ? none : count(n), n == null ? 'not known' : n < 30 ? 'too few to say much' : sel ? 'closed on these days' : 'closed'],
     ['Won', known.trades ? Math.round(100 * known.won / known.trades) + '%' : none, known.trades ? count(known.won) + ' of ' + count(known.trades) : known.trades === 0 ? 'no trade' : 'not known'],
-    ['Largest fall', known.fall === null ? none : share(known.fall), known.fall === null ? 'not known' : 'below the highest balance before it'],
+    ['Largest fall', known.fall === null ? none : share(known.fall), known.fall === null ? some_ : 'below the highest balance before it'],
     ['Costs', known.costs == null ? none : money(known.costs), known.costs == null ? 'not known' : 'USDT, in the result already']];
   fill($('sums'), rows.map(([k, v, s]) => off ? [k, none, 'hidden until the end'] : [k, v, s]), ([k, v, s]) => make('div', '', make('dt', '', k), make('dd', '', v, make('small', '', s))));
-  show('differ', sel !== null && !off);
+  show('differ', sel !== null && !part && !off);
 }
 
 /* ---------- the picture ---------- */
@@ -67,12 +68,14 @@ const label = (text, where, cls = '') => { const s = make('span', cls, text); Ob
 function chart(run, over, fresh = false) {
   const { a, trades } = now, l = now.l = lanes(a, trades, limit()), n = a.days.length, last = n / (a.last + 1 - a.first), off = hidden();
   const dot = make('b', over ? '' : 'beat'); if (n) Object.assign(dot.style, { left: pc(last), top: pc(l.money.y(a.sums.at(-1))) });
+  say('account-name', part ? 'These trades added up, after real costs, USDT' : 'Account after real costs, USDT');
   const none = (text) => make('p', 'nothing', text), wait = off ? 'Hidden until the end' : 'No tested day yet';
   if (off || !n) for (const id of ['account', 'falls']) $(id).replaceChildren(none(wait));
   else {
-    $('account').replaceChildren(...marks(l.money), picture('The account after ' + some(n, 'day', 'days') + ': ' + money(a.sums.at(-1)) + ' USDT', [['area', l.line.area], ['plus', l.line.plus], ['minus', l.line.minus]]), dot);
+    $('account').replaceChildren(...marks(l.money), picture((part ? 'These trades after ' : 'The account after ') + some(n, 'day', 'days') + ': ' + money(a.sums.at(-1)) + ' USDT', [['area', l.line.area], ['plus', l.line.plus], ['minus', l.line.minus]]), dot);
+    if (!a.falls) $('falls').replaceChildren(none('Not known for some trades only')); else {
     const mark = make('i', 'mine'), text = label('−' + $('loss').value + '%', { top: pc(l.under(limit())) }, 'mark mine-mark'); mark.style.top = pc(l.under(limit()));
-    $('falls').replaceChildren(...lines(l.deep.filter((v) => Math.abs(v - 100 * limit()) > l.deep.at(-1) / 8).map((v) => ({ at: v / l.deep.at(-1), text: v ? '−' + v + '%' : '0', zero: !v }))), picture('How far the account was below its highest balance', [['fallen', l.fallen], ['fell', l.falls]]), mark, text);
+    $('falls').replaceChildren(...lines(l.deep.filter((v) => Math.abs(v - 100 * limit()) > l.deep.at(-1) / 8).map((v) => ({ at: v / l.deep.at(-1), text: v ? '−' + v + '%' : '0', zero: !v }))), picture('How far the account was below its highest balance', [['fallen', l.fallen], ['fell', l.falls]]), mark, text); }
   }
   $('closed').replaceChildren(...(trades?.length && !off ? [...marks(l.each), picture(some(trades.length, 'trade', 'trades') + ', each at the day it closed and with its result', [['won', l.won[0]], ['lost', l.lost[0]], ['won spots', l.won[1]], ['lost spots', l.lost[1]]]), make('b', 'ring')] : [none(off ? wait : trades ? 'No trade' : !over ? 'The trades come when the run has ended' : ended('The trades can’t be shown: ' + (saved?.error ?? 'this run saved none')))]));
   $('years').replaceChildren(...now.periods.filter(([, from], i, all) => i === all.length - 1 || l.x(all[i + 1][1]) - l.x(from) > .06).map(([name, from]) => label(name, { left: pc(l.x(from)) })));
@@ -83,11 +86,11 @@ function choices(run) {
   const { a, l } = now, same = (days) => String(days) === String(sel), last = a.first + a.days.length - 1, pick = (days) => () => { choose(same(days) ? null : days); };
   const box = $('periods'), had = box.contains(document.activeElement) && document.activeElement.textContent, wins = $('wins'), old = wins.contains(document.activeElement) && document.activeElement.textContent;
   box.replaceChildren(...[['All days', null], ...now.periods.map(([name, from, to]) => [name, [from, to]])].map(([name, days]) => { const b = button('', name, days ? pick(days) : () => choose(null)); b.setAttribute('aria-pressed', String(days ? same(days) : !sel)); b.disabled = days !== null && days[0] > last; return b; }));
-  const tests = job.kind === 'verdict' ? run.windows : []; show('wins', tests.length > 0); show('key', tests.length > 0 && !hidden());
+  const tests = job.kind === 'verdict' ? run.windows : []; show('wins', tests.length > 0); show('key', tests.length > 0 && !hidden() && !part);
   wins.replaceChildren(...tests.map((w, i) => {
-    const days = w.test.map(number), done = w.profit !== null, state = !done ? '' : hidden() ? 'done' : w.profit > 0 ? 'won' : w.profit < 0 ? 'lost' : 'done', b = button(state, String(i + 1), pick(days));
+    const days = w.test.map(number), done = w.profit !== null, state = !done ? '' : hidden() || part ? 'done' : w.profit > 0 ? 'won' : w.profit < 0 ? 'lost' : 'done', b = button(state, String(i + 1), pick(days));
     Object.assign(b.style, { left: pc(l.x(days[0])), width: pc(l.x(days[1] + 1) - l.x(days[0])) }); b.disabled = !done; b.setAttribute('aria-pressed', String(same(days)));
-    b.setAttribute('aria-label', 'Window ' + (i + 1) + ', ' + span(w.test) + (!done ? ', not tested yet' : hidden() ? ', done' : ', ' + money(w.profit) + ' USDT')); return b;
+    b.setAttribute('aria-label', 'Window ' + (i + 1) + ', ' + span(w.test) + (!done ? ', not tested yet' : hidden() || part ? ', done' : ', ' + money(w.profit) + ' USDT')); return b;
   }));
   if (had) [...box.children].find((b) => b.textContent === had)?.focus(); if (old) [...wins.children].find((b) => b.textContent === old)?.focus();
 }
@@ -100,11 +103,12 @@ function chosen(days = sel) {
 function tell(run) {
   const { a, l } = now, last = a.first + a.days.length - 1, off = hidden(); $('cross').hidden = at === null || off;
   if (off || !a.days.length) { say('read', ''); return; }
-  if (at !== null) { at = Math.max(a.first, Math.min(last, at)); $('cross').style.left = pc(l.x(at + 1)); say('read', day(date(at)) + ': account ' + money(a.sums[at - a.first]) + ' USDT, ' + share(a.falls[at - a.first]) + ' below its highest balance.'); return; }
+  if (at !== null) { at = Math.max(a.first, Math.min(last, at)); $('cross').style.left = pc(l.x(at + 1)); say('read', day(date(at)) + (part ? ': these trades had made ' + money(a.sums[at - a.first]) + ' USDT by then.' : ': account ' + money(a.sums[at - a.first]) + ' USDT, ' + share(a.falls[at - a.first]) + ' below its highest balance.')); return; }
   const w = sel && run.windows.findIndex((x) => x.train && x.profit !== null && String(x.test.map(number)) === String(sel)), one = run.windows[w];
-  say('read', one ? 'Window ' + (w + 1) + ': tuned on ' + span(one.train) + (one.params ? ', it chose ' + values(one.params) : '') + '. Then ' + money(one.profit) + ' USDT on ' + some(length(one.test), 'day', 'days') + ' it had not seen.' : sel ? 'Press the same button again, or “All days”, to see everything.' : 'Move over the picture to read a day. Drag to choose a period. Click a trade to open it.');
+  say('read', one ? 'Window ' + (w + 1) + ': tuned on ' + span(one.train) + (one.params ? ', it chose ' + values(one.params) : '') + '. ' + (part ? '' : 'Then ' + money(one.profit) + ' USDT on ' + some(length(one.test), 'day', 'days') + ' it had not seen.') : sel ? 'Press the same button again, or “All days”, to see everything.' : 'Move over the picture to read a day. Drag to choose a period. Click a trade to open it.');
 }
-function choose(days) { sel = days; stay(); draw(); }
+function choose(days) { sel = days; rows = 60; stay(); draw(); }
+function pick(name) { part = String(name) === String(part) ? null : name; rows = 60; stay(); draw(); }
 
 /* ---------- the chosen trade ---------- */
 const kept = new Map(); let turn = 0; // the candles that are here already. turn: an answer that comes too late is dropped
@@ -130,6 +134,44 @@ async function candles(t) {
   say('candle', 'One candle: ' + size.map(named).join(' or ') + '.' + (c.far ? ' The stop is far ' + c.far + ', so it isn’t drawn.' : ''));
 }
 
+/* ---------- looked into (P10.19) ---------- */
+/* Rows of [name, USDT, more], each with its bar on one common scale around 0 */
+function bars(list, build = (...inside) => make('div', '', ...inside)) {
+  const all = list.map(([, v]) => v), low = Math.min(0, ...all), wide = Math.max(0, ...all) - low || 1;
+  return list.map(([name, v, more, ...rest]) => { const bar = make('span', 'way', make('i', v > 0 ? 'won' : 'lost')), one = bar.firstChild.style; one.left = pc((Math.min(v, 0) - low) / wide); one.width = pc(Math.abs(v) / wide); return build(make('span', 'who', name), make('span', 'much', money(v)), bar, make('span', 'soft', more ?? ''), ...rest); });
+}
+function money_() {
+  const mine = within(now.all, sel), box = $('froms'), had = box.contains(document.activeElement) && document.activeElement.dataset.of, made = [];
+  box.replaceChildren(...Object.keys(PARTS).map((by) => make('div', '', make('h4', '', by), ...bars(parts(mine, by).map(([name, v, n, won]) => [name, v, some(n, 'trade', 'trades') + ', ' + count(won) + ' won']), (...inside) => { const name = [by, inside[0].textContent], b = button('source', '', () => pick(name)); b.dataset.of = name.join(' '); b.replaceChildren(...inside); b.setAttribute('aria-pressed', String(String(name) === String(part))); made.push(b); return b; }))));
+  if (had) made.find((b) => b.dataset.of === had)?.focus();
+}
+function costs(run) {
+  const mine = now.trades && within(now.trades, sel), saved_ = run.end?.costs, whole = !sel && !part, twice = saved_?.[2]?.profit; show('luck', mine?.length);
+  if (!mine) { $('costs').replaceChildren(...bars(saved_.map((c) => [c.name, c.profit]))); say('double', ''); return; }
+  const total = mine.reduce((s, t) => s + t.profit, 0); $('costs').replaceChildren(...bars([...paid(mine), ['After real costs', total]]));
+  say('double', 'At double fees: ' + (whole && twice != null ? money(twice) + ' USDT, from a run of its own.' : whole ? 'not known.' : 'known for all days and trades together only.') + (mine.length && !mine[0].costs ? ' A backtest saves no single costs, so here they are one figure.' : ''));
+  const left = lucky(mine), gone = left.findIndex((v) => v <= 0), best = left.length - 1;
+  say('lucky-said', !mine.length ? '' : gone === 0 ? 'These trades earned nothing, also with the best ones.' : gone > 0 ? 'Yes, on ' + (gone === 1 ? 'one' : count(gone)) + ' of ' + count(mine.length) + ': without ' + (gone === 1 ? 'its best trade' : 'its best ' + gone + ' trades') + ' nothing would be left.' : 'Not on its best ' + best + ' alone: without them it would still have earned.');
+  $('lucky').replaceChildren(...bars(left.map((v, i) => [i ? 'Without the best' + (i > 1 ? ' ' + i : '') : 'All ' + count(mine.length), v])));
+}
+function table() {
+  const mine = now.trades ? within(now.trades, sel) : []; if (!$('all').open) return;
+  const held = (t) => { const h = (Date.parse(t.closed) - Date.parse(t.opened)) / 36e5; return h < 48 ? some(Math.round(h * 10) / 10, 'hour', 'hours') : some(Math.round(h / 2.4) / 10, 'day', 'days'); };
+  fill($('rows'), mine.slice(0, rows).map((t) => t.i), (i) => { const t = now.all[i], th = make('th', '', button('link', (i + 1) + '. ' + coin(t.pair) + ' ' + t.side, () => { go(now.all[i]); $('trade').scrollIntoView({ block: 'center' }); $('trade').focus(); })); th.scope = 'row'; return make('tr', '', th, ...[moment(t.opened), moment(t.closed), held(t), t.exit, money(t.profit)].map((v) => make('td', '', v))); });
+  show('more-rows', rows < mine.length); say('shown', count(Math.min(rows, mine.length)) + ' of ' + some(mine.length, 'trade', 'trades'));
+}
+/* About the human only (P9.6): the largest fall and how many starting months hit the limit are the saved ones, the boxes are worked out from the days by the same rule */
+function living(run) {
+  const { honest } = run.end, limit_ = Number($('loss').value), budget = Math.max(0, Number($('budget').value) || 0), l = live({ number: job.number, honest }, budget, limit_), [bar, mark] = $('fall').children, { starts, watched } = honest?.survival ?? {};
+  say('could', l.title); say('worst', l.text); show('fall', l.share != null); show('bar', l.share != null); say('starts', l.starts); show('fresh', starts);
+  if (l.share != null) { bar.className = l.over ? 'over' : ''; bar.style.width = pc(Math.min(1, l.share / .4)); mark.style.left = pc(limit_ / 40); }
+  const all = starts && now.whole && !run.missing ? months(now.whole, job.wallet, limit(), watched) : []; let year = '';
+  $('months').replaceChildren(...all.flatMap(({ day: d, hit }) => {
+    const box = make('span', hit === null ? '' : 'hit', make('b', '', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.slice(5, 7) - 1]), make('small', '', hit === null ? 'no' : some(hit, 'day', 'days'))); box.style.gridColumnStart = String(Number(d.slice(5, 7)) + 1);
+    const first = d.slice(0, 4) !== year; year = d.slice(0, 4); return first ? [make('em', '', year), box] : [box];
+  }));
+}
+
 /* ---------- the page ---------- */
 function terminal(run) {
   const box = $('log'), below = box.scrollHeight - box.scrollTop - box.clientHeight < 30 || !box.childElementCount, off = hidden();
@@ -138,7 +180,7 @@ function terminal(run) {
 }
 function draw(fresh = false) {
   show('lead', job); show('none', !list.length);
-  for (const id of ['made', 'answer', 'figures', 'picture', 'ends', 'terminal', 'playing', 'stopping', 'hiding', 'sure']) if (!job || id !== 'sure') show(id, false);
+  for (const id of ['made', 'answer', 'figures', 'picture', 'ends', 'living', 'from', 'all', 'terminal', 'playing', 'stopping', 'hiding', 'sure']) if (!job || id !== 'sure') show(id, false);
   if (!job) return;
   const going = job.state === 'running'; show('answer', true); show('stopping', going); show('sure', going && sure); $('stop').disabled = job.stopping; say('stop', job.stopping ? 'Stopping…' : 'Stop this run');
   say('cost', 'What it tried so far stays in the record and counts, and it can’t go on later.' + (job.exam ? ' The exam counts as taken.' : ''));
@@ -147,15 +189,18 @@ function draw(fresh = false) {
     say('reason', 'No day and no result of an exam is shown here. When it has ended, your agent gets the report.'); say('more', ''); show('learning', false); fill($('scores'), [], String); fill($('words'), [], String); return;
   }
   const again = place !== null, over = !going && !again, run = read(again ? { ...job, state: 'running' } : job, again ? steps.slice(0, place) : steps), a = account(run, job.wallet);
-  now = { a, run, over, trades: over && a && saved?.trades ? placed(saved.trades, run) : null, periods: a ? periods(a) : [] }; if (pin) pin = now.trades?.find((t) => t.i === pin.i) ?? null;
-  if (!a || run.missing) sel = null;
+  const every = over && a && saved?.trades ? placed(saved.trades, run) : null; if (!a || run.missing) sel = null; if (!every || run.missing) part = null;
+  const mine = every && (part ? every.filter((t) => PARTS[part[0]](t) === part[1]) : every);
+  now = { a: part ? only(a, mine) : a, whole: a, run, over, all: every, trades: mine, periods: a ? periods(a) : [] }; if (pin) pin = mine?.find((t) => t.i === pin.i) ?? null;
   show('made', job.made_up); say('title', (going ? 'Live: ' : '') + job.strategy);
   say('about', 'Run ' + job.number + ', ' + { backtest: 'a backtest', hyperopt: 'a search for values', verdict: 'a verdict' + (run.windows.length ? ' in ' + some(run.windows.length, 'window', 'windows') : '') }[job.kind] + (job.made_up ? ' on made-up data' : ' on practice days') + ', ' + clock(job.time) + '. ' + coins(job.pairs) + ', ' + candle(job.timeframe).replace(/^1 /, '1-').replace(/s$/, '').replace(' ', '-') + ' candles, ' + count(job.wallet) + ' USDT, ' + count(job.stake_amount) + ' per trade, at most ' + job.max_open_trades + ' open. ' + (tuned(job.source).length ? (job.kind === 'backtest' ? 'Could be tuned: ' : 'Tuned: ') + tuned(job.source).join(', ') + '. ' : '') + (job.idea ? 'Idea ' + job.idea + '.' : 'No idea is named.'));
   answer(run, over); show('hiding', !over);
   const any = a !== null && (run.done.length > 0 || !over), drawn = any && !run.missing;
   if (any || run.end?.costs) { show('figures', true); sums(run, over); }
   if (drawn) { show('picture', true); chart(run, over, fresh); trade(); choices(run); chosen(); tell(run); }
-  if (over && run.end?.costs) { show('ends', true); $('costs').replaceChildren(...run.end.costs.map((c) => { const th = make('th', '', c.name); th.scope = 'row'; return make('tr', '', th, make('td', '', money(c.profit))); })); }
+  if (over && run.end?.honest) { show('living', true); living(run); }
+  if (over && run.end?.costs) { show('ends', true); costs(run); }
+  if (now.all?.length) { show('from', true); money_(); show('all', true); table(); }
   show('terminal', true); terminal(run); show('again', !going && steps.length > 1);
   show('playing', again); say('play', timer ? 'Pause' : 'Play'); say('speed', speed + 'x'); $('speed').setAttribute('aria-label', 'Speed: ' + speed + ' times'); $('slider').max = steps.length; $('slider').value = place ?? 0;
 }
@@ -163,7 +208,7 @@ function draw(fresh = false) {
 let drawn = '';
 function open(j, result) {
   const fresh = job?.number !== j.number || job.time !== j.time;
-  if (fresh) { pause(); steps = []; place = null; sure = false; drawn = ''; sel = pin = at = null; saved = null; }
+  if (fresh) { pause(); steps = []; place = null; sure = false; drawn = ''; sel = part = pin = at = null; rows = 60; saved = null; }
   steps.push(...j.steps); job = j; if (j.state !== 'running' || j.stopping) wrong = ''; if (j.state !== 'running') sure = false; if (result) saved = result;
   const state = [j.number, j.state, j.stopping, j.window, steps.length, j.state === 'running' && ago(j.time || Date.now())].join();
   if (state !== drawn) { drawn = state; draw(fresh); }
@@ -211,9 +256,15 @@ $('yes').onclick = async () => {
   if (j.error) { wrong = j.error; trouble(); } else job.stopping = j.stopping;
   draw(); $('word').focus();
 };
-/* The limit is kept in this browser only: neither the app's server nor the agent gets to know it. */
-$('loss').value = localStorage.getItem('valain-loss') ?? '10'; say('share', $('loss').value + '%');
-$('loss').oninput = () => { localStorage.setItem('valain-loss', $('loss').value); say('share', $('loss').value + '%'); if (job && !$('picture').hidden) { chart(now.run, now.over); chosen(); } };
+$('every').onclick = () => { pick(part); $('scope').focus(); };
+$('all').ontoggle = () => { if (now) table(); };
+$('more-rows').onclick = () => { rows += 60; table(); };
+/* Kept in this browser only: neither the app's server nor the agent gets to know it. */
+for (const [id, start] of [['budget', '1000'], ['loss', '10']]) {
+  $(id).value = localStorage.getItem('valain-' + id) ?? start;
+  $(id).oninput = () => { localStorage.setItem('valain-' + id, $(id).value); say('share', $('loss').value + '%'); if (!now || $('living').hidden) return; living(now.run); if (!$('picture').hidden) { chart(now.run, now.over); chosen(); } };
+}
+say('share', $('loss').value + '%');
 
 /* ---------- mouse, finger and keys on the picture ---------- */
 {

@@ -1,4 +1,4 @@
-/* P10.18: what the Backtest page works out, and what of it reaches the page: runs the scripts of backtest.html in a stand-in for the browser (browser.mjs).
+/* P10.18, P10.19: what the Backtest page works out, and what of it reaches the page: runs the scripts of backtest.html in a stand-in for the browser (browser.mjs).
    Run by test_saved.py, which gives for each of its runs the answers of the app: the job, and the saved result or why there is none. All of it is made up. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { browser } from './browser.mjs';
 
 const [folder, tmp] = process.argv.slice(2), told = JSON.parse(readFileSync(join(tmp, 'told.json'), 'utf8')), load = (name) => import(pathToFileURL(join(folder, name)));
-const { account, around, cut, date, groups, joined, lanes, move, nearest, number, placed, scale, totals, within } = await load('account.mjs'), { count, day, money, read, span } = await load('runs.mjs');
+const { account, around, cut, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, placed, scale, totals, within } = await load('account.mjs'), { count, day, money, read, span } = await load('runs.mjs');
 const near = (a, b, room = 1e-9) => assert.ok(Math.abs(a - b) <= room, a + ' is not ' + b);
 
 /* ---------- the arithmetic, against numbers worked out by hand ---------- */
@@ -29,6 +29,24 @@ assert.deepEqual(joined(hours, 8), hours); assert.deepEqual(joined(hours, 2), [[
 const far = around(hours, { ...some[0], opened: '1970-01-01T05:00Z', closed: '1970-01-01T09:00Z', open_price: 12, close_price: 15, stop: -500 }); assert.deepEqual([far.stop, far.far, far.entry[0], far.exit[0]], [null, 'below', .125, .625]); assert.deepEqual([far.up[0].split('M').length - 1, ...far.down], [8, '', '']); // all of them rose
 assert.ok(around(hours, { ...some[0], stop: 0 }).stop > .5);
 assert.equal(nearest([{ t: 1, x: .5, y: .5 }], 531, 100, 1000, 200), null); assert.equal(nearest([{ t: 1, x: .5, y: .5 }, { t: 2, x: .52, y: .5 }], 511, 100, 1000, 200), 2);
+/* Where the money came from: worked out by hand, and each group adds up */
+const five = [['SOLUSDT', 'long', 'stop', 4, -5], ['SOLUSDT', 'short', 'exit rule', 4.5, 9], ['BTCUSDT', 'long', 'stop', 24, 2.5], ['BTCUSDT', 'long', 'exit rule', 169, 1], ['SOLUSDT', 'long', 'stop', 168, 0]].map(([pair, side, exit, h, profit]) => ({ ...T('2021-01-01T00:00Z', new Date(Date.UTC(2021, 0, 1) + h * 36e5).toISOString(), side, 100, 103, profit), pair, exit }));
+assert.deepEqual(['Coin', 'Side', 'How it ended', 'How long it was held'].map((by) => parts(five, by)), [[['SOL', 4, 3, 1], ['BTC', 3.5, 2, 2]], [['short', 9, 1, 1], ['long', -1.5, 4, 2]], [['exit rule', 10, 2, 2], ['stop', -2.5, 3, 1]], [['Up to 4 hours', -5, 1, 0], ['4 to 24 hours', 11.5, 2, 2], ['1 to 7 days', 0, 1, 0], ['More than 7 days', 1, 1, 1]]]);
+/* Without the best 1, 2, …: 7.5, less 9, 2.5, 1, 0 and -5. Five trades end at the fifth, twelve after ten. */
+assert.deepEqual([lucky(five), lucky(five, 2), lucky([])], [[7.5, -1.5, -4, -5, -5, 0], [7.5, -1.5, -4], [0]]); assert.deepEqual(lucky(Array.from({ length: 12 }, (_, i) => ({ profit: i }))), [66, 55, 45, 36, 28, 21, 15, 10, 6, 3, 1]);
+/* Costs: a long trade of 2 pieces from 100 to 103 moved by 6, a short one by -6. In a verdict each cost is known, and liquidation only stands there if there was one. */
+assert.deepEqual(paid(five.slice(0, 2)), [['Price move', 0], ['All costs', 4]]); const cost = { before: 6, fees: 1, funding: -.5, impact: .25, liquidation: 0 };
+assert.deepEqual(paid([{ ...five[0], costs: cost }, { ...five[2], costs: { ...cost, liquidation: 2 } }]), [['Price move', 12], ['Fees', -2], ['Funding', -1], ['Market impact', -.5], ['Liquidation', 2]]); assert.deepEqual(paid([{ ...five[0], costs: cost }]).map(([name]) => name), ['Price move', 'Fees', 'Funding', 'Market impact']); assert.deepEqual(paid([{ ...five[0], costs: cost }, five[2]]).map(([name]) => name), ['Price move', 'All costs']); assert.deepEqual(paid([]), [['Price move', 0], ['All costs', 0]]);
+/* Only some trades: the account moves when one closes, and how far it fell isn't known */
+{ const one = only(a, some.slice(0, 1)); assert.deepEqual([one.sums, one.falls, one.first, one.last], [[0, 19, 19], null, a.first, a.last]); assert.deepEqual(totals(one, some.slice(0, 1), [a.first, a.last]), { profit: 19, fall: null, trades: 1, won: 1, costs: -1 }); assert.equal(lanes(one, [], .1).line.plus, 'M0.0 500.0L333.3 500.0L333.3 500.0L666.7 500.0L666.7 25.0L1000.0 25.0L1000.0 25.0'.replaceAll('500.0', (lanes(one, [], .1).money.y(0) * 1000).toFixed(1)).replaceAll('25.0', (lanes(one, [], .1).money.y(19) * 1000).toFixed(1))); }
+/* The starting months: the same count and the same quickest one as the table of the core, at every limit */
+let hits = 0;
+for (const { first, last, days, wallet, watched, survival } of told.lived) {
+  const it = account({ windows: [{ test: [first, last], days, profit: 0 }], done: [{ days }] }, wallet), found = [];
+  for (let limit = 2; limit <= 40; limit += 1) { const all = months(it, wallet, limit / 100, watched), hit = all.filter((m) => m.hit !== null); hits += hit.length; if (all.length) found.push({ limit, hit: hit.length, quickest: hit.length ? Math.min(...hit.map((m) => m.hit)) : null }); assert.equal(all.length, survival.starts); assert.ok(all.every((m, i) => i === 0 ? m.day === first : m.day.endsWith('-01'))); }
+  assert.deepEqual(found, survival.limits);
+}
+assert.ok(hits > 100 && told.lived.at(-1).survival.starts === 0 && told.lived[3].survival.limits[8].hit > 0 && told.lived[3].survival.limits[9].hit === 0);
 /* Each run is in one group, and none is lost */
 const kinds = [{ number: 9, error: 'x' }, { number: 8, state: 'running', kind: 'verdict' }, { number: 7, exam: 1, state: 'done' }, { number: 6, kind: 'backtest', strategy: 'random_07', state: 'done' }, { number: 5, kind: 'backtest', strategy: 'random_07x', state: 'failed' }, { number: 4, kind: 'verdict', strategy: 'v', state: 'done' }, { number: 3, kind: 'hyperopt', strategy: 'h', state: 'stopped' }, { number: 2, kind: 'backtest', strategy: 'random_07', made_up: true, state: 'done' }];
 assert.deepEqual(groups(kinds).map(([name, runs]) => [name, runs.map((r) => r.number)]), [['Going on now', [8]], ['Verdicts', [4]], ['Searches for values', [3]], ['Backtests', [5, 2]], ['Random rules (P7.12)', [6]], ['Exams', [7]], ['Can’t be read', [9]]]);
@@ -40,7 +58,7 @@ const bars = (t, i) => { const at = Date.parse(t.opened) / 6e4 - 120, up = 1 + i
 const answers = (more = {}) => ({ '/api/backup': { folder: '', logs: [], problems: [] }, '/api/jobs': { jobs: runs.map((r) => { const { steps, ...j } = r.job; return j; }) }, ...Object.fromEntries(runs.flatMap((r) => [['/api/jobs/' + r.job.number + '?after=0', r.job], ['/api/runs/' + r.job.number, r.result]])), ...Object.fromEntries(runs.flatMap((r) => (r.result.trades ?? []).map((t, i) => ['/api/runs/' + r.job.number + '/candles?trade=' + i, bars(t, i)]))), ...more });
 /* Opens a run that nobody has seen yet: `job` with a number of its own */
 let next = 100; const open = async (job, result = { error: 'run 9 saved no trades' }, more = {}) => { const n = next += 1, mine = { ...job, number: n }; state.answers = answers({ ['/api/jobs/' + n + '?after=0']: mine, ['/api/runs/' + n]: result, ['/api/jobs']: { jobs: [mine] }, ...Object.fromEntries((result.trades ?? []).map((t, i) => ['/api/runs/' + n + '/candles?trade=' + i, bars(t, i)])), ...more }); location.hash = String(n); await rest(); await tick(); return n; };
-const figures = () => Object.fromEntries($('sums').children.map((row) => [row.children[0].textContent, row.children[1].children[0]])), parts = () => ['answer', 'figures', 'picture', 'trade', 'ends', 'terminal', 'stopping', 'playing', 'hiding', 'made'].filter(seen);
+const figures = () => Object.fromEntries($('sums').children.map((row) => [row.children[0].textContent, row.children[1].children[0]])), shown = () => ['answer', 'figures', 'picture', 'trade', 'living', 'from', 'ends', 'all', 'terminal', 'stopping', 'playing', 'hiding', 'made'].filter(seen), whole_ = ['answer', 'figures', 'picture', 'trade', 'living', 'from', 'ends', 'all', 'terminal', 'made'];
 const row = (id, name) => $(id).children.find((r) => r.children[0].textContent === name)?.children[1].textContent;
 state.answers = answers(); start(); await rest(); await tick();
 
@@ -51,22 +69,44 @@ const day_ = (t) => t.closed.slice(0, 10), check = (run, sel = null) => {
   assert.deepEqual([f.Trades, f.Won], [count(mine.length), (won / mine.length * 100).toFixed(0) + '%']); assert.equal(f.Costs, money(mine.reduce((s, t) => s + t.profit - move(t), 0)));
 };
 assert.equal(said('problem'), ''); assert.ok(backtest.job.steps.at(-1).honest.worst_fall_share > .01); check(backtest);
-assert.deepEqual(parts(), ['answer', 'figures', 'picture', 'trade', 'ends', 'terminal', 'made']); assert.equal(said('word'), backtest.job.steps.at(-1).costs[1].profit > 0 ? 'Earned, but on days you know' : 'Lost money after costs');
+assert.deepEqual(shown(), whole_); assert.equal(said('word'), backtest.job.steps.at(-1).costs[1].profit > 0 ? 'Earned, but on days you know' : 'Lost money after costs');
 assert.ok(said('words').includes('simply holding the coins')); assert.ok(!seen('wins') && said('about').includes('a backtest on made-up data'));
 /* Each run is in the list with its name, and the buttons go to the one before and after */
 assert.deepEqual($('which').children.map((g) => [g.label, g.children.map((o) => o.textContent)]), [['Verdicts', ['3. made_up, idea 7, made-up data']], ['Searches for values', ['2. made_up, idea 7, made-up data']], ['Backtests', ['1. made_up, idea 7, made-up data']]]);
 assert.deepEqual([$('older').disabled, $('newer').disabled], [true, false]); $('newer').onclick(); await rest(); await tick(); assert.equal(location.hash, '#2');
 
 /* A search has no account and names no best */
-assert.deepEqual([parts(), said('word')], [['answer', 'terminal', 'made'], 'The search is finished']); assert.ok(said('reason').startsWith('8 combinations tried') && said('reason').includes('None is called the best')); assert.ok(!asked.some(([url]) => url === '/api/runs/2'));
+assert.deepEqual([shown(), said('word')], [['answer', 'terminal', 'made'], 'The search is finished']); assert.ok(said('reason').startsWith('8 combinations tried') && said('reason').includes('None is called the best')); assert.ok(!asked.some(([url]) => url === '/api/runs/2'));
 
 /* A practice verdict: its title is PRACTICE, with the saved sentence and the three scores of its report */
 $('newer').onclick(); await rest(); await tick(); const end = judged.job.steps.at(-1); check(judged);
 assert.deepEqual([said('word'), said('reason'), $('scores').children.length], [end.answer, end.reason, 3]); assert.equal(end.answer, 'PRACTICE');
 judged.result.scores.forEach((s, i) => { const bar = $('scores').children[i]; assert.ok(bar.textContent.includes(s.name) && bar.textContent.includes(s.result) && bar.textContent.includes(s.needed)); assert.deepEqual([bar.className, ...bar.children[2].children.map((c) => c.style.width ?? c.style.left)], [s.met ? 'meter' : 'meter miss', (Math.min(1, s.score) * 100).toFixed(2) + '%', (s.limit * 100).toFixed(2) + '%']); });
-assert.deepEqual($('costs').children.map((r) => r.children.map((c) => c.textContent)), end.costs.map((c) => [c.name, money(c.profit)]));
+const tests = judged.job.steps.find((s) => s.event === 'plan').windows, results = judged.job.steps.filter((s) => s.event === 'tested');
+/* What costs did: the parts are those of the report, and add up to the result. Double fees come from the run at double fees. */
+const bar = (r) => [r.children[0].textContent, r.children[1].textContent], sum = (list, f) => list.reduce((s, v) => s + f(v), 0), of = (f) => sum(judged.result.trades, (t) => f(t.costs));
+judged.result.trades.forEach((t) => near(move(t), t.costs.before)); assert.deepEqual($('costs').children.map(bar), [['Price move', money(of((c) => c.before))], ['Fees', money(-of((c) => c.fees))], ['Funding', money(of((c) => c.funding))], ['Market impact', money(-of((c) => c.impact))], ['After real costs', money(end.costs[1].profit)]]);
+near(of((c) => c.before - c.fees + c.funding - c.impact + c.liquidation), end.costs[1].profit, 1e-6); assert.equal(said('double'), 'At double fees: ' + money(end.costs[2].profit) + ' USDT, from a run of its own.');
+/* The lucky trades */
+{ const best = judged.result.trades.map((t) => t.profit).sort((x, y) => y - x); assert.deepEqual($('lucky').children.map((r) => r.children[1].textContent), Array.from({ length: 11 }, (_, i) => money(sum(best.slice(i), (v) => v)))); assert.ok(said('lucky-said').startsWith('Not on its best 10 alone')); }
+/* Where the money came from: each group adds up to the result, and a press shows only its trades, everywhere */
+const from = () => $('froms').children.map((g) => [g.children[0].textContent, g.children.slice(1)]), group = (name) => from().find(([by]) => by === name)[1], press_ = (by, name) => group(by).find((b) => b.children[0].textContent === name).onclick();
+assert.deepEqual(from().map(([by]) => by), ['Coin', 'Side', 'How it ended', 'How long it was held']);
+const adds = (mine) => { for (const [by, rows] of from()) { const own = parts(mine, by); assert.deepEqual(rows.map((r) => [...bar(r), r.children[3].textContent]), own.map(([n, v, k, w]) => [n, money(v), k + (k === 1 ? ' trade, ' : ' trades, ') + w + ' won'])); near(sum(own, ([, v]) => v), sum(mine, (t) => t.profit), 1e-9); assert.equal(sum(own, ([, , k]) => k), mine.length); } };
+adds(judged.result.trades);
+for (const [by, rows] of from()) for (const name of rows.map((b) => b.children[0].textContent)) {
+  press_(by, name); const mine = judged.result.trades.filter((t) => ({ Coin: t.pair.replace('USDT', ''), Side: t.side, 'How it ended': t.exit })[by] === name || by === 'How long it was held'), f = figures();
+  assert.deepEqual([f['After real costs'], f.Trades, f['Just holding'], f['Largest fall'], f.Costs], [money(sum(mine, (t) => t.profit)), count(mine.length), '–', '–', money(sum(mine, (t) => t.profit - move(t)))]); assert.ok(said('scope').startsWith('Only ' + name + ': ') && seen('every'));
+  assert.deepEqual([said('falls'), said('which-trade').split(' of ')[1], $('wins').children.map((w) => w.className).join(), seen('key')], ['Not known for some trades only', count(mine.length), 'done,done', false]); assert.ok(said('account-name').startsWith('These trades') && said('double').startsWith('At double fees: known for all days and trades together only.'));
+  assert.ok($('wins').children.every((w) => !w.kept['aria-label'].includes('USDT'))); assert.deepEqual(group(by).filter((b) => b.kept['aria-pressed'] === 'true').map((b) => b.children[0].textContent), [name]); adds(judged.result.trades); // all groups stay, to choose another
+  $('wins').children[0].onclick(); const early = mine.filter((t) => day_(t) <= tests[0].test[1]); assert.deepEqual([figures()['After real costs'], figures().Trades], [money(sum(early, (t) => t.profit)), count(early.length)]); assert.ok(!said('read').includes('USDT') && !seen('differ')); $('over').onpointerleave(); $('over').onkeydown({ key: 'ArrowRight', preventDefault() {} }); assert.equal(said('read'), day(tests[0].test[0]) + ': these trades had made ' + money(sum(mine.filter((t) => day_(t) === tests[0].test[0]), (t) => t.profit)) + ' USDT by then.'); $('over').onblur(); $('periods').children[0].onclick(); $('every').onclick(); check(judged); assert.ok(!seen('every'));
+}
+/* Each bar is as long as its amount, on one scale for its group, and starts at 0 */
+for (const rows of [group('Side'), $('costs').children]) { const v = rows.map((r) => Number.parseFloat(bar(r)[1].replace('−', '-').replaceAll(',', ''))), low = Math.min(0, ...v), wide = Math.max(0, ...v) - low; rows.forEach((r, i) => { const b = r.children[2].children[0]; assert.equal(b.className, v[i] > 0 ? 'won' : 'lost'); near(Number.parseFloat(b.style.width), Math.abs(v[i]) / wide * 100, .1); near(Number.parseFloat(b.style.left), (Math.min(0, v[i]) - low) / wide * 100, .1); }); }
+/* In a period the groups are those of its trades */
+$('wins').children[1].onclick(); { const late = judged.result.trades.filter((t) => day_(t) >= tests[1].test[0]); adds(late); assert.equal(bar($('costs').children.at(-1))[1], money(sum(late, (t) => t.profit))); assert.ok(said('double').includes('together only')); } $('periods').children[0].onclick();
 /* A test window and a year are buttons: the numbers follow, and nothing is shown that isn't known */
-const tests = judged.job.steps.find((s) => s.event === 'plan').windows, results = judged.job.steps.filter((s) => s.event === 'tested'); assert.equal($('wins').children.length, tests.length);
+assert.equal($('wins').children.length, tests.length);
 tests.forEach((w, i) => {
   $('wins').children[i].onclick(); check(judged, w.test); assert.equal(figures()['After real costs'], money(results[i].profit)); assert.equal(figures()['Just holding'], '–');
   assert.equal(said('scope'), span(w.test)); assert.ok(seen('differ') && said('read').startsWith('Window ' + (i + 1) + ': tuned on ')); $('wins').children[i].onclick(); assert.ok(!seen('differ'));
@@ -99,9 +139,29 @@ $('over').onpointerdown({ ...e(at(first)), button: 2 }); $('over').onpointermove
 $('over').onpointerdown(e(at(first))); $('over').onpointermove({ ...e(at(third)), buttons: 0 }); $('over').onpointermove({ ...e(at(tenth)), buttons: 0 }); assert.ok(said('read').startsWith(day(tenth) + ': account ')); $('over').onpointerup(e(at(tenth))); assert.equal(said('scope'), span([third, tenth])); $('periods').children[0].onclick();
 $('over').onpointerleave(); $('over').onkeydown({ key: 'ArrowRight', preventDefault() {} }); assert.equal(said('read'), day(first) + ': account ' + money(whole.sums[0]) + ' USDT, ' + (whole.falls[0] * 100).toFixed(2) + '% below its highest balance.'); assert.deepEqual([seen('cross'), $('cross').style.left], [true, pct(1 / long)]);
 for (let i = 1; i < long; i += 1) { $('over').onkeydown({ key: 'ArrowRight', preventDefault() {} }); assert.equal(said('read'), day(date(whole.first + i)) + ': account ' + money(whole.sums[i]) + ' USDT, ' + (whole.falls[i] * 100).toFixed(2) + '% below its highest balance.'); } $('over').onblur(); assert.ok(!seen('cross'));
-/* The limit stays in this browser, and moves the orange line only */
+/* The limit stays in this browser, and changes no number of the run */
 const orange = () => Number.parseFloat($('falls').querySelector('.mine').style.top) / 100, deepest = () => { const m = $('falls').children.filter((c) => c.className === 'mark').at(-1); return -Number.parseFloat(m.textContent.replace('−', '-')) / Number.parseFloat(m.style.top); };
 const before = asked.length, was = said('sums'); $('loss').value = '25'; $('loss').oninput(); near(orange() * deepest() * 100, 25, .01); assert.deepEqual([[...saved], said('share'), said('sums'), asked.length], [[['valain-loss', '25']], '25%', was, before]); assert.deepEqual([$('loss').kept.min, $('loss').kept.max], ['2', '40']);
+
+/* About the human only (P9.6): the answer, the bar, the sentence and the boxes, at every place of the slider. The run fell 25% early, and 15% in the fall that cost more USDT. */
+{
+  const long_ = told.lived[0], total_ = long_.days.reduce((s, v) => s + v, 0), survival = { ...long_.survival, watched: long_.watched, tested: long_.days.length, wallet: long_.wallet }, last_ = { event: 'end', state: 'done', saved: 'x', costs: ['a', 'b', 'c'].map((name) => ({ name, profit: total_, trades: 0 })), honest: { fall_share: .15, worst_fall_share: .25, holding: 1, survival } };
+  const deep = { ...backtest.job, wallet: long_.wallet, days: [long_.first, long_.last], steps: [{ event: 'tested', window: 1, trades: 0, profit: total_, days: long_.days }, last_] }, none = { trades: [T('2021-01-30T05:00Z', '2021-01-31T00:00Z', 'long', 100, 110, 19), T('2021-01-30T05:00Z', '2021-02-01T00:00Z', 'short', 100, 110, -19)], scores: null, words: [] }, put_ = (id, v) => { $(id).value = String(v); $(id).oninput(); }; put_('loss', 20); await open(deep, none);
+  assert.deepEqual([$('loss').kept.min, $('loss').kept.max, $('loss').kept.type, $('loss').kept.step].map(String), [String(survival.limits[0].limit), String(survival.limits.at(-1).limit), 'range', '1']); assert.equal(said('could'), `No. Over all ${count(survival.tested)} tested days it hit your limit`); const count_ = () => asked.filter(([url]) => !url.includes('/candles')).length, asked_ = count_(); let orange_ = 0;
+  for (const { limit, hit, quickest } of survival.limits) {
+    put_('loss', limit); assert.deepEqual([said('share'), said('could').split('.')[0], $('fall').children[0].className], [limit + '%', limit <= 25 ? 'No' : 'Yes', limit <= 25 ? 'over' : '']);
+    assert.deepEqual(said('starts').replace('none', '0').match(/\d+/g).map(Number), [survival.starts, hit, limit, survival.watched, ...(hit ? [quickest] : [])]);
+    const boxes = $('months').children.filter((b) => b.tag === 'span'), red = boxes.filter((b) => b.className === 'hit'); orange_ += red.length; assert.deepEqual([boxes.length, red.length], [survival.starts, hit]); assert.deepEqual(red.length ? Math.min(...red.map((b) => Number.parseInt(b.children[1].textContent, 10))) : null, quickest);
+  }
+  assert.ok(orange_ > 100 && survival.starts > 30); assert.deepEqual($('months').children.slice(0, 5).map((b) => b.tag === 'em' ? b.textContent : [b.children[0].textContent, b.style.gridColumnStart]), ['2020', ['Dec', '13'], '2021', ['Jan', '2'], ['Feb', '3']]);
+  put_('loss', 10); const all_ = said('months'); press_('Side', 'long'); assert.deepEqual([said('months'), all_.includes('days'), seen('living')], [all_, true, true]); $('every').onclick();
+  put_('loss', 30); put_('budget', 5432); assert.equal(said('worst'), 'At its worst, 5,432 USDT would have lost 1,358 USDT. Your limit is 1,629 USDT.'); assert.deepEqual([seen('fall'), seen('fresh'), $('fall').children[0].style.width, $('fall').children[1].style.left], [true, true, '62.50%', '75.00%']); assert.deepEqual([count_(), ...saved], [asked_, ['valain-loss', '30'], ['valain-budget', '5432']]);
+  /* A result without these numbers gets no answer, no bar, no sentence and no box */
+  delete last_.honest.worst_fall_share; delete last_.honest.survival; await open(deep, none); assert.deepEqual([seen('living'), said('could'), said('starts'), seen('fall'), seen('bar'), seen('fresh'), said('months')], [true, 'Not known', '', false, false, false, '']);
+}
+/* On how many trades it hangs, in words. What was chosen for one run isn't kept for the next one, nor for a replay. */
+for (const [profits, says] of [[[5, 1, -2], 'Yes, on one of 3: without its best trade nothing would be left.'], [[5, 4, -3], 'Yes, on 2 of 3: without its best 2 trades nothing would be left.'], [[-5, 3, 2], 'These trades earned nothing, also with the best ones.']]) { await open(backtest.job, { ...backtest.result, trades: backtest.result.trades.slice(0, 3).map((t, i) => ({ ...t, profit: profits[i] })) }); assert.equal(said('lucky-said'), says); press_('Side', 'long'); assert.ok(seen('every')); }
+await open(judged.job, judged.result); assert.ok(!seen('every')); check(judged); press_('Side', 'short'); $('watch').onclick(); $('slider').oninput({ target: { value: String(judged.job.steps.length) } }); assert.ok(seen('scope') && !seen('every') && said('scope').startsWith('So far')); $('result').onclick(); check(judged);
 
 /* 3,500 trades are a few long paths, and a click finds the right one */
 let seed = 7; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647, base = Date.parse('2021-01-01T00:00Z'), iso = (ms) => new Date(ms).toISOString().slice(0, 16) + 'Z';
@@ -117,9 +177,14 @@ for (let i = 0; i < 3500; i += 7) {
 }
 assert.ok(clicked > 300, clicked + ' trades were clicked');
 
+/* All of them in a table, 60 at a time, made only when it is opened. A press opens the trade. */
+assert.equal($('rows').children.length, 0); $('all').open = true; $('all').ontoggle(); const cells = (r) => r.children.map((c) => c.textContent); assert.deepEqual([$('rows').children.length, said('shown'), seen('more-rows')], [60, '60 of 3,500 trades', true]); $('more-rows').onclick(); assert.equal($('rows').children.length, 120);
+crowd.slice(0, 120).forEach((t, i) => { const [name, in_, out, held, by, result] = cells($('rows').children[i]), h = (Date.parse(t.closed) - Date.parse(t.opened)) / 36e5; assert.deepEqual([name, in_, out, by, result], [(i + 1) + '. A ' + t.side, day(t.opened.slice(0, 10)) + ', ' + t.opened.slice(11, 16), day(t.closed.slice(0, 10)) + ', ' + t.closed.slice(11, 16), 'stop', money(t.profit)]); near(Number.parseFloat(held) * (held.includes('day') ? 24 : 1), h, 1.21); });
+$('rows').children[99].children[0].children[0].onclick(); assert.equal(said('which-trade'), '100 of 3,500'); assert.equal(said('earned'), money(crowd[99].profit) + ' USDT'); $('periods').children[1].onclick(); const y21 = crowd.filter((t) => day_(t) <= '2021-12-31'); assert.deepEqual([$('rows').children.length, said('shown')], [60, '60 of ' + count(y21.length) + ' trades']); $('periods').children[0].onclick(); $('all').open = false;
+
 /* While it runs: how far it is, and no result is shown before it is there. The trades come at the end. */
 const until = (event, n = 1) => { let left = n; return judged.job.steps.findIndex((s) => s.event === event && !(left -= 1)) + 1; }, part = (n, more = {}) => ({ ...judged.job, state: 'running', time: new Date().toISOString(), steps: judged.job.steps.slice(0, n), ...more });
-await open(part(until('try', 3))); assert.deepEqual([said('word'), said('tried').startsWith('3 of 8 combinations tried'), $('cells').children.filter((c) => c.className === 'on').length], ['Window 1 of 2, learning', true, 3]); assert.ok(parts().includes('stopping') && !seen('trade') && !seen('ends') && said('closed').includes('when the run has ended') && figures()['After real costs'] === '–');
+await open(part(until('try', 3))); assert.deepEqual([said('word'), said('tried').startsWith('3 of 8 combinations tried'), $('cells').children.filter((c) => c.className === 'on').length], ['Window 1 of 2, learning', true, 3]); assert.ok(shown().includes('stopping') && !seen('trade') && !seen('ends') && said('closed').includes('when the run has ended') && figures()['After real costs'] === '–');
 const n = await open(part(until('tested'))); assert.equal(figures()['After real costs'], money(results[0].profit)); assert.ok($('account').all().some((p) => p.className === 'beat'));
 const told_ = () => page.all().filter((p) => { for (let q = p; q !== page; q = q.up) if (q.hidden) return false; return true; }).flatMap((p) => [...p.children.filter((c) => typeof c === 'string'), p.kept['aria-label'] ?? '', p.className]).join('|'), amount = money(results[0].profit).slice(1);
 assert.ok(told_().split(amount).length > 3 && / ?(won|lost)\b/.test($('wins').children[0].className)); $('hide').checked = true; $('hide').onchange(); assert.ok(!told_().includes(amount), 'a hidden result is shown');
@@ -144,8 +209,9 @@ await open({ ...backtest.job, state: 'failed', steps: [{ event: 'say', text: 'ch
 
 /* Without its saved result the steps still give the account, and the page says what is missing */
 await open(judged.job, { error: 'the saved result of run 3 is gone' }); assert.deepEqual([said('word'), figures()['After real costs'], figures().Won, seen('trade'), $('scores').children.length], ['PRACTICE', money(end.costs[1].profit), '–', false, 0]); assert.ok(said('closed').includes('the saved result of run 3 is gone') && said('words').includes('The three scores aren’t shown: the saved result of run 3 is gone.'));
+assert.deepEqual([$('costs').children.map(bar), seen('luck'), seen('from'), seen('all'), said('double')], [end.costs.map((c) => [c.name, money(c.profit)]), false, false, false, '']);
 /* The report is gone, but the trades are there: then only the scores are missing, and each trade has one figure for all costs */
-await open(judged.job, { ...judged.result, scores: null, trades: trades.map(({ costs, ...t }) => t) }); assert.ok(said('words').includes('the report of this verdict is gone') && seen('trade')); assert.deepEqual([row('facts', 'Fees'), row('facts', 'All costs')], [undefined, money(trades.at(-1).profit - move(trades.at(-1)))]);
+await open(judged.job, { ...judged.result, scores: null, trades: trades.map(({ costs, ...t }) => t) }); assert.ok(said('words').includes('the report of this verdict is gone') && seen('trade')); assert.deepEqual($('costs').children.map((r) => bar(r)[0]), ['Price move', 'All costs', 'After real costs']); assert.ok(said('double').endsWith('here they are one figure.')); assert.deepEqual([row('facts', 'Fees'), row('facts', 'All costs')], [undefined, money(trades.at(-1).profit - move(trades.at(-1)))]);
 /* A run from before the numbers of P9.6 has no largest fall in the report, but the days give it; what holding made isn't known */
 const old = structuredClone(backtest.job); delete old.steps.at(-1).honest; await open(old, backtest.result); assert.deepEqual([figures()['Just holding'], figures()['Largest fall']], ['–', (backtest.job.steps.at(-1).honest.worst_fall_share * 100).toFixed(2) + '%']);
 /* Steps are missing: no picture that would be wrong, but the numbers of the report */
@@ -171,10 +237,10 @@ await open({ ...judged.job, steps: judged.job.steps.filter((s) => !(s.event === 
 state.answers = answers(); location.hash = '2'; await rest(); await tick(); $('older').focus(); $('older').onclick(); await rest(); await tick(); assert.deepEqual([$('older').disabled, document.activeElement === $('newer')], [true, true]);
 
 /* An exam: its number and its window, and nobody asks for its result */
-const begun = asked.length, exam = await open({ exam: 3, state: 'done', stopping: false, window: 2, of: 21, steps: [{ event: 'end', saved: 'x', costs: judged.job.steps.at(-1).costs }] }); assert.deepEqual([said('title'), said('word'), parts()], ['Exam 3', 'Window 2 of 21, finished', ['answer']]);
+const begun = asked.length, exam = await open({ exam: 3, state: 'done', stopping: false, window: 2, of: 21, steps: [{ event: 'end', saved: 'x', costs: judged.job.steps.at(-1).costs }] }); assert.deepEqual([said('title'), said('word'), shown()], ['Exam 3', 'Window 2 of 21, finished', ['answer']]);
 assert.ok(!asked.slice(begun).some(([url]) => url.startsWith('/api/runs/')), 'the result of an exam is asked for'); assert.equal($('which').children[0].children[0].textContent, exam + '. Exam 3, finished');
 /* A number that isn't there, and no run at all */
-state.answers = answers({ '/api/jobs/999?after=0': { error: 'there is no job 999' } }); location.hash = '999'; await rest(); await tick(); assert.deepEqual([said('problem'), parts()], ['there is no job 999', []]);
+state.answers = answers({ '/api/jobs/999?after=0': { error: 'there is no job 999' } }); location.hash = '999'; await rest(); await tick(); assert.deepEqual([said('problem'), shown()], ['there is no job 999', []]);
 state.answers = answers({ '/api/jobs': { jobs: [] } }); location.hash = ''; await rest(); await tick(6); assert.ok(seen('none') && !seen('answer'));
 /* All it ever asked for: its own addresses, and only to stop a run it sent something */
 assert.ok(asked.every(([url, sent]) => /^\/api\/(backup|jobs|jobs\/\d+\?after=\d+|runs\/\d+|runs\/\d+\/candles\?trade=\d+)$/.test(url) ? sent === undefined : /^\/api\/jobs\/\d+\/stop$/.test(url)));

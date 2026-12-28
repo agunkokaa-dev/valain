@@ -140,10 +140,10 @@ assert.equal(said_(21), 'Of 32 starting months, 1 would have hit your limit of 2
 assert.equal(said_(40), 'Of 32 starting months, none would have hit your limit of 40% within 180 days.');
 assert.equal(said_(20, { starts: 0, tested: 115, limits: [] }), 'How many starting months would have hit your limit is not known: each is watched for 180 days, and only 115 days were tested.');
 assert.match(said_(20, { starts: 0, tested: 1, limits: [] }), /and only 1 day was tested\.$/);
-const { survival } = run.honest; let hits = 0;
+const { honest } = job.steps.at(-1), { survival } = honest; let hits = 0;
 assert.deepEqual(survival.limits.map((r) => r.limit), Array.from({ length: 39 }, (_, i) => i + 2)); // every place of the slider
 for (const { limit, hit, quickest } of survival.limits) {
-  const [all, some_, at, watched, first] = live(run, 1000, limit).starts.replace('none', '0').match(/\d+/g).map(Number); hits += hit;
+  const [all, some_, at, watched, first] = live({ number: 3, honest }, 1000, limit).starts.replace('none', '0').match(/\d+/g).map(Number); hits += hit;
   assert.deepEqual([all, some_, at, watched, first ?? null], [survival.starts, hit, limit, 5, quickest]);
 }
 assert.ok(hits > 0 && survival.limits.at(-1).hit === 0);

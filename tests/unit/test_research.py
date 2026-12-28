@@ -118,10 +118,11 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
             "fall": honest["deepest_fall"],
             "fall_share": honest["deepest_fall_share"],
             "worst_fall_share": honest["worst_fall_share"],
-            # only of the newest result, because the page needs no other
-            **({"survival": normal(honest["survival"])} if run is judged else {}),
             "holding": honest["holding"]["profit"],
         }
+        # The page doesn't need the starting months. The Backtest page has them, of every run.
+        ended = runs.one(home, run["number"])["steps"][-1]["honest"]
+        assert ended == {**run["honest"], "survival": normal(honest["survival"])}
         shown = research.practice_page(home, run["saved"])
         assert shown and shown == page.with_suffix(".html").read_bytes()
     if not shutil.which("node") and "CI" not in os.environ:
@@ -160,7 +161,19 @@ def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
 
 
 def test_budget_and_limit_stay_in_the_browser() -> None:
-    """All that the page asks the app for: the runs, one job, and the most tries of an idea."""
+    """All that the pages ask the app for. Research: the runs, one job, and the most tries of an
+    idea. Backtest: the jobs, one of them, its trades, their candles, and to stop it."""
+    script = (PAGE / "backtest.js").read_text("utf-8")
+    assert re.findall(r"\bask\((.*?)\)(?:[,;]| :)", script) == [
+        "'/api/runs/' + job.number + '/candles?trade=' + t.i",
+        "'/api/jobs'",
+        "'/api/jobs/' + n + '?after=' + (job?.number === n ? steps.length : 0)",
+        "'/api/runs/' + n",
+        "'/api/jobs/' + job.number + '/stop', { method: 'POST' }",
+    ]
+    away = r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket"
+    assert not re.findall(away, script)
+    assert len(re.findall(away, (PAGE / "page.mjs").read_text("utf-8"))) == 1  # in ask()
     script = (PAGE / "research.js").read_text("utf-8")
     assert re.findall(r"\bask\((.*?)\)[,;]", script) == [
         "'/api/jobs/' + r.number",

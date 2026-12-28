@@ -2,9 +2,12 @@
 
 import json
 import os
+import random
 import shutil
 import subprocess
 from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,12 +22,26 @@ from test_verdict import DAY, Scripted
 from valain.app import runs, saved
 from valain.costs.data import read
 from valain.data_guard.quality import PRICES
-from valain.engine.base import Config
+from valain.engine.base import Config, Result, Timerange
 from valain.jobs import files
 from valain.jobs.__main__ import run
 from valain.validation import honest, practice, verdict
 
 PAGE = Path(saved.__file__).parent / "static"
+
+
+class Priced(Scripted):
+    """The same trades, every other one short, at prices that give their profit: the price move,
+    less both fees."""
+
+    def _trades(self, n: float, config: Config, days: Timerange, fee: float) -> Result:
+        told, found = super()._trades(n, config, days, fee), []
+        for i, t in enumerate(told.trades):
+            side, amount = (-1 if i % 2 else 1), 0.1
+            entry = amount * t.open_price
+            close = (t.profit + entry * (side + fee)) / (amount * (side - fee))
+            found.append(replace(t, is_short=side < 0, amount=amount, close_price=close))
+        return replace(told, trades=tuple(found))
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +59,7 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
             asked = {**ASKED, "kind": kind, "snapshot": snapshot, "wallet": 40.0}
             asked |= {"stake_amount": 1.0, "strategy": "made_up"}
             asked |= {} if kind == "verdict" else {"days": days}
-            engine = Scripted()
+            engine = Priced()
             engine.edge = 0.0  # so that enough of the 12 fixed settings earn, and there is a PBO
             run(home, files.create(home, asked), lambda: None, engine)
     (judged,) = (home / "reports" / "verdicts").glob("*.json")
@@ -69,6 +86,7 @@ def test_the_trades_and_scores_are_those_of_the_saved_result(made: Path) -> None
     for number, name in names(made).items():
         told = saved.trades(made, number)
         doc = json.loads((made / "reports/practice" / f"{name}.json").read_text("utf-8"))
+        assert {t["side"] for t in told["trades"]} == {"long", "short"}
         assert len(told["trades"]) == doc["costs"][1]["trades"] == len(doc["trades"]) > 20
         assert told["words"] == doc["honest"]["words"] != []
         plain = [{k: v for k, v in t.items() if k != "costs"} for t in told["trades"]]
@@ -88,6 +106,10 @@ def test_the_trades_and_scores_are_those_of_the_saved_result(made: Path) -> None
             assert (t["opened"], c["before"], c["fees"]) == (
                 *(paid["opened"], paid["before_costs"], paid["fees"]),
             )
+            # The page works the price move out from the prices, also for a backtest.
+            way = -1 if t["side"] == "short" else 1
+            moved = way * t["amount"] * (t["close_price"] - t["open_price"])
+            assert c["before"] == pytest.approx(moved, abs=1e-9)
             left = c["before"] - c["fees"] + c["funding"] - c["impact"] + c["liquidation"]
             assert left == pytest.approx(t["profit"], abs=1e-9)
     with pytest.raises(ValueError, match="run 2 saved no trades"):
@@ -107,7 +129,7 @@ def test_the_candles_are_those_of_the_saved_page(
     config = Config(snapshot.with_suffix(""), ("AUSDT",), "1h", 3, 1.0, 40.0)
     if room != practice.ROOM or room == 3000:
         few = doc["trades"][:2]
-        days = practice.Timerange(START + DAY, START + 61 * DAY)
+        days = Timerange(START + DAY, START + 61 * DAY)
         part = practice.Part(days, practice_strategy(), {})
         drawn = practice.chart(config, [part], few, room)
         assert drawn["rough"] > drawn["step"]
@@ -263,6 +285,31 @@ def test_both_addresses_only_read(site: Site, made: Path) -> None:  # noqa: F811
     assert {p: p.stat().st_mtime_ns for p in site.home.rglob("*")} == before
 
 
+def lived() -> list[dict[str, Any]]:
+    """Accounts with the table of their starting months, as the core works it out (P9.6): three by
+    chance, one that falls by exactly 10%, and one with too few days."""
+    found = []
+    first, wallet, watched = datetime(2020, 12, 23, tzinfo=UTC), 1000.0, 180
+    flat = [0.0] * 40
+    for days in (
+        *(chance(seed) for seed in (1, 2, 3)),
+        flat + [500.0, -150.0] + [0.0] * 300,
+        [0.0] * 180,  # just enough for the first start
+        flat,
+    ):
+        dates = [f"{first + i * DAY:%Y-%m-%d}" for i in range(len(days))]
+        starts = [i for i, d in enumerate(dates) if i == 0 or d.endswith("-01")]
+        table = honest.survival(days, starts, wallet, watched)
+        shown = {"first": dates[0], "last": dates[-1], "days": days, "wallet": wallet}
+        found.append({**shown, "watched": watched, "survival": table})
+    return found
+
+
+def chance(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    return [rng.gauss(0.1, 9.0) for _ in range(1104)]
+
+
 def test_every_run_is_in_the_list(tmp_path: Path) -> None:
     """The page showed only the newest 100, so the one verdict was missing from it (D-041)."""
     files.create(tmp_path, {**ASKED, "strategy": "the_first"})
@@ -285,7 +332,7 @@ def test_the_page_shows_what_was_saved(made: Path, tmp_path: Path) -> None:
     judged = told(3)
     last = judged["job"]["steps"][-1]
     last |= {"answer": "PRACTICE", "reason": "This is PRACTICE because of the days."}
-    all_ = {"backtest": told(1), "search": told(2), "judged": judged}
+    all_ = {"backtest": told(1), "search": told(2), "judged": judged, "lived": lived()}
     (tmp_path / "told.json").write_text(json.dumps(all_), "utf-8")
     check = Path(__file__).with_name("backtest_check.mjs")
     ran = subprocess.run(

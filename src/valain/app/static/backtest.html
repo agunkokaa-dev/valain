@@ -33,7 +33,7 @@
 </section>
 
 <section class="card sums" id="figures" aria-labelledby="scope" hidden>
-<h3 id="scope"></h3><dl id="sums"></dl><p class="soft" id="differ" hidden>A trade counts on the day it closed, and the account moves on every day a trade is open. So in a chosen period the two can differ a little.</p></section>
+<div class="split2"><h3 id="scope"></h3><button type="button" class="plain" id="every" hidden>Show all trades</button></div><dl id="sums"></dl><p class="soft" id="differ" hidden>A trade counts on the day it closed, and the account moves on every day a trade is open. So in a chosen period the two can differ a little.</p></section>
 
 <div class="beside" id="picture" hidden>
 <section class="card history" aria-labelledby="tape-name">
@@ -43,7 +43,7 @@
 <div class="plot wins" id="wins" role="group" aria-label="Test windows"></div>
 <p class="key" id="key"><span><i></i>Window that earned on unseen days</span><span><i class="lost"></i>Window that lost</span></p>
 <div class="lanes" id="lanes">
-<h4>Account after real costs, USDT</h4>
+<h4 id="account-name">Account after real costs, USDT</h4>
 <div class="plot high" id="account"></div>
 <h4>Fall from the highest balance</h4>
 <div class="plot" id="falls"></div>
@@ -52,8 +52,7 @@
 <div class="plot years" id="years" aria-hidden="true"></div>
 <div class="touch" id="over" tabindex="0" role="group" aria-label="The picture. The left and right arrow keys read it day by day, with Shift month by month. Drag to choose a period."><i class="shade" id="before"></i><i class="shade" id="after"></i><i class="cross" id="cross" hidden></i></div>
 </div>
-<label class="limit" for="loss">Your limit: a fall of <b id="share"></b> <input id="loss" type="range" min="2" max="40" step="1"></label>
-<p class="soft">The orange line. It is about you, stays in this browser and never changes a result.</p>
+<p class="soft">The orange line is your own limit. You set it just below.</p>
 </section>
 <section class="card trade" id="trade" aria-labelledby="trade-name">
 <div class="split2"><h3 id="trade-name"></h3><span class="soft" id="which-trade"></span></div>
@@ -65,7 +64,35 @@
 </section>
 </div>
 
-<section class="card half" id="ends" hidden><h3>What costs did to it</h3><table><thead class="unseen"><tr><th scope="col">Costs</th><th scope="col">Result in USDT</th></tr></thead><tbody id="costs"></tbody></table></section>
+<section class="card says" id="living" aria-labelledby="live-name" hidden>
+<div><h3 id="live-name">Could you live with it?</h3>
+<p class="soft">This is about you. It never changes a result, and stays in this browser.</p>
+<div class="pair"><div><label for="budget">Your budget, USDT</label><input id="budget" type="number" min="0" step="100" inputmode="decimal"></div>
+<div><label for="loss">Most you could lose: <span id="share"></span></label><input id="loss" type="range" min="2" max="40" step="1"></div></div>
+<p class="got" id="could"></p><p class="soft" id="worst"></p>
+<div class="fall" id="fall" aria-hidden="true"><i></i><b></b></div>
+<p class="soft" id="bar">Bar: largest fall of this run. Upright line: your limit. A real fall can be deeper.</p></div>
+<div><h4>If you had started in another month</h4>
+<p id="starts"></p>
+<div class="months" id="months"></div>
+<p class="soft" id="fresh" hidden>Orange: that start hit your limit, after so many days. Each start begins with a fresh wallet, so the same loss weighs more than after the account has grown. But not all of a fall is in it if it takes longer than these days, or comes in the last weeks: no start is watched there.</p></div>
+</section>
+
+<section class="card runs" id="from" aria-labelledby="from-name" hidden>
+<h3 id="from-name">Where the money came from</h3>
+<p class="soft">Each group adds up to the result of these trades. Press a bar to see only its trades, on the whole page.</p>
+<div class="froms" id="froms"></div>
+</section>
+
+<div class="two" id="ends" hidden>
+<section class="card half" id="luck" aria-labelledby="luck-name"><h3 id="luck-name">Does it hang on a few lucky trades?</h3><p id="lucky-said"></p><div class="bars" id="lucky"></div><p class="soft">Any strategy is worse without its best trades. The question is how few it takes.</p></section>
+<section class="card half" aria-labelledby="costs-name"><h3 id="costs-name">What costs did to it</h3><div class="bars" id="costs"></div><p class="soft" id="double"></p></section>
+</div>
+
+<details class="card terminal" id="all" hidden><summary>All trades as a table</summary>
+<div class="wide" tabindex="0" role="region" aria-label="All trades"><table><thead><tr><th scope="col">Trade</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Held</th><th scope="col">Ended by</th><th scope="col">Result, USDT</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="controls"><button type="button" class="plain" id="more-rows">Show 60 more</button><span class="soft" id="shown"></span></p>
+</details>
 
 <details class="card terminal" id="terminal" hidden><summary id="log-name">The log, step by step</summary>
 <p id="again"><button type="button" class="link" id="watch">Watch it run again</button></p>

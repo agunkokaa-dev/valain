@@ -1,7 +1,7 @@
 /* The Research page (P10.7): the runs of an idea side by side, next to what luck alone would give. */
 import { look as backup } from '/static/backup.js';
 import { coins, count, money, some, span, ticks, values } from '/static/runs.mjs';
-import { about, changed, compared, dots, ends, exact, fall, gone, laid, left, live, nothing, nth, ratio, read, result, settings, title, without } from '/static/tries.mjs';
+import { about, changed, compared, dots, ends, exact, fall, gone, laid, left, nothing, nth, ratio, read, result, settings, title, without } from '/static/tries.mjs';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); return e; };
@@ -103,15 +103,6 @@ function map(r, maps, lost) {
 }
 $('places').onpointermove = $('places').onpointerdown = (e) => near(e);
 
-function you(mine) {
-  const run = mine.find((r) => r.honest?.fall_share != null), budget = Math.max(0, Number($('budget').value) || 0), limit = Number($('loss').value), l = live(run, budget, limit), [bar, mark] = $('fall').children;
-  $('share').textContent = limit + '%'; $('could').textContent = l.title; $('worst').textContent = l.text; $('fall').hidden = $('bar').hidden = l.share == null;
-  $('starts').textContent = l.starts; $('fresh').hidden = !run?.honest.survival?.starts;
-  if (l.share == null) return;
-  bar.className = l.over ? 'over' : ''; bar.style.width = pc(Math.min(1, l.share / .4)); mark.style.left = pc(limit / 40);
-  $('bar').textContent = 'Bar: largest fall in run ' + run.number + (run.made_up ? ', on made-up data' : '') + ', the newest with a result. Upright line: your limit. A real fall can be deeper.';
-}
-
 function draw() {
   const mine = runs(), idea = all.ideas.find((i) => String(i.number) === key()), real = mine.filter((r) => !r.made_up);
   $('ceiling').hidden = false; if (!typedAll) $('most-all').value = all.most ?? '';
@@ -128,7 +119,7 @@ function draw() {
   $('exam').textContent = idea?.exams ? 'Taken ' + (idea.exams === 1 ? 'once' : count(idea.exams) + ' times') + '. Its days and results aren’t shown here.' : 'Closed for now. Nobody looks at these days.';
   $('made').hidden = real.length === mine.length;
   $('norun').textContent = idea || !all.gone.length ? nothing(idea) : 'No run to show.'; $('gone').textContent = gone(all.gone);
-  table(mine); you(mine); turn += 1; picture(mine);
+  table(mine); turn += 1; picture(mine);
   $('limit').hidden = !idea; if (!idea) return;
   if (!typed) $('most').value = idea.most ?? '';
   $('left').textContent = left(idea.tries, idea.most) + (idea.made_up ? ' On made-up data: ' + left(idea.made_up, idea.most) : '');
@@ -149,12 +140,6 @@ $('most').oninput = () => { typed = true; history.replaceState(null, '', '#' + k
 $('most-all').oninput = () => { typedAll = true; };
 $('which').onchange = (e) => { location.hash = e.target.value; };
 addEventListener('hashchange', () => { chosen = null; typed = false; $('refused').textContent = ''; if (all) draw(); });
-
-/* Kept in this browser only: neither the app's server nor the agent gets to know it. */
-for (const [id, start] of [['budget', '1000'], ['loss', '10']]) {
-  $(id).value = localStorage.getItem('valain-' + id) ?? start;
-  $(id).oninput = () => { localStorage.setItem('valain-' + id, $(id).value); if (all) you(runs()); };
-}
 
 let known = '';
 /* gone: missing if the app still runs the code from before an update */

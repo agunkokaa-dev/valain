@@ -18,12 +18,12 @@ const again = async (now) => { state.answers = now; const next = state.poll; sta
 const cells = (row) => row.children.map((c) => c.textContent);
 
 /* The verdict fell 25% early, and 15% in the fall that cost more USDT; the first run is from before P9.6 */
-const [judged, first] = [3, 1].map((n) => told.runs.find((r) => r.number === n)), { survival } = judged.honest;
-Object.assign(judged.honest, { fall_share: 0.15, worst_fall_share: 0.25 }); delete first.honest.worst_fall_share; delete first.honest.survival;
+const [judged, first] = [3, 1].map((n) => told.runs.find((r) => r.number === n));
+Object.assign(judged.honest, { fall_share: 0.15, worst_fall_share: 0.25 }); delete first.honest.worst_fall_share;
 const all = { '/api/backup': { folder: '', logs: [], problems: [] }, '/api/research': told, ...Object.fromEntries(told.runs.map((r) => ['/api/jobs/' + r.number, r.number === job.number ? job : { steps: [] }])) };
 /* At first the verdict is still running, and its steps can't be had */
 const running = { ...all, '/api/research': { ...told, runs: told.runs.map((r) => r === judged ? { ...r, state: 'running' } : r) } };
-saved.set('valain-loss', '20'); state.answers = { ...running, '/api/jobs/3': undefined };
+state.answers = { ...running, '/api/jobs/3': undefined };
 start(); await settled(); assert.equal(said('problem'), '');
 
 /* The settings map. A lost answer is named and asked for again. */
@@ -63,26 +63,17 @@ $('up').onchange({ target: { value: 'c' } }); assert.deepEqual([axes(), shown()]
 assert.ok(seen('gone') && said('gone').startsWith('Run 9 isn’t shown'));
 await again(all);
 
-assert.deepEqual(['idea', 'choose', 'title', 'table', 'luck', 'could', 'fall', 'bar', 'starts', 'fresh', 'limit', 'none', 'norun'].filter((id) => !seen(id)), ['none', 'norun']);
+assert.deepEqual(['idea', 'choose', 'title', 'table', 'luck', 'limit', 'none', 'norun'].filter((id) => !seen(id)), ['none', 'norun']);
 const slider = (id) => [$(id).tag, $(id).kept.type, $(id).kept.step];
-assert.deepEqual([...['which', 'view', 'across', 'up'].map((id) => $(id).tag), slider('loss'), slider('one-try')], ['select', 'select', 'select', 'select', ['input', 'range', '1'], ['input', 'range', '1']]);
+assert.deepEqual([...['which', 'view', 'across', 'up'].map((id) => $(id).tag), slider('one-try')], ['select', 'select', 'select', 'select', ['input', 'range', '1']]);
 /* The table has the largest fall in percent, and never the other one instead */
 assert.deepEqual($('runs').children.map((row) => [Number.parseInt(cells(row)[0], 10), cells(row)[3]]), [[3, '25.00%'], [2, '–'], [1, 'not known']]);
 assert.equal(said('compared').startsWith('The best white dot reached '), true);
 
-/* The answer, the bar and the sentence below it, at every place of the slider. Nothing of it leaves the browser. */
-assert.deepEqual([$('loss').kept.min, $('loss').kept.max].map(Number), [survival.limits[0].limit, survival.limits.at(-1).limit]);
+/* What is about the human only is on the Backtest page since P10.19 (backtest_check.mjs) */
+assert.deepEqual(['could', 'budget', 'loss', 'starts'].map((id) => $(id)), [null, null, null, null]);
 const before = asked.length, move = (id, value) => { $(id).value = String(value); $(id).oninput(); };
-assert.equal(said('could'), `No. Over all ${survival.tested} tested days it hit your limit`);
-for (const { limit, hit, quickest } of survival.limits) {
-  move('loss', limit);
-  assert.deepEqual([said('share'), said('could').split('.')[0], $('fall').children[0].className], [limit + '%', limit <= 25 ? 'No' : 'Yes', limit <= 25 ? 'over' : '']);
-  assert.deepEqual(said('starts').replace('none', '0').match(/\d+/g).map(Number), [survival.starts, hit, limit, survival.watched, ...(hit ? [quickest] : [])]);
-}
-move('loss', 30); move('budget', 5432);
-assert.equal(said('worst'), 'At its worst, 5,432 USDT would have lost 1,358 USDT. Your limit is 1,629 USDT.');
-assert.deepEqual([seen('fall'), seen('fresh'), $('fall').children[0].style.width, $('fall').children[1].style.left], [true, true, '62.50%', '75.00%']);
-await new Promise((r) => wait(r, 50)); assert.equal(asked.length, before); assert.deepEqual([...saved], [['valain-loss', '30'], ['valain-budget', '5432']]);
+await new Promise((r) => wait(r, 50)); assert.deepEqual([asked.length, ...saved], [before]);
 await again(all); assert.ok(asked.length > before);
 assert.ok(asked.every(([url, sent]) => sent === undefined && /^\/api\/(backup|research|jobs\/\d+)$/.test(url)), JSON.stringify(asked)); // only questions, and none about the human
 
@@ -103,10 +94,6 @@ move('most', 80); state.answers['/api/limit'] = { idea: 'all', most: 9000 }; awa
 await again({ ...all, '/api/research': { ...told, most: 5 } }); assert.deepEqual([$('most').value, String($('most-all').value)], ['80', '5']); // the saved ceiling isn't typed text any more
 state.answers['/api/limit'] = { idea: 1, most: null }; $('free').onclick(); await new Promise((r) => wait(r, 50)); assert.deepEqual(sent().at(-1), { idea: 1, most: null }); await again(all);
 
-/* If the newest result has no such number, there is no answer, no bar and no sentence */
-const older = structuredClone(told); for (const r of older.runs) if (r.honest) { delete r.honest.worst_fall_share; delete r.honest.survival; }
-await again({ ...all, '/api/research': older });
-assert.deepEqual([said('could'), said('starts'), seen('fall'), seen('bar'), seen('fresh')], ['Not known', '', false, false, false]);
 /* Another idea is chosen: here the runs without one. Nothing of the idea before stays. */
 $('which').onchange({ target: { value: 'none' } }); await new Promise((r) => wait(r, 50));
 assert.deepEqual([said('title'), $('runs').children.map((row) => Number.parseInt(cells(row)[0], 10)), seen('limit'), seen('luck')], ['Runs without an idea', [4], false, false]);

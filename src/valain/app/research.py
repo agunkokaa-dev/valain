@@ -78,13 +78,10 @@ def _runs(home: Path, total: dict[bool, int | None]) -> tuple[list[dict[str, Any
                 tries = after - before
             about = {k: job.asked.get(k) for k in ABOUT} | {k: job.end.get(k) for k in FOUND}
             found.append({"number": number, "state": job.state, "tries": tries, **about})
-    # The page asks every few seconds and needs this long table only for the newest result.
-    told = set()
+    # The page asks every few seconds and has no use for this long table (Backtest shows it).
     for run in found:
-        if (honest := run["honest"]) and honest.get("fall_share") is not None:
-            if run["idea"] in told:
-                honest.pop("survival", None)
-            told.add(run["idea"])
+        if run["honest"]:
+            run["honest"].pop("survival", None)
     return found, gone
 
 

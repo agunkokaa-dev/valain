@@ -24,7 +24,7 @@ const add = (list) => list.reduce((a, v) => a + v, 0);
 
 /* The numbers of some days, both included. Null: not known. trades: of these days, or null if nobody knows them */
 export function totals(a, trades, [from, to]) {
-  const i = from - a.first, j = Math.min(to - a.first, a.days.length - 1), known = j >= i, fall = known ? Math.max(0, ...a.falls.slice(i, j + 1)) : null;
+  const i = from - a.first, j = Math.min(to - a.first, a.days.length - 1), known = j >= i, fall = known && a.falls ? Math.max(0, ...a.falls.slice(i, j + 1)) : null;
   return { profit: known ? a.sums[j] - (i ? a.sums[i - 1] : 0) : null, fall, trades: trades && trades.length, won: trades && trades.filter((t) => t.profit > 0).length, costs: trades && add(trades.map((t) => t.profit - move(t))) };
 }
 export const within = (trades, days) => days ? trades.filter((t) => t.day >= days[0] && t.day <= days[1]) : trades;
@@ -48,12 +48,12 @@ export function cut(points, y) {
   if (points.length > 1) out.area = 'M' + p(points[0][0]) + ' ' + zero + points.map(([x, v]) => 'L' + p(x) + ' ' + p(y(Math.max(0, v)))).join('') + 'L' + p(points.at(-1)[0]) + ' ' + zero + 'Z';
   return out;
 }
-/* The picture: where a day begins (x), its three lanes, and each trade as a spot. sums and falls: to draw, one for each day that is tested. limit: a share. */
+/* The picture: where a day begins (x), its three lanes, and each trade as a spot. limit: a share. If only some trades are chosen, the line goes in steps and has no falls. */
 export function lanes(a, trades, limit) {
   const wide = a.last + 1 - a.first, x = (day) => (day - a.first) / wide, end = (i) => (i + 1) / wide;
-  const money = scale(a.sums), deep = scale([100 * limit * 1.2, ...a.falls.map((v) => 100 * v)]), most = deep.marks.at(-1);
-  const line = cut([[0, 0], ...a.sums.map((v, i) => [end(i), v])], money.y), under = (v) => 100 * v / most;
-  const falls = a.falls.length ? 'M0 0' + a.falls.map((v, i) => 'L' + p(end(i)) + ' ' + p(under(v))).join('') : '', fallen = falls && falls + 'L' + p(end(a.falls.length - 1)) + ' 0Z';
+  const money = scale(a.sums), shares = a.falls ?? [], deep = scale([100 * limit * 1.2, ...shares.map((v) => 100 * v)]), most = deep.marks.at(-1);
+  const line = cut([[0, 0], ...a.sums.flatMap((v, i) => a.falls ? [[end(i), v]] : [[end(i), a.sums[i - 1] ?? 0], [end(i), v]])], money.y), under = (v) => 100 * v / most;
+  const falls = shares.length ? 'M0 0' + shares.map((v, i) => 'L' + p(end(i)) + ' ' + p(under(v))).join('') : '', fallen = falls && falls + 'L' + p(end(shares.length - 1)) + ' 0Z';
   const each = scale((trades ?? []).map((t) => t.profit)), spots = (trades ?? []).map((t) => ({ t, x: Math.min(1, x(t.closing)), y: each.y(t.profit) }));
   const drawn = (won) => { const mine = spots.filter((s) => s.t.profit > 0 === won), zero = p(each.y(0)); return [mine.map((s) => 'M' + p(s.x) + ' ' + zero + 'V' + p(s.y)).join(''), mine.map((s) => 'M' + p(s.x) + ' ' + p(s.y) + 'h.01').join('')]; };
   return { x, day: (at) => Math.max(a.first, Math.min(a.last, a.first + Math.floor(at * wide))), money, line, falls, fallen, under, deep: deep.marks, each, spots, won: drawn(true), lost: drawn(false) };
@@ -88,6 +88,39 @@ export function around(list, t) {
   const edge = (high - low || 1) * .05, y = (v) => (high + edge - v) / (high - low + 2 * edge);
   const drawn = (up) => { const mine = list.filter((c) => c[4] >= c[1] === up); return [mine.map(([at, , h, l, , size]) => 'M' + p(x(at + size / 2)) + ' ' + p(y(h)) + 'V' + p(y(l))).join(''), mine.map(([at, o, , , c, size]) => { const top = Math.min(y(o), y(c)), tall = Math.max(.004, Math.abs(y(o) - y(c))); return 'M' + p(x(at + size * .15)) + ' ' + p(top) + 'H' + p(x(at + size * .85)) + 'V' + p(top + tall) + 'H' + p(x(at + size * .15)) + 'Z'; }).join('')]; };
   return { up: drawn(true), down: drawn(false), entry: [x(minute(t.opened)), y(t.open_price)], exit: [x(minute(t.closed)), y(t.close_price)], stop: far ? null : y(t.stop), far };
+}
+
+/* ---------- where the result came from (P10.19) ---------- */
+const HELD = [['Up to 4 hours', 4], ['4 to 24 hours', 24], ['1 to 7 days', 168], ['More than 7 days', Infinity]], hours = (t) => (Date.parse(t.closed) - Date.parse(t.opened)) / 36e5;
+export const PARTS = { Coin: (t) => t.pair.replace(/USDT$/, ''), Side: (t) => t.side, 'How it ended': (t) => t.exit, 'How long it was held': (t) => HELD.find(([, most]) => hours(t) <= most)[0] };
+/* The trades by one of these: [name, their result, how many, how many won]. Largest result first, but the times in their own order. Each trade is in one row, so the rows add up. */
+export function parts(trades, by) {
+  const rows = new Map(); for (const t of trades) { const name = PARTS[by](t), r = rows.get(name) ?? [name, 0, 0, 0]; r[1] += t.profit; r[2] += 1; r[3] += t.profit > 0; rows.set(name, r); }
+  return by === 'How long it was held' ? HELD.filter(([name]) => rows.has(name)).map(([name]) => rows.get(name)) : [...rows.values()].sort((a, b) => b[1] - a[1]);
+}
+/* What is left without the best trades: at 0 all of them, then without the best one, two, … up to `most`, or fewer if there are fewer trades */
+export function lucky(trades, most = 10) {
+  let left = add(trades.map((t) => t.profit)); return [left, ...trades.map((t) => t.profit).sort((a, b) => b - a).slice(0, most).map((v) => { left -= v; return left; })];
+}
+/* What the price did and what each cost took, [name, USDT]. They add up to the result. The parts of the costs are only known for a verdict. */
+export function paid(trades) {
+  const of = (f) => add(trades.map(f)), known = trades.length && trades.every((t) => t.costs), fell = known ? of((t) => t.costs.liquidation) : 0;
+  return [['Price move', of(known ? (t) => t.costs.before : move)], ...(known ? [['Fees', -of((t) => t.costs.fees)], ['Funding', of((t) => t.costs.funding)], ['Market impact', -of((t) => t.costs.impact)], ...(fell ? [['Liquidation', fell]] : [])] : [['All costs', of((t) => t.profit - move(t))]])];
+}
+/* The account if there had been only these trades. What it was worth while a trade was open isn't known, so it moves when one closes, and how far it fell isn't known. */
+export function only(a, trades) {
+  const days = a.days.map(() => 0); for (const t of trades) days[t.day - a.first] += t.profit; let sum = 0;
+  return { ...a, days, sums: days.map((v) => { sum += v; return sum; }), falls: null };
+}
+/* An account that starts with the full wallet on the first tested day, and one on each first of a month: after how many days it had fallen by the limit, or null. The rule of survival() in honest.py: only starts with `watched` days left, and exactly at the limit counts. */
+export function months(a, wallet, limit, watched) {
+  const found = [];
+  for (let i = 0; i + watched <= a.days.length; i += 1) {
+    const day = date(a.first + i); if (i && !day.endsWith('-01')) continue;
+    let now = wallet, top = wallet, hit = limit <= 1e-9 ? 0 : null; for (let d = 1; d <= watched && hit === null; d += 1) { now += a.days[i + d - 1]; top = Math.max(top, now); if ((top - now) / top >= limit - 1e-9) hit = d; }
+    found.push({ day, hit });
+  }
+  return found;
 }
 
 /* ---------- which run ---------- */
