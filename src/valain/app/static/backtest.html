@@ -33,7 +33,7 @@
 </section>
 
 <section class="card sums" id="figures" aria-labelledby="scope" hidden>
-<div class="split2"><h3 id="scope"></h3><button type="button" class="plain" id="every" hidden>Show all trades</button></div><dl id="sums"></dl><p class="soft" id="differ" hidden>A trade counts on the day it closed, and the account moves on every day a trade is open. So in a chosen period the two can differ a little.</p></section>
+<div class="split2"><h3 id="scope" tabindex="-1"></h3><button type="button" class="plain" id="every" hidden>Show all trades</button></div><dl id="sums"></dl><p class="soft" id="differ" hidden>A trade counts on the day it closed, and the account moves on every day a trade is open. So in a chosen period the two can differ a little.</p></section>
 
 <div class="beside" id="picture" hidden>
 <section class="card history" aria-labelledby="tape-name">
@@ -52,9 +52,9 @@
 <div class="plot years" id="years" aria-hidden="true"></div>
 <div class="touch" id="over" tabindex="0" role="group" aria-label="The picture. The left and right arrow keys read it day by day, with Shift month by month. Drag to choose a period."><i class="shade" id="before"></i><i class="shade" id="after"></i><i class="cross" id="cross" hidden></i></div>
 </div>
-<p class="soft">The orange line is your own limit. You set it just below.</p>
+<p class="soft" id="own">The orange line is your own limit. You set it just below.</p>
 </section>
-<section class="card trade" id="trade" aria-labelledby="trade-name">
+<section class="card trade" id="trade" tabindex="-1" aria-labelledby="trade-name">
 <div class="split2"><h3 id="trade-name"></h3><span class="soft" id="which-trade"></span></div>
 <p class="result" id="earned"></p>
 <div class="plot candles" id="candles"></div>
@@ -72,7 +72,7 @@
 <p class="got" id="could"></p><p class="soft" id="worst"></p>
 <div class="fall" id="fall" aria-hidden="true"><i></i><b></b></div>
 <p class="soft" id="bar">Bar: largest fall of this run. Upright line: your limit. A real fall can be deeper.</p></div>
-<div><h4>If you had started in another month</h4>
+<div id="other"><h4>If you had started in another month</h4>
 <p id="starts"></p>
 <div class="months" id="months"></div>
 <p class="soft" id="fresh" hidden>Orange: that start hit your limit, after so many days. Each start begins with a fresh wallet, so the same loss weighs more than after the account has grown. But not all of a fall is in it if it takes longer than these days, or comes in the last weeks: no start is watched there.</p></div>
@@ -80,7 +80,7 @@
 
 <section class="card runs" id="from" aria-labelledby="from-name" hidden>
 <h3 id="from-name">Where the money came from</h3>
-<p class="soft">Each group adds up to the result of these trades. Press a bar to see only its trades, on the whole page.</p>
+<p class="soft">Each group adds up to the result of these trades. Press a bar to see only its trades, in the figures and in the picture.</p>
 <div class="froms" id="froms"></div>
 </section>
 
@@ -90,7 +90,7 @@
 </div>
 
 <details class="card terminal" id="all" hidden><summary>All trades as a table</summary>
-<div class="wide" tabindex="0" role="region" aria-label="All trades"><table><thead><tr><th scope="col">Trade</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Held</th><th scope="col">Ended by</th><th scope="col">Result, USDT</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="wide" id="all-rows" tabindex="0" role="region" aria-label="All trades"><table><thead><tr><th scope="col">Trade</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Held</th><th scope="col">Ended by</th><th scope="col">Result, USDT</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="controls"><button type="button" class="plain" id="more-rows">Show 60 more</button><span class="soft" id="shown"></span></p>
 </details>
 

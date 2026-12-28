@@ -78,7 +78,7 @@ function chart(run, over, fresh = false) {
     $('falls').replaceChildren(...lines(l.deep.filter((v) => Math.abs(v - 100 * limit()) > l.deep.at(-1) / 8).map((v) => ({ at: v / l.deep.at(-1), text: v ? '−' + v + '%' : '0', zero: !v }))), picture('How far the account was below its highest balance', [['fallen', l.fallen], ['fell', l.falls]]), mark, text); }
   }
   $('closed').replaceChildren(...(trades?.length && !off ? [...marks(l.each), picture(some(trades.length, 'trade', 'trades') + ', each at the day it closed and with its result', [['won', l.won[0]], ['lost', l.lost[0]], ['won spots', l.won[1]], ['lost spots', l.lost[1]]]), make('b', 'ring')] : [none(off ? wait : trades ? 'No trade' : !over ? 'The trades come when the run has ended' : ended('The trades can’t be shown: ' + (saved?.error ?? 'this run saved none')))]));
-  $('years').replaceChildren(...now.periods.filter(([, from], i, all) => i === all.length - 1 || l.x(all[i + 1][1]) - l.x(from) > .06).map(([name, from]) => label(name, { left: pc(l.x(from)) })));
+  show('own', !off && n && a.falls); $('years').replaceChildren(...now.periods.filter(([, from], i, all) => i === all.length - 1 || l.x(all[i + 1][1]) - l.x(from) > .06).map(([name, from]) => label(name, { left: pc(l.x(from)) })));
   for (const id of ['account', 'falls', 'closed']) $(id).classList.toggle('fresh', fresh); // only a run that was just opened draws itself
 }
 /* The buttons for a period: all of it, each year, and each test window at its place */
@@ -138,7 +138,7 @@ async function candles(t) {
 /* Rows of [name, USDT, more], each with its bar on one common scale around 0 */
 function bars(list, build = (...inside) => make('div', '', ...inside)) {
   const all = list.map(([, v]) => v), low = Math.min(0, ...all), wide = Math.max(0, ...all) - low || 1;
-  return list.map(([name, v, more, ...rest]) => { const bar = make('span', 'way', make('i', v > 0 ? 'won' : 'lost')), one = bar.firstChild.style; one.left = pc((Math.min(v, 0) - low) / wide); one.width = pc(Math.abs(v) / wide); return build(make('span', 'who', name), make('span', 'much', money(v)), bar, make('span', 'soft', more ?? ''), ...rest); });
+  return list.map(([name, v, more, ...rest]) => { const bar = make('span', 'way', make('i', v > 0 ? 'won' : 'lost')), one = bar.firstChild.style; one.left = pc((Math.min(v, 0) - low) / wide); one.width = pc(Math.abs(v) / wide); return build(make('span', name === 'After real costs' ? 'who much' : 'who', name), make('span', 'much', money(v)), bar, make('span', 'soft', more ?? ''), ...rest); });
 }
 function money_() {
   const mine = within(now.all, sel), box = $('froms'), had = box.contains(document.activeElement) && document.activeElement.dataset.of, made = [];
@@ -149,23 +149,25 @@ function costs(run) {
   const mine = now.trades && within(now.trades, sel), saved_ = run.end?.costs, whole = !sel && !part, twice = saved_?.[2]?.profit; show('luck', mine?.length);
   if (!mine) { $('costs').replaceChildren(...bars(saved_.map((c) => [c.name, c.profit]))); say('double', ''); return; }
   const total = mine.reduce((s, t) => s + t.profit, 0); $('costs').replaceChildren(...bars([...paid(mine), ['After real costs', total]]));
-  say('double', 'At double fees: ' + (whole && twice != null ? money(twice) + ' USDT, from a run of its own.' : whole ? 'not known.' : 'known for all days and trades together only.') + (mine.length && !mine[0].costs ? ' A backtest saves no single costs, so here they are one figure.' : ''));
-  const left = lucky(mine), gone = left.findIndex((v) => v <= 0), best = left.length - 1;
+  say('double', 'At double fees: ' + (whole && twice != null ? money(twice) + ' USDT, from a run of its own.' : whole ? 'not known.' : 'known for all days and trades together only.') + (mine.length && !mine[0].costs ? (job.kind === 'backtest' ? ' A backtest saves no single costs' : ' The report with the single costs is gone') + ', so here they are one figure.' : ''));
+  const left = lucky(mine), gone = left.findIndex((v) => v <= 1e-9), best = left.length - 1;
   say('lucky-said', !mine.length ? '' : gone === 0 ? 'These trades earned nothing, also with the best ones.' : gone > 0 ? 'Yes, on ' + (gone === 1 ? 'one' : count(gone)) + ' of ' + count(mine.length) + ': without ' + (gone === 1 ? 'its best trade' : 'its best ' + gone + ' trades') + ' nothing would be left.' : 'Not on its best ' + best + ' alone: without them it would still have earned.');
   $('lucky').replaceChildren(...bars(left.map((v, i) => [i ? 'Without the best' + (i > 1 ? ' ' + i : '') : 'All ' + count(mine.length), v])));
 }
 function table() {
   const mine = now.trades ? within(now.trades, sel) : []; if (!$('all').open) return;
   const held = (t) => { const h = (Date.parse(t.closed) - Date.parse(t.opened)) / 36e5; return h < 48 ? some(Math.round(h * 10) / 10, 'hour', 'hours') : some(Math.round(h / 2.4) / 10, 'day', 'days'); };
-  fill($('rows'), mine.slice(0, rows).map((t) => t.i), (i) => { const t = now.all[i], th = make('th', '', button('link', (i + 1) + '. ' + coin(t.pair) + ' ' + t.side, () => { go(now.all[i]); $('trade').scrollIntoView({ block: 'center' }); $('trade').focus(); })); th.scope = 'row'; return make('tr', '', th, ...[moment(t.opened), moment(t.closed), held(t), t.exit, money(t.profit)].map((v) => make('td', '', v))); });
+  fill($('rows'), mine.slice(0, rows).map((t) => [job.number, t.i]), ([, i]) => { const t = now.all[i], th = make('th', '', button('link', (i + 1) + '. ' + coin(t.pair) + ' ' + t.side, () => { go(now.all[i]); $('trade').scrollIntoView({ block: 'center' }); $('trade').focus(); })); th.scope = 'row'; return make('tr', '', th, ...[moment(t.opened), moment(t.closed), held(t), t.exit, money(t.profit)].map((v) => make('td', '', v))); });
   show('more-rows', rows < mine.length); say('shown', count(Math.min(rows, mine.length)) + ' of ' + some(mine.length, 'trade', 'trades'));
 }
-/* About the human only (P9.6): the largest fall and how many starting months hit the limit are the saved ones, the boxes are worked out from the days by the same rule */
+/* A finished run without these numbers is told from one that hasn't ended.
+   About the human only (P9.6): the largest fall and how many starting months hit the limit are the saved ones, the boxes are worked out from the days by the same rule */
 function living(run) {
-  const { honest } = run.end, limit_ = Number($('loss').value), budget = Math.max(0, Number($('budget').value) || 0), l = live({ number: job.number, honest }, budget, limit_), [bar, mark] = $('fall').children, { starts, watched } = honest?.survival ?? {};
-  say('could', l.title); say('worst', l.text); show('fall', l.share != null); show('bar', l.share != null); say('starts', l.starts); show('fresh', starts);
+  const honest = (now.over && run.end?.honest) || (now.over && job.state === 'done' ? { fall_share: 0 } : null), limit_ = Number($('loss').value), budget = Math.max(0, Number($('budget').value) || 0), l = live({ number: job.number, honest }, budget, limit_), [bar, mark] = $('fall').children, { starts, watched } = honest?.survival ?? {};
+  say('could', l.title); say('worst', l.text); show('fall', l.share != null); show('bar', l.share != null); 
   if (l.share != null) { bar.className = l.over ? 'over' : ''; bar.style.width = pc(Math.min(1, l.share / .4)); mark.style.left = pc(limit_ / 40); }
   const all = starts && now.whole && !run.missing ? months(now.whole, job.wallet, limit(), watched) : []; let year = '';
+  say('starts', l.starts + (starts && !all.length ? ' Which months they are can’t be shown: in the file of this run a step is missing.' : '')); show('fresh', all.length); show('other', l.starts);
   $('months').replaceChildren(...all.flatMap(({ day: d, hit }) => {
     const box = make('span', hit === null ? '' : 'hit', make('b', '', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.slice(5, 7) - 1]), make('small', '', hit === null ? 'no' : some(hit, 'day', 'days'))); box.style.gridColumnStart = String(Number(d.slice(5, 7)) + 1);
     const first = d.slice(0, 4) !== year; year = d.slice(0, 4); return first ? [make('em', '', year), box] : [box];
@@ -198,9 +200,9 @@ function draw(fresh = false) {
   const any = a !== null && (run.done.length > 0 || !over), drawn = any && !run.missing;
   if (any || run.end?.costs) { show('figures', true); sums(run, over); }
   if (drawn) { show('picture', true); chart(run, over, fresh); trade(); choices(run); chosen(); tell(run); }
-  if (over && run.end?.honest) { show('living', true); living(run); }
+  if (drawn || (over && run.end?.honest)) { show('living', true); living(run); }
   if (over && run.end?.costs) { show('ends', true); costs(run); }
-  if (now.all?.length) { show('from', true); money_(); show('all', true); table(); }
+  if (drawn && now.all?.length) { show('from', true); money_(); show('all', true); table(); }
   show('terminal', true); terminal(run); show('again', !going && steps.length > 1);
   show('playing', again); say('play', timer ? 'Pause' : 'Play'); say('speed', speed + 'x'); $('speed').setAttribute('aria-label', 'Speed: ' + speed + ' times'); $('slider').max = steps.length; $('slider').value = place ?? 0;
 }
@@ -258,7 +260,7 @@ $('yes').onclick = async () => {
 };
 $('every').onclick = () => { pick(part); $('scope').focus(); };
 $('all').ontoggle = () => { if (now) table(); };
-$('more-rows').onclick = () => { rows += 60; table(); };
+$('more-rows').onclick = () => { rows += 60; table(); if ($('more-rows').hidden) $('all-rows').focus(); };
 /* Kept in this browser only: neither the app's server nor the agent gets to know it. */
 for (const [id, start] of [['budget', '1000'], ['loss', '10']]) {
   $(id).value = localStorage.getItem('valain-' + id) ?? start;
