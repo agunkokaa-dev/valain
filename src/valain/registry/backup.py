@@ -5,7 +5,8 @@ A copy only ever grows. If the log here is shorter than its copy, or says someth
 stays as it is: then the human must look, and most likely restore it.
 
 limits.json is no log (P10.10): the human may change it at any time, so its copy is replaced by any
-file that is whole. It names the ideas by number, so it is only copied along with their log.
+file that is whole. It names the ideas by number, so it is only copied along with their log, if
+there is one: a ceiling for all tries (P10.16) needs no idea.
 
 A result never changes once it is saved, so its first copy stays for ever. The file of a job grows
 like a log. A round file is written by hand, so its newest version counts; if that is shorter, the
@@ -57,7 +58,7 @@ def back_up(registry: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], l
     names |= {Path(LIMITS) for top in (registry, copies) if (top / LIMITS).exists()}
     held, problems = {}, []
     for name in sorted(names):  # ideas.jsonl comes before limits.json
-        if name.name == LIMITS and "ideas.jsonl" not in held:
+        if name.name == LIMITS and Path("ideas.jsonl") in names and "ideas.jsonl" not in held:
             problems.append(f"{registry / name} was not copied, because ideas.jsonl was not.")
             continue
         try:

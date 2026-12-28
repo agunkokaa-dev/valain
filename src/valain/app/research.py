@@ -11,7 +11,7 @@ from typing import Any
 
 from valain.jobs import files
 from valain.registry.ideas import overview
-from valain.registry.limits import limits
+from valain.registry.limits import ALL, limits
 
 ABOUT = (
     *("kind", "strategy", "source", "made_up", "snapshot", "pairs", "timeframe", "days", "idea"),
@@ -51,7 +51,7 @@ def everything(home: Path) -> dict[str, Any]:
     known, most = _checked(registry), limits(registry)
     ideas = [{**idea, "most": most.get(idea["number"])} for idea in known["ideas"]]
     runs, gone = _runs(home, {False: known["tries"], True: known["made_up"]})
-    return {**known, "ideas": ideas, "runs": runs, "gone": gone}
+    return {**known, "ideas": ideas, "most": most.get(ALL), "runs": runs, "gone": gone}
 
 
 def _runs(home: Path, total: dict[bool, int | None]) -> tuple[list[dict[str, Any]], list[int]]:

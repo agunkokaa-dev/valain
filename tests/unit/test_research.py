@@ -22,7 +22,7 @@ from valain.engine.base import Config, Timerange
 from valain.jobs import files, work
 from valain.registry.backup import COPY, RESULTS, Backup
 from valain.registry.ideas import Ideas, overview
-from valain.registry.limits import limit, limits
+from valain.registry.limits import ALL, limit, limits
 from valain.registry.trials import Registry
 from valain.validation import honest as numbers
 from valain.validation import practice, verdict
@@ -344,6 +344,8 @@ def test_only_the_human_sets_the_most_tries(site: Site) -> None:  # noqa: F811
 
     own, registry = {"Origin": site.own}, site.home / "registry"
     assert ask({"idea": 1, "most": 5}, **own)[0] == 400 and not registry.exists()
+    assert ask({"idea": "all", "most": 7}, **own)[0] == 200  # it needs no idea
+    assert limits(registry) == {ALL: 7} and ask({"idea": "all", "most": None}, **own)[0] == 200
     for reason in ("one", "two"):
         Ideas(registry / "ideas.jsonl").add("SOL", 1.0, "5s", reason)
     kept = (registry / "ideas.jsonl").read_bytes()
@@ -361,7 +363,17 @@ def test_only_the_human_sets_the_most_tries(site: Site) -> None:  # noqa: F811
     for named in ({}, {"Origin": "null"}, {"Origin": "https://example.com"}):
         assert ask({"idea": 1, "most": 5}, **named)[0] == 403
     assert limits(registry) == {1: 500}
-    assert json.loads(site.ask("/api/research")[2])["ideas"][0]["most"] == 500
+    # The ceiling for all tries (P10.16) stands beside them.
+    for most in (8300, 0, None, 8300):
+        assert json.loads(site.ask("/api/research")[2])["most"] == limits(registry).get(ALL)
+        assert ask({"idea": "all", "most": most}, **own) == (200, {"idea": "all", "most": most})
+        assert limits(registry) == {1: 500} | ({} if most is None else {ALL: most})
+    for most in (-1, 1.5, "5", True, 10**7):
+        assert ask({"idea": "all", "most": most}, **own)[0] == 400
+    assert ask({"idea": "all", "most": 5})[0] == 403
+    assert (registry / "limits.json").read_text() == '{"1": 500, "all": 8300}\n'
+    told = json.loads(site.ask("/api/research")[2])
+    assert (told["ideas"][0]["most"], told["most"]) == (500, 8300)
     assert (registry / "ideas.jsonl").read_bytes() == kept
     (registry / "limits.json").write_text("{")
     assert ask({"idea": 1, "most": 5}, **own)[0] == 400  # it must not throw the others away

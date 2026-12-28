@@ -8,7 +8,7 @@ const make = (tag, cls, ...inside) => { const e = document.createElement(tag); i
 const pc = (v) => (v * 100).toFixed(2) + '%', DRAWN = 12, KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' };
 const clock = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-let all = null, chosen = null, typed = false, turn = 0, retry = false; // typed: a limit that isn't saved yet. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
+let all = null, chosen = null, typed = false, typedAll = false, turn = 0, retry = false; // typed: a limit that isn't saved yet, typedAll: the ceiling. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
 const tries = new Map(); // of each run, `ended` if no more will come
 
 async function ask(url, sent) {
@@ -114,6 +114,8 @@ function you(mine) {
 
 function draw() {
   const mine = runs(), idea = all.ideas.find((i) => String(i.number) === key()), real = mine.filter((r) => !r.made_up);
+  $('ceiling').hidden = false; if (!typedAll) $('most-all').value = all.most ?? '';
+  $('left-all').textContent = all.most == null ? 'No ceiling. ' + some(all.tries, 'try', 'tries') + ' on real data so far.' : left(all.tries, all.most);
   const none = !all.ideas.length && !all.runs.length && !all.gone.length;
   $('none').hidden = !none; $('idea').hidden = none; $('choose').hidden = none; if (none) return;
   const names = [...all.ideas].reverse().map((i) => [i.number, i.number + '. ' + i.reason.split('\n')[0].slice(0, 60)]);
@@ -132,13 +134,19 @@ function draw() {
   $('left').textContent = left(idea.tries, idea.most) + (idea.made_up ? ' On made-up data: ' + left(idea.made_up, idea.most) : '');
 }
 
-async function limit(most) {
-  $('refused').textContent = ''; const idea = Number(key()), j = await ask('/api/limit', { idea, most });
-  if (j.error) $('refused').textContent = j.error; else { all.ideas.find((i) => i.number === idea).most = j.most; typed = false; draw(); backup(); }
+/* idea: its number, or 'all' for the ceiling. end: of the names of the parts of that form */
+async function limit(idea, most, end) {
+  $('refused' + end).textContent = ''; const j = await ask('/api/limit', { idea, most });
+  if (j.error) { $('refused' + end).textContent = j.error; return; }
+  if (idea === 'all') { all.most = j.most; typedAll = false; } else { all.ideas.find((i) => i.number === idea).most = j.most; typed = false; }
+  draw(); backup();
 }
-$('limit-form').onsubmit = (e) => { e.preventDefault(); if ($('most').value === '') { $('refused').textContent = 'Write a number, or press “No limit”.'; return; } limit(Number($('most').value)); };
+for (const [form, end, whose, none] of [['limit-form', '', () => Number(key()), 'No limit'], ['ceiling-form', '-all', () => 'all', 'No ceiling']]) {
+  $(form).onsubmit = (e) => { e.preventDefault(); if ($('most' + end).value === '') { $('refused' + end).textContent = 'Write a number, or press “' + none + '”.'; return; } limit(whose(), Number($('most' + end).value), end); };
+  $('free' + end).onclick = () => limit(whose(), null, end);
+}
 $('most').oninput = () => { typed = true; history.replaceState(null, '', '#' + key()); }; // a new idea must not take this one's place now
-$('free').onclick = () => limit(null);
+$('most-all').oninput = () => { typedAll = true; };
 $('which').onchange = (e) => { location.hash = e.target.value; };
 addEventListener('hashchange', () => { chosen = null; typed = false; $('refused').textContent = ''; if (all) draw(); });
 

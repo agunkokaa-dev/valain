@@ -15,6 +15,27 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P7.12, first part: the design of "do Claude's ideas beat chance?" (Claude Code)
+- Did: docs/spec/chance-check.md fixes everything before the first run: the hashes of 30 ideas by Claude and 30 random texts, how the random ones are drawn, the order of the 57 runs, what a failed run means, and the measure with its whole table. `tests/fixtures/random_rules.py` draws the texts, `random_rules.txt` has them. Random text i has the sides, the number of conditions, the stop, the longest hold and about the trade frequency of Claude's idea i. Only the conditions are chance
+- **What the human should know before the merge:** unless Claude's advantage is large, the check will most likely say "not reached". The example in the plan, on which decision 5 was made, has 10% of the random ideas earning. On 40 made-up worlds where only luck can earn, 10.1 of 30 did (a third), and 9.6 of Claude's. Then Claude needs about 18 of 30, and a true share of 60% is noticed in 55% of the cases, one of 50% in 26%. The table and the decision stay as they were accepted. Whoever wants another measure has to say so before the first run
+- No text ran, no real data was read, and no try was added: still 2,840
+- Proof: `tests/unit/test_random_rules.py` (the same seed gives the same 30 texts, the design has their hashes, each has the frame of its idea, the table against a count of every deal, the power against the two numbers of the plan). `compile_strategy` of the MCP server gave the hash of the design for all 60
+- Review by a fresh subagent: 0 critical, 1 high, 5 medium, 4 low. High, fixed: the design used the 10% example and didn't say how likely luck is. Medium, fixed: the made-up funding rate was unrealistic, so two random texts would hardly ever have traded (all 30 were drawn again); a fault of the PC could have counted against one side; two results by Claude are known already and both are wins, which the design now weighs; one wrong sentence about long trades; and nothing had checked the frames against Claude's texts. The low ones are fixed too, except that no test pins the settings table. It looked a second time at the corrected version: 0 critical, 0 high, 1 medium, 3 low. Medium, fixed: made-up prices jumped past the stops but trades were filled at the stop, so our first number for luck (12.2 of 30) was too high. Low, fixed: a repair of Valain's code between the runs, three kinds of failed runs that two people could have counted differently, and the guess in the funding rate
+- Status: In progress
+- Decisions: —
+- Next: the human merges P10.15, P10.16 and this one in this order, sets the ceiling to 8,300, and starts a new session with the same goal
+
+## 2026-12-28: P10.16: a ceiling for all tries, and no exam through the server (Claude Code)
+- Did: on the Research page the human can set one number for all tries on real data together, with an idea or without. The MCP server refuses a run that would go past it, before its job is written. Without a ceiling all is as before. It is `"all"` in `registry/limits.json`, so the backup has it, now also if no idea was ever saved. If that file is damaged, no run on real data starts
+- `start_verdict` with `open_exam` is refused on real data as long as D-034 stands. That is the constant `EXAMS_OPEN` in `mcp_server/server.py` and no setting: opening it takes a decision and a pull request. The texts for the agent say so
+- No count, no check and no answer changes. It only holds back an agent that can't change files
+- Proof: `test_the_ceiling_holds_back_every_run_on_real_data` (backtest, search and verdict, with and without an idea: one try too few is refused and nothing is written, just enough starts), `test_no_exam_is_started_however_often_it_is_asked_for`, `test_a_ceiling_is_copied_without_any_idea`, and the ceiling in `page_check.mjs`. All with made-up data and a made-up engine. The page was looked at in headless Chrome on an empty project
+- Review by a fresh subagent: 0 critical, 0 high, 1 medium, 5 low. It found no way past the ceiling and no way to an exam. Medium, fixed: no test had an idea with a limit of its own under the ceiling. Low, fixed: two more gaps in that test, both forms of the page, and two sentences in the docs
+- Not changed: `research-round.md` says to leave an idea out if a run is refused because of a limit. If the ceiling refuses it, the next ones are refused too, and the server says to ask the human
+- Status: Done
+- Decisions: D-039
+- Next: the human merges P10.15 and this one, sets the ceiling, and starts a new session, because a server that is running keeps the old limits
+
 ## 2026-12-28: P10.15: the backup also copies the results (Claude Code)
 - Did: the backup copies `reports/practice/*.json`, `reports/verdicts/*.json` and `*.md`, `reports/rounds/*.md` and `build/jobs/*.jsonl` too, into the same folders in `valain-backup/`. A saved result never changes, so its first copy is never replaced: if the two differ, both stay and the Backup page says so. The file of a job grows like a log. Of a round file the newest version counts, unless it is empty; if it is shorter, the older copy stays beside it. While a run is going the results wait, and its runner copies them at the end
 - The page says that the folder has to be your own and not shared (Rule D5), how to put everything back, and what doesn't come back

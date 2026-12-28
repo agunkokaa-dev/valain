@@ -122,6 +122,23 @@ await new Promise((r) => wait(r, 50)); assert.equal(asked.length, before); asser
 await again(all); assert.ok(asked.length > before);
 assert.ok(asked.every(([url, sent]) => sent === undefined && /^\/api\/(backup|research|jobs\/\d+)$/.test(url)), JSON.stringify(asked)); // only questions, and none about the human
 
+/* The ceiling for all tries (P10.16): it goes to the app under the name `all`, and an answer of the app is what the page shows. What is being typed isn't lost when the page asks again. */
+const press = (id) => $(id).onsubmit({ preventDefault() {} }), sent = () => asked.filter(([url]) => url === '/api/limit').map(([, s]) => JSON.parse(s.body)), tries = told.tries.toLocaleString('en-US');
+assert.deepEqual([seen('ceiling'), $('most-all').value, said('left-all')], [true, '', 'No ceiling. ' + tries + ' tries on real data so far.']);
+press('ceiling-form'); assert.deepEqual([said('refused-all'), sent()], ['Write a number, or press “No ceiling”.', []]);
+move('most-all', 8300); await again({ ...all, '/api/research': { ...told, gone: [9] } }); assert.equal($('most-all').value, '8300');
+await again(all); answers['/api/limit'] = { idea: 'all', most: 8300 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50));
+assert.deepEqual([sent(), said('refused-all'), said('left-all')], [[{ idea: 'all', most: 8300 }], '', '0 tries used, 8,300 left.']);
+answers['/api/limit'] = { error: 'Not changed: x' }; $('free-all').onclick(); await new Promise((r) => wait(r, 50));
+assert.deepEqual([sent().at(-1), said('refused-all'), said('refused'), said('left-all')], [{ idea: 'all', most: null }, 'Not changed: x', '', '0 tries used, 8,300 left.']);
+
+/* Both forms, each with its own text: the limit of the idea goes out with the number of the idea, and saving one form leaves what is being typed in the other. */
+move('most', 70); move('most-all', 9000); await again(all); assert.deepEqual([$('most').value, $('most-all').value], ['70', '9000']);
+answers['/api/limit'] = { idea: 1, most: 70 }; await press('limit-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most-all').value], [{ idea: 1, most: 70 }, '9000']);
+move('most', 80); answers['/api/limit'] = { idea: 'all', most: 9000 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most').value], [{ idea: 'all', most: 9000 }, '80']);
+await again({ ...all, '/api/research': { ...told, most: 5 } }); assert.deepEqual([$('most').value, String($('most-all').value)], ['80', '5']); // the saved ceiling isn't typed text any more
+answers['/api/limit'] = { idea: 1, most: null }; $('free').onclick(); await new Promise((r) => wait(r, 50)); assert.deepEqual(sent().at(-1), { idea: 1, most: null }); await again(all);
+
 /* If the newest result has no such number, there is no answer, no bar and no sentence */
 const older = structuredClone(told); for (const r of older.runs) if (r.honest) { delete r.honest.worst_fall_share; delete r.honest.survival; }
 await again({ ...all, '/api/research': older });
@@ -133,9 +150,9 @@ assert.deepEqual([said('title'), $('runs').children.map((row) => Number.parseInt
 location.hash = '1'; await again({ ...all, '/api/research': { ...told, runs: [] } });
 assert.deepEqual([seen('table'), seen('norun'), said('norun').startsWith('There is no practice run to show, but the record keeps '), seen('luck'), seen('map')], [false, true, true, false, false]);
 /* Nothing but a file that can't be read: it is named, instead of "No ideas and no runs yet" */
-await again({ ...all, '/api/research': { ideas: [], runs: [], gone: [1] } });
+await again({ ...all, '/api/research': { ideas: [], tries: 0, runs: [], gone: [1] } });
 assert.deepEqual([seen('none'), said('norun'), seen('gone'), said('gone')], [false, 'No run to show.', true, 'Run 1 isn’t shown: its file is gone or can’t be read. It may belong here.']);
-await again({ ...all, '/api/research': { ideas: [], runs: [], gone: [] } }); assert.deepEqual([seen('none'), seen('idea'), said('problem')], [true, false, '']);
+await again({ ...all, '/api/research': { ideas: [], tries: 0, runs: [], gone: [] } }); assert.deepEqual([seen('none'), seen('idea'), seen('ceiling'), said('problem')], [true, false, true, '']);
 /* An app that wasn't restarted after an update sends nothing about lost files */
 const { gone, ...before13 } = told; await again({ ...all, '/api/research': before13 }); assert.deepEqual([said('problem'), seen('table'), said('gone')], ['', true, '']);
 console.log('OK');
