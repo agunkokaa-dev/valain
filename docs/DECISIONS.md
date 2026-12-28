@@ -536,12 +536,12 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Task: P7.12
 - Context: with 30 random texts the check would often miss a real advantage. By luck alone about a third of the random texts earn on made-up coins. If 60% of Claude's ideas earn in truth, against 33% of the random ones, the check notices it in 56% of the cases with 30 random texts, and in 76% with 90. More ideas by Claude would help more, but they would have to be written now, after the design was known.
 - **What was known:** only the results of ideas 1 to 3 and the verdict of round 1. No backtest of ideas 4 to 30 and none of a random text had run: `list_jobs` showed jobs 1 to 4 and nothing else.
-- Decision: random texts 31 to 90 are added before the first run.
+- Decision: random texts 31 to 90 are added before the first run. The commit with this entry is pushed before it, and the runs start from the branch `task/P7.12-result`, without a merge in between.
   - Texts 1 to 30 stay exactly as they are. The others come from the same program and the same seed. Text i takes frame ((i - 1) mod 30) + 1, and no two texts enter by the same conditions.
-  - The measure stays: above 0 after real costs with 30 trades or more, and Fisher's exact test, one-sided, at 5%. It is now for 30 against 90, so its table is new.
+  - The measure stays: above 0 after real costs with 30 trades or more, and Fisher's exact test, one-sided, at 5%. It is now for 30 against 90, so its table is new. The table in chance-check.md replaces the one in section 4 of the plan, which D-039, answer 5, names.
   - Everything else in [chance-check.md](spec/chance-check.md) stays: coins, days, money, the order, and what a failed run means.
 - Consequences:
   - It takes 117 tries and not 57. The registry goes from 2,840 to about 2,957, far below the ceiling of 8,300. Every try makes later verdicts a little stricter.
-  - Claude begins with 2 of 3 ideas that earned. With 90 random texts that head start weighs a little more: a false "reached" comes in 4% to 8% of the cases if 20% to 50% of the random texts earn, and in 11% if only 10% do. So the comparison without ideas 1 to 3 is written down too. It takes the random texts with the same frames, now 81, and it still decides nothing.
+  - Claude begins with 2 of 3 ideas that earned. With 90 random texts that head start weighs more, in Claude's favour: if in truth both sides are equally good, a false "reached" goes from 5% to 11% of the cases if 10% earn, from 5% to 8% if 20% do, from 4% to 5% if a third do, and it is higher still below 10%. So the comparison without ideas 1 to 3 is written down too. It takes the random texts with the same frames, now 81, and it still decides nothing.
   - Three random texts share each frame, and all 120 trade the same coins on the same days. So 90 tell a little less than 90 separate ones would.
   - "Not reached" still stops the loop for good (D-039, answer 5). No check, limit or cost of a verdict changes (Rule I7).

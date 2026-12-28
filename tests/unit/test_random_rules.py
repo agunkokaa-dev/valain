@@ -62,9 +62,8 @@ def test_the_number_that_claude_needs() -> None:
             least = chance.needed(random_ones, n, m)
             assert (least is not None and claude >= least) == (chance_of_luck <= 0.05)
     rows = re.findall(r"^\| (\d+)(?: to (\d+))? \| (\d+) \|$", DESIGN.read_text("utf-8"), re.M)
-    table = {c: int(least) for a, b, least in rows for c in range(int(a), int(b or a) + 1)}
-    assert list(table) == list(range(81))
-    assert list(table.values()) == [chance.needed(c) for c in table]
+    table = [(c, int(least)) for a, b, least in rows for c in range(int(a), int(b or a) + 1)]
+    assert table == [(c, chance.needed(c)) for c in range(81)]
     assert {chance.needed(c) for c in range(81, 91)} == {None}
 
 
@@ -72,6 +71,12 @@ def test_how_often_an_advantage_is_noticed() -> None:
     """The numbers of the plan and of D-040, and for small numbers every pair of results."""
     assert [round(chance.noticed(x, 0.1, 30, 30), 2) for x in (0.4, 0.2)] == [0.8, 0.16]
     assert [round(chance.noticed(0.6, 1 / 3, 30, m), 2) for m in (30, 90)] == [0.56, 0.76]
+    rows = re.findall(r"^\| (\d+)%.*?((?: \| \d+%){6}) \|$", DESIGN.read_text("utf-8"), re.M)
+    assert [int(name) for name, _ in rows] == [10, 20, 30, 33, 40, 50]
+    for name, cells in rows:
+        share = 1 / 3 if name == "33" else int(name) / 100
+        told = [f"{chance.noticed(x / 10, share):.0%}" for x in range(4, 10)]
+        assert re.findall(r"\d+%", cells) == told
     n, m = 3, 7
     total = 0.0
     for deal in product((0, 1), repeat=n + m):

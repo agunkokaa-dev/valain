@@ -44,10 +44,10 @@ No branch is switched and no code is changed while a job is running: the runner 
 |---|---|
 | `task/P10.15-back-up-results` | P10.15 as in section 2 of the plan. Also: D-039 with the five decisions, the rows P7.12 and P10.15 to P10.17 in TASKS, the plan as Accepted, and the three research documents |
 | `task/P10.16-hard-limits` | P10.16 as in section 3 of the plan, with a field for the ceiling on the Research page |
-| `task/P7.12-claude-or-chance` | The design in `docs/spec/chance-check.md`, the program that draws the random texts in `tests/fixtures/`, and the 30 texts it drew. No run |
+| `task/P7.12-claude-or-chance` | The design in `docs/spec/chance-check.md`, the program that draws the random texts in `tests/fixtures/`, and the 30 texts it drew (90 since D-040). No run |
 
 - D-039 says honestly that decisions 1 and 2 were accepted before round 1, and the other three after its backtests were known. It also holds the two changes at the top of this file.
-- The design of P7.12 names: the seed, how a text is drawn, the hashes of all 30 texts by Claude (ideas 1 to 30) and all 30 random ones, the order of the runs, and the measure of section 4 of the plan with its table for 30 against 30. A text that the bias gates block, or that fails twice, counts as "didn't earn". The random texts use 1h candles and about as many rules as Claude's.
+- The design of P7.12 names: the seed, how a text is drawn, the hashes of all 30 texts by Claude (ideas 1 to 30) and all 30 random ones (90 since D-040), the order of the runs, and the measure of section 4 of the plan with its table for 30 against 30. A text that the bias gates block, or that fails twice, counts as "didn't earn". The random texts use 1h candles and about as many rules as Claude's.
 - Tests of the exam lock use made-up data or a fake engine. Never try it with a real exam call.
 
 **3. Stop**, on the last branch, with green CI. Tell the human:
@@ -59,6 +59,8 @@ No branch is switched and no code is changed while a job is running: the runner 
 
 **Check first.** The three pull requests are merged (`gh pr view`), `main` is checked out and up to date (`git pull --ff-only`), and `registry/limits.json` holds the ceiling: looking at this one file is allowed. Then the checks for running jobs, power, Docker and memory in part 1 of research-round.md. Stop at the first "no".
 
+**Then extend the design** to 90 random texts by D-040, on a branch `task/P7.12-result` made from `main`. It is reviewed, committed and pushed before the first run, and the runs start from that branch.
+
 **Run** ideas 4 to 30 and then the 90 random texts, in the order of the design, with the settings of part 3 of research-round.md. Before each start, `compile_strategy` must give the hash of the design.
 
 - Write the job number into `reports/rounds/02.md` (random ones: `reports/rounds/random.md`) right after the start, and the trades and the result after real costs when it is done.
@@ -66,7 +68,7 @@ No branch is switched and no code is changed while a job is running: the runner 
 - One that failed because of Docker or the engine is started **once** more. If three in a row fail, stop.
 - Ideas 1 to 3 have their first backtest already: jobs 1 to 3. Don't run them again.
 
-**The answer.** Count on both sides how many earned more than 0 after real costs with 30 trades or more, and compare with the table of the design. Write the result into `docs/spec/chance-check.md`, whatever it is, on a branch `task/P7.12-result` with a pull request.
+**The answer.** Count on both sides how many earned more than 0 after real costs with 30 trades or more, and compare with the table of the design. Write the result into `docs/spec/chance-check.md`, whatever it is, on the same branch with a pull request.
 
 - **Not reached:** the loop stops for good (decision 5). Say so in the plan and in TASKS, set P10.17 to `Dropped`, and the goal is finished.
 - **Reached:** it is no proof, because Claude has read about these years. Go on with part D.

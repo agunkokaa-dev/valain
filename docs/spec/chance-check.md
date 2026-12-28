@@ -22,7 +22,7 @@ Status: **design finished, nothing has run yet.** §1 was written and committed 
 
 - Ideas 1 to 3 are those of round 1. Their first backtest counts (jobs 1 to 3), and they don't run again.
 - Ideas 4 to 30 were written down before any of them ran. Their texts are in `reports/rounds/`, which stays on the human's PC. The hashes below fix them.
-- **What was known when this was written:** the results of ideas 1 to 3, and the practice verdict on idea 1. Two of the three count as "earned" by the measure below, 1 and 3. Ideas 4 to 30, this design and its extension came after that. So Claude begins with 2 of 3, which makes a false "reached" likelier: between 4% and 8% if 20% to 50% of the random texts earn, and 11% if only 10% do, instead of 3%. To show whether that decided, §2 will also say how ideas 4 to 30 did against the 81 random texts with the same frames (4 to 30, 34 to 60 and 64 to 90). That second number decides nothing.
+- **What was known when this was written:** the results of ideas 1 to 3, and the practice verdict on idea 1. Two of the three count as "earned" by the measure below, 1 and 3. Ideas 4 to 30, this design and its extension came after that. So Claude begins with 2 of 3, which makes a false "reached" likelier: between 4% and 8% if 20% to 50% of the random texts earn, 11% if only 10% do, and still more below that, instead of 3%. To show whether that decided, §2 will also say, as two counts, how ideas 4 to 30 did against the 81 random texts with the same frames (4 to 30, 34 to 60 and 64 to 90). That second comparison decides nothing.
 
 ### How a random text is drawn
 
@@ -45,7 +45,7 @@ The conditions are drawn from twelve kinds, each at most once per text. The firs
 
 - Which way is drawn too, with the same chance: "buy after a rise" is as likely as "buy after a fall". The short side is the mirror image of the long side.
 - The numbers in a condition come from short lists of usual values, such as 12, 24, 48, 72, 120, 168 or 240 hours.
-- **How often it trades** belongs to the frame as well. Each text is tried on one year of a made-up coin that has no pattern to earn from. One that opens less than half or more than twice as many trades there as Claude's idea with this number, or fewer than 5, is drawn again. So is one that enters by the same conditions as an earlier one. In that year the 90 random texts open 45 trades in the middle and 2,043 for every 30 of them, those of Claude 41 and 1,814.
+- **How often it trades** belongs to the frame as well. Each text is tried on one year of a made-up coin that has no pattern to earn from. One that opens less than half or more than twice as many trades there as the idea whose frame it has, or fewer than 5, is drawn again. So is one that enters by the same conditions as an earlier one. In that year the 90 random texts open 45 trades in the middle and 2,043 for every 30 of them, those of Claude 41 and 1,814.
 - **Texts 1 to 30 were drawn three times, always before any of them ran.** The first draft didn't look at how often they trade: it was 2.5 times as often as Claude's, so the costs would have decided, in Claude's favour. The second had a made-up funding rate that changed at random every 8 hours. Two of its texts would hardly ever have traded on real coins, again in Claude's favour. Now the rate follows Binance's formula and lasts for days. Texts 31 to 90 were drawn once, with this last version.
 
 ### The runs
@@ -124,9 +124,9 @@ If 81 or more random texts earn, Claude can't reach it any more. The table is Fi
 
 - **"Not reached" doesn't mean that Claude is no better than chance.** It means that 30 ideas couldn't show it. The loop stops then all the same, because that is what was decided.
 - In the same worlds 9.6 of Claude's texts earned on average, and the check gave a false "reached" in none of the 40. So the frames are about equally lucky. The worlds are a guess at real ones: 3 coins that move together, 3 years, 0.11% costs per trade, stops that fill a little late, funding payments left out. `python tests/fixtures/random_rules.py luck` repeats it for the random texts.
-- **The 5% is a rough guide.** All 120 trade the same coins on the same days, so they rise and fall together. And three random texts share each frame, so 90 of them tell a little less than 90 separate ones would.
+- **The 5% is a rough guide.** All 120 trade the same coins on the same days, so they rise and fall together. And three random texts share each frame, so 90 of them tell a little less than 90 separate ones would. The table above is a rough guide for the same reason: in the made-up worlds the number of lucky ones differs more from world to world (by 7.5) than it would among separate texts (by 4.5).
 - **Chance here means these twelve kinds of conditions.** Claude wrote the program that draws them, and it knew the first three results.
-- **How often the random texts really trade isn't known.** The made-up funding rate is a guess, and texts 5, 9 and 74 depend on it most: with a stronger link to the price they could stay below 30 trades. Some of Claude's ideas are as rare.
+- **How often the random texts really trade isn't known.** The made-up funding rate is a guess, and texts 5, 9 and 74 depend on it most: with a stronger link to the price they could stay below 30 trades. Text 44, without funding, is close to 30 too. Some of Claude's ideas are as rare.
 - It says nothing about whether Claude learns from round to round, because all ideas were written at once.
 
 ### The 120 texts

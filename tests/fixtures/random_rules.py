@@ -259,7 +259,7 @@ if __name__ == "__main__":
         with ProcessPoolExecutor(4) as pool:
             found = list(pool.map(lucky, range(1, WORLDS + 1)))
         print(sorted(found), f"on average {sum(found) / WORLDS:.1f} of {TEXTS}")
-        for chance in (0.1, 0.2, 0.3, 0.4, 0.5):
+        for chance in (0.1, 0.2, 0.3, 1 / 3, 0.4, 0.5):
             told = (f"{share:.0%}: {noticed(share, chance):.0%}" for share in SHARES)
             print(f"random {chance:.0%}, noticed if Claude's is", ", ".join(told))
     else:
