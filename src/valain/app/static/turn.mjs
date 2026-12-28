@@ -41,8 +41,9 @@ export function space(holder, canvas, buttons, picked) {
     const front = near([0.5, 0, 1], [0.5, 0, 0]) ? 1 : 0, beside = near([1, 0, 0.5], [0, 0, 0.5]) ? 1 : 0, foot = view.pitch < 0.12 ? scene.low : 0, [ox, oy] = see([0.5, foot, 0.5]), out = (at, by) => { const [px, py] = see(at), dx = px - ox, dy = py - oy + 1e-3, far = Math.hypot(dx, dy); return [dx / far * by, dy / far * by + 5]; }; // from the side the numbers go below what hangs under the ground
     const name = (text, at) => { const [dx, dy] = out(at, 40); put(text, at, '#f4f2fb', [dx, dy], Math.abs(dx) < 16 ? 'center' : dx > 0 ? 'left' : 'right'); };
     const edge = Math.abs(Math.sin(view.yaw)), alongX = edge < 0.93, alongZ = view.pitch > 0.12 || edge > 0.35; // a side that is seen from its end has no room for numbers
-    if (alongX) { for (const m of x.marks) put(m.text, [m.at, foot, front], undefined, out([0.5, foot, front], 20)); name(x.name, [0.5, foot, front]); }
-    if (alongZ) { for (const m of z.marks) put(m.text, [beside, foot, m.at], undefined, out([beside, foot, 0.5], 20)); name(z.name, [beside, foot, 0.5]); }
+    const row = (marks, place, by) => { let last = null; for (const m of marks) { const at = place(m), [px, py] = see(at); if (last && Math.hypot(px - last[0], (py - last[1]) * 1.4) < 8 + g.measureText(m.text).width) continue; last = [px, py]; put(m.text, at, undefined, by); } }; // a number without room is left out
+    if (alongX) { row(x.marks, (m) => [m.at, foot, front], out([0.5, foot, front], 20)); name(x.name, [0.5, foot, front]); }
+    if (alongZ) { row(z.marks, (m) => [beside, foot, m.at], out([beside, foot, 0.5], 20)); name(z.name, [beside, foot, 0.5]); }
     if (view.pitch < 1.35) { const corner = [[0, 0], [0, 1], [1, 0], [1, 1]].reduce((a, b) => see([b[0], 0, b[1]])[0] < see([a[0], 0, a[1]])[0] ? b : a); for (const m of now.y) put(m.text, [corner[0], m.value, corner[1]], undefined, [-8, 4], 'right'); const [a, b] = [scene.low, scene.high].map((y) => see([corner[0], y, corner[1]])); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = '#5a5470'; g.lineWidth = 1; g.stroke(); }
     if (scene.luck !== null) put(now.said, [0.5, scene.luck, 0], ORANGE, [0, -7]);
   }

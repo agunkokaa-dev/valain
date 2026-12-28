@@ -71,6 +71,7 @@ const press = (turn) => buttons.find((b) => b.dataset.turn === turn).onclick(), 
 holder.onpointermove({}); holder.onpointerup({}); heard.resize(); same([paints, picks], [0, []]); // nothing to show yet
 it.show(what); same([paints, it.look(), canvas.width, canvas.height, [...texts].sort()], [1, START, 1600, 800, ['7', '8', '9', 'Luck 1.50', 'a', 'b']]);
 it.show({ ...what, scene: { ...lucky, luck: null } }); assert.ok(!texts.includes('Luck 1.50')); it.show(what);
+{ const many = Array.from({ length: 200 }, (_, i) => ({ at: i / 199, text: 'w' + i })); it.show({ ...what, z: { name: 'b', marks: many } }); const n = texts.filter((v) => /^w/.test(v)).length; assert.ok(texts.includes('w0') && n > 3 && n < 30, n + ' numbers'); it.show(what); } // those without room are left out
 /* A click picks, a drag turns. The other button does nothing. */
 const at = (t) => { const [a, b] = it.where(t); return { clientX: a + 10, clientY: b + 20, button: 0 }; }, click = (t) => { holder.onpointerdown(at(t)); holder.onpointerup(at(t)); };
 click(lucky.tries[7]); same(picks, [lucky.tries[7]]); const before = it.look(); holder.onpointerdown({ clientX: 100, clientY: 100, button: 0 }); holder.onpointermove({ clientX: 103, clientY: 100 }); same(it.look(), before); holder.onpointermove({ clientX: 200, clientY: 50 }); holder.onpointerup({ clientX: 200, clientY: 50 });
