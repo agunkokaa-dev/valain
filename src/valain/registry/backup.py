@@ -1,23 +1,30 @@
-"""Copy the logs of registry/ to another folder (P10.4). They exist nowhere else and can't be
-rebuilt.
+"""Copy the logs of registry/ and the saved results to another folder (P10.4, P10.15). They exist
+nowhere else and can't be rebuilt.
 
 A copy only ever grows. If the log here is shorter than its copy, or says something else, the copy
 stays as it is: then the human must look, and most likely restore it.
 
 limits.json is no log (P10.10): the human may change it at any time, so its copy is replaced by any
 file that is whole. It names the ideas by number, so it is only copied along with their log.
+
+A result never changes once it is saved, so its first copy stays for ever. The file of a job grows
+like a log. A round file is written by hand, so its newest version counts; if that is shorter, the
+older one stays beside it under another name.
 """
 
 import contextlib
+import errno
 import json
 import os
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from valain.jobs.files import RUNNING
 from valain.registry.ideas import Ideas
 from valain.registry.limits import FILE as LIMITS
 from valain.registry.limits import limits
@@ -27,6 +34,15 @@ from valain.registry.trials import GENESIS, Log, Registry, busy, locked
 COPY = Path("valain-backup", "registry")
 # A cloud program may leave files of its own beside a copy, such as trials-MYPC.jsonl
 LOGS = ("ideas.jsonl", "*/trials.jsonl", "*/bias.jsonl")
+# By folder of the project. Pages (.html) stay out: they are large, and the JSON has every number
+JOBS, ROUNDS = "build/jobs", "reports/rounds"
+RESULTS = {
+    JOBS: ("*.jsonl",),
+    "reports/practice": ("*.json",),
+    ROUNDS: ("*.md",),
+    "reports/verdicts": ("*.json", "*.md"),
+}
+NAMED = 3  # files that a problem names, of all that have it
 RUNS = "a copy is still running. Try again in 10 minutes. If that doesn't help, start Valain again"
 
 
@@ -54,6 +70,72 @@ def back_up(registry: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], l
         except ValueError as e:
             problems.append(str(e))
     return held, problems
+
+
+def back_up_results(
+    home: Path, folder: Path
+) -> tuple[dict[str, tuple[int, str]], list[str]] | None:
+    """The same for the saved results: how many files of each kind have a good copy. Nothing in a
+    file is shown to anybody: some are of an exam.
+
+    None: a run is going. Then nothing is copied, because a file may be half written; its runner
+    does it at the end."""
+    # shortcut: it reads every file and its copy each time, some 100 KB per run. Compare sizes and
+    # times instead once thousands of runs make that slow.
+    held, problems = {}, []
+    for kind, patterns in RESULTS.items():
+        good, odd, bad = 0, [], []
+        copies = folder / COPY.parent / kind
+        for source in sorted(p for pattern in patterns for p in (home / kind).glob(pattern)):
+            target = copies / source.name
+            try:
+                raw = source.read_bytes()
+            except OSError as e:
+                bad.append(f"{source} could not be read: {e.strerror or e}")
+                continue
+            if busy(home / RUNNING):  # asked after reading: a run may have begun in between
+                return None
+            try:
+                if _result(raw, target, kind):
+                    good += 1
+                else:
+                    odd.append(source.name)
+            except (OSError, ValueError) as e:
+                why = (isinstance(e, OSError) and e.strerror) or e
+                bad.append(f"{target} could not be written: {why}")
+                if isinstance(e, OSError) and e.errno == errno.ENOSPC:
+                    break  # a full drive has no room for the others either
+        if bad:
+            more = f", and {len(bad) - 1:,} more like it" if len(bad) > 1 else ""
+            problems.append(f"{bad[0]}{more}. It is tried again later.")
+        if odd:
+            more = f" and {len(odd) - NAMED:,} more" if len(odd) > NAMED else ""
+            problems.append(
+                f"In {home / kind}, {', '.join(odd[:NAMED])}{more} differ from the copy in "
+                f"{copies}. Nothing was replaced. Look which one is right. If it is the copy, put "
+                "it back over yours. If it is yours, give the copy another name, then a new one is "
+                "made; if you deleted the whole folder here before, rename the whole one there."
+            )
+        if good:
+            held[kind] = (good, "")
+    return held, problems
+
+
+def _result(raw: bytes, target: Path, kind: str) -> bool:
+    """Copy one file if that can't harm its copy. Whether both are the same now."""
+    try:
+        old = target.read_bytes()  # not exists(): that says no if a network folder is gone
+    except FileNotFoundError:
+        old = None
+    if raw == old:
+        return True
+    if old is not None and kind == ROUNDS and raw.strip(b"\0\r\n\t "):  # a crash can empty a file
+        if len(raw) < len(old):  # it may be another round with this number, or cut off
+            _put(old, target.with_name(f"{target.name}.before-{datetime.now(UTC):%Y%m%dT%H%M%S%f}"))
+    elif old is not None and not (kind == JOBS and raw.startswith(old)):
+        return False
+    _put(raw, target)
+    return True
 
 
 def _log(path: Path) -> Log:
@@ -105,6 +187,21 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
         raise ValueError(" ".join(said))
     if target.exists() and raw == old:
         return _held(target)
+
+    def checked(new: Path) -> tuple[int, str]:
+        try:
+            return _held(new)
+        except ValueError as e:
+            why = str(e).replace(str(new), str(source))
+            raise ValueError(f"{why}. It was not copied.") from e
+
+    return _put(raw, target, checked)
+
+
+def _put(
+    raw: bytes, target: Path, check: Callable[[Path], tuple[int, str]] = lambda _: (1, "")
+) -> tuple[int, str]:
+    """Write the copy in one step. check: says what is in the new file, or that it is damaged."""
     target.parent.mkdir(parents=True, exist_ok=True)
     new = target.with_name(target.name + ".part")
     try:
@@ -112,11 +209,7 @@ def _copy(source: Path, target: Path) -> tuple[int, str]:
             f.write(raw)
             f.flush()
             os.fsync(f.fileno())
-        try:
-            held = _held(new)
-        except ValueError as e:
-            why = str(e).replace(str(new), str(source))
-            raise ValueError(f"{why}. It was not copied.") from e
+        held = check(new)
         if new.read_bytes() != raw:
             raise ValueError(f"{target} could not be written correctly.")
         _replace(new, target)
@@ -140,8 +233,9 @@ class Backup:
     """Copies in a thread of its own, because a drive that is asleep or gone can take long.
 
     registry/backup.json holds the folder the human chose, and of each log the last good copy: when
-    it was made, its entries and its last hash. So the page can tell them when the drive isn't
-    there. problems: of the last copy, whoever made it, the app or the runner of a job.
+    it was made, its entries and its last hash. Of the results: how many files. So the page can tell
+    them when the drive isn't there. problems, and those of the results: of the last copy, whoever
+    made it, the app or the runner of a job. waits: the results are copied once a run has ended.
     """
 
     patience = 3.0  # seconds that state() waits for a copy that is still running
@@ -173,7 +267,7 @@ class Backup:
             problems += found
         except TimeoutError:
             busy = True
-        note: dict[str, Any] = {"folder": "", "logs": {}, "problems": []}
+        note = self._empty("")
         try:
             if self._choice.exists():
                 note = self._note()
@@ -182,7 +276,8 @@ class Backup:
         return {
             "folder": note["folder"],
             "logs": [{"name": name, **log} for name, log in sorted(note["logs"].items())],
-            "problems": problems + ([] if busy else note["problems"]),
+            "problems": problems + ([] if busy else note["problems"] + note["results"]),
+            "waits": note["waits"],
             "same_drive": same,
             "busy": busy,
         }
@@ -196,17 +291,32 @@ class Backup:
             # Two programs on one project: the slower must not put an older log over a newer one
             with locked(self.registry / "backup.json.lock"):
                 note = self._note()
-                held, problems = back_up(self.registry, Path(note["folder"]))
+                folder = Path(note["folder"])
+                held, problems = back_up(self.registry, folder)
                 note["problems"] = problems
-                now = f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}"
-                for name, (entries, head) in held.items():
-                    note["logs"][name] = {"time": now, "entries": entries, "head": head}
-                self._write(note)
-            folder = Path(note["folder"])
+                self._noted(note, held)  # now, because the results may take long
+                found = back_up_results(self.home, folder) if folder.is_dir() else ({}, [])
+                note["waits"] = found is None
+                if found is not None:  # else what was wrong with a result is still wrong
+                    held, note["results"] = found
+                    self._noted(note, held)
+                    problems = problems + note["results"]
+                else:
+                    self._write(note)
             here = self.registry.stat().st_dev
             return [], folder.is_dir() and os.stat(folder).st_dev == here
         except Exception as e:  # whatever it is, the human must see that there is no good copy
             return [*problems, str(e) or type(e).__name__], False
+
+    def _noted(self, note: dict[str, Any], held: dict[str, tuple[int, str]]) -> None:
+        now = f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}"
+        for name, (entries, head) in held.items():
+            note["logs"][name] = {"time": now, "entries": entries, "head": head}
+        self._write(note)
+
+    @staticmethod
+    def _empty(folder: str) -> dict[str, Any]:
+        return {"folder": folder, "logs": {}, "problems": [], "results": [], "waits": False}
 
     def _note(self) -> dict[str, Any]:
         """ValueError if it is damaged."""
@@ -220,8 +330,10 @@ class Backup:
                 }
                 for name, log in note["logs"].items()
             }
-            problems = [str(p) for p in note.get("problems", [])]  # not there before P10.5
-            return {"folder": str(Path(note["folder"])), "logs": logs, "problems": problems}
+            # not there before P10.5 and P10.15
+            told = {k: [str(p) for p in note.get(k, [])] for k in ("problems", "results")}
+            waits = bool(note.get("waits"))
+            return {"folder": str(Path(note["folder"])), "logs": logs, **told, "waits": waits}
         except (AttributeError, KeyError, TypeError, ValueError) as e:
             raise ValueError(f"{self._choice} is damaged. Choose the folder again.") from e
 
@@ -256,7 +368,7 @@ class Backup:
 
     def _choose(self, folder: str) -> None:
         with locked(self.registry / "backup.json.lock"):
-            note: dict[str, Any] = {"folder": folder, "logs": {}, "problems": []}
+            note = self._empty(folder)
             try:
                 if (before := self._note())["folder"] == folder:
                     note = before

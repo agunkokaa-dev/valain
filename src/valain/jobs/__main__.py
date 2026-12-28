@@ -104,6 +104,8 @@ def _told(state: Mapping[str, Any]) -> str:
         return "not done, the folder doesn't answer"
     if state["problems"]:
         return "; ".join(state["problems"])
+    if state["waits"]:
+        return "the record is done, the results wait for the end of the run that is going"
     return "done" if state["folder"] else "none, no folder is chosen"
 
 

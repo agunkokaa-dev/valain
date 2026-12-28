@@ -20,12 +20,12 @@ from test_verdict import DAY, Scripted
 from valain.app import research, runs
 from valain.engine.base import Config, Timerange
 from valain.jobs import files, work
-from valain.registry.backup import COPY
+from valain.registry.backup import COPY, RESULTS, Backup
 from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit, limits
 from valain.registry.trials import Registry
 from valain.validation import honest as numbers
-from valain.validation import verdict
+from valain.validation import practice, verdict
 from valain.validation.dsr import expected_best
 
 PAGE = Path(research.__file__).parent / "static"
@@ -294,6 +294,47 @@ def test_the_limits_are_copied_when_they_change(
         assert not state["problems"] and not state["busy"]
         assert [log["name"] for log in state["logs"]] == ["ideas.jsonl", "limits.json"]
         assert limits(stick / COPY) == {1: most}
+
+
+def test_a_restored_copy_shows_the_same_runs_and_results(home: Path, tmp_path: Path) -> None:
+    """P10.15: the disk is dead, and there is only the copy."""
+    given = {**RUN, "snapshot_name": next((home / "data/snapshots").glob("*.json")).stem, "idea": 1}
+
+    async def script(call: Call) -> None:
+        for job, (tool, more) in enumerate(
+            (("start_backtest", DAYS), ("start_verdict", {"epochs": 2})), 1
+        ):
+            ok, text = await call(tool, **given, **more)
+            assert ok, text
+            assert (await call("get_result", job=job))[0]
+
+    talk(create(home, Scripted()), script)
+    (home / "reports" / "rounds").mkdir()
+    (home / "reports" / "rounds" / "01.md").write_text("# Round 01\n")
+    stick, new = tmp_path / "stick", tmp_path / "new"
+    stick.mkdir()
+    backup = Backup(home)
+    backup.choose(str(stick))
+    backup.begin()
+    state = backup.state()
+    assert not state["problems"]
+    counts = {log["name"]: log["entries"] for log in state["logs"] if not log["head"]}
+    assert counts == dict(zip(RESULTS, (2, 2, 1, 2), strict=True))
+    shutil.copytree(stick / COPY.parent, new)
+    told = research.everything(new)
+    assert told == research.everything(home) and [r["state"] for r in told["runs"]] == ["done"] * 2
+    assert overview(new / "registry") == overview(home / "registry")
+
+    def listed(top: Path) -> str:
+        """The list of all results, without its links: the pages aren't in the copy."""
+        text = practice.overview(top / "reports" / "practice").read_text("utf-8")
+        return re.sub("</?a[^>]*>", "", text)
+
+    assert listed(new) == listed(home) and listed(new).count("<tr>") == 3
+    for run in told["runs"]:  # with every trade
+        name = f"reports/practice/{run['saved']}.json"
+        assert (new / name).read_bytes() == (home / name).read_bytes()
+    assert (new / "reports/rounds/01.md").read_text() == "# Round 01\n"
 
 
 def test_only_the_human_sets_the_most_tries(site: Site) -> None:  # noqa: F811

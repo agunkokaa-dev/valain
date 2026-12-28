@@ -15,6 +15,17 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.15: the backup also copies the results (Claude Code)
+- Did: the backup copies `reports/practice/*.json`, `reports/verdicts/*.json` and `*.md`, `reports/rounds/*.md` and `build/jobs/*.jsonl` too, into the same folders in `valain-backup/`. A saved result never changes, so its first copy is never replaced: if the two differ, both stay and the Backup page says so. The file of a job grows like a log. Of a round file the newest version counts, unless it is empty; if it is shorter, the older copy stays beside it. While a run is going the results wait, and its runner copies them at the end
+- The page says that the folder has to be your own and not shared (Rule D5), how to put everything back, and what doesn't come back
+- Also on this branch: D-039 with the five decisions about the research loop, the rows P7.12 and P10.15 to P10.17, and the three documents of the loop
+- Proof: `test_a_restored_copy_shows_the_same_runs_and_results` (a backtest and a verdict with a made-up engine, restored into an empty folder: the Research page and the list of all results are equal), `test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy`, `test_the_page_hears_of_a_result_and_of_one_that_waits`, `test_one_bad_file_does_not_keep_the_others_from_being_copied`
+- Review by a fresh subagent: 0 critical, 1 high, 5 medium, 7 low. High, fixed: one unreadable file kept all later ones of its kind from being copied. Medium, fixed: a run that was going hid earlier problems; a new round file with an old number replaced a finished one without a word; the page promised more after a restore than it checks; and no test noticed if a problem didn't reach the page. The low ones are fixed too
+- Known: `build/jobs/*.txt` isn't copied, because the plan leaves it out. For a search the agent's text is only there; its tries are in the job file. A result that a crash cut off is copied as it is. Not tried on a real USB stick or cloud folder
+- Status: Done
+- Decisions: D-039
+- Next: the human merges P10.15, P10.16 and P7.12 in this order
+
 ## 2026-12-27: P10.14: a guided form for an idea, with a testability badge (Claude Code)
 - Did: the one box on the Live market page is now a form: what I saw, who acts, what should happen, what would prove me wrong, two optional fields, and boxes for the data the idea needs. A badge says from the boxes and the coin whether that can be tested. The parts are joined into the same `reason`, a labelled line each (docs/spec/ideas.md §2.1). The logic is in `words.mjs` as pure functions; `live.js` only reads the fields and shows the answers
 - `valain-ideas-v1`, the server, the MCP server and every rule stay as they were. The app still can't start a run
