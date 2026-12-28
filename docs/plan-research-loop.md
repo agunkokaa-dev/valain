@@ -1,5 +1,6 @@
 # Plan: a research loop where Claude drafts, Valain judges, and you learn
 
+- **The loop stopped for good on 2026-12-28.** 9 of Claude's 30 ideas earned, 34 of the 90 random texts, and Claude needed 18 ([chance-check.md](spec/chance-check.md) §2). P10.17 is dropped. The app, the records and the human's own ideas stay, and L.2 is the human's decision
 - Status: **Accepted** by the human on 2026-12-28, all five decisions (D-039), with two changes: rounds 2 to 10 are one batch of 27 ideas, and they get no verdict ([research-loop-rest.md](research-loop-rest.md))
 - Date: 2026-12-27, second version. The first one was a research report with a build plan. This one was checked against the code at commit `10f8d6c`
 - The text below is the plan as it was accepted. What came of it is in TASKS and PROGRESS

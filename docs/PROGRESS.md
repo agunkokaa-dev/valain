@@ -15,6 +15,18 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P7.12, the answer: Claude's ideas did not beat chance (Claude Code)
+- **Not reached.** 9 of Claude's 30 ideas earned money after real costs with 30 trades or more, and 34 of the 90 random texts. The row "34 to 36" asks for 18. So the research loop stops for good (D-039, answer 5), and P10.17 is dropped
+- Did: 117 backtests, jobs 5 to 121, in the order of the design. Result and all 120 numbers in docs/spec/chance-check.md §2. §1 is the same as before the first run
+- Without ideas 1 to 3: 7 of 27 against 28 of 81. It decides nothing
+- Two runs ended without a result: random texts 65 and 88 have too few trades for the bias gates, so they didn't earn. None failed because of the PC
+- Tries: from 2,840 to 2,955. Those two never got to their backtest, so they aren't tries
+- Proof: a script compared each of the 118 saved results with the design (text, coins, days, money, snapshot, one engine for all) and with the round files, and counted. A second count from the round files alone gave the same. `test_the_result_follows_from_its_own_table` counts the table in the document again
+- Not reviewed by a second agent: the one review of this pull request was used for the design, before the first run
+- Status: Done
+- Decisions: none new
+- Next: the human merges, and decides whether the forward test (L.2) begins: slow_breakout earned money in its practice verdict but missed the DSR and the PBO
+
 ## 2026-12-28: P7.12, second part: 90 random texts instead of 30, still before any run (Claude Code)
 - Did: on the human's word the design compares Claude's 30 ideas with 90 random texts (D-040). Texts 1 to 30 are the same, byte for byte. Texts 31 to 90 come from the same program and seed, and each frame is used by three texts. The table is Fisher's exact test for 30 against 90. Everything else stays
 - Why: if 60% of Claude's ideas earn in truth, against a third of the random ones, the check notices it in 76% of the cases instead of 56%. On the 40 made-up worlds 29.6 of the 90 earned by luck alone, 9.6 of Claude's 30, and the check gave no false "reached"

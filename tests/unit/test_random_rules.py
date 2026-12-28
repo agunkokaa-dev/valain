@@ -67,6 +67,25 @@ def test_the_number_that_claude_needs() -> None:
     assert {chance.needed(c) for c in range(81, 91)} == {None}
 
 
+def test_the_result_follows_from_its_own_table() -> None:
+    """The answer in §2, counted again from the 120 results below it."""
+    text = DESIGN.read_text("utf-8")
+    names = re.findall(r"^\| \d+ \| (\w+) \| `\w{64}` \| `", text, re.M)
+    rows = re.findall(r"^\| (\d+) \| (\w+) \|((?: [^|`]+ · [^|`]+ \|){4})$", text, re.M)
+    assert [(int(n), name) for n, name, _ in rows] == list(enumerate(names, 1))
+    earned = [0, 0, 0, 0]
+    for _, _, cells in rows:
+        for side, cell in enumerate(cells.strip(" |").split(" | ")):
+            trades, usdt, told = cell.replace(",", "").split(" · ")
+            won = usdt != "none" and float(usdt) > 0 and int(trades) >= 30
+            assert told == ("yes" if won else "no")
+            earned[side] += won
+    claude, random_ones = earned[0], sum(earned[1:])
+    assert f"| Ideas by Claude | **{claude}** | 30 |" in text
+    assert f"| Random texts | **{random_ones}** | 90 |" in text
+    assert (claude, random_ones, chance.needed(random_ones)) == (9, 34, 18)
+
+
 def test_how_often_an_advantage_is_noticed() -> None:
     """The numbers of the plan and of D-040, and for small numbers every pair of results."""
     assert [round(chance.noticed(x, 0.1, 30, 30), 2) for x in (0.4, 0.2)] == [0.8, 0.16]

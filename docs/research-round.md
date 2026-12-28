@@ -1,5 +1,7 @@
 # One research round, done by Claude with `/goal`
 
+**The loop stopped for good on 2026-12-28.** 9 of Claude's 30 ideas earned, 34 of the 90 random texts, and Claude needed 18 ([chance-check.md](spec/chance-check.md) §2). Don't start another round.
+
 The rules for one round of [plan-research-loop.md](plan-research-loop.md), step 1, when the human has no time to do it by hand. The human sends the goal. Claude does the rest and stops.
 
 **What differs from a round by hand:** Claude drafts the ideas and writes them into the round file, because no tool may save them in the app (D-035). And a fixed rule picks the idea for the verdict, not the human. Everything else stays.

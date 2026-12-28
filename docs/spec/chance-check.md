@@ -1,6 +1,6 @@
 # Do Claude's ideas beat chance? (P7.12)
 
-Status: **design finished, nothing has run yet.** §1 was written and committed on 2026-12-28, before the first backtest of ideas 4 to 30 and of any random text, and corrected after a review on the same day, also before any of them. Still on that day, and still before any of them, it was extended from 30 to 90 random texts (D-040). The result goes into §2, whatever it is. The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this check.
+Status: **finished on 2026-12-28. Claude's ideas did not beat chance: the answer is "not reached", and the loop stops for good (§2).** §1 was written and committed on 2026-12-28, before the first backtest of ideas 4 to 30 and of any random text, and corrected after a review on the same day, also before any of them. Still on that day, and still before any of them, it was extended from 30 to 90 random texts (D-040). §1 hasn't changed since the first run. The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this check.
 
 **Question.** Do ideas that Claude thought up earn money after real costs more often than rules that were drawn at random?
 
@@ -231,4 +231,56 @@ The random texts that D-040 added. The frame is the number of Claude's idea from
 
 ## 2. Result
 
-Not run yet.
+**Not reached. The loop stops for good** (D-039, answer 5).
+
+| | Earned | Of |
+|---|---|---|
+| Ideas by Claude | **9** | 30 |
+| Random texts | **34** | 90 |
+
+The row of the table is "34 to 36": there Claude needs **18**, twice as many as it had. Fisher's test gives 0.84, and it needed 0.05 or less.
+
+- **Without ideas 1 to 3**, whose results were known before: 7 of 27, against 28 of the 81 random texts with the same frames. That comparison decides nothing, and it points the same way.
+- **What it means:** 30 ideas couldn't show that Claude's ideas earn more often than random rules. It doesn't show that Claude is worse than chance either. The check wasn't made for that question.
+- 34 lucky ones of 90 are about what the made-up worlds gave (29.6 on average, between 17 and 45). So earning money on these days says little about a rule: more than a third of the random ones did.
+- **All 118 runs with a result did worse than simply holding the three coins**, which made 53,336.63 USDT.
+
+**The runs.** Jobs 5 to 121 on 2026-12-28, in the order of the design, each text once. All had the same engine, market list and margin table. No run failed because of the PC, and no code changed in between.
+
+- Texts 65 and 88 have 10 trades or fewer, too few for the bias gates. By the rule they didn't earn, and they weren't started again. They never got to their backtest, so they aren't tries: the registry went from 2,840 to 2,955, not to 2,957.
+- Texts 44 and 74 were above 0 with 17 and 28 trades. By the rule they didn't earn. With them it would be 36 of 90, which is the same row.
+
+**Every result**, so that anyone can count again: trades · USDT after real costs · earned. The three random texts of a row share the frame of its idea.
+
+| No. | Idea by Claude | Its result | Random text, same number | Number + 30 | Number + 60 |
+|---|---|---|---|---|---|
+| 1 | slow_breakout | 237 · 6,696.98 · yes | 99 · 6,003.77 · yes | 335 · 3,144.42 · yes | 104 · 5,257.03 · yes |
+| 2 | crowded_side | 268 · -1,326.42 · no | 778 · -1,197.93 · no | 210 · 415.28 · yes | 555 · -842.07 · no |
+| 3 | forced_selling | 211 · 333.75 · yes | 127 · 388.29 · yes | 272 · -1,323.85 · no | 178 · 3,368.17 · yes |
+| 4 | calm_before_move | 544 · 1,534.81 · yes | 614 · 13.54 · yes | 684 · 2,730.57 · yes | 247 · -740.34 · no |
+| 5 | dip_in_trend | 48 · -420.12 · no | 121 · 1,032.39 · yes | 80 · 160.95 · yes | 10 or fewer · none · no |
+| 6 | weekend_back | 138 · -2,036.19 · no | 522 · 1,575.55 · yes | 393 · -3,949.64 · no | 310 · -3,886.25 · no |
+| 7 | paid_to_wait | 213 · 1,780.42 · yes | 387 · -3,636.75 · no | 352 · -1,545.73 · no | 163 · 1,360.44 · yes |
+| 8 | failed_breakout | 888 · -4,372.85 · no | 432 · -3,037.77 · no | 928 · -1,160.67 · no | 1,257 · -8,182.17 · no |
+| 9 | loud_candle | 702 · -247.18 · no | 131 · -1,039.39 · no | 301 · -1,055.83 · no | 473 · -1,053.80 · no |
+| 10 | tired_rise | 189 · -74.72 · no | 333 · -4,441.49 · no | 86 · -586.58 · no | 311 · -5,057.39 · no |
+| 11 | half_day_follow | 880 · -4,359.24 · no | 970 · -2,681.36 · no | 1,547 · -8,384.37 · no | 2,756 · -6,290.40 · no |
+| 12 | flat_range | 653 · -3,710.54 · no | 437 · -56.50 · no | 392 · 4,333.96 · yes | 1,198 · -150.46 · no |
+| 13 | smooth_path | 367 · 3,593.18 · yes | 270 · 5,667.35 · yes | 377 · 13,694.64 · yes | 469 · 3,532.76 · yes |
+| 14 | after_the_storm | 83 · -481.84 · no | 84 · 62.60 · yes | 17 · 56.67 · no | 28 · 2,331.64 · no |
+| 15 | morning_return | 208 · -383.05 · no | 75 · -412.77 · no | 374 · -1,661.57 · no | 443 · -662.22 · no |
+| 16 | funding_flip | 335 · -1,093.40 · no | 475 · 5,825.45 · yes | 443 · -299.22 · no | 645 · -4,878.85 · no |
+| 17 | sold_bounces | 477 · -99.73 · no | 265 · 9.76 · yes | 382 · -33.34 · no | 328 · -682.11 · no |
+| 18 | after_payment | 778 · -1,190.40 · no | 692 · -2,474.91 · no | 1,328 · -2,594.12 · no | 658 · -3,089.34 · no |
+| 19 | long_wick | 448 · -1,283.28 · no | 44 · -336.38 · no | 42 · 466.13 · yes | 61 · 192.36 · yes |
+| 20 | weaker_lows | 994 · -3,315.71 · no | 747 · -3,943.38 · no | 779 · -1,027.94 · no | 725 · 2,640.53 · yes |
+| 21 | week_start | 251 · 173.19 · yes | 301 · 1,140.21 · yes | 253 · -857.60 · no | 285 · -4,661.67 · no |
+| 22 | profit_takers | 187 · -1,445.87 · no | 361 · -1,445.30 · no | 133 · 167.41 · yes | 133 · 2,163.55 · yes |
+| 23 | no_sellers_left | 152 · -446.81 · no | 194 · -670.11 · no | 112 · 1,384.21 · yes | 183 · -512.90 · no |
+| 24 | impatient_hour | 328 · -799.45 · no | 3,468 · -4,231.01 · no | 2,309 · -4,071.55 · no | 2,578 · -1,973.55 · no |
+| 25 | averages_cross | 409 · 9,621.85 · yes | 253 · 9,469.86 · yes | 200 · 2,147.59 · yes | 530 · -1,564.08 · no |
+| 26 | rising_floor | 1,398 · -1,125.28 · no | 692 · -697.75 · no | 1,017 · -1,666.17 · no | 1,379 · 6,245.54 · yes |
+| 27 | friday_exit | 299 · -2,595.56 · no | 320 · -843.01 · no | 489 · -2,014.96 · no | 359 · -705.34 · no |
+| 28 | unloved_rise | 225 · 1,768.90 · yes | 248 · -1,295.17 · no | 361 · 2,286.55 · yes | 10 or fewer · none · no |
+| 29 | old_ceiling | 510 · 2,470.61 · yes | 1,190 · 2,121.47 · yes | 1,128 · 1,868.18 · yes | 501 · -4,942.26 · no |
+| 30 | strong_finish | 280 · -1,577.03 · no | 337 · 723.76 · yes | 301 · -719.14 · no | 119 · 317.19 · yes |

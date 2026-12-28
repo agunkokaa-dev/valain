@@ -1,5 +1,7 @@
 # The rest of the research loop, done by Claude with `/goal`
 
+**The loop stopped for good on 2026-12-28.** 9 of Claude's 30 ideas earned, 34 of the 90 random texts, and Claude needed 18 ([chance-check.md](spec/chance-check.md) §2). Everything here is done, so don't send the goal again.
+
 What is left of [plan-research-loop.md](plan-research-loop.md) after round 1. The human pastes the same goal again after each stop. Claude finds the first part below that isn't done and goes on there.
 
 | Part | What | New tries | Ends with |
