@@ -1,18 +1,46 @@
 /* What the Research page says about the runs of an idea (P10.7). Nothing here touches a page, so
    node can test it. Nothing here ranks runs: the best try is told only beside the luck line. */
-import { count, money, ranges, some, ticks, values } from './runs.mjs';
+import { count, money, random, ranges, some, ticks, values } from './runs.mjs';
 
 export const REAL = 'After real costs';
 export const result = (r) => r.costs?.find((c) => c.name === REAL);
 
-/* The lines of the rules, without comments and without the name */
-const rules = (source) => source.split('\n').map((l) => l.replace(/#.*/, '').replace(/\s+/g, ' ').trim()).filter((l) => l && !/^(dsl|strategy) /.test(l));
+/* The rules, each as one line, without comments and without the name. A line goes on in the next one while a parenthesis is open (dsl.md). */
+function rules(source) {
+  const out = []; let open = 0;
+  for (const l of source.split('\n').map((v) => v.replace(/#.*/, '').replace(/\s+/g, ' ').trim()).filter(Boolean)) { out.push(open > 0 ? out.pop() + ' ' + l : l); open += l.split('(').length - l.split(')').length; }
+  return out.filter((l) => !/^(dsl|strategy) /.test(l));
+}
+
+/* What can be chosen (P10.20): the saved ideas, newest first; then each strategy whose runs name none of them, the one with the newest run first; the random rules as one, at the end. Each run is in exactly one. */
+export function entries({ ideas, runs }) {
+  const found = new Map([...ideas].reverse().map((idea) => [String(idea.number), { key: String(idea.number), idea, runs: [] }])), last = { key: 'random-rules', name: 'Random rules (P7.12)', idea: null, runs: [] }; // no strategy can have a name with a hyphen, or only of digits
+  for (const r of runs) {
+    if (found.get(String(r.idea))?.idea) found.get(String(r.idea)).runs.push(r); else if (random(r)) last.runs.push(r);
+    else { if (!found.has(r.strategy)) found.set(r.strategy, { key: r.strategy, name: r.strategy, idea: null, runs: [] }); found.get(r.strategy).runs.push(r); }
+  }
+  return [...found.values(), ...(last.runs.length ? [last] : [])];
+}
+
+const part = (l) => l.match(/^(let \w+|exit \w+|\w*)/)[0]; // which rule a line is, whatever it says
+/* The rules of a version, line by line, each in pieces of [kind, text]: 'ins' is new, 'del' was there before, '' is the same */
+export function marked(old, now) {
+  const before = rules(old), after = rules(now), gone = before.filter((l) => !after.includes(l));
+  const lines = after.map((l) => {
+    if (before.includes(l)) return [['', l]];
+    const i = gone.findIndex((g) => part(g) === part(l)); if (i < 0) return [['ins', l]];
+    const a = gone.splice(i, 1)[0].split(' '), b = l.split(' '), few = Math.min(a.length, b.length); let s = 0, e = 0;
+    while (s < few && a[s] === b[s]) s += 1; while (e < few - s && a.at(-1 - e) === b.at(-1 - e)) e += 1;
+    return [['', b.slice(0, s)], ['del', a.slice(s, a.length - e)], ['ins', b.slice(s, b.length - e)], ['', b.slice(b.length - e)]].filter(([, words]) => words.length).map(([kind, words]) => [kind, words.join(' ')]);
+  });
+  return [...lines, ...gone.map((l) => [['del', l]])];
+}
 
 /* What is new against the run before it. runs: of one idea, newest first. */
 export function changed(runs, i) {
   const now = runs[i], old = runs[i + 1];
   if (!old) return 'First version';
-  const part = (l) => l.match(/^(let \w+|exit \w+|\w*)/)[0]; // of two versions of one rule only the new one is told
+  // of two versions of one rule only the new one is told
   const before = rules(old.source), after = rules(now.source), added = after.filter((l) => !before.includes(l));
   const gone = before.filter((l) => !after.includes(l) && !added.some((a) => part(a) === part(l)));
   const other = (...keys) => keys.some((k) => JSON.stringify(now[k]) !== JSON.stringify(old[k]));
@@ -66,6 +94,39 @@ export function laid(tries, source, across, up) {
     for (let k = 0; k < same; k += 1) Object.assign(dots[i + k], { same, beside: same < 2 ? 0 : (k - (same - 1) / 2) * Math.min(10, 30 / (same - 1)) });
   }
   return { x, y, most, dots };
+}
+
+/* The settings nearest to one of them (P10.20), as places in the list, nearest first. How far: the distance between the values, each divided by its range in the rules, so that a wide range doesn't outweigh a narrow one. Of two that are as near, the one with the lower values, so that the answer doesn't hang on how the map is shown. */
+export function nearest(tries, i, source, most = 6) {
+  const wide = Object.fromEntries(ranges(source).map(([name, low, high]) => ['p_' + name, Math.abs(high - low) || 1])), me = tries[i].params;
+  const far = (t) => Math.round(1e9 * Math.hypot(...Object.keys(me).map((k) => (t.params[k] - me[k]) / (wide[k] ?? 1)))), lower = (a, b) => Object.keys(me).map((k) => tries[a].params[k] - tries[b].params[k]).find((v) => v) ?? 0;
+  return tries.map((t, k) => [k, far(t)]).filter(([k]) => k !== i).sort((a, b) => a[1] - b[1] || lower(a[0], b[0])).slice(0, most).map(([k]) => k);
+}
+export function neighbours(tries, near) {
+  const good = near.filter((k) => tries[k].profit > 0).length; if (!near.length) return 'There is no other setting to compare it with.';
+  return near.length === 1 ? 'The only other setting ' + (good ? 'earned' : 'didn’t earn') + ' money.' : 'Of its ' + near.length + ' nearest settings, ' + (good || 'none') + ' earned money.';
+}
+/* All tries in a row by Sharpe ratio: how far right each lies (0 to 1), and how many lie under it there. luck: the line of a verdict, only for its fixed settings */
+export function heaped(tries, luck, columns = 70) {
+  const all = [0, ...tries.map((t) => t.sharpe), ...(luck == null ? [] : [luck])], marks = ticks(Math.min(...all), Math.max(...all)), wide = marks.at(-1) - marks[0], x = (v) => (v - marks[0]) / wide, heap = {};
+  const spots = tries.map((t) => { const at = x(t.sharpe), c = Math.min(columns - 1, Math.floor(at * columns)); heap[c] = (heap[c] ?? 0) + 1; return { x: at, under: heap[c] - 1 }; });
+  return { marks: marks.map((value) => ({ value, at: x(value) })), spots, high: Math.max(...Object.values(heap)), luck: luck == null ? null : x(luck) };
+}
+/* Window by window: each try of its search at its value of one name, the value it chose, and what the unseen days after it brought. run: of read() in runs.mjs */
+export function rows(run, maps, name, source) {
+  const list = run.windows.map((w, i) => ({ window: i + 1, test: w.test, tries: maps.find((m) => m.window === i + 1)?.tries ?? [], chosen: w.params?.['p_' + name] ?? null, profit: w.profit })).filter((r) => r.tries.length || r.chosen !== null);
+  const all = list.flatMap((r) => [...r.tries.map((t) => t.params['p_' + name]), ...(r.chosen === null ? [] : [r.chosen])]), asked = ranges(source).find(([n]) => n === name)?.slice(1).map(Number) ?? [], low = Math.min(...asked, ...all), high = Math.max(...asked, ...all);
+  return { list, low, high, x: (v) => high > low ? (v - low) / (high - low) : .5 };
+}
+export function moved({ list, low, high }, name) {
+  const all = list.map((r) => r.chosen).filter((v) => v !== null); if (!all.length) return 'No value is chosen yet.';
+  const [a, b] = [Math.min(...all), Math.max(...all)]; return (a === b ? 'Every window chose ' + name + ' = ' + exact(a) : 'The chosen ' + name + ' lay between ' + exact(a) + ' and ' + exact(b)) + ', in a range from ' + exact(low) + ' to ' + exact(high) + '.';
+}
+/* What a run would add to the tries, as shares of the bar. most: the ceiling, null if there is none, and then there is no bar */
+export function added(used, most, more) {
+  const past = most != null && used + more > most, share = (v) => most ? Math.min(1, v / most) : 1;
+  return { used: share(used), more: share(used + more) - share(used), past,
+    text: 'Then ' + count(used + more) + (most == null ? ' would be used. You set no ceiling.' : ' of your ' + count(most) + ' would be used.' + (past ? ' That is past your ceiling, so it would be refused.' : '')) };
 }
 
 /* The words of the map. title and lost also without a single try. */

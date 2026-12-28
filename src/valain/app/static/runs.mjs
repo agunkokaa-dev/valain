@@ -11,11 +11,14 @@ export const money = (v) => { const [whole, cents] = Math.abs(v).toFixed(2).spli
 export const day = (d) => Number(d.slice(8)) + ' ' + MONTHS[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4);
 export const span = ([a, b]) => day(a) + ' to ' + day(b);
 export const length = ([a, b]) => Math.round((at(b) - at(a)) / MS) + 1;
+export const KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' };
 export const coins = (pairs) => pairs.map((p) => p.replace(/USDT$/, '')).join(', ');
 export const values = (params) => Object.entries(params).map(([k, v]) => k.replace(/^p_/, '') + ' = ' + Number(v.toPrecision(10))).join(', ');
 export const candle = (tf) => { const n = parseInt(tf, 10); return some(n, ...{ m: ['minute', 'minutes'], h: ['hour', 'hours'], d: ['day', 'days'] }[tf.at(-1)]); };
 /* The values that a search may change, from the text of the strategy: each with its name, and its lowest and highest as written there */
 export const ranges = (source) => [...source.replace(/#.*/g, '').matchAll(/let\s+(\w+)\s*=\s*\?\?\s*\(\s*(-?\s*[\d.]+?)\s*\.\.\s*(-?\s*[\d.]+)/g)].map((found) => found.slice(1).map((part) => part.replace(/\s/g, '')));
+/* One of the 90 random rules of P7.12. They were made to be compared with, so they are kept together. */
+export const random = (run) => /^random_\d\d$/.test(run.strategy) && !run.made_up;
 export const tuned = (source) => ranges(source).map(([name, low, high]) => name + ' from ' + low + ' to ' + high);
 
 /* The run so far. windows: each with its days, its tries and, once it was tested, its result.
@@ -71,21 +74,6 @@ export function read(job, steps) {
   if (run.missing) log('Some steps could not be written down, so this is not all of it. The report is complete.', 'orange');
   if (run.end || job.state !== 'running') for (const x of run.windows) if (['learning', 'trading'].includes(x.state)) x.state = 'ended';
   return run;
-}
-
-/* The account after each day, in USDT won or lost since the first one. from and to: the days of the picture. */
-export function account(run) {
-  const ends = run.windows.flatMap((w) => [w.train, w.test]).filter(Boolean).flat().sort();
-  const from = at(ends[0]), to = at(ends.at(-1)) + MS, x = (t) => (t - from) / (to - from), points = [];
-  let sum = 0;
-  for (const w of run.done) {
-    const start = at(w.test[0]);
-    if (!points.length) points.push([x(start), 0]);
-    w.days.forEach((v, i) => { sum += v; points.push([x(start + (i + 1) * MS), sum]); });
-  }
-  const years = [];
-  for (let y = new Date(from).getUTCFullYear(); y <= new Date(to - MS).getUTCFullYear(); y += 1) years.push([Math.max(0, x(Date.UTC(y, 0, 1))), String(y)]);
-  return { points, years, place: ([a, b]) => [x(at(a)), x(at(b) + MS)] };
 }
 
 /* Round numbers for an axis from low to high, both of which it holds. */

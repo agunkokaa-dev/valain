@@ -1,6 +1,10 @@
 """P7.12: the random texts and the table are the ones that the design fixed before any run."""
 
+import json
+import os
 import re
+import shutil
+import subprocess
 from itertools import combinations, pairwise, product
 from pathlib import Path
 
@@ -12,6 +16,7 @@ from valain.dsl.codegen import generate
 from valain.dsl.parser import parse
 
 DESIGN = Path(__file__).parents[2] / "docs" / "spec" / "chance-check.md"
+APP = Path(__file__).parents[2] / "src" / "valain" / "app" / "static"
 
 
 def test_the_same_seed_gives_the_same_90_texts() -> None:
@@ -84,6 +89,44 @@ def test_the_result_follows_from_its_own_table() -> None:
     assert f"| Ideas by Claude | **{claude}** | 30 |" in text
     assert f"| Random texts | **{random_ones}** | 90 |" in text
     assert (claude, random_ones, chance.needed(random_ones)) == (9, 34, 18)
+
+
+def test_the_app_has_the_numbers_of_the_check() -> None:
+    """P10.21: the table of the app is the one in §2, line by line, and gives 9, 34 and 18 again."""
+    row = re.compile(r"^\| \d+ \| (\w+) \|((?: [^|`]+ · [^|`]+ \|){4})$", re.M)
+    table = []
+    for name, cells in row.findall(DESIGN.read_text("utf-8")):
+        line: list[str | int | float | None] = [name]
+        for cell in cells.strip(" |").split(" | "):
+            trades, usdt, _ = cell.replace(",", "").split(" · ")
+            line += [None, None] if usdt == "none" else [int(trades), float(usdt)]
+        table.append(line)
+    code = (APP / "chance.mjs").read_text("utf-8")
+    ours = re.findall(r"^  (\[.*\]),?$", code[code.index("TABLE") : code.index("];")], re.M)
+    assert [json.loads(line) for line in ours] == table and len(table) == 30
+    earned = [0, 0]
+    for line in table:
+        for side in range(4):
+            trades, usdt = line[1 + 2 * side : 3 + 2 * side]
+            earned[side > 0] += usdt is not None and usdt > 0 and trades >= 30
+    needed, least = re.findall(r"NEEDED = (\d+), LEAST = (\d+)", code)[0]
+    assert (*earned, chance.needed(earned[1])) == (9, 34, int(needed)) == (9, 34, 18)
+    assert least == "30"
+    # No page says of a single run that it is better than chance. The only sentence is about all 30.
+    words = re.compile(r".*(?:better than|beats?|beaten|above) (?:chance|luck)", re.I)
+    pages = [page for page in APP.iterdir() if page.suffix in (".html", ".js", ".mjs")]
+    said = [found for page in pages for found in words.findall(page.read_text("utf-8"))]
+    assert len(said) == 1 and said[0].endswith("'Claude’s ideas did not beat chance")
+    if not shutil.which("node") and "CI" not in os.environ:
+        return
+    ran = subprocess.run(
+        ["node", Path(__file__).with_name("chance_check.mjs"), APP],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
 
 
 def test_how_often_an_advantage_is_noticed() -> None:

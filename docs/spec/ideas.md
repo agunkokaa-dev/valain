@@ -38,6 +38,7 @@ Since P10.14 the page has a form instead of one box, and joins its parts into `r
 | `Data needed: ` | The ticked boxes | yes, at least one |
 | `Can it be tested: ` | The answer of the badge at that moment | yes |
 
+- The Ideas page takes the text apart again by the same labels (`parts()` in `words.mjs`), and shows any other text whole.
 - An optional field that is empty has no line. A line break inside a field becomes a space, so no field can begin a line with the label of another one.
 - The 2,000 letters are for the whole text, with the labels and the badge. Nothing is cut: a text that is too long can't be saved.
 - "With a number" means that there is a digit. Whether it is a sensible one, nobody checks.

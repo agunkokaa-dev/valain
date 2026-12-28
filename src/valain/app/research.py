@@ -3,12 +3,12 @@
 It ranks nothing and starts nothing. Nothing of an exam is told, only how many an idea took.
 """
 
-import re
 import time
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from valain.app import saved
 from valain.jobs import files
 from valain.registry.ideas import overview
 from valain.registry.limits import ALL, limits
@@ -17,7 +17,7 @@ ABOUT = (
     *("kind", "strategy", "source", "made_up", "snapshot", "pairs", "timeframe", "days", "idea"),
     *("wallet", "stake_amount", "max_open_trades", "time"),
 )
-FOUND = ("answer", "costs", "honest", "luck", "saved")
+FOUND = ("answer", "reason", "costs", "honest", "luck", "saved")
 
 
 LOGS = ("ideas.jsonl", "main/trials.jsonl", "dev/trials.jsonl", "main/bias.jsonl")
@@ -78,19 +78,14 @@ def _runs(home: Path, total: dict[bool, int | None]) -> tuple[list[dict[str, Any
                 tries = after - before
             about = {k: job.asked.get(k) for k in ABOUT} | {k: job.end.get(k) for k in FOUND}
             found.append({"number": number, "state": job.state, "tries": tries, **about})
-    # The page asks every few seconds and needs this long table only for the newest result.
-    told = set()
+    # The page asks every few seconds and has no use for this long table (Backtest shows it).
     for run in found:
-        if (honest := run["honest"]) and honest.get("fall_share") is not None:
-            if run["idea"] in told:
-                honest.pop("survival", None)
-            told.add(run["idea"])
+        if run["honest"]:
+            run["honest"].pop("survival", None)
     return found, gone
 
 
 def practice_page(home: Path, name: str) -> bytes | None:
     """A page of reports/practice, or nothing. Exams have none there."""
-    path = home / "reports" / "practice" / f"{name}.html"
-    if not re.fullmatch(r"[\w-]{1,200}", name) or not path.is_file():
-        return None
-    return path.read_bytes()
+    path = saved.practice(home, name, "html")
+    return path.read_bytes() if path else None

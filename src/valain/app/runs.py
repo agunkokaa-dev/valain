@@ -9,8 +9,6 @@ from typing import Any
 
 from valain.jobs import files
 
-LISTED = 100  # an older job opens by its number, /backtest#7
-
 ABOUT = ("kind", "strategy", "source", "made_up", "pairs", "timeframe", "days", "idea")
 MONEY = ("wallet", "stake_amount", "max_open_trades")
 
@@ -31,9 +29,11 @@ def _told(home: Path, job: files.Job) -> dict[str, Any]:
 
 
 def listed(home: Path) -> list[dict[str, Any]]:
-    """The newest first."""
+    """All of them, the newest first."""
+    # shortcut: it opens every file each time, about 0.4 ms each. With some 1,000 runs, keep what is
+    # known of the ended ones.
     found = []
-    for number in reversed(files.numbers(home)[-LISTED:]):
+    for number in reversed(files.numbers(home)):
         try:
             found.append(_told(home, files.load(home, number, whole=False)))
         except ValueError as e:

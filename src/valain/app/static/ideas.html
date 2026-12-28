@@ -13,11 +13,11 @@
 <header class="box top"><span class="brand">Valain</span><h1>Ideas</h1></header>
 <main class="body">
 <div class="box middle page">
-<div class="lead"><p>Every idea is saved with its reason before any test. A saved idea never changes, and none can be deleted.</p><a class="main" href="/">Look for a new one</a></div>
+<div class="lead"><p>An idea gets here from the form beside the live chart: say what you saw, who has to act, what should happen and what would prove you wrong. It is saved before any test, never changes and can’t be deleted.</p><a class="main" href="/">Look for a new one</a></div>
 <p class="warn" id="problem" role="alert"></p>
 <div role="group" aria-label="Show" class="tabs" id="tabs"></div>
 <p id="none" hidden></p>
-<div class="two" id="two" hidden>
+<div class="two claims" id="two" hidden>
 <section aria-label="Saved ideas" class="card list">
 <table>
 <thead><tr><th scope="col">Idea</th><th scope="col">Where it is now</th><th scope="col">Tries counted</th></tr></thead>
@@ -26,9 +26,11 @@
 </section>
 <section aria-label="Chosen idea" class="card one">
 <div><h2 id="name"></h2><div class="soft" id="seen"></div></div>
-<p id="reason"></p>
-<div><h3>How far it got</h3><ol class="path" id="path"></ol><p class="soft" id="next"></p></div>
-<button type="button" class="main" id="copy">Copy for my agent</button>
+<div class="beside-claim">
+<div><h3>The claim</h3><dl class="claim" id="claim"></dl><p id="reason"></p></div>
+<div><h3>What the runs said</h3><p class="soft" id="next"></p><p class="soft" id="unsaid" role="status"></p><p id="fits" hidden></p><ul class="said" id="said"></ul><p class="soft" id="gone"></p>
+<button type="button" class="main" id="copy">Copy for my agent</button></div>
+</div>
 </section>
 </div>
 <p class="soft" id="total"></p>

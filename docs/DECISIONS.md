@@ -545,3 +545,24 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - Claude begins with 2 of 3 ideas that earned. With 90 random texts that head start weighs more, in Claude's favour: if in truth both sides are equally good, a false "reached" goes from 5% to 11% of the cases if 10% earn, from 5% to 8% if 20% do, from 4% to 5% if a third do, and it is higher still below 10%. So the comparison without ideas 1 to 3 is written down too. It takes the random texts with the same frames, now 81, and it still decides nothing.
   - Three random texts share each frame, and all 120 trade the same coins on the same days. So 90 tell a little less than 90 separate ones would.
   - "Not reached" still stops the loop for good (D-039, answer 5). No check, limit or cost of a verdict changes (Rule I7).
+
+## D-041: The Backtest, Research and Ideas pages are redesigned
+- Status: Accepted (human, 2026-12-28)
+- Date: 2026-12-28
+- Task: P10.18 to P10.24
+- Context: the pages were built for a few runs. The record now holds 121 runs: the Research page is 21,569 pixels tall, and the only verdict is missing from the list of the Backtest page. A prototype with made-up data shows another way. [plan-redesign.md](plan-redesign.md) says what of it is taken over, what isn't, and why.
+- Decision: the human accepts the plan and its six answers.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Settings in 3D now? | Yes (P10.23), but only where every height is the saved result of one try |
+| 2 | The table of building blocks on the Ideas page now? | Later (P10.24), with 10 saved ideas that have runs |
+| 3 | "What nobody tried" and results by weekday? | Left out: they invite rules that are read off days one has already seen |
+| 4 | A layout for phones? | Left out: the app answers only this PC (D-035). Narrow windows still work |
+| 5 | The page bar at the top, as in the prototype? | It stays at the right |
+| 6 | May the app read the report of a practice verdict? | Yes, read only, and only if it says `practice: true` and `exam: null` |
+
+- Consequences:
+  - Only `src/valain/app/`, `tests/` and `docs/` change. No check, limit or cost of a verdict changes (Rule I7), no run is started and no try is added (Rule I1).
+  - The trades of a verdict on made-up data aren't shown, because its report doesn't say `practice`. Those of a backtest are.
+  - Nothing of an exam is shown but its number and its window, as before (D-034).

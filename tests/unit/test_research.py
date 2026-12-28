@@ -110,7 +110,8 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         "trials": count,
         "sharpe": expected_best(count, spread) * math.sqrt(365),
     }
-    assert count == 12 and judged["costs"] == doc["costs"] and judged["answer"] == doc["answer"]
+    assert count == 12 and judged["costs"] == doc["costs"]
+    assert (judged["answer"], judged["reason"]) == (doc["answer"], doc["reason"])
     for run in (first, judged):
         page = home / "reports" / "practice" / f"{run['saved']}.json"
         honest = json.loads(page.read_text("utf-8"))["honest"]
@@ -118,10 +119,11 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
             "fall": honest["deepest_fall"],
             "fall_share": honest["deepest_fall_share"],
             "worst_fall_share": honest["worst_fall_share"],
-            # only of the newest result, because the page needs no other
-            **({"survival": normal(honest["survival"])} if run is judged else {}),
             "holding": honest["holding"]["profit"],
         }
+        # The page doesn't need the starting months. The Backtest page has them, of every run.
+        ended = runs.one(home, run["number"])["steps"][-1]["honest"]
+        assert ended == {**run["honest"], "survival": normal(honest["survival"])}
         shown = research.practice_page(home, run["saved"])
         assert shown and shown == page.with_suffix(".html").read_bytes()
     if not shutil.which("node") and "CI" not in os.environ:
@@ -134,16 +136,26 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         ["node", check, *given_], capture_output=True, text=True, encoding="utf-8", timeout=60
     )
     assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
-    # And the script of the page itself, with the same answers.
-    check = check.with_name("page_check.mjs")
+    # The same tries in 3D (P10.23).
+    check = check.with_name("scene_check.mjs")
     ran = subprocess.run(
-        ["node", check, PAGE, tmp_path],
+        ["node", check, PAGE, tmp_path / "told.json", tmp_path / "job.json"],
         capture_output=True,
         text=True,
         encoding="utf-8",
         timeout=60,
     )
     assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+    # And the script of the page itself, with the same answers. Then of the Ideas page (P10.22).
+    for name in ("page_check.mjs", "ideas_check.mjs"):
+        ran = subprocess.run(
+            ["node", check.with_name(name), PAGE, tmp_path],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+        )
+        assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
 
 
 def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
@@ -160,14 +172,31 @@ def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
 
 
 def test_budget_and_limit_stay_in_the_browser() -> None:
-    """All that the page asks the app for: the runs, one job, and the most tries of an idea."""
+    """All that the pages ask the app for. Research: the runs, one job, and the most tries of an
+    idea. Backtest: the jobs, one of them, its trades, their candles, and to stop it. Ideas: only
+    to read them and the runs."""
+    script = (PAGE / "backtest.js").read_text("utf-8")
+    assert re.findall(r"\bask\((.*?)\)(?:[,;]| :)", script) == [
+        "'/api/runs/' + job.number + '/candles?trade=' + t.i",
+        "'/api/jobs'",
+        "'/api/jobs/' + n + '?after=' + (job?.number === n ? steps.length : 0)",
+        "'/api/runs/' + n",
+        "'/api/jobs/' + job.number + '/stop', { method: 'POST' }",
+    ]
+    away = r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket"
+    assert not re.findall(away, script)
+    assert len(re.findall(away, (PAGE / "page.mjs").read_text("utf-8"))) == 1  # in ask()
     script = (PAGE / "research.js").read_text("utf-8")
     assert re.findall(r"\bask\((.*?)\)[,;]", script) == [
         "'/api/jobs/' + r.number",
-        "'/api/limit', { idea, most }",
+        "'/api/limit', { method: 'POST', headers: { 'content-type': 'application/json' }, "
+        "body: JSON.stringify({ idea, most }) }",
         "'/api/research'",
     ]
-    assert len(re.findall(r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket", script)) == 1  # in ask()
+    assert not re.findall(away, script)
+    script = (PAGE / "ideas.js").read_text("utf-8")
+    assert re.findall(r"\bask\((.*?)\)[,;]", script) == ["'/api/research'", "'/api/ideas'"]
+    assert not re.findall(away, script)
 
 
 def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
@@ -273,6 +302,7 @@ def test_the_page_says_what_a_run_takes(monkeypatch: pytest.MonkeyPatch) -> None
     assert most == 13 * 101 + 30
     page = (PAGE / "research.html").read_text("utf-8")
     assert f"A practice verdict on BTC and SOL takes up to {most:,}." in page
+    assert f'data-tries="{most}">A verdict</button>' in page  # and what it would add to the bar
 
 
 def test_the_limits_are_copied_when_they_change(

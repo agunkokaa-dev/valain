@@ -15,6 +15,86 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.22, the claim beside the result (Claude Code)
+- Did: the Ideas page shows the claim of an idea in the parts of the form, with "Wrong if" marked, beside each of its runs with result, just holding and a link. The six steps are gone. `parts()` in `words.mjs` takes a text apart, and `/api/research` sends the sentence of a verdict too
+- Proof, for each line of "Done when":
+  - A text of the form comes back in its parts, letter for letter: `test_a_text_made_by_the_form_comes_back_unchanged` (through the real server), `words_check.mjs`, and on the page `ideas_check.mjs`
+  - An older free text is shown whole, and a label in the middle of a line begins no part: the same three
+  - The empty page, an idea without a run, and one with an exam: one part each of `ideas_check.mjs`, run by `test_research.py`
+  - Headless Chrome on a copy of the real record at 1,440 and 390 wide, no message in the console. The real record has no saved idea, so the empty page was looked at there, and three made-up ideas in a second copy
+- Review by a fresh agent: 9 problems, all fixed and tested. The worst made evidence look better than it is: a verdict that was blocked showed "0.00 USDT" and not why, lost files of some runs weren't mentioned, and results on made-up data were offered as evidence
+- Status: Done
+- Decisions: none new
+- Next: P10.24 waits for 10 saved ideas with runs (D-041). The human merges #74 to #79 in order
+
+## 2026-12-28: P10.21, against chance (Claude Code)
+- Did: `chance.mjs` with the 120 results of P7.12, "Against chance" on the Research page (all of them, and one idea beside its three random twins with their accounts) and "Among random rules" on the Backtest page. `bars()` and the drawing of accounts over each other are shared now instead of written twice
+- Proof, for each line of "Done when":
+  - The file equals the table in chance-check.md, line by line, and gives 9, 34 and 18 again: `test_the_app_has_the_numbers_of_the_check`
+  - Texts 44 and 74 are hollow, 65 and 88 are named as without a result: `chance_check.mjs`, and on both pages `page_check.mjs` and `backtest_check.mjs`
+  - Other coins, days, candles or money get no yardstick, nor does a verdict, a search or made-up data: `chance_check.mjs`, `backtest_check.mjs`
+  - "Better than chance" or "beats chance" is said of no single run: the same test in `test_random_rules.py` searches all pages. The only such sentence is about all 30 ideas
+  - Headless Chrome on a copy of the real record at 1,440, 768 and 390 wide, no message in the console. `slow_breakout` is 4,967 pixels tall at 1,440, still under the 5,000 of P10.20
+- Review by a fresh agent: 3 real bugs and 4 small ones, all fixed. Dots hid each other, so "one dot for each text" wasn't what one saw; now each finds a free place, at any width. If the app was silent for a moment, the page said that files were missing. While accounts loaded, those of the idea before stood under the new one
+- Status: Done
+- Decisions: none new
+- Next: P10.22
+
+## 2026-12-28: P10.23, the tries in 3D (Claude Code)
+- Did: `scene.mjs` (places, shapes, turning, all without a page), `turn.mjs` (one canvas, mouse, fingers, keys and buttons) and "3D" / "Flat" on the settings map. One tuned value: a ridge for each test window. Two: a landscape over the ground of the two values. Three or more: flat only
+- Proof, for each line of "Done when":
+  - Each height and place, and the marked value of each window, equals its saved step: `scene_check.mjs`, for one and for two values. On a copy of the real record all 1,274 tries of the 13 searches of run 4, and all 13 rings. Three values show the flat map only: `page_check.mjs`
+  - The skin matches an example by hand, and no edge is longer than the limit that the page names (30% of the ranges): `scene_check.mjs`; a grid is covered once, without a hole
+  - The luck sheet is at the height of the luck line, and a search has none: `scene_check.mjs`, from what is painted, and `page_check.mjs`
+  - 3D and flat say the same words about the same try, and a click finds the right one: `page_check.mjs`, for every try
+  - Keyboard alone, and no movement if the system asks for less: `scene_check.mjs`; the arrow keys in headless Chrome
+  - Fluent: 1.3 ms for one repaint of all 13 windows, 8.5 ms per frame while turning. Headless Chrome at 1,440 and 390 wide, no message in the console. An exam shows nothing: `page_check.mjs`
+- Review by a fresh agent: 11 findings, all fixed. The worst: a search of 1,000 tries with two values would have frozen the page for 38 seconds (now 0.2), and a window without a result yet had the ring for "lost". The stand-in canvas now writes down what is painted, so the tests see colours, places and order
+- Status: Done
+- Decisions: none new (D-041)
+- Next: P10.21
+
+## 2026-12-28: P10.20, Research shows one strategy at a time (Claude Code)
+- Did: `entries()`, `marked()`, `nearest()`, `heaped()`, `rows()` and `added()` in `tries.mjs`, `together()` in `account.mjs`, and the page around them. You choose a saved idea or a strategy; the random rules are one entry
+- Proof, for each line of "Done when":
+  - On a copy of the real record `slow_breakout` has runs 4 and 1 and is about 4,000 pixels tall at 1,440: headless Chrome, no message in the console
+  - No run is lost: `tries_check.mjs` by hand; on the copy the 31 entries have all 121 runs, each once
+  - The six nearest by hand, with one, two and three tuned values: `tries_check.mjs`. The reviewer's own calculation gave the same for all 30 fixed settings of run 4
+  - The chosen value in each window equals the saved step: `tries_check.mjs` and `page_check.mjs`; on the copy all 13 windows
+  - Limit and ceiling work as before, an exam shows only that it was taken: `page_check.mjs`, `test_tries_of_a_run_that_died_and_nothing_of_an_exam`; saving in Chrome on a copy of its own
+- Review by a fresh agent: 11 real bugs, all fixed. The worst: the page jumped to another strategy as soon as the agent began a new one, and two sentences about the windows weren't true ("went from 100 to 400" was the smallest and the largest value, and values that stay in one place prove little, because neighbouring searches share three quarters of their days)
+- Status: Done
+- Decisions: none new
+- Next: P10.23, which the human wants before P10.21
+
+## 2026-12-28: P10.19, the Backtest page shows where the money came from (Claude Code)
+- Did: in `account.mjs` the groups, the result without the best trades, the costs and the starting months, all worked out in the browser from what P10.18 already sends. "Could you live with it?" moved here from Research, with a box for each starting month. All trades as a table
+- Proof, for each line of "Done when":
+  - Each group adds up to the result: `backtest_check.mjs` (by hand, and for each filter on the page). On the copy of the real record it holds for all 119 saved results, within 4e-11 USDT
+  - The orange months equal the saved table at every limit from 2% to 40%: `test_the_page_shows_what_was_saved` judges five accounts with the core's own `honest.survival`. On the copy, 4,641 comparisons for all saved results, no difference
+  - The price move equals `before_costs` of a verdict's report: `test_the_page_shows_what_was_saved`. On the copy the largest difference of 211 trades is 5e-9 USDT
+  - "Without the best N" matches a calculation by hand, also with fewer than N trades: `backtest_check.mjs`
+  - With a filter on, only what is known: `backtest_check.mjs` checks each filter; the fall, holding and the result at double fees show "–" or say that they aren't known
+- Looked at in Chrome on the copy: run 4 and run 1, wide and 390 pixels narrow, no message in the console
+- Review by a fresh agent: the arithmetic was right, 7 real bugs, all fixed. The worst: the table kept the rows of the run before. The others: a rounding error said that nothing-left was still something, buttons that did nothing when steps are missing, no slider in a replay, the keyboard's place lost in three spots, a wrong reason for missing costs, the wrong row in bold. The stand-in browser of the tests let everything take the focus; now it is as strict as a real one
+- Status: Done
+- Decisions: none new
+- Next: P10.20
+
+## 2026-12-28: P10.18, the Backtest page shows the answer, the account and every trade (Claude Code)
+- Did: `app/saved.py` with two addresses that only read (`/api/runs/N`, `/api/runs/N/candles?trade=I`); a new `backtest.html` and `backtest.js`; the arithmetic in `account.mjs`, shared parts in `page.mjs`. The list holds every run, not only the newest 100: the one real verdict, run 4, was missing from it
+- Proof, for each line of "Done when":
+  - Figures equal the saved result: `test_the_page_shows_what_was_saved` (`backtest_check.mjs`) and `test_at_the_end_the_page_says_what_the_report_says`. On the copy of the real record run 4 shows +3,421.46 USDT, 211 trades and 17.03%, as saved
+  - Nothing of an exam, nothing without the word practice: `test_nothing_of_an_exam_and_nothing_without_the_word_practice`
+  - 3,500 trades with fewer than 1,000 elements, and a click finds the right one: `backtest_check.mjs`
+  - Candles equal the saved page and the snapshot, a missing page is told: `test_the_candles_are_those_of_the_saved_page`, `test_what_is_gone_or_damaged_is_told`
+  - Running, finished, failed, stopped, search, exam, made-up data, missing steps, no saved result: one case each in `backtest_check.mjs`
+  - Run 4 is in the list with its name and says PRACTICE: looked at in Chrome on the copy, no message in the console
+- Review by a fresh agent: 11 real bugs, all fixed. The worst: a click outside a chosen period opened another trade, a damaged report counted as one that is gone, and the new styles changed Research. It also found that 16 of its 22 deliberate faults passed the page test. The test now catches them, except one that a second check makes harmless
+- Status: Done
+- Decisions: D-041 (the redesign and its six decisions)
+- Next: P10.19
+
 ## 2026-12-28: P7.12, the answer: Claude's ideas did not beat chance (Claude Code)
 - **Not reached.** 9 of Claude's 30 ideas earned money after real costs with 30 trades or more, and 34 of the 90 random texts. The row "34 to 36" asks for 18. So the research loop stops for good (D-039, answer 5), and P10.17 is dropped
 - Did: 117 backtests, jobs 5 to 121, in the order of the design. Result and all 120 numbers in docs/spec/chance-check.md §2. §1 is the same as before the first run
