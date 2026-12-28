@@ -142,6 +142,7 @@ a.main{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
 .tabs button span{font-weight:400}
 .tabs button[aria-pressed=true]{border-color:var(--fill);background:var(--fill);color:#fff}
 .two{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch}
+.two:not(:has(>:not([hidden]))){display:none}
 .card{min-width:0;overflow-wrap:break-word;border:1px solid var(--line);border-radius:4px}
 .list{flex:3 1 560px;padding:10px 24px 14px;overflow-x:auto}
 .one{flex:2 1 340px;padding:22px 24px 24px;display:flex;flex-direction:column;align-items:flex-start;gap:18px}
@@ -393,6 +394,8 @@ summary::before{content:"▸";width:22px}
 .rules summary{min-height:32px;font:14px/1.4 "IBM Plex Sans",system-ui,sans-serif;font-weight:500}
 #over{margin-top:22px}
 .laid{margin-top:10px}
+.twins .laid{height:180px;margin-top:28px}
+.laid+.years{margin-top:4px}
 .laid .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
 #laid-years{margin-top:8px}
 .laid path{stroke-width:2.25}
@@ -405,6 +408,21 @@ summary::before{content:"▸";width:22px}
 .laid .mark.lay3{color:#4fd1c5}
 .map path.web{stroke:#fff;stroke-opacity:.6;stroke-width:1.5}
 .map .near{outline:1px solid #fff;outline-offset:2px}
+.laid path.lay4{stroke:#e28fd0}
+.laid .mark.lay4{color:#e28fd0}
+.heap.piles{height:200px;margin-top:18px}
+.piles path{stroke-width:8;stroke-linecap:round}
+.piles .grey{stroke:#a8a3b8}
+.piles .claude{stroke:#7a63ff}
+.piles .hole{stroke:#000;stroke-width:4}
+.piles .upright{position:absolute;top:0;bottom:0;border-left:1px solid var(--edge)}
+.piles .whose{position:absolute;top:0;right:0;font-size:14px;font-weight:600}
+.piles .low{top:auto;bottom:8px;color:var(--buy)}
+.this{position:absolute;top:0;bottom:0;border-left:2px solid var(--text)}
+.this-word{position:absolute;top:0;padding:0 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.twins{display:grid;gap:12px 40px;align-items:start}
+@media (min-width:1101px){.twins{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+.twins h4{margin-top:0}
 .space{height:470px;margin-top:12px;touch-action:pan-y;cursor:grab}
 .space:active{cursor:grabbing}
 .space canvas{display:block;width:100%;height:100%}

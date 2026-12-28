@@ -1,7 +1,8 @@
 /* The Backtest page (P10.6, P10.18): the run that goes on now, and the ended ones. The answer first, then the account, its falls and its trades on one time axis.
    It can ask a run to stop. It can't start one. */
 import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, totals, within } from '/static/account.mjs';
-import { $, ask, button, clock, ended, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
+import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture, piles, say, show } from '/static/page.mjs';
+import { RANDOM, alike, piled, yardstick } from '/static/chance.mjs';
 import { candle, coins, count, day, length, money, read, some, span, tuned, values } from '/static/runs.mjs';
 import { live } from '/static/tries.mjs';
 
@@ -135,11 +136,6 @@ async function candles(t) {
 }
 
 /* ---------- looked into (P10.19) ---------- */
-/* Rows of [name, USDT, more], each with its bar on one common scale around 0 */
-function bars(list, build = (...inside) => make('div', '', ...inside)) {
-  const all = list.map(([, v]) => v), low = Math.min(0, ...all), wide = Math.max(0, ...all) - low || 1;
-  return list.map(([name, v, more, ...rest]) => { const bar = make('span', 'way', make('i', v > 0 ? 'won' : 'lost')), one = bar.firstChild.style; one.left = pc((Math.min(v, 0) - low) / wide); one.width = pc(Math.abs(v) / wide); return build(make('span', name === 'After real costs' ? 'who much' : 'who', name), make('span', 'much', money(v)), bar, make('span', 'soft', more ?? ''), ...rest); });
-}
 function money_() {
   const mine = within(now.all, sel), box = $('froms'), had = box.contains(document.activeElement) && document.activeElement.dataset.of, made = [];
   box.replaceChildren(...Object.keys(PARTS).map((by) => make('div', '', make('h4', '', by), ...bars(parts(mine, by).map(([name, v, n, won]) => [name, v, some(n, 'trade', 'trades') + ', ' + count(won) + ' won']), (...inside) => { const name = [by, inside[0].textContent], b = button('source', '', () => pick(name)); b.dataset.of = name.join(' '); b.replaceChildren(...inside); b.setAttribute('aria-pressed', String(String(name) === String(part))); made.push(b); return b; }))));
@@ -174,6 +170,12 @@ function living(run) {
   }));
 }
 
+/* The random rules of P7.12 behind a backtest that had the same conditions (P10.21) */
+function yard(profit, trades) {
+  const all = piled(RANDOM, [profit]), box = $('yard-piles'), line = make('i', 'this'), word = make('span', 'this-word', 'This run, ' + money(profit)), at = all.x(profit); say('yard-said', yardstick(profit, trades));
+  piles(box, all, false); line.style.left = pc(at); if (at > .5) word.style.right = pc(1 - at); else word.style.left = pc(at); box.append(line, word);
+}
+
 /* ---------- the page ---------- */
 function terminal(run) {
   const box = $('log'), below = box.scrollHeight - box.scrollTop - box.clientHeight < 30 || !box.childElementCount, off = hidden();
@@ -182,7 +184,7 @@ function terminal(run) {
 }
 function draw(fresh = false) {
   show('lead', job); show('none', !list.length);
-  for (const id of ['made', 'answer', 'figures', 'picture', 'ends', 'living', 'from', 'all', 'terminal', 'playing', 'stopping', 'hiding', 'sure']) if (!job || id !== 'sure') show(id, false);
+  for (const id of ['made', 'answer', 'figures', 'picture', 'ends', 'living', 'from', 'yard', 'all', 'terminal', 'playing', 'stopping', 'hiding', 'sure']) if (!job || id !== 'sure') show(id, false);
   if (!job) return;
   const going = job.state === 'running'; show('answer', true); show('stopping', going); show('sure', going && sure); $('stop').disabled = job.stopping; say('stop', job.stopping ? 'Stopping…' : 'Stop this run');
   say('cost', 'What it tried so far stays in the record and counts, and it can’t go on later.' + (job.exam ? ' The exam counts as taken.' : ''));
@@ -202,6 +204,7 @@ function draw(fresh = false) {
   if (drawn) { show('picture', true); chart(run, over, fresh); trade(); choices(run); chosen(); tell(run); }
   if (drawn || (over && run.end?.honest)) { show('living', true); living(run); }
   if (over && run.end?.costs) { show('ends', true); costs(run); }
+  if (over && job.state === 'done' && alike(job) && run.end?.costs) { show('yard', true); yard(run.end.costs[1].profit, run.end.costs[1].trades); }
   if (drawn && now.all?.length) { show('from', true); money_(); show('all', true); table(); }
   show('terminal', true); terminal(run); show('again', !going && steps.length > 1);
   show('playing', again); say('play', timer ? 'Pause' : 'Play'); say('speed', speed + 'x'); $('speed').setAttribute('aria-label', 'Speed: ' + speed + ' times'); $('slider').max = steps.length; $('slider').value = place ?? 0;

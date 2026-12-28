@@ -89,6 +89,14 @@
 <section class="card half" aria-labelledby="costs-name"><h3 id="costs-name">What costs did to it</h3><div class="bars" id="costs"></div><p class="soft" id="double"></p></section>
 </div>
 
+<section class="card runs" id="yard" aria-labelledby="yard-name" hidden>
+<h3 id="yard-name">Among random rules</h3>
+<p id="yard-said"></p>
+<div class="plot heap piles" id="yard-piles" role="img"></div>
+<p class="soft">Each grey dot is one of 88 rules drawn at random, with one backtest on the same coins, days, candles and money. Two more had too few trades for a result. Hollow: fewer than 30 trades.</p>
+<p>The more ideas you try, the easier it is to be above most of them.</p>
+</section>
+
 <details class="card terminal" id="all" hidden><summary>All trades as a table</summary>
 <div class="wide" id="all-rows" tabindex="0" role="region" aria-label="All trades"><table><thead><tr><th scope="col">Trade</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Held</th><th scope="col">Ended by</th><th scope="col">Result, USDT</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="controls"><button type="button" class="plain" id="more-rows">Show 60 more</button><span class="soft" id="shown"></span></p>

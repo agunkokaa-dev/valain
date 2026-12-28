@@ -1,4 +1,5 @@
 /* What the pages share (P10.18): their parts, made one by one. Text goes in as text only, never as HTML. */
+import { count, money } from '/static/runs.mjs';
 
 export const $ = (id) => document.getElementById(id);
 export const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); return e; };
@@ -32,4 +33,16 @@ export function picture(label, paths) {
   for (const [k, v] of [['viewBox', '0 0 1000 1000'], ['preserveAspectRatio', 'none'], ...(label ? [['role', 'img'], ['aria-label', label]] : [['aria-hidden', 'true']])]) svg.setAttribute(k, v);
   for (const [cls, d] of paths) if (d) { const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('class', cls); p.setAttribute('d', d); svg.append(p); }
   return svg;
+}
+/* Rows of [name, USDT, more], each with its bar on one common scale around 0 */
+export function bars(list, build = (...inside) => make('div', '', ...inside)) {
+  const all = list.map(([, v]) => v), low = Math.min(0, ...all), wide = Math.max(0, ...all) - low || 1;
+  return list.map(([name, v, more, ...rest]) => { const bar = make('span', 'way', make('i', v > 0 ? 'won' : 'lost')), one = bar.firstChild.style; one.left = pc((Math.min(v, 0) - low) / wide); one.width = pc(Math.abs(v) / wide); return build(make('span', name === 'After real costs' ? 'who much' : 'who', name), make('span', 'much', money(v)), bar, make('span', 'soft', more ?? ''), ...rest); });
+}
+/* Dots piled up by result (P10.21), of piled() in chance.mjs. both: the random rules above the middle and Claude's ideas below, otherwise only the random rules, from the ground up. lit: which ones get a ring */
+export function piles(box, { spots, marks, x, high }, both, lit = () => false) {
+  const step = 1 / (both ? high.random + high.claude + 2 : high.random + 1), middle = both ? (high.random + 1) * step : 1, y = (s) => middle + (s.t.claude ? 1 : -1) * (s.under + .75) * step, path = (which) => spots.filter((s) => which(s.t)).map((s) => 'M' + (s.x * 1000).toFixed(1) + ' ' + (y(s) * 1000).toFixed(1) + 'h.01').join('');
+  const zero = make('i', 'upright'), of = (claude) => spots.filter((s) => s.t.claude === claude).map((s) => s.t.usdt), told = (name, all) => all.length ? [count(all.length) + ' ' + name + ' from ' + money(Math.min(...all)) + ' to ' + money(Math.max(...all)) + ' USDT'] : []; zero.style.left = pc(x(0));
+  box.replaceChildren(...marks.map((m) => { const s = make('span', 'under', money(m.value).replace('.00', '')); s.style.left = pc(m.at); return s; }), zero, picture('', [['grey', path((t) => !t.claude)], ['claude', path((t) => t.claude)], ['hole', path((t) => t.few)]]), ...spots.filter((s) => lit(s.t)).map((s) => { const b = make('b', 'me'); b.style.left = pc(s.x); b.style.top = pc(y(s)); return b; }), ...(both ? [make('span', 'whose', 'Random rules'), make('span', 'whose low', 'Claude’s ideas')] : []));
+  box.setAttribute('aria-label', [...told('random rules', of(false)), ...told('ideas by Claude', of(true))].join(', and '));
 }

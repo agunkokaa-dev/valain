@@ -1,13 +1,14 @@
 /* The Research page (P10.7, P10.20): the runs of an idea or a strategy side by side, next to what luck alone would give. */
 import { account, date, number, periods, together } from '/static/account.mjs';
 import { look as backup } from '/static/backup.js';
-import { $, ask, button, clock, figures, fill, lines, make, pc, picture as drawing, say, show } from '/static/page.mjs';
+import { $, ask, bars, button, clock, figures, fill, lines, make, pc, picture as drawing, piles, say, show } from '/static/page.mjs';
 import { coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
 import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, title, without } from '/static/tries.mjs';
+import { CLAUDE, TEXTS, alike, answer, missing, piled, twins } from '/static/chance.mjs';
 import { APART, landscape, ridges } from '/static/scene.mjs';
 import { space } from '/static/turn.mjs';
 
-const DRAWN = 12, KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' }, TONES = ['lay1', 'lay2', 'lay3'];
+const DRAWN = 12, KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' }, TONES = ['lay1', 'lay2', 'lay3', 'lay4'];
 let all = null, chosen = null, typed = false, typedAll = false, turn = 0, retry = false; // typed: a limit that isn't saved yet, typedAll: the ceiling. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
 let listed = DRAWN, ticked = null, adds = null; // listed: how many runs the table shows, ticked: whose accounts lie over each other, null until the human ticks one, adds: which run is held against the ceiling
 const tries = new Map(), boxes = new Map(); // tries: of each run, `ended` if no more will come. boxes: the one to tick of each run
@@ -51,10 +52,14 @@ async function accounts(mine) {
   const found = runs_.map((r) => ({ r, a: of(r).run && !of(r).run.missing ? account(of(r).run, of(r).wallet) : null })), known = found.filter(({ a }) => a?.days.length); for (const { r, a } of found) if (!a?.days.length && !missing.some((m) => m.includes(' ' + r.number + ' '))) missing.push('Run ' + r.number + ' has no account to show.');
   const key = JSON.stringify([full, missing, known.map(({ a }) => [a.first, a.days.length, a.sums.at(-1)])]); show('over', runs_.length); if (lay?.key === key) return; // nothing new: the day that is read stays
   lay = null; at = null; show('laid-touch', known.length); if (!known.length) { $('laid').replaceChildren(make('p', 'nothing', missing.join(' ') || 'Tick a run above')); $('laid-years').replaceChildren(); say('over-read', ''); return; }
-  lay = { ...together(known.map(({ a }) => a)), known, missing, key }; const words = known.map(({ r }) => 'run ' + r.number).join(', ');
-  const tags = known.map(({ r }, i) => ({ r, i, top: lay.ends[i][1] })).sort((a, b) => a.top - b.top); tags.forEach((t, k) => { if (k) t.top = Math.max(t.top, tags[k - 1].top + .07); });
-  $('laid').replaceChildren(...lines(lay.marks.map((v) => ({ at: lay.y(v), text: '', zero: !v }))), ...lay.marks.map((v) => { const s = make('span', 'inside', money(v).replace('.00', '')); s.style.top = pc(lay.y(v)); return s; }), drawing('The accounts of ' + words, lay.lines.map((d, i) => [TONES[i], d])), ...tags.map(({ r, i, top }) => { const s = make('span', 'mark ' + TONES[i], 'Run ' + r.number); s.style.top = pc(top); return s; }));
-  $('laid-years').replaceChildren(...periods({ first: lay.first, last: lay.last }).filter(([, from], i, list_) => i === list_.length - 1 || lay.x(list_[i + 1][1]) - lay.x(from) > .06).map(([name, from]) => { const s = make('span', '', name); s.style.left = pc(lay.x(from)); return s; })); told();
+  lay = { ...overlay('laid', known.map(({ r, a }) => ({ name: 'Run ' + r.number, a }))), known, missing, key }; told();
+}
+/* Accounts over each other, each with its name at its end. known: [{ name, a }], and the parts of the page are id and id-years */
+function overlay(id, known) {
+  const lay = together(known.map(({ a }) => a)), words = known.map(({ name }) => name).join(', ');
+  const tags = known.map(({ name }, i) => ({ name, i, top: lay.ends[i][1] })).sort((a, b) => a.top - b.top); tags.forEach((t, k) => { if (k) t.top = Math.max(t.top, tags[k - 1].top + .07); });
+  $(id).replaceChildren(...lines(lay.marks.map((v) => ({ at: lay.y(v), text: '', zero: !v }))), ...lay.marks.map((v) => { const s = make('span', 'inside', money(v).replace('.00', '')); s.style.top = pc(lay.y(v)); return s; }), drawing('The accounts of ' + words, lay.lines.map((d, i) => [TONES[i], d])), ...tags.map(({ name, i, top }) => { const s = make('span', 'mark ' + TONES[i], name); s.style.top = pc(top); return s; }));
+  $(id + '-years').replaceChildren(...periods({ first: lay.first, last: lay.last }).filter(([, from], i, list_) => i === list_.length - 1 || lay.x(list_[i + 1][1]) - lay.x(from) > .06).map(([name, from]) => { const s = make('span', '', name); s.style.left = pc(lay.x(from)); return s; })); return lay;
 }
 function told() {
   show('laid-cross', at !== null); if (at === null) { say('over-read', [...lay.missing, 'Move over the picture to read a day.'].join(' ')); return; }
@@ -168,6 +173,22 @@ function windows(r) {
   });
 }
 
+/* Against chance (P10.21): all 120 together, and one idea beside its random twins */
+let twin = null, pairing = 0; // twin: the idea that the human chose; without one it is the strategy shown above, or the first
+function chance(now) {
+  const number = twin ?? (CLAUDE.findIndex((t) => t.name === now.key) + 1 || 1), four = twins(number), named = (t) => t.claude ? t.number + '. ' + t.name : 'Random rule ' + t.number, there = four.filter((t) => t.usdt !== null);
+  show('chance', true); say('chance-said', answer()); say('chance-few', missing()); fill($('twin'), CLAUDE.map((t) => [String(t.number), named(t), t.number === number]), option);
+  if ($('piles').dataset.shown !== String(number)) { $('piles').dataset.shown = number; piles($('piles'), piled(TEXTS), true, (t) => four.includes(t)); $('twins').replaceChildren(...bars(there.map((t) => [named(t), t.usdt, some(t.trades, 'trade', 'trades') + ', ' + (t.earned ? 'earned' : t.few ? 'too few to count' : 'didn’t earn')]))); }
+  twinned(four, named);
+}
+async function twinned(four, named) {
+  const mine = pairing += 1, runs_ = four.map((t) => t.usdt === null ? null : all.runs.filter((r) => r.strategy === t.name && alike(r) && Math.abs((result(r)?.profit ?? NaN) - t.usdt) < .01).at(-1)), known = []; // the very run of the check: its result is the one in the table
+  for (const [i, r] of runs_.entries()) if (r) { if (await fetched(r)) retry = true; if (mine !== pairing) return; const run = of(r).run, a = run && !run.missing ? account(run, of(r).wallet) : null; if (a?.days.length) known.push({ name: four[i].claude ? 'Idea' : 'No. ' + four[i].number, a }); }
+  const none = four.filter((t) => t.usdt === null), key = known.map((k) => k.name).join(); show('twins-over', known.length); if ($('twins-laid').dataset.shown !== key + four[0].number && known.length) { $('twins-laid').dataset.shown = key + four[0].number; overlay('twins-laid', known); }
+  say('twins-lost', [...none.map((t) => named(t) + ' has no result: it had 10 trades or fewer.'), ...(known.length + none.length < 4 ? [(known.length ? 'Not all' : 'None') + ' of these accounts can be shown here: their files aren’t on this PC or can’t be read.'] : [])].join(' '));
+}
+$('twin').onchange = (e) => { twin = Number(e.target.value); chance(entry()); };
+
 function room() {
   const more = adds?.[0] ?? 0, b = added(all.tries, all.most, more), [used, new_] = $('room').children; used.style.width = pc(b.used); new_.style.left = pc(b.used); new_.style.width = pc(b.more); new_.className = b.past ? 'more over' : 'more';
   say('adds', adds ? adds[1] + (more === 1343 ? ' on BTC and SOL adds up to ' : ' adds ') + some(more, 'try', 'tries') + '. ' + b.text : 'Press one. It starts nothing.'); for (const e of $('what-if').children) if (e.dataset.tries) e.setAttribute('aria-pressed', String(Number(e.dataset.tries) === more));
@@ -175,7 +196,7 @@ function room() {
 function draw() {
   const now = entry(), { idea } = now, mine = now.runs, real = mine.filter((r) => !r.made_up), known = real.every((r) => r.tries !== null), sum = real.reduce((s, r) => s + (r.tries ?? 0), 0);
   $('ceiling').hidden = false; if (!typedAll) $('most-all').value = all.most ?? '';
-  $('left-all').textContent = all.most == null ? 'No ceiling. ' + some(all.tries, 'try', 'tries') + ' on real data so far.' : left(all.tries, all.most); room();
+  $('left-all').textContent = all.most == null ? 'No ceiling. ' + some(all.tries, 'try', 'tries') + ' on real data so far.' : left(all.tries, all.most); room(); chance(entry());
   const none = !all.ideas.length && !all.runs.length && !all.gone.length;
   $('none').hidden = !none; $('idea').hidden = none; $('choose').hidden = none; if (none) return;
   const named = (e) => [e.key, e.idea ? e.idea.number + '. ' + e.idea.reason.split('\n')[0].slice(0, 60) : e.name, e.key === now.key], found = list();
@@ -209,7 +230,7 @@ $('most-all').oninput = () => { typedAll = true; };
 $('which').onchange = (e) => { location.hash = e.target.value; };
 for (const b of $('what-if').children) if (b.dataset.tries) b.onclick = () => { adds = adds?.[1] === b.textContent ? null : [Number(b.dataset.tries), b.textContent]; room(); };
 $('more-runs').onclick = () => { listed += DRAWN; table(runs()); };
-addEventListener('hashchange', () => { chosen = null; typed = false; listed = DRAWN; ticked = null; value = null; lay = null; show('over', false); $('refused').textContent = ''; if (all) draw(); });
+addEventListener('hashchange', () => { chosen = null; typed = false; listed = DRAWN; ticked = null; value = null; twin = null; lay = null; show('over', false); $('refused').textContent = ''; if (all) draw(); });
 
 let known = '';
 /* gone: missing if the app still runs the code from before an update */
