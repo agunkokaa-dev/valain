@@ -14,22 +14,25 @@ from valain.dsl.parser import parse
 DESIGN = Path(__file__).parents[2] / "docs" / "spec" / "chance-check.md"
 
 
-def test_the_same_seed_gives_the_same_30_texts() -> None:
+def test_the_same_seed_gives_the_same_90_texts() -> None:
     """How often each one trades on the made-up coin is checked by drawing it again."""
     assert chance.texts() == chance.saved()
 
 
-def test_the_design_fixes_all_60_texts() -> None:
-    rows = re.findall(
-        r"^\| (\d+) \| (\w+) \| `(\w{64})` \| `(\w{64})` \|$", DESIGN.read_text("utf-8"), re.M
-    )
-    assert [int(n) for n, *_ in rows] == list(range(1, 31))
-    assert [r[3] for r in rows] == [parse(t).hash() for t in chance.saved()]
-    assert len({r[2] for r in rows} | {r[3] for r in rows}) == 60
+def test_the_design_fixes_all_120_texts() -> None:
+    text = DESIGN.read_text("utf-8")
+    first = re.findall(r"^\| (\d+) \| (\w+) \| `(\w{64})` \| `(\w{64})` \|$", text, re.M)
+    more = re.findall(r"^\| (\d+) \| (\d+) \| `(\w{64})` \|$", text, re.M)
+    assert [int(n) for n, *_ in first + more] == list(range(1, 91))
+    assert [int(f) for _, f, _ in more] == [*range(1, 31)] * 2
+    chosen = [r[3] for r in first] + [r[2] for r in more]
+    assert chosen == [parse(t).hash() for t in chance.saved()]
+    assert len({r[2] for r in first} | set(chosen)) == 120
 
 
 def test_each_random_text_has_the_frame_of_an_idea_by_claude() -> None:
-    for i, (text, frame) in enumerate(zip(chance.saved(), chance.FRAMES, strict=True), 1):
+    entries_of: list[frozenset[str]] = []
+    for i, (text, frame) in enumerate(zip(chance.saved(), chance.FRAMES * 3, strict=True), 1):
         s = parse(text)
         assert generate(s) and (s.name, s.timeframe, s.lets) == (f"random_{i:02}", "1h", ())
         lines = dict(re.findall(r"^((?:exit )?(?:long|short)) when (.*)$", text, re.M))
@@ -39,44 +42,44 @@ def test_each_random_text_has_the_frame_of_an_idea_by_claude() -> None:
         for way in ways:
             into = re.sub(r"(hour >= \d+) and ", r"\1, ", lines[way])  # a window of hours is one
             assert into.count(" and ") == entries - 1
+            entries_of.append(frozenset((way, *lines[way].split(" and "))))
             assert lines.get(f"exit {way}", "").count(" or ") == max(exits - 1, 0)
         if len(ways) == 2:
             assert lines["long"] != lines["short"]  # else nothing would ever open
         assert (s.stoploss, s.max_hold, s.take_profit) == (str(stop), hold * 60 or None, None)
-    assert len({chance.entry_rule(t) for t in chance.saved()}) == 30
+    assert len(set(entries_of)) == len(entries_of)  # no two enter by the same, on either side
 
 
 def test_the_number_that_claude_needs() -> None:
     """The four of the plan, every way to deal the results out for small numbers, and the table."""
-    assert [chance.needed(c) for c in (0, 3, 6, 9, 30)] == [5, 10, 13, 17, None]
-    n = 6  # texts on each side
-    for random_ones in range(n + 1):
+    assert [chance.needed(c, 30, 30) for c in (0, 3, 6, 9, 30)] == [5, 10, 13, 17, None]
+    n, m = 4, 8  # texts by Claude and random ones
+    for random_ones in range(m + 1):
         for claude in range(n + 1):
             both = claude + random_ones
-            deals = [sum(k < n for k in deal) for deal in combinations(range(2 * n), both)]
+            deals = [sum(k < n for k in deal) for deal in combinations(range(n + m), both)]
             chance_of_luck = sum(d >= claude for d in deals) / len(deals)
-            least = chance.needed(random_ones, n)
+            least = chance.needed(random_ones, n, m)
             assert (least is not None and claude >= least) == (chance_of_luck <= 0.05)
-    text = DESIGN.read_text("utf-8")
-    earned, needs = (
-        [int(x) for row in re.findall(rf"^\| {name} \|(.*)\|$", text, re.M) for x in row.split("|")]
-        for name in ("Random ones that earned", "Claude needs")
-    )
-    assert earned == list(range(26)) and needs == [chance.needed(c) for c in earned]
-    assert chance.needed(26) is None
+    rows = re.findall(r"^\| (\d+)(?: to (\d+))? \| (\d+) \|$", DESIGN.read_text("utf-8"), re.M)
+    table = {c: int(least) for a, b, least in rows for c in range(int(a), int(b or a) + 1)}
+    assert list(table) == list(range(81))
+    assert list(table.values()) == [chance.needed(c) for c in table]
+    assert {chance.needed(c) for c in range(81, 91)} == {None}
 
 
 def test_how_often_an_advantage_is_noticed() -> None:
-    """The two numbers of the plan, and for small numbers every pair of results by itself."""
-    assert [round(chance.noticed(x, 0.1), 2) for x in (0.4, 0.2)] == [0.8, 0.16]
-    n = 5
+    """The numbers of the plan and of D-040, and for small numbers every pair of results."""
+    assert [round(chance.noticed(x, 0.1, 30, 30), 2) for x in (0.4, 0.2)] == [0.8, 0.16]
+    assert [round(chance.noticed(0.6, 1 / 3, 30, m), 2) for m in (30, 90)] == [0.56, 0.76]
+    n, m = 3, 7
     total = 0.0
-    for deal in product((0, 1), repeat=2 * n):
+    for deal in product((0, 1), repeat=n + m):
         claude, random_ones = sum(deal[:n]), sum(deal[n:])
-        least = chance.needed(random_ones, n)
+        least = chance.needed(random_ones, n, m)
         if least is not None and claude >= least:
-            total += 0.7**claude * 0.3 ** (n - claude) * 0.2**random_ones * 0.8 ** (n - random_ones)
-    assert chance.noticed(0.7, 0.2, n) == pytest.approx(total)
+            total += 0.7**claude * 0.3 ** (n - claude) * 0.2**random_ones * 0.8 ** (m - random_ones)
+    assert chance.noticed(0.7, 0.2, n, m) == pytest.approx(total)
 
 
 def test_who_earns_by_luck(monkeypatch: pytest.MonkeyPatch) -> None:

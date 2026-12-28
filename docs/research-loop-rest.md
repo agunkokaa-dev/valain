@@ -6,12 +6,12 @@ What is left of [plan-research-loop.md](plan-research-loop.md) after round 1. Th
 |---|---|---|---|
 | A | Finish round 1 | those of job 4 | `Finished:` in `reports/rounds/01.md` |
 | B | 27 more ideas written down, then P10.15, P10.16 and the design of P7.12 | 0 | **Stop:** the human merges, sets the ceiling and starts a new session |
-| C | One backtest for each of the 27 ideas and 30 random ones, and the answer | 57 | The result of P7.12 |
+| C | One backtest for each of the 27 ideas and 90 random ones (D-040), and the answer | 117 | The result of P7.12 |
 | D | P10.17, only if the answer says go on | 0 | **Stop:** the human merges the last pull requests |
 
 **What differs from the plan, on the human's word in the goal:**
 - Rounds 2 to 10 are one batch of 27 ideas, all written before any of them runs. The human doesn't read in between, so no lesson is used.
-- They get no verdict. A round has *at most* one, and P7.12 needs only backtests. That is 57 tries and not about 12,000, so the ceiling of 8,300 is enough. It tests whether Claude's ideas beat chance, not whether Claude learns from round to round.
+- They get no verdict. A round has *at most* one, and P7.12 needs only backtests. That is 117 tries (57 before D-040) and not about 12,000, so the ceiling of 8,300 is enough. It tests whether Claude's ideas beat chance, not whether Claude learns from round to round.
 
 **L.2, the forward test, is not part of this.** It takes a word of its own from the human, a change to the rule of the held-back days, and months or years of waiting.
 
@@ -55,11 +55,11 @@ No branch is switched and no code is changed while a job is running: the runner 
 2. Open the app and set the ceiling to 8,300 on the Research page.
 3. Close this session, start a new one, and paste the goal again. Only a new session loads the new limits.
 
-## C. 57 backtests and the answer
+## C. 117 backtests and the answer
 
 **Check first.** The three pull requests are merged (`gh pr view`), `main` is checked out and up to date (`git pull --ff-only`), and `registry/limits.json` holds the ceiling: looking at this one file is allowed. Then the checks for running jobs, power, Docker and memory in part 1 of research-round.md. Stop at the first "no".
 
-**Run** ideas 4 to 30 and then the 30 random texts, in the order of the design, with the settings of part 3 of research-round.md. Before each start, `compile_strategy` must give the hash of the design.
+**Run** ideas 4 to 30 and then the 90 random texts, in the order of the design, with the settings of part 3 of research-round.md. Before each start, `compile_strategy` must give the hash of the design.
 
 - Write the job number into `reports/rounds/02.md` (random ones: `reports/rounds/random.md`) right after the start, and the trades and the result after real costs when it is done.
 - A backtest takes one to two minutes, so here call `get_result` until it is done and go on with the next one in the same turn.

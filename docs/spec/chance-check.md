@@ -1,6 +1,6 @@
 # Do Claude's ideas beat chance? (P7.12)
 
-Status: **design finished, nothing has run yet.** §1 was written and committed on 2026-12-28, before the first backtest of ideas 4 to 30 and of any random text, and corrected after a review on the same day, also before any of them. The result goes into §2, whatever it is. The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this check.
+Status: **design finished, nothing has run yet.** §1 was written and committed on 2026-12-28, before the first backtest of ideas 4 to 30 and of any random text, and corrected after a review on the same day, also before any of them. Still on that day, and still before any of them, it was extended from 30 to 90 random texts (D-040). The result goes into §2, whatever it is. The verdict rule ([verdict-rule.md](verdict-rule.md)) doesn't change with this check.
 
 **Question.** Do ideas that Claude thought up earn money after real costs more often than rules that were drawn at random?
 
@@ -10,7 +10,7 @@ Status: **design finished, nothing has run yet.** §1 was written and committed 
 
 ### What is compared
 
-**30 ideas by Claude against 30 random texts, one backtest each.** All 60 have the same coins, days and money:
+**30 ideas by Claude against 90 random texts, one backtest each.** All 120 have the same coins, days and money:
 
 | Setting | Value |
 |---|---|
@@ -22,13 +22,13 @@ Status: **design finished, nothing has run yet.** §1 was written and committed 
 
 - Ideas 1 to 3 are those of round 1. Their first backtest counts (jobs 1 to 3), and they don't run again.
 - Ideas 4 to 30 were written down before any of them ran. Their texts are in `reports/rounds/`, which stays on the human's PC. The hashes below fix them.
-- **What was known when this was written:** the results of ideas 1 to 3, and the practice verdict on idea 1. Two of the three count as "earned" by the measure below, 1 and 3. Ideas 4 to 30 and this design came after that. So Claude begins with 2 of 3, which makes a false "reached" a little likelier: between 3% and 5%, instead of 1% to 3%. To show whether that decided, §2 will also say how ideas 4 to 30 did against the random texts 4 to 30. That second number decides nothing.
+- **What was known when this was written:** the results of ideas 1 to 3, and the practice verdict on idea 1. Two of the three count as "earned" by the measure below, 1 and 3. Ideas 4 to 30, this design and its extension came after that. So Claude begins with 2 of 3, which makes a false "reached" likelier: between 4% and 8% if 20% to 50% of the random texts earn, and 11% if only 10% do, instead of 3%. To show whether that decided, §2 will also say how ideas 4 to 30 did against the 81 random texts with the same frames (4 to 30, 34 to 60 and 64 to 90). That second number decides nothing.
 
 ### How a random text is drawn
 
-Program: `tests/fixtures/random_rules.py`. Seed: `valain P7.12`, then the number of the text and of the attempt. It wrote [random_rules.txt](../../tests/fixtures/random_rules.txt), and the same seed always gives the same 30 texts. No real data was read for it.
+Program: `tests/fixtures/random_rules.py`. Seed: `valain P7.12`, then the number of the text and of the attempt. It wrote [random_rules.txt](../../tests/fixtures/random_rules.txt), and the same seed always gives the same 90 texts. Texts 1 to 30 are those of the first design, letter for letter. No real data was read for it.
 
-**The frame is Claude's, the conditions are chance.** Random text number i takes from Claude's idea number i: long, short or both, how many conditions there are to enter and to exit, the stop, and the longest time a trade is held. All use 1h candles. So a difference can't come from the sides that are allowed, the stop or the longest time. How many trades are long still depends on the conditions. A program worked the 30 frames out from the texts whose hashes are below, and they are equal to those in `FRAMES`. No idea uses `take_profit` or `leverage`.
+**The frame is Claude's, the conditions are chance.** Random text number i takes from Claude's idea number i: long, short or both, how many conditions there are to enter and to exit, the stop, and the longest time a trade is held. All use 1h candles. So a difference can't come from the sides that are allowed, the stop or the longest time. After 30 the frames begin anew: texts 31 and 61 take that of idea 1 again, so three random texts share each frame. How many trades are long still depends on the conditions. A program worked the 30 frames out from the texts whose hashes are below, and they are equal to those in `FRAMES`. No idea uses `take_profit` or `leverage`.
 
 The conditions are drawn from twelve kinds, each at most once per text. The first one always says which way:
 
@@ -45,13 +45,13 @@ The conditions are drawn from twelve kinds, each at most once per text. The firs
 
 - Which way is drawn too, with the same chance: "buy after a rise" is as likely as "buy after a fall". The short side is the mirror image of the long side.
 - The numbers in a condition come from short lists of usual values, such as 12, 24, 48, 72, 120, 168 or 240 hours.
-- **How often it trades** belongs to the frame as well. Each text is tried on one year of a made-up coin that has no pattern to earn from. One that opens less than half or more than twice as many trades there as Claude's idea with this number, or fewer than 5, is drawn again. So is one that enters by the same conditions as an earlier one. In that year the random texts open 43 trades in the middle and 1,903 in all, those of Claude 41 and 1,814.
-- **The texts were drawn three times, always before any of them ran.** The first draft didn't look at how often they trade: it was 2.5 times as often as Claude's, so the costs would have decided, in Claude's favour. The second had a made-up funding rate that changed at random every 8 hours. Two of its texts would hardly ever have traded on real coins, again in Claude's favour. Now the rate follows Binance's formula and lasts for days.
+- **How often it trades** belongs to the frame as well. Each text is tried on one year of a made-up coin that has no pattern to earn from. One that opens less than half or more than twice as many trades there as Claude's idea with this number, or fewer than 5, is drawn again. So is one that enters by the same conditions as an earlier one. In that year the 90 random texts open 45 trades in the middle and 2,043 for every 30 of them, those of Claude 41 and 1,814.
+- **Texts 1 to 30 were drawn three times, always before any of them ran.** The first draft didn't look at how often they trade: it was 2.5 times as often as Claude's, so the costs would have decided, in Claude's favour. The second had a made-up funding rate that changed at random every 8 hours. Two of its texts would hardly ever have traded on real coins, again in Claude's favour. Now the rate follows Binance's formula and lasts for days. Texts 31 to 90 were drawn once, with this last version.
 
 ### The runs
 
-1. Ideas 4 to 30, in the order of the table below. Then the random texts 1 to 30. That is 57 tries (Rule I1).
-2. Before each start `compile_strategy` has to give the hash of the table.
+1. Ideas 4 to 30, in the order of the table below. Then the random texts 1 to 90. That is 117 tries (Rule I1).
+2. Before each start `compile_strategy` has to give the hash of the tables below.
 3. Each text runs once. What a run without a result means:
 
 | What happened | Then |
@@ -63,7 +63,7 @@ The conditions are drawn from twelve kinds, each at most once per text. The firs
 | Three runs in a row failed like in the row above | That is the PC and not the texts. All stops until it is repaired. Then these texts begin anew, also one that was already counted |
 | The human stopped it, the PC went off, a limit refused it, or any other error | No result. All stops, and the same text runs again once the reason is gone |
 
-4. All 57 are run, also if the answer is clear earlier. Nothing is counted up before that, and no text, seed or measure changes after the first run.
+4. All 117 are run, also if the answer is clear earlier. Nothing is counted up before that, and no text, seed or measure changes after the first run.
 5. If Valain's own code has to be repaired in between, and the repair could change a result that is there already, old and new results are never mixed. Then the human decides whether all texts run again with the new code.
 
 ### The measure
@@ -72,15 +72,38 @@ A text **earned** if its backtest shows, in the row "After real costs", a result
 
 Claude's ideas beat chance if so many of the 30 earned:
 
-| Random ones that earned | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Claude needs | 5 | 7 | 8 | 10 | 11 | 12 | 13 | 15 | 16 | 17 | 18 | 19 | 20 |
+| Random ones that earned, of 90 | Claude needs, of 30 |
+|---|---|
+| 0 to 1 | 3 |
+| 2 | 4 |
+| 3 to 4 | 5 |
+| 5 to 6 | 6 |
+| 7 to 8 | 7 |
+| 9 to 10 | 8 |
+| 11 to 12 | 9 |
+| 13 to 15 | 10 |
+| 16 to 17 | 11 |
+| 18 to 19 | 12 |
+| 20 to 22 | 13 |
+| 23 to 25 | 14 |
+| 26 to 27 | 15 |
+| 28 to 30 | 16 |
+| 31 to 33 | 17 |
+| 34 to 36 | 18 |
+| 37 to 39 | 19 |
+| 40 to 42 | 20 |
+| 43 to 45 | 21 |
+| 46 to 48 | 22 |
+| 49 to 52 | 23 |
+| 53 to 55 | 24 |
+| 56 to 58 | 25 |
+| 59 to 62 | 26 |
+| 63 to 66 | 27 |
+| 67 to 70 | 28 |
+| 71 to 74 | 29 |
+| 75 to 80 | 30 |
 
-| Random ones that earned | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Claude needs | 21 | 22 | 23 | 24 | 24 | 25 | 26 | 27 | 28 | 28 | 29 | 30 | 30 |
-
-If 26 or more random texts earn, Claude can't reach it any more. The table is Fisher's exact test, one-sided, at 5%: `python tests/fixtures/random_rules.py table`.
+If 81 or more random texts earn, Claude can't reach it any more. The table is Fisher's exact test, one-sided, at 5%, for 30 against 90: `python tests/fixtures/random_rules.py table`.
 
 - **Not reached:** the loop stops for good. The app, the records and the human's own ideas stay.
 - **Reached:** the loop may go on with P10.17.
@@ -88,24 +111,25 @@ If 26 or more random texts earn, Claude can't reach it any more. The table is Fi
 ### What it can't tell
 
 - **It is no proof of skill.** Claude was trained on texts about 2021 to 2023 and may know what worked then. So this check can stop the loop, and never confirm it.
-- **Unless Claude's advantage is large, it most likely says "not reached".** The plan gave an example in which 10% of the random ideas earn. The review found that this is far too low, and we measured it: on 40 made-up worlds where nothing can be earned but by luck, **10.1 of the 30 random texts earned** on average, about a third, between 2 and 17. With so few trades of 1,000 USDT, luck is larger than the costs. At 10 lucky ones Claude needs 18 of 30. This is how often a real advantage is noticed:
+- **Unless Claude's advantage is large, it most likely says "not reached".** The plan gave an example in which 10% of the random ideas earn. The review found that this is far too low, and we measured it: on 40 made-up worlds where nothing can be earned but by luck, **29.6 of the 90 random texts earned** on average, about a third, between 17 and 45. With so few trades of 1,000 USDT, luck is larger than the costs. At 30 lucky ones Claude needs 16 of 30. This is how often a real advantage is noticed:
 
 | Random ones that earn, in truth | Claude 40% | 50% | 60% | 70% | 80% | 90% |
 |---|---|---|---|---|---|---|
-| 10% | 80% | 95% | 99% | 100% | 100% | 100% |
-| 20% | 42% | 71% | 91% | 99% | 100% | 100% |
-| 30% | 13% | 36% | 67% | 90% | 99% | 100% |
-| 40% | 3% | 12% | 35% | 67% | 91% | 99% |
-| 50% | 0% | 3% | 12% | 36% | 71% | 95% |
+| 10% | 94% | 99% | 100% | 100% | 100% | 100% |
+| 20% | 60% | 89% | 99% | 100% | 100% | 100% |
+| 30% | 20% | 54% | 86% | 98% | 100% | 100% |
+| 33% (a third) | 12% | 40% | 76% | 96% | 100% | 100% |
+| 40% | 3% | 19% | 53% | 86% | 99% | 100% |
+| 50% | 0% | 3% | 18% | 53% | 88% | 100% |
 
 - **"Not reached" doesn't mean that Claude is no better than chance.** It means that 30 ideas couldn't show it. The loop stops then all the same, because that is what was decided.
-- In the same worlds 9.6 of Claude's texts earned on average, and the check gave a false "reached" in 1 of 40. So the frames are about equally lucky. The worlds are a guess at real ones: 3 coins that move together, 3 years, 0.11% costs per trade, stops that fill a little late, funding payments left out. `python tests/fixtures/random_rules.py luck` repeats it for the random texts.
-- **The 5% is a rough guide.** All 60 trade the same coins on the same days, so they rise and fall together.
+- In the same worlds 9.6 of Claude's texts earned on average, and the check gave a false "reached" in none of the 40. So the frames are about equally lucky. The worlds are a guess at real ones: 3 coins that move together, 3 years, 0.11% costs per trade, stops that fill a little late, funding payments left out. `python tests/fixtures/random_rules.py luck` repeats it for the random texts.
+- **The 5% is a rough guide.** All 120 trade the same coins on the same days, so they rise and fall together. And three random texts share each frame, so 90 of them tell a little less than 90 separate ones would.
 - **Chance here means these twelve kinds of conditions.** Claude wrote the program that draws them, and it knew the first three results.
-- **How often the random texts really trade isn't known.** The made-up funding rate is a guess, and texts 5 and 9 depend on it most: with a stronger link to the price they could stay below 30 trades. Some of Claude's ideas are as rare.
+- **How often the random texts really trade isn't known.** The made-up funding rate is a guess, and texts 5, 9 and 74 depend on it most: with a stronger link to the price they could stay below 30 trades. Some of Claude's ideas are as rare.
 - It says nothing about whether Claude learns from round to round, because all ideas were written at once.
 
-### The 60 texts
+### The 120 texts
 
 | No. | Idea by Claude | Its hash | Hash of the random text |
 |---|---|---|---|
@@ -139,6 +163,71 @@ If 26 or more random texts earn, Claude can't reach it any more. The table is Fi
 | 28 | unloved_rise | `23737dd6e96496da82d1ef2534e24266232aee3b4c0c79c1ae8827a3bfba36ca` | `1b53f6bbb53f273f037696c0c5435b7a8b14a67f71b602da0f0549c9cc6f047c` |
 | 29 | old_ceiling | `8bd834b774d21b91f15e84b8106d38cc0eb913fe7d88147d66efb8ccf98c1711` | `50a8ae01e0555bf635bd83428c5ef7860839b876dbf2a542203eb8a061facb04` |
 | 30 | strong_finish | `9e6e535f2a80103adfea23e08fd08e57d51c00d0e718df4ff35b798c68a22669` | `78afa3bd2bf5e0fc754fdde7a784632d068e2bf68e9f3209c8140b62b9bec37e` |
+
+The random texts that D-040 added. The frame is the number of Claude's idea from which it comes:
+
+| No. | Frame | Hash of the random text |
+|---|---|---|
+| 31 | 1 | `d928347ccd7902a26f1d8684df38a4e718f0295e9f31ee570bf9a185e1949604` |
+| 32 | 2 | `452018d8b4f1e9dd05126366dda4e56532ad784fbba28b1452efde37919aa7bc` |
+| 33 | 3 | `73df61523c7f462e3d5dfa26c2a16f6ddb272459bbf12169e4e915dd1dba434a` |
+| 34 | 4 | `4948f1ee74d474cf2ef542cc93b4501019daf92f5c452179a53451038125b8f3` |
+| 35 | 5 | `3db9320e5edf6180df5187c0b01e5e4aa101f4f9c6d993d9f40ccdacdc37d281` |
+| 36 | 6 | `d8d1df6652d104dc76662a3fc5577931c15850df153cf42a497a7c47f921cc49` |
+| 37 | 7 | `80f714f1f2a8fbe91dea625ae7f93af7075fff0ae3959e7f1bf6a763813dc9f5` |
+| 38 | 8 | `fc05a5d023cad05a6b24f956ba649e2bba43869201f0246096f3a2354ee518b3` |
+| 39 | 9 | `8d4447396605a641807fc4735e91707de64eefe56bd07cc94b4d00f4820d39ad` |
+| 40 | 10 | `74ae7096c4a96476269427627d3e9f159a8af27219dc1ce2cf4b0025c422e435` |
+| 41 | 11 | `ac14c001ec0aa7bc99c9085abbda61005041b27748286174a1e7fe6f1ee91adf` |
+| 42 | 12 | `e730859e67d443547fcfc767370babb7bf41467e6c14bfbc04bb9e7996cfcd71` |
+| 43 | 13 | `c43c9cfdc321336c29ebd48e3e49dfbdc6e305fa994dd722993e829e2cb4da74` |
+| 44 | 14 | `b4ec7c58bc8579655cb369883dc9470d7af7f957c0265422c42048c79ea5601d` |
+| 45 | 15 | `113ebfbe668f3c7ead5edbed4e4c7189bc781668cd3363ed1785c74ce861bcc7` |
+| 46 | 16 | `b9e4a53dbc1bd0617157ed7dc3e19363eb9e0279c828f1ea28709be4aea8d104` |
+| 47 | 17 | `6db7f465e0f34fa43f8d5f7d144aa86f9356ae85e20898b3b7fd1a46129f8bb8` |
+| 48 | 18 | `6926268d3e321036d2b89174353a10c05b30e22d85284720b4e88f19d56714e3` |
+| 49 | 19 | `1abec4aef74489b090368d339edcd24fdec1f9636059c54c948f165c872704d4` |
+| 50 | 20 | `f97ee431836e8793d9ee55f2ea6f3335188bfd646f6ad4aaae329c13b1334011` |
+| 51 | 21 | `9d08fb7b215c03db1b712fa46ef47a45a7ca62caf7be9bfd63c00ec9fab32237` |
+| 52 | 22 | `9154f0bb201ee6c354b4880ab791ab51e916acb5cb84b6eb09f8f41d1be20de4` |
+| 53 | 23 | `a5037683898c1d9be67b7b7806ed998f60391b1c3c312f893d82db2913adc3d2` |
+| 54 | 24 | `2876af68d6d7be0659a70b60c8fc021a85dd14ef3e0fde8783a05216d6e7054f` |
+| 55 | 25 | `c5240386bafa0795dbcb5abd7e6981bb860b39f956b0402e9bb92961fa8edf93` |
+| 56 | 26 | `7bb8e4ba827e7045140e924edffa62125cc2222b789547fb7c85f837cc6d39d0` |
+| 57 | 27 | `40e1ee262c645aa6850297919f0db759976dbed96ec717513c83d51c4939c818` |
+| 58 | 28 | `ad09bf707278c5b188598f51988b2c43eaa9fbfb5b7d1a51b74b9caa496aea28` |
+| 59 | 29 | `d91317f2440d51f2480f1c76a9f7e72ff92c19a6c0075270dbc592eb5eed408a` |
+| 60 | 30 | `a200055e03928828c689a5046ec8b5b215f65aa4baae69e71acb1e2162349a45` |
+| 61 | 1 | `4880bcd988c67aad84dddd55477786d178409fbab01e427766353f011d0cb9d3` |
+| 62 | 2 | `6c1908f6ffdd125cdfc41ac2ec7c9d05980b48d69c7c38a6c6704943f0940587` |
+| 63 | 3 | `207eed9c300d2d4f1bca8059975cf3f9c02e1f36f2fa2470fb8c52a02788d39d` |
+| 64 | 4 | `a1e83019084ad831e60fbdea317c7da9ebf78568358019b41cc180bda4e88aae` |
+| 65 | 5 | `ddd1dfbc6d34d3969e472d3d28d171cb46292a4fa8668f1d3332d7916295876b` |
+| 66 | 6 | `292d2b792b70cbe351a6bc0e9431717d60f548286d94d2933ea7b6bbe0a4be9e` |
+| 67 | 7 | `9ba77af20e608be8c2895539ee8b2a64321e14e7ba7bd32a642f9639c8083df1` |
+| 68 | 8 | `a7fbd2c7ff22b01c00c3968b17f9d17d3a2d44042e78ecfdf0ec9a0710558c83` |
+| 69 | 9 | `d6df0b042139ce54fce26b7f3c136a9d5efd9ce86eaa5cf2d5c02b4bb68297a4` |
+| 70 | 10 | `958095106d1c4e44e1e7d2c51b1c9adea57119ccf18ebd5c1acf1a5b949ae8bf` |
+| 71 | 11 | `5ba1a458cce3706b91c64ae457a32b35d6bd2ecbbd22e829e3ef49c16b2fc682` |
+| 72 | 12 | `6db1132c67f70667b1fa5b8ead1b66022114f09fb928a4dbf8e9c4e5ea42f859` |
+| 73 | 13 | `dd473096e35beea95081ac309a33c784e6984d513c7a80103cf8150934912235` |
+| 74 | 14 | `ad38bbec46a4d04bfe9761449bd7216664fc81aa9811ae5339787fc1373e4248` |
+| 75 | 15 | `d0ee57ea1ae1b73556af5755fc1ddfc1a450da0aa94c3b931a1c432b5618b0f6` |
+| 76 | 16 | `1e8644f5734a9b0ed95efad41de99a8a1c235b32649f665cff3f048cbade4c11` |
+| 77 | 17 | `629c5964edd416fd331d27918b6216ba3ac487b729f5efae7724ab9633cbc520` |
+| 78 | 18 | `475f0cd88cf95fdb64876f744d7730b0377ccfa789e7dd0049ea63c2b57ef83a` |
+| 79 | 19 | `d0af09f3e2be5b9d288c0cbebeb68f66588b7232f2b68fd2af007cd8ca3034f4` |
+| 80 | 20 | `1f2ea78f1795d54d19dda5b872994e5a14257f3c37a64ec0cc766256b5314706` |
+| 81 | 21 | `bde77160a25c2bf824883e244200d23668a3b517eb60062171bf08b624298a4c` |
+| 82 | 22 | `b393b014354be3cc106f0e6c405e1a5a84d6af9c9533b31414efc6ee3a7399fe` |
+| 83 | 23 | `6ec59dd5bc67669037f5669702ccbc49093526b6539d6ce6bd82bbfca369f4ff` |
+| 84 | 24 | `b59351bd74e4dc7bebfc2837e76ec81dc51ff5ac2567fff311252af47e5cb07b` |
+| 85 | 25 | `cdc422de57cb5f92c06fedcda0378dacb18cb0bad7c3bd4c3246997e5e97cfc9` |
+| 86 | 26 | `62868eb62e9602379928dc70221d8897d5c223f3798e6da680426fb893550630` |
+| 87 | 27 | `f0ce03237b368445d1d099d141ccc3c15ce77a912056f20bd3227f4d7dc8a298` |
+| 88 | 28 | `e1745b8f11e61b0636bf7cabc15d967a3121e6f87267238741629b4963b5d232` |
+| 89 | 29 | `0053ec6bbf2b57c1397c5453fabc75e250b11dd6483986402c00021b94b8e966` |
+| 90 | 30 | `59886053493356824d43afa61f2d75ac90acc989d9d460937ca96618f94e52b0` |
 
 ## 2. Result
 
