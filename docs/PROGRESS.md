@@ -15,6 +15,33 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.23, the tries in 3D (Claude Code)
+- Did: `scene.mjs` (places, shapes, turning, all without a page), `turn.mjs` (one canvas, mouse, fingers, keys and buttons) and "3D" / "Flat" on the settings map. One tuned value: a ridge for each test window. Two: a landscape over the ground of the two values. Three or more: flat only
+- Proof, for each line of "Done when":
+  - Each height and place, and the marked value of each window, equals its saved step: `scene_check.mjs`, for one and for two values. On a copy of the real record all 1,274 tries of the 13 searches of run 4, and all 13 rings. Three values show the flat map only: `page_check.mjs`
+  - The skin matches an example by hand, and no edge is longer than the limit that the page names (30% of the ranges): `scene_check.mjs`; a grid is covered once, without a hole
+  - The luck sheet is at the height of the luck line, and a search has none: `scene_check.mjs`, from what is painted, and `page_check.mjs`
+  - 3D and flat say the same words about the same try, and a click finds the right one: `page_check.mjs`, for every try
+  - Keyboard alone, and no movement if the system asks for less: `scene_check.mjs`; the arrow keys in headless Chrome
+  - Fluent: 1.3 ms for one repaint of all 13 windows, 8.5 ms per frame while turning. Headless Chrome at 1,440 and 390 wide, no message in the console. An exam shows nothing: `page_check.mjs`
+- Review by a fresh agent: 11 findings, all fixed. The worst: a search of 1,000 tries with two values would have frozen the page for 38 seconds (now 0.2), and a window without a result yet had the ring for "lost". The stand-in canvas now writes down what is painted, so the tests see colours, places and order
+- Status: Done
+- Decisions: none new (D-041)
+- Next: P10.21
+
+## 2026-12-28: P10.20, Research shows one strategy at a time (Claude Code)
+- Did: `entries()`, `marked()`, `nearest()`, `heaped()`, `rows()` and `added()` in `tries.mjs`, `together()` in `account.mjs`, and the page around them. You choose a saved idea or a strategy; the random rules are one entry
+- Proof, for each line of "Done when":
+  - On a copy of the real record `slow_breakout` has runs 4 and 1 and is about 4,000 pixels tall at 1,440: headless Chrome, no message in the console
+  - No run is lost: `tries_check.mjs` by hand; on the copy the 31 entries have all 121 runs, each once
+  - The six nearest by hand, with one, two and three tuned values: `tries_check.mjs`. The reviewer's own calculation gave the same for all 30 fixed settings of run 4
+  - The chosen value in each window equals the saved step: `tries_check.mjs` and `page_check.mjs`; on the copy all 13 windows
+  - Limit and ceiling work as before, an exam shows only that it was taken: `page_check.mjs`, `test_tries_of_a_run_that_died_and_nothing_of_an_exam`; saving in Chrome on a copy of its own
+- Review by a fresh agent: 11 real bugs, all fixed. The worst: the page jumped to another strategy as soon as the agent began a new one, and two sentences about the windows weren't true ("went from 100 to 400" was the smallest and the largest value, and values that stay in one place prove little, because neighbouring searches share three quarters of their days)
+- Status: Done
+- Decisions: none new
+- Next: P10.23, which the human wants before P10.21
+
 ## 2026-12-28: P10.19, the Backtest page shows where the money came from (Claude Code)
 - Did: in `account.mjs` the groups, the result without the best trades, the costs and the starting months, all worked out in the browser from what P10.18 already sends. "Could you live with it?" moved here from Research, with a box for each starting month. All trades as a table
 - Proof, for each line of "Done when":

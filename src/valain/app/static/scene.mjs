@@ -18,17 +18,22 @@ export function cut(points, side) {
 }
 
 /* Which settings are joined to a skin, three and three: the triangles with no other setting inside the circle around them (Delaunay), and no edge longer than the limit.
-   shortcut: tries all triangles, fine for some hundreds of tries; more would need a sweep. */
+   One setting after the other is added (Bowyer and Watson): the triangles whose circle holds it go, and their outline is joined to it. The three last places are far outside, so that the first setting has a triangle around it. */
 export function skin(spots, limit = APART) {
-  // settings on a grid lie on one circle by fours: moved by a hair, each square is cut only once
-  const at = spots.map(([x, z], i) => [x + 1e-7 * Math.sin(12.9898 * (i + 1)), z + 1e-7 * Math.sin(78.233 * (i + 1))]), out = [];
-  const joined = spots.map(([x, z], i) => spots.flatMap(([u, w], k) => k > i && Math.hypot(x - u, z - w) <= limit ? [k] : []));
-  joined.forEach((near, a) => { for (const b of near) for (const c of joined[b]) if (near.includes(c)) {
-    const [ax, az] = at[a], [bx, bz] = [at[b][0] - ax, at[b][1] - az], [cx, cz] = [at[c][0] - ax, at[c][1] - az], d = 2 * (bx * cz - bz * cx); if (Math.abs(d) < 1e-5) continue; // three in a row have no surface
-    const ux = (cz * (bx * bx + bz * bz) - bz * (cx * cx + cz * cz)) / d, uz = (bx * (cx * cx + cz * cz) - cx * (bx * bx + bz * bz)) / d, r = ux * ux + uz * uz;
-    if (at.every(([x, z], i) => i === a || i === b || i === c || (x - ax - ux) ** 2 + (z - az - uz) ** 2 >= r)) out.push([a, b, c]);
-  } });
-  return out;
+  const n = spots.length, FAR = 1e5, at = spots.map(([x, z], i) => [x + 1e-7 * Math.sin(12.9898 * (i + 1)), z + 1e-7 * Math.sin(78.233 * (i + 1))]).concat([[-FAR, -FAR], [FAR, -FAR], [0, FAR]]); // settings on a grid lie on one circle by fours: moved by a hair, each square is cut only once
+  const inside = (of, [x, z]) => { const [a, b, c] = of.map((k) => [at[k][0] - x, at[k][1] - z]), far = ([u, w]) => u * u + w * w, over = ([u, w], [v, q]) => u * q - w * v; return far(a) * over(b, c) - far(b) * over(a, c) + far(c) * over(a, b) > 0; }; // the corners go round to the left
+  let all = [[n, n + 1, n + 2]];
+  for (let i = 0; i < n; i += 1) {
+    const kept = [], rim = new Map();
+    for (const t of all) {
+      if (!inside(t, at[i])) { kept.push(t); continue; }
+      const [a, b, c] = t; for (const e of [[a, b], [b, c], [c, a]]) { const key = Math.min(...e) + ' ' + Math.max(...e); if (!rim.delete(key)) rim.set(key, e); } // an edge of two of them is inside
+    }
+    all = kept; for (const e of rim.values()) all.push([...e, i]);
+  }
+  const near = (a, b) => Math.hypot(spots[a][0] - spots[b][0], spots[a][1] - spots[b][1]) <= limit;
+  const wide = (a, b) => Math.hypot(at[a][0] - at[b][0], at[a][1] - at[b][1]), flat = ([a, b, c]) => Math.abs((at[b][0] - at[a][0]) * (at[c][1] - at[a][1]) - (at[b][1] - at[a][1]) * (at[c][0] - at[a][0])) < 1e-3 * Math.max(wide(a, b), wide(b, c), wide(a, c)) ** 2 + 1e-12; // three in a row, or in one place, have no surface
+  return all.filter((t) => Math.max(...t) < n && !flat(t) && near(t[0], t[1]) && near(t[1], t[2]) && near(t[0], t[2])).map((t) => t.sort((a, b) => a - b)).sort((s, t) => s[0] - t[0] || s[1] - t[1] || s[2] - t[2]);
 }
 
 const sides = (points, more) => [1, -1].map((side) => ({ side, points: cut(points, side), ...more })).filter((s) => s.points.length);
@@ -74,6 +79,11 @@ export function camera(view, { low, high }, width, height, room = 52) {
 }
 /* From far to near, by where it stands on the ground */
 export const sorted = (view, list, base) => list.map((it) => [it, turned(view, base(it))[2]]).sort((a, b) => a[1] - b[1]).map(([it]) => it);
+/* The window whose ridge is seen at a place of the picture, or null: of those whose outline holds it the one in front */
+export function front(view, see, shapes, px, py) {
+  const holds = ({ points }) => points.map(see).reduce((inside, [x, y], i, all) => { const [u, w] = all.at(i - 1); return y > py !== w > py && px < x + (py - y) / (w - y) * (u - x) ? !inside : inside; }, false);
+  return sorted(view, shapes.filter((s) => s.window !== undefined && holds(s)), (s) => s.base).at(-1)?.window ?? null;
+}
 /* The try nearest to a click. Of two at the same spot the one in front. */
 export function hit(see, tries, px, py) {
   let best = null, far = Infinity, near = -Infinity;
