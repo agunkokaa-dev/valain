@@ -155,6 +155,7 @@ def test_nothing_of_an_exam_and_nothing_without_the_word_practice(home: Path) ->
     report = home / "reports" / "verdicts" / f"{name}.json"
     result = home / "reports" / "practice" / f"{name}.json"
     whole = report.read_text("utf-8"), result.read_text("utf-8")
+    kept = json.loads(whole[0])
     assert saved.trades(home, 3)["trades"] and saved.candles(home, 3, 0)["candles"]
 
     # The job of an exam, though its file names a saved result that is there.
@@ -173,6 +174,21 @@ def test_nothing_of_an_exam_and_nothing_without_the_word_practice(home: Path) ->
         report.write_text(json.dumps(doc), "utf-8")
         refused(3, "can't be shown")
         report.write_text(whole[0], "utf-8")
+
+    # One that is damaged is not one that is gone: the saved result can't speak for it.
+    for text in ("{}", "[]", "null", "0", '""', "", "{"):
+        report.write_text(text, "utf-8")
+        refused(3, "can't be shown")
+    for key in ("scores", "limits", "checks", "trades"):
+        report.write_text(json.dumps({k: v for k, v in kept.items() if k != key}), "utf-8")
+        with pytest.raises(ValueError, match=f"run 3 can't be shown: KeyError: '{key}'"):
+            saved.trades(home, 3)
+
+    # What each trade paid is told only if the report has the same trades.
+    change(report, **{**kept, "trades": kept["trades"][1:]})
+    assert not any("costs" in t for t in saved.trades(home, 3)["trades"])
+    report.write_text(whole[0], "utf-8")
+    assert all("costs" in t for t in saved.trades(home, 3)["trades"])
 
     # Without its report only the saved result can say it.
     report.unlink()
@@ -199,6 +215,7 @@ def test_what_is_gone_or_damaged_is_told(home: Path) -> None:
         with pytest.raises(ValueError, match=f"run 1 has no trade {wrong}"):
             saved.candles(home, 1, wrong)
     page = (folder / f"{name}.html").read_text("utf-8")
+    whole = (folder / f"{name}.json").read_text("utf-8")
     for text in (
         "",
         page[: len(page) // 2],
@@ -206,7 +223,7 @@ def test_what_is_gone_or_damaged_is_told(home: Path) -> None:
         f"{saved.DATA}[</script>",
     ):
         (folder / f"{name}.html").write_text(text, "utf-8")
-        with pytest.raises(ValueError, match="can't be read|substring|Expecting"):
+        with pytest.raises(ValueError, match="the saved page with the candles can't be read: "):
             saved.candles(home, 1, 0)
     (folder / f"{name}.html").unlink()
     with pytest.raises(ValueError, match="the saved page with the candles is gone"):
@@ -216,6 +233,10 @@ def test_what_is_gone_or_damaged_is_told(home: Path) -> None:
         (folder / f"{name}.json").write_text(text, "utf-8")
         with pytest.raises(ValueError, match="the saved result of run 1 can't be shown"):
             saved.trades(home, 1)
+    old = json.loads(whole)
+    del old["honest"]
+    (folder / f"{name}.json").write_text(json.dumps(old), "utf-8")
+    assert saved.trades(home, 1)["words"] == []
     (folder / f"{name}.json").unlink()
     with pytest.raises(ValueError, match="the saved result of run 1 is gone"):
         saved.trades(home, 1)

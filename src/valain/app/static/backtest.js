@@ -1,7 +1,7 @@
 /* The Backtest page (P10.6, P10.18): the run that goes on now, and the ended ones. The answer first, then the account, its falls and its trades on one time axis.
    It can ask a run to stop. It can't start one. */
 import { account, around, date, groups, joined, lanes, move, nearest, number, periods, placed, totals, within } from '/static/account.mjs';
-import { $, ask, button, clock, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
+import { $, ask, button, clock, ended, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
 import { candle, coins, count, day, length, money, read, some, span, tuned, values } from '/static/runs.mjs';
 
 const SPEEDS = { 1: 3, 3: 8, 8: 1 }, STATES = { running: 'running', done: 'finished', failed: 'failed', stopped: 'stopped' }, KEEP = ' All its tries stay in the record and count.';
@@ -34,7 +34,7 @@ function answer(run, over) {
   } else if (run.kind === 'hyperopt') {
     word = 'The search is finished'; text = some(run.windows[0].tried, 'combination', 'combinations') + ' tried, on ' + span(job.days) + '. None is called the best: the best of many always looks good on the days it was picked on.';
   } else {
-    word = !run.trades ? 'No trade' : earned > 0 ? 'Earned, but on days you know' : earned < 0 ? 'Lost money after costs' : 'Neither earned nor lost'; text = 'One backtest with ' + (names.length ? 'the default values' : 'fixed values') + '. ' + (earned > 0 ? 'A good result here proves nothing yet: only new days can.' : KEEP.trim());
+    word = !(end.costs?.[1]?.trades ?? run.trades) ? 'No trade' : earned > 0 ? 'Earned, but on days you know' : earned < 0 ? 'Lost money after costs' : 'Neither earned nor lost'; text = 'One backtest with ' + (names.length ? 'the default values' : 'fixed values') + '. ' + (earned > 0 ? 'A good result here proves nothing yet: only new days can.' : KEEP.trim());
   }
   if (over && run.missing) more = ('Some steps could not be written down, so there is no picture of the account. ' + (end.costs ? 'The numbers are those of the report. ' : '') + more).trim();
   say('word', word); say('reason', text); say('more', more); show('learning', cells);
@@ -44,7 +44,7 @@ function answer(run, over) {
     const bar = make('div', ''), full = make('i', ''), line = make('b', ''); full.style.width = pc(Math.max(0, Math.min(1, score ?? 0))); line.style.left = pc(most); bar.append(full, line);
     return make('div', met ? 'meter' : 'meter miss', make('span', '', name), make('span', '', make('strong', '', result), met ? ' ✓' : ' ✕', ' needs ' + needed), bar);
   });
-  fill($('words'), over ? [...(run.kind === 'verdict' && job.state === 'done' && saved && !scores ? ['The three scores aren’t shown: ' + (saved.error ?? 'the report of this verdict is gone') + '.'] : []), ...(saved?.words ?? [])] : [], (text) => make('p', '', text));
+  fill($('words'), over ? [...(run.kind === 'verdict' && job.state === 'done' && !scores ? [ended('The three scores aren’t shown: ' + (saved ? saved.error ?? 'the report of this verdict is gone' : 'this run saved none'))] : []), ...(saved?.words ?? [])] : [], (text) => make('p', '', text));
 }
 
 /* ---------- the numbers ---------- */
@@ -55,7 +55,7 @@ function sums(run, over) {
   const rows = [['After real costs', all ? money(all.profit) : known.profit === null ? none : money(known.profit), 'USDT'],
     ['Just holding', held == null || held === false ? none : money(held), sel ? 'known for all days only' : held == null || held === false ? 'not known' : 'USDT, the same coins and money'],
     ['Trades', n == null ? none : count(n), n == null ? 'not known' : n < 30 ? 'too few to say much' : sel ? 'closed on these days' : 'closed'],
-    ['Won', known.trades ? share(known.won / known.trades).replace(/\.\d+/, '') : none, known.trades ? count(known.won) + ' of ' + count(known.trades) : known.trades === 0 ? 'no trade' : 'not known'],
+    ['Won', known.trades ? Math.round(100 * known.won / known.trades) + '%' : none, known.trades ? count(known.won) + ' of ' + count(known.trades) : known.trades === 0 ? 'no trade' : 'not known'],
     ['Largest fall', known.fall === null ? none : share(known.fall), known.fall === null ? 'not known' : 'below the highest balance before it'],
     ['Costs', known.costs == null ? none : money(known.costs), known.costs == null ? 'not known' : 'USDT, in the result already']];
   fill($('sums'), rows.map(([k, v, s]) => off ? [k, none, 'hidden until the end'] : [k, v, s]), ([k, v, s]) => make('div', '', make('dt', '', k), make('dd', '', v, make('small', '', s))));
@@ -74,7 +74,7 @@ function chart(run, over, fresh = false) {
     const mark = make('i', 'mine'), text = label('−' + $('loss').value + '%', { top: pc(l.under(limit())) }, 'mark mine-mark'); mark.style.top = pc(l.under(limit()));
     $('falls').replaceChildren(...lines(l.deep.filter((v) => Math.abs(v - 100 * limit()) > l.deep.at(-1) / 8).map((v) => ({ at: v / l.deep.at(-1), text: v ? '−' + v + '%' : '0', zero: !v }))), picture('How far the account was below its highest balance', [['fallen', l.fallen], ['fell', l.falls]]), mark, text);
   }
-  $('closed').replaceChildren(...(trades?.length && !off ? [...marks(l.each), picture(some(trades.length, 'trade', 'trades') + ', each at the day it closed and with its result', [['won', l.won[0]], ['lost', l.lost[0]], ['won spots', l.won[1]], ['lost spots', l.lost[1]]]), make('b', 'ring')] : [none(off ? wait : trades ? 'No trade' : !over ? 'The trades come when the run has ended' : 'The trades can’t be shown: ' + (saved?.error ?? 'this run saved none') + '.')]));
+  $('closed').replaceChildren(...(trades?.length && !off ? [...marks(l.each), picture(some(trades.length, 'trade', 'trades') + ', each at the day it closed and with its result', [['won', l.won[0]], ['lost', l.lost[0]], ['won spots', l.won[1]], ['lost spots', l.lost[1]]]), make('b', 'ring')] : [none(off ? wait : trades ? 'No trade' : !over ? 'The trades come when the run has ended' : ended('The trades can’t be shown: ' + (saved?.error ?? 'this run saved none')))]));
   $('years').replaceChildren(...now.periods.filter(([, from], i, all) => i === all.length - 1 || l.x(all[i + 1][1]) - l.x(from) > .06).map(([name, from]) => label(name, { left: pc(l.x(from)) })));
   for (const id of ['account', 'falls', 'closed']) $(id).classList.toggle('fresh', fresh); // only a run that was just opened draws itself
 }
@@ -83,9 +83,9 @@ function choices(run) {
   const { a, l } = now, same = (days) => String(days) === String(sel), last = a.first + a.days.length - 1, pick = (days) => () => { choose(same(days) ? null : days); };
   const box = $('periods'), had = box.contains(document.activeElement) && document.activeElement.textContent, wins = $('wins'), old = wins.contains(document.activeElement) && document.activeElement.textContent;
   box.replaceChildren(...[['All days', null], ...now.periods.map(([name, from, to]) => [name, [from, to]])].map(([name, days]) => { const b = button('', name, days ? pick(days) : () => choose(null)); b.setAttribute('aria-pressed', String(days ? same(days) : !sel)); b.disabled = days !== null && days[0] > last; return b; }));
-  const tests = job.kind === 'verdict' ? run.windows : []; show('wins', tests.length > 0);
+  const tests = job.kind === 'verdict' ? run.windows : []; show('wins', tests.length > 0); show('key', tests.length > 0 && !hidden());
   wins.replaceChildren(...tests.map((w, i) => {
-    const days = w.test.map(number), done = w.profit !== null, state = !done ? '' : hidden() ? 'done' : w.profit > 0 ? 'won' : 'lost', b = button(state, String(i + 1), pick(days));
+    const days = w.test.map(number), done = w.profit !== null, state = !done ? '' : hidden() ? 'done' : w.profit > 0 ? 'won' : w.profit < 0 ? 'lost' : 'done', b = button(state, String(i + 1), pick(days));
     Object.assign(b.style, { left: pc(l.x(days[0])), width: pc(l.x(days[1] + 1) - l.x(days[0])) }); b.disabled = !done; b.setAttribute('aria-pressed', String(same(days)));
     b.setAttribute('aria-label', 'Window ' + (i + 1) + ', ' + span(w.test) + (!done ? ', not tested yet' : hidden() ? ', done' : ', ' + money(w.profit) + ' USDT')); return b;
   }));
@@ -101,7 +101,7 @@ function tell(run) {
   const { a, l } = now, last = a.first + a.days.length - 1, off = hidden(); $('cross').hidden = at === null || off;
   if (off || !a.days.length) { say('read', ''); return; }
   if (at !== null) { at = Math.max(a.first, Math.min(last, at)); $('cross').style.left = pc(l.x(at + 1)); say('read', day(date(at)) + ': account ' + money(a.sums[at - a.first]) + ' USDT, ' + share(a.falls[at - a.first]) + ' below its highest balance.'); return; }
-  const w = sel && run.windows.findIndex((x) => x.train && x.test && String(x.test.map(number)) === String(sel)), one = run.windows[w];
+  const w = sel && run.windows.findIndex((x) => x.train && x.profit !== null && String(x.test.map(number)) === String(sel)), one = run.windows[w];
   say('read', one ? 'Window ' + (w + 1) + ': tuned on ' + span(one.train) + (one.params ? ', it chose ' + values(one.params) : '') + '. Then ' + money(one.profit) + ' USDT on ' + some(length(one.test), 'day', 'days') + ' it had not seen.' : sel ? 'Press the same button again, or “All days”, to see everything.' : 'Move over the picture to read a day. Drag to choose a period. Click a trade to open it.');
 }
 function choose(days) { sel = days; stay(); draw(); }
@@ -123,7 +123,7 @@ function go(t, from) { pin = t; stay(); chosen(); trade(); if (from && $(from).d
 async function candles(t) {
   const mine = turn += 1, key = job.number + ' ' + t.i; let got = kept.get(key);
   if (!got) { got = await ask('/api/runs/' + job.number + '/candles?trade=' + t.i); if (mine !== turn) return; if (!got.error) { if (kept.size > 50) kept.clear(); kept.set(key, got); } }
-  if (!got.candles?.length) { $('candles').replaceChildren(make('p', 'nothing', 'No candles')); say('candle', 'The candles of this trade can’t be shown: ' + (got.error ?? 'there are none') + '.'); return; }
+  if (!got.candles?.length) { $('candles').replaceChildren(make('p', 'nothing', 'No candles')); say('candle', ended('The candles of this trade can’t be shown: ' + (got.error ?? 'there are none'))); return; }
   const bars = joined(got.candles), c = around(bars, t), size = [...new Set(bars.map((b) => b[5]))].sort((a, b) => a - b), named = (m) => m < 60 ? some(m, 'minute', 'minutes') : m < 1440 ? some(m / 60, 'hour', 'hours') : some(m / 1440, 'day', 'days');
   const spot = ([x, y], cls) => { const b = make('b', cls); Object.assign(b.style, { left: pc(x), top: pc(y) }); return b; }, close = Math.abs(c.entry[1] - c.exit[1]) < .1, stop = make('i', 'mine'); if (c.stop !== null) stop.style.top = pc(c.stop);
   $('candles').replaceChildren(picture('The price around this trade', [['down', c.down[0]], ['up', c.up[0]], ['down full', c.down[1]], ['up full', c.up[1]]]), ...(c.stop === null ? [] : [stop, label('stop', { top: pc(c.stop) }, 'mark mine-mark')]), spot(c.entry, 'in'), spot(c.exit, 'out'), label(close ? 'in, out' : 'in', { top: pc(c.entry[1]) }, 'mark'), ...(close ? [] : [label('out', { top: pc(c.exit[1]) }, 'mark')]));
@@ -172,10 +172,11 @@ function open(j, result) {
 let round = 0, busy = false;
 const trouble = (text = '') => say('problem', wrong || text);
 function menu() {
-  const n = wanted(), there = list.findIndex((r) => r.number === n), known = there < 0 && n ? [...list, { number: n, error: 'x' }] : list; show('choose', list.length);
+  const n = wanted(), there = list.findIndex((r) => r.number === n), known = there < 0 && n ? [...list, { number: n, error: 'x' }] : list, had = ['older', 'newer'].find((id) => $(id) === document.activeElement); show('choose', list.length);
   const named = (r) => r.number + '. ' + (r.error ? 'can’t be read' : r.exam ? 'Exam ' + r.exam + ', ' + STATES[r.state] : r.strategy + (r.idea ? ', idea ' + r.idea : '') + (r.made_up ? ', made-up data' : '') + (r.state === 'failed' || r.state === 'stopped' ? ', ' + STATES[r.state] : ''));
   fill($('which'), groups(known).map(([name, runs]) => [name, runs.map((r) => [r.number, named(r), r.number === n])]), ([name, runs]) => { const g = make('optgroup', '', ...runs.map(([value, text, on]) => { const o = make('option', '', text); o.value = value; o.selected = on; return o; })); g.label = name; return g; });
   for (const [id, to] of [['older', there + 1], ['newer', there - 1]]) { const r = there < 0 ? null : list[to]; $(id).disabled = !r; $(id).onclick = () => { location.hash = r.number; }; }
+  if (had && $(had).disabled) $(had === 'older' ? 'newer' : 'older').focus();
 }
 async function look() {
   if (busy) return;
@@ -189,7 +190,7 @@ async function look() {
     const j = await ask('/api/jobs/' + n + '?after=' + (job?.number === n ? steps.length : 0)); if (n !== wanted()) return;
     if (j.error) { trouble(j.error); if (job?.number !== n) { job = null; draw(); } return; }
     if (job?.number === n && job.time !== j.time) { job = null; return; }
-    const result = j.state !== 'running' && !j.exam && j.steps.at(-1)?.saved ? await ask('/api/runs/' + n) : null; if (n !== wanted()) return; // the trades are there from the start, with all other numbers
+    const result = j.state !== 'running' && !j.exam && j.steps.at(-1)?.saved ? await ask('/api/runs/' + n) : null; if (n !== wanted()) return; if (result?.lost) { trouble(result.error); return; } // the trades are there from the start, with all other numbers
     trouble(); open(j, result);
   } finally { busy = false; }
 }
@@ -218,10 +219,12 @@ $('loss').oninput = () => { localStorage.setItem('valain-loss', $('loss').value)
 {
   const over = $('over'); let from = null, dragged = null;
   const day_ = (e) => { const b = over.getBoundingClientRect(); return Math.min(now.a.first + now.a.days.length - 1, now.l.day((e.clientX - b.x) / b.width)); };
-  const near = (e) => { const b = $('closed').getBoundingClientRect(); return e.clientY < b.y - 10 || hidden() ? null : nearest(now.l.spots, e.clientX - b.x, e.clientY - b.y, b.width, b.height); };
-  over.onpointerdown = (e) => { if (!now.a.days.length || hidden()) return; from = e.clientX; dragged = null; };
+  const near = (e) => { const b = $('closed').getBoundingClientRect(); return e.clientY < b.y - 10 || hidden() ? null : nearest(sel ? now.l.spots.filter((s) => within([s.t], sel).length) : now.l.spots, e.clientX - b.x, e.clientY - b.y, b.width, b.height); };
+  over.onpointerdown = (e) => { if (e.button || !now.a.days.length || hidden()) return; from = e.clientX; dragged = null; };
   over.onpointermove = (e) => {
     if (!now.a.days.length || hidden()) return;
+    if (!e.buttons && from !== null) { from = dragged = null; chosen(); } // it was let go outside of the window
+    $('read').setAttribute('aria-live', 'off');
     if (from !== null && (dragged || Math.abs(e.clientX - from) > 6)) { if (!dragged) over.setPointerCapture(e.pointerId); dragged = [day_({ clientX: Math.min(from, e.clientX) }), day_({ clientX: Math.max(from, e.clientX) })]; chosen(dragged); say('read', span(dragged.map(date)) + ': ' + money(totals(now.a, null, dragged).profit) + ' USDT'); return; }
     at = day_(e); tell(now.run); const t = near(e); over.classList.toggle('on', t !== null);
     if (t) say('read', coin(t.pair) + ' ' + t.side + ', closed ' + moment(t.closed) + ': ' + money(t.profit) + ' USDT, ended by ' + t.exit + '. Click to open it.');
@@ -229,7 +232,7 @@ $('loss').oninput = () => { localStorage.setItem('valain-loss', $('loss').value)
   over.onpointerup = (e) => { const days = dragged, was = from !== null; from = dragged = null; if (days) { at = null; choose(days); return; } const t = was && near(e); if (t) go(t); };
   over.onpointercancel = () => { from = dragged = null; chosen(); };
   over.onpointerleave = () => { if (from === null) { at = null; tell(now.run); } };
-  over.onkeydown = (e) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!step || !now.a.days.length) return; e.preventDefault(); at = (at ?? (step > 0 ? now.a.first - 1 : now.a.first + now.a.days.length)) + step * (e.shiftKey ? 30 : 1); tell(now.run); };
+  over.onkeydown = (e) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!step || !now.a.days.length) return; e.preventDefault(); $('read').setAttribute('aria-live', 'polite'); at = (at ?? (step > 0 ? now.a.first - 1 : now.a.first + now.a.days.length)) + step * (e.shiftKey ? 30 : 1); tell(now.run); };
   over.onblur = () => { at = null; tell(now.run); };
 }
 look(); setInterval(look, 1000);

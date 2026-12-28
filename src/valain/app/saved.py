@@ -29,16 +29,21 @@ def trades(home: Path, number: int) -> dict[str, Any]:
     scores with their limits, and what each trade paid. ValueError if there is nothing to show."""
     _, doc, report = _result(home, number)
     scores, done = None, doc["trades"]
-    if report is not None:
-        scores = [
-            {**check, "score": report["scores"][k], "limit": report["limits"][k]}
-            for k, check in zip(SCORES, report["checks"], strict=False)
-        ]
-        same = [(t["pair"], t["opened"]) for t in done]
-        if same == [(t["pair"], t["opened"]) for t in report["trades"]]:
-            paid = [{b: t[a] for a, b in PARTS.items()} for t in report["trades"]]
-            done = [{**t, "costs": x} for t, x in zip(done, paid, strict=True)]
-    return {"trades": done, "scores": scores, "words": doc["honest"]["words"]}
+    try:
+        if report is not None:
+            scores = [
+                {**check, "score": report["scores"][k], "limit": report["limits"][k]}
+                for k, check in zip(SCORES, report["checks"], strict=False)
+            ]
+            same = [(t["pair"], t["opened"]) for t in done]
+            if same == [(t["pair"], t["opened"]) for t in report["trades"]]:
+                paid = [{b: t[a] for a, b in PARTS.items()} for t in report["trades"]]
+                done = [{**t, "costs": x} for t, x in zip(done, paid, strict=True)]
+        words = (doc.get("honest") or {}).get("words", [])
+    except (KeyError, TypeError, AttributeError) as e:
+        why = f"{type(e).__name__}: {e}"
+        raise ValueError(f"the saved result of run {number} can't be shown: {why}") from None
+    return {"trades": done, "scores": scores, "words": words}
 
 
 def candles(home: Path, number: int, trade: int) -> dict[str, Any]:
@@ -60,7 +65,7 @@ def candles(home: Path, number: int, trade: int) -> dict[str, Any]:
         start, end = opened - room, closed + step + room
         fine = _unpacked(coin["fine"], step, start, end)
         larger = _unpacked(coin["rough"], rough, start, end) if rough else []
-    except (KeyError, IndexError, TypeError, StopIteration, OSError) as e:
+    except (KeyError, IndexError, TypeError, StopIteration, OSError, ValueError) as e:
         why = f"{type(e).__name__}: {e}"
         raise ValueError(f"the saved page with the candles can't be read: {why}") from None
     # The larger ones are only for the time without candles of the strategy's own size.
@@ -89,7 +94,8 @@ def _result(home: Path, number: int) -> tuple[str, dict[str, Any], dict[str, Any
         report = None
         if doc["kind"] != "backtest":
             report = _report(home, doc["report"])
-            told = report or {"practice": doc["answer"] == "PRACTICE", "exam": None}
+            gone = {"practice": doc["answer"] == "PRACTICE", "exam": None}
+            told = gone if report is None else report
             if told["practice"] is not True or told["exam"] is not None:
                 raise ValueError("only the trades of a practice verdict are shown")
         if not isinstance(doc["trades"], list):
@@ -106,7 +112,11 @@ def _report(home: Path, link: str) -> dict[str, Any] | None:
     if named is None:
         raise ValueError("it names no report")
     path = home / "reports" / "verdicts" / f"{named[1]}.json"
-    found: dict[str, Any] | None = json.loads(path.read_bytes()) if path.is_file() else None
+    if not path.is_file():
+        return None
+    found = json.loads(path.read_bytes())
+    if not isinstance(found, dict):
+        raise ValueError("its report can't be read")
     return found
 
 

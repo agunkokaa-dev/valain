@@ -182,7 +182,8 @@ select{font:inherit;min-height:44px;max-width:min(70vw,420px);padding:0 10px;bor
 .page :is(h3,h4){margin:0}
 .name{flex:1 1 400px;min-width:0;overflow-wrap:anywhere}
 .name h2{font-size:34px;line-height:1.15;letter-spacing:-.02em}
-.name p{margin-top:8px;color:var(--soft)}
+.name p{margin-top:8px}
+#about{color:var(--soft)}
 .page>:is(.name,.half){flex:none}
 .controls{flex:0 1 auto;display:flex;align-items:center;gap:10px;min-width:0}
 .controls .main{min-width:92px}
@@ -239,6 +240,9 @@ input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#
 .plot .mine-mark{font-weight:600;color:var(--warn)}
 .nothing{position:absolute;inset:0;display:grid;place-items:center;border:1px dashed var(--line);border-radius:3px;color:var(--soft);text-align:center}
 .wins{height:30px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:13px;color:var(--soft)}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:3px;background:var(--fill);vertical-align:-1px}
+.key .lost{background:var(--text)}
 .wins button{position:absolute;top:0;bottom:0;padding:0;border:solid #000;border-width:0 2px 0 0;border-radius:4px;background:#14121c;color:#8d889f;font-size:13px;font-weight:600}
 .wins .done{background:#3a3548;color:#fff}
 .wins .won{background:var(--fill);color:#fff}
@@ -260,6 +264,7 @@ input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#
 .plot .spots{stroke-width:6;stroke-linecap:round}
 .plot .won.spots{stroke:var(--buy)}
 .plot .ring{width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid var(--warn);background:transparent}
+.picks{height:auto}
 .years{height:20px;margin-top:-8px;font-size:13px;color:var(--soft)}
 .years span{position:absolute}
 .touch{position:absolute;inset:0 76px 0 0;cursor:crosshair;touch-action:pan-y;user-select:none}

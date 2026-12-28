@@ -5,11 +5,13 @@ export const make = (tag, cls, ...inside) => { const e = document.createElement(
 export const button = (cls, text, does) => { const b = make('button', cls, text); b.type = 'button'; b.onclick = does; return b; };
 export const show = (id, on) => { $(id).hidden = !on; };
 export const say = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+export const ended = (text) => /[.?!]$/.test(text) ? text : text + '.';
 export const pc = (v) => (v * 100).toFixed(2) + '%';
 export const clock = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
+/* lost: nobody answered, so it is worth asking again */
 export async function ask(url, how) {
-  try { return await (await fetch(url, how)).json(); } catch { return { error: 'The Valain app doesn’t answer. Is its window still open?' }; }
+  try { return await (await fetch(url, how)).json(); } catch { return { lost: true, error: 'The Valain app doesn’t answer. Is its window still open?' }; }
 }
 
 /* Put in only what is new, so that a run that goes on takes no focus away and closes no list */

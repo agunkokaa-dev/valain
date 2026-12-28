@@ -15,6 +15,20 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.18, the Backtest page shows the answer, the account and every trade (Claude Code)
+- Did: `app/saved.py` with two addresses that only read (`/api/runs/N`, `/api/runs/N/candles?trade=I`); a new `backtest.html` and `backtest.js`; the arithmetic in `account.mjs`, shared parts in `page.mjs`. The list holds every run, not only the newest 100: the one real verdict, run 4, was missing from it
+- Proof, for each line of "Done when":
+  - Figures equal the saved result: `test_the_page_shows_what_was_saved` (`backtest_check.mjs`) and `test_at_the_end_the_page_says_what_the_report_says`. On the copy of the real record run 4 shows +3,421.46 USDT, 211 trades and 17.03%, as saved
+  - Nothing of an exam, nothing without the word practice: `test_nothing_of_an_exam_and_nothing_without_the_word_practice`
+  - 3,500 trades with fewer than 1,000 elements, and a click finds the right one: `backtest_check.mjs`
+  - Candles equal the saved page and the snapshot, a missing page is told: `test_the_candles_are_those_of_the_saved_page`, `test_what_is_gone_or_damaged_is_told`
+  - Running, finished, failed, stopped, search, exam, made-up data, missing steps, no saved result: one case each in `backtest_check.mjs`
+  - Run 4 is in the list with its name and says PRACTICE: looked at in Chrome on the copy, no message in the console
+- Review by a fresh agent: 11 real bugs, all fixed. The worst: a click outside a chosen period opened another trade, a damaged report counted as one that is gone, and the new styles changed Research. It also found that 16 of its 22 deliberate faults passed the page test. The test now catches them, except one that a second check makes harmless
+- Status: Done
+- Decisions: D-041 (the redesign and its six decisions)
+- Next: P10.19
+
 ## 2026-12-28: P7.12, the answer: Claude's ideas did not beat chance (Claude Code)
 - **Not reached.** 9 of Claude's 30 ideas earned money after real costs with 30 trades or more, and 34 of the 90 random texts. The row "34 to 36" asks for 18. So the research loop stops for good (D-039, answer 5), and P10.17 is dropped
 - Did: 117 backtests, jobs 5 to 121, in the order of the design. Result and all 120 numbers in docs/spec/chance-check.md §2. §1 is the same as before the first run
