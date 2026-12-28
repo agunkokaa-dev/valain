@@ -1,52 +1,21 @@
-/* P10.12, P10.13: runs the scripts that research.html loads, on a stand-in for the browser made from that file: its elements with their nesting and what is hidden at first.
+/* P10.12, P10.13: runs the scripts that research.html loads, in a stand-in for the browser (browser.mjs).
    Run by test_research.py, which gives the answer of /api/research and the job of its verdict. The words and numbers come from tries.mjs (tries_check.mjs); here it is about what reaches the page, and what leaves it.
    There is no layout and no CSS here, so how it looks is for a browser. */
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { browser } from './browser.mjs';
 
 const [folder, tmp] = process.argv.slice(2), text = (...at) => readFileSync(join(...at), 'utf8');
 const { count, money, values } = await import(pathToFileURL(join(folder, 'runs.mjs'))), { ratio } = await import(pathToFileURL(join(folder, 'tries.mjs')));
 const [told, job] = ['told', 'job'].map((name) => JSON.parse(text(tmp, name + '.json')));
 
-class Part {
-  constructor(tag) { Object.assign(this, { tag, up: null, children: [], hidden: false, value: '', className: '', dataset: {}, kept: {}, style: { setProperty(k, v) { this[k] = v; } } }); }
-  get textContent() { return this.children.map((c) => typeof c === 'string' ? c : c.textContent).join(''); }
-  set textContent(said) { this.replaceChildren(...(said === '' ? [] : [String(said)])); }
-  get classList() { return { toggle: (name, on) => { const now = this.className.split(' ').filter((c) => c && c !== name); this.className = [...now, ...(on ? [name] : [])].join(' '); } }; }
-  append(...more) { for (const c of more) if (c instanceof Part) c.up = this; this.children.push(...more); }
-  replaceChildren(...more) { for (const c of this.children) if (c instanceof Part) c.up = null; this.children = []; this.append(...more); }
-  after(part) { part.up = this.up; this.up.children.splice(this.up.children.indexOf(this) + 1, 0, part); }
-  setAttribute(k, v) { this.kept[k] = v; }
-  getAttribute(k) { return this.kept[k] ?? this[k] ?? null; }
-  all() { return [this, ...this.children.flatMap((c) => c instanceof Part ? c.all() : [])]; }
-  contains(part) { return this.all().includes(part); }
-  querySelector(asked) { return asked.split(' ').reduce((at, one) => at && (at.all().slice(1).find((c) => one[0] === '.' ? c.className.split(' ').includes(one.slice(1)) : c.tag === one) ?? null), this); }
-  focus() { document.activeElement = this; }
-  getBoundingClientRect() { return { x: 0, y: 0, width: 1000, height: 300 }; }
-}
-const page = new Part('page'); let at = page;
-for (const [, end, tag, more, said] of text(folder, 'research.html').replace(/<!.*?>/gs, '').matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
-  if (said) { at.append(said); continue; }
-  if (end) { assert.equal(at.tag, tag, 'research.html closes ' + tag + ' inside ' + at.tag); at = at.up; continue; }
-  const part = new Part(tag); at.append(part); if (!['meta', 'link', 'input'].includes(tag)) at = part;
-  for (const [, k, v] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) if (k === 'hidden') part.hidden = true; else if (k === 'class') part.className = v; else part.kept[k] = v;
-}
-/* A name that isn't there is null, as in a browser. What is seen has nothing hidden around it. */
-const $ = (id) => page.all().find((part) => part.kept.id === id) ?? null, seen = (id) => { for (let part = $(id); part !== page; part = part.up) if (part.hidden) return false; return true; };
-const asked = [], saved = new Map(), heard = {}, wait = setTimeout; let poll = null, answers = {};
-Object.assign(globalThis, {
-  document: { getElementById: $, querySelector: (one) => page.querySelector(one), createElement: (tag) => new Part(tag), createElementNS: (_, tag) => new Part(tag), activeElement: null },
-  location: { now: '#1', get hash() { return this.now; }, set hash(to) { this.now = '#' + to; queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState() {} }, addEventListener: (name, does) => { heard[name] = does; }, CSS: { escape: String },
-  localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)) },
-  setTimeout: (next) => { poll = next; },
-  fetch: async (url, sent) => { asked.push([url, sent]); const answer = structuredClone(answers[url]); if (!answer) throw new Error('no answer'); return { json: async () => answer }; },
-});
+const wait = setTimeout, { page, $, seen, asked, saved, heard, state, start, said } = browser(folder, 'research.html', tmp, '#1');
 /* The page has done all it can when it waits for the next ten seconds. How long that takes is up to the PC, so the clock here only ends a page that never gets there. */
-const settled = async () => { for (const end = Date.now() + 30000; !poll && Date.now() < end;) await new Promise((r) => wait(r, 5)); assert.ok(poll, 'the page doesn’t ask again'); await new Promise((r) => wait(r, 5)); };
-const again = async (now) => { answers = now; const next = poll; poll = null; next(); await settled(); };
-const said = (id) => $(id).textContent, cells = (row) => row.children.map((c) => c.textContent);
+const settled = async () => { for (const end = Date.now() + 30000; !state.poll && Date.now() < end;) await new Promise((r) => wait(r, 5)); assert.ok(state.poll, 'the page doesn’t ask again'); await new Promise((r) => wait(r, 5)); };
+const again = async (now) => { state.answers = now; const next = state.poll; state.poll = null; next(); await settled(); };
+const cells = (row) => row.children.map((c) => c.textContent);
 
 /* The verdict fell 25% early, and 15% in the fall that cost more USDT; the first run is from before P9.6 */
 const [judged, first] = [3, 1].map((n) => told.runs.find((r) => r.number === n)), { survival } = judged.honest;
@@ -54,13 +23,8 @@ Object.assign(judged.honest, { fall_share: 0.15, worst_fall_share: 0.25 }); dele
 const all = { '/api/backup': { folder: '', logs: [], problems: [] }, '/api/research': told, ...Object.fromEntries(told.runs.map((r) => ['/api/jobs/' + r.number, r.number === job.number ? job : { steps: [] }])) };
 /* At first the verdict is still running, and its steps can't be had */
 const running = { ...all, '/api/research': { ...told, runs: told.runs.map((r) => r === judged ? { ...r, state: 'running' } : r) } };
-saved.set('valain-loss', '20'); answers = { ...running, '/api/jobs/3': undefined };
-/* The scripts of the page itself, only with addresses that node can load */
-mkdirSync(join(tmp, 'static')); writeFileSync(join(tmp, 'static', 'package.json'), '{"type":"module"}');
-for (const name of readdirSync(folder)) if (/\.m?js$/.test(name)) writeFileSync(join(tmp, 'static', name), text(folder, name).replaceAll("'/static/", "'./"));
-for (const part of page.all()) if (part.tag === 'script') assert.equal(part.kept.type, 'module'); // a browser can't load them otherwise
-for (const part of page.all()) if (part.tag === 'script') import(pathToFileURL(join(tmp, part.kept.src))).catch((e) => { console.error(e); process.exit(1); }); // research.js goes on asking, so it never ends
-await settled(); assert.equal(said('problem'), '');
+saved.set('valain-loss', '20'); state.answers = { ...running, '/api/jobs/3': undefined };
+start(); await settled(); assert.equal(said('problem'), '');
 
 /* The settings map. A lost answer is named and asked for again. */
 const slide = (i) => { $('one-try').value = String(i); $('one-try').oninput(); /* text, as in a browser */ }, marks = () => $('places').children.filter((m) => m.tag === 'b'), option = (id) => $(id).children.filter((o) => o.selected).map((o) => o.value);
@@ -127,17 +91,17 @@ const press = (id) => $(id).onsubmit({ preventDefault() {} }), sent = () => aske
 assert.deepEqual([seen('ceiling'), $('most-all').value, said('left-all')], [true, '', 'No ceiling. ' + tries + ' tries on real data so far.']);
 press('ceiling-form'); assert.deepEqual([said('refused-all'), sent()], ['Write a number, or press “No ceiling”.', []]);
 move('most-all', 8300); await again({ ...all, '/api/research': { ...told, gone: [9] } }); assert.equal($('most-all').value, '8300');
-await again(all); answers['/api/limit'] = { idea: 'all', most: 8300 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50));
+await again(all); state.answers['/api/limit'] = { idea: 'all', most: 8300 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50));
 assert.deepEqual([sent(), said('refused-all'), said('left-all')], [[{ idea: 'all', most: 8300 }], '', '0 tries used, 8,300 left.']);
-answers['/api/limit'] = { error: 'Not changed: x' }; $('free-all').onclick(); await new Promise((r) => wait(r, 50));
+state.answers['/api/limit'] = { error: 'Not changed: x' }; $('free-all').onclick(); await new Promise((r) => wait(r, 50));
 assert.deepEqual([sent().at(-1), said('refused-all'), said('refused'), said('left-all')], [{ idea: 'all', most: null }, 'Not changed: x', '', '0 tries used, 8,300 left.']);
 
 /* Both forms, each with its own text: the limit of the idea goes out with the number of the idea, and saving one form leaves what is being typed in the other. */
 move('most', 70); move('most-all', 9000); await again(all); assert.deepEqual([$('most').value, $('most-all').value], ['70', '9000']);
-answers['/api/limit'] = { idea: 1, most: 70 }; await press('limit-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most-all').value], [{ idea: 1, most: 70 }, '9000']);
-move('most', 80); answers['/api/limit'] = { idea: 'all', most: 9000 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most').value], [{ idea: 'all', most: 9000 }, '80']);
+state.answers['/api/limit'] = { idea: 1, most: 70 }; await press('limit-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most-all').value], [{ idea: 1, most: 70 }, '9000']);
+move('most', 80); state.answers['/api/limit'] = { idea: 'all', most: 9000 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50)); assert.deepEqual([sent().at(-1), $('most').value], [{ idea: 'all', most: 9000 }, '80']);
 await again({ ...all, '/api/research': { ...told, most: 5 } }); assert.deepEqual([$('most').value, String($('most-all').value)], ['80', '5']); // the saved ceiling isn't typed text any more
-answers['/api/limit'] = { idea: 1, most: null }; $('free').onclick(); await new Promise((r) => wait(r, 50)); assert.deepEqual(sent().at(-1), { idea: 1, most: null }); await again(all);
+state.answers['/api/limit'] = { idea: 1, most: null }; $('free').onclick(); await new Promise((r) => wait(r, 50)); assert.deepEqual(sent().at(-1), { idea: 1, most: null }); await again(all);
 
 /* If the newest result has no such number, there is no answer, no bar and no sentence */
 const older = structuredClone(told); for (const r of older.runs) if (r.honest) { delete r.honest.worst_fall_share; delete r.honest.survival; }

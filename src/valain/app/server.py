@@ -27,7 +27,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from valain.app import research, runs
+from valain.app import research, runs, saved
 from valain.app.market import COINS, Binance
 from valain.registry.backup import Backup
 from valain.registry.ideas import Ideas, overview
@@ -139,7 +139,7 @@ def create(home: Path, port: int) -> ASGIApp:
     def ideas(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("ideas.html", "/ideas"))
 
-    def saved(_: Request) -> JSONResponse:
+    def noted(_: Request) -> JSONResponse:
         try:
             return JSONResponse(overview(registry))
         except (OSError, ValueError) as e:
@@ -173,6 +173,16 @@ def create(home: Path, port: int) -> ASGIApp:
                 return JSONResponse(runs.stop(home, number))
             after = int(request.query_params.get("after", "0"))
             return JSONResponse(runs.one(home, number, max(after, 0)))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": str(e)}, 400)
+
+    def result(request: Request) -> JSONResponse:
+        number = request.path_params["number"]
+        try:
+            if not request.url.path.endswith("/candles"):
+                return JSONResponse(saved.trades(home, number))
+            trade = int(request.query_params.get("trade", ""))
+            return JSONResponse(saved.candles(home, number, trade))
         except (OSError, ValueError) as e:
             return JSONResponse({"error": str(e)}, 400)
 
@@ -211,7 +221,7 @@ def create(home: Path, port: int) -> ASGIApp:
     routes = [
         Route("/", live),
         Route("/ideas", ideas),
-        Route("/api/ideas", saved, methods=["GET"]),
+        Route("/api/ideas", noted, methods=["GET"]),
         Route("/api/ideas", save, methods=["POST"]),
         Route("/backup", copies),
         Route("/api/backup", copied, methods=["GET"]),
@@ -220,6 +230,8 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/api/jobs", jobs, methods=["GET"]),
         Route("/api/jobs/{number:int}", job, methods=["GET"]),
         Route("/api/jobs/{number:int}/stop", job, methods=["POST"]),
+        Route("/api/runs/{number:int}", result, methods=["GET"]),
+        Route("/api/runs/{number:int}/candles", result, methods=["GET"]),
         Route("/research", tried),
         Route("/api/research", found, methods=["GET"]),
         Route("/api/limit", most, methods=["POST"]),

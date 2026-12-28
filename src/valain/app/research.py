@@ -3,12 +3,12 @@
 It ranks nothing and starts nothing. Nothing of an exam is told, only how many an idea took.
 """
 
-import re
 import time
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from valain.app import saved
 from valain.jobs import files
 from valain.registry.ideas import overview
 from valain.registry.limits import ALL, limits
@@ -90,7 +90,5 @@ def _runs(home: Path, total: dict[bool, int | None]) -> tuple[list[dict[str, Any
 
 def practice_page(home: Path, name: str) -> bytes | None:
     """A page of reports/practice, or nothing. Exams have none there."""
-    path = home / "reports" / "practice" / f"{name}.html"
-    if not re.fullmatch(r"[\w-]{1,200}", name) or not path.is_file():
-        return None
-    return path.read_bytes()
+    path = saved.practice(home, name, "html")
+    return path.read_bytes() if path else None

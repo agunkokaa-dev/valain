@@ -73,21 +73,6 @@ export function read(job, steps) {
   return run;
 }
 
-/* The account after each day, in USDT won or lost since the first one. from and to: the days of the picture. */
-export function account(run) {
-  const ends = run.windows.flatMap((w) => [w.train, w.test]).filter(Boolean).flat().sort();
-  const from = at(ends[0]), to = at(ends.at(-1)) + MS, x = (t) => (t - from) / (to - from), points = [];
-  let sum = 0;
-  for (const w of run.done) {
-    const start = at(w.test[0]);
-    if (!points.length) points.push([x(start), 0]);
-    w.days.forEach((v, i) => { sum += v; points.push([x(start + (i + 1) * MS), sum]); });
-  }
-  const years = [];
-  for (let y = new Date(from).getUTCFullYear(); y <= new Date(to - MS).getUTCFullYear(); y += 1) years.push([Math.max(0, x(Date.UTC(y, 0, 1))), String(y)]);
-  return { points, years, place: ([a, b]) => [x(at(a)), x(at(b) + MS)] };
-}
-
 /* Round numbers for an axis from low to high, both of which it holds. */
 export function ticks(low, high) {
   if (!(low < high)) return [low, low + 1]; // also if one is no number: the loop below would never end

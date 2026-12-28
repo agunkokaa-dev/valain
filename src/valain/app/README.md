@@ -22,7 +22,7 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 |---|---|
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
-| Backtest | The run that goes on now, and the ended ones step by step (below) |
+| Backtest | The run that goes on now and the ended ones: the answer, the account and every trade (below) |
 | Research | The runs of an idea side by side, next to what luck alone would give (below) |
 | Forward test | later |
 | Backup (link at the bottom of every page) | The folder for the copy of your record, and how the last copy went (below) |
@@ -76,17 +76,32 @@ The Ideas page shows each idea, how far it got, how many tries the record counts
 
 ## Backtest
 
-Your agent starts a run, and here you watch it. The page reads the file of the job in `build/jobs/` ([format](../jobs/README.md)) once a second, so you can close the page, the app or Claude Code and come back.
+Your agent starts a run, and here you watch it and read its result. The page reads the file of the job in `build/jobs/` ([format](../jobs/README.md)) once a second, so you can close the page, the app or Claude Code and come back.
 
-- **While it goes:** the days it learns on, how many combinations it has tried, the days it trades without having seen them, the account after real costs, and a log. "Hide results until the end" takes the results off the page, so that a bad start doesn't tempt you to stop.
-- **When it is finished:** each step with its days, its values and its result; the running total up to that step; what the costs did; and the answer. "Watch it run again" replays the log.
-- **"Stop this run"** ends it within seconds, and nothing continues it. All it tried so far stays in the record and counts.
-- **An exam** shows only its number and the window it is at (D-034). The app's server sends the page nothing else, even if the file held more.
-- A search for values shows how many combinations were tried, not which was best: the best of many always looks good on the days it was picked on.
+From top to bottom:
 
-The numbers are the ones of the saved verdict: `test_at_the_end_the_page_says_what_the_report_says` compares them.
+- **Which run:** every run, in groups: going on now, verdicts, searches, backtests, the random rules of P7.12, exams. The buttons beside it go to the older and the newer one.
+- **The answer.** A verdict on practice days says PRACTICE, with the saved sentence and a bar for each of its three scores. The orange line in a bar is the limit. A backtest says "Earned, but on days you know" or "Lost money after costs". A search names no best values: the best of many always looks good on the days it was picked on.
+- **The figures:** the result after real costs, just holding the same coins, the trades, how many won, the largest fall in percent of the highest balance before it, and the costs.
+- **The picture:** the test windows, the account, its falls and every trade, all on one time axis. Move over it, or use the arrow keys, to read a day. Drag, or press a year or a window, to choose a period: the figures follow. The orange line is your own limit for a fall. It stays in this browser and changes no result.
+- **One trade** with its candles, entry, exit, stop and what it paid. Click a trade in the picture, or go to the one before or after.
+- **The log**, folded. "Watch it run again" plays it.
 
-Limits: the list holds the newest 100 runs, and an older one opens by its number, like `/backtest#7`. Runs from before the job runner (P10.5) left no file, so they aren't here. While days are being traded the page can't say how far it is: the engine doesn't tell.
+**While it goes** the page says which window it is at, how many combinations it has tried and how the account does. The trades come at the end. "Hide results until the end" takes the results off the page, so that a bad start doesn't tempt you to stop. **"Stop this run"** ends it within seconds, and nothing continues it. All it tried so far stays in the record and counts.
+
+**An exam** shows only its number and the window it is at (D-034). The app's server sends the page nothing else, even if the file held more.
+
+The trades and candles come from two addresses that only read (`saved.py`): `/api/runs/N` and `/api/runs/N/candles?trade=I`. They use what the run left in `reports/practice/`. The report of a verdict is used only if it says itself that it is one on practice days and no exam (D-041). If a file is gone, the page says what is missing and shows the rest.
+
+The numbers are the saved ones: `test_at_the_end_the_page_says_what_the_report_says` and `test_the_page_shows_what_was_saved` compare them.
+
+Limits:
+
+- A trade counts on the day it closed, but the account moves on every day a trade is open. So in a chosen period the two can differ a little. The page says so.
+- What just holding made is known for all days together only.
+- The trades of a verdict on made-up data aren't shown, because its report doesn't say practice.
+- Runs from before the job runner (P10.5) left no file, so they aren't here.
+- While days are being traded the page can't say how far it is: the engine doesn't tell.
 
 ## Research
 
