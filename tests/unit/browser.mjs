@@ -19,7 +19,8 @@ export class Part {
   all() { return [this, ...this.children.flatMap((c) => c instanceof Part ? c.all() : [])]; }
   contains(part) { return this.all().includes(part); }
   querySelector(asked) { return asked.split(' ').reduce((at, one) => at && (at.all().slice(1).find((c) => one[0] === '.' ? c.className.split(' ').includes(one.slice(1)) : c.tag === one) ?? null), this); }
-  focus() { document.activeElement = this; }
+  /* As in a browser: what is hidden, switched off or takes no focus leaves it where it is */
+  focus() { for (let part = this; part; part = part.up) if (part.hidden) return; if (!this.disabled && (['button', 'input', 'select', 'summary'].includes(this.tag) || (this.tag === 'a' && this.getAttribute('href')) || this.getAttribute('tabindex') !== null)) document.activeElement = this; }
   scrollIntoView() {}
   setPointerCapture() {}
   getBoundingClientRect() { return { x: 0, y: 0, width: 1000, height: 300 }; }

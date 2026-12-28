@@ -15,6 +15,20 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.19, the Backtest page shows where the money came from (Claude Code)
+- Did: in `account.mjs` the groups, the result without the best trades, the costs and the starting months, all worked out in the browser from what P10.18 already sends. "Could you live with it?" moved here from Research, with a box for each starting month. All trades as a table
+- Proof, for each line of "Done when":
+  - Each group adds up to the result: `backtest_check.mjs` (by hand, and for each filter on the page). On the copy of the real record it holds for all 119 saved results, within 4e-11 USDT
+  - The orange months equal the saved table at every limit from 2% to 40%: `test_the_page_shows_what_was_saved` judges five accounts with the core's own `honest.survival`. On the copy, 4,641 comparisons for all saved results, no difference
+  - The price move equals `before_costs` of a verdict's report: `test_the_page_shows_what_was_saved`. On the copy the largest difference of 211 trades is 5e-9 USDT
+  - "Without the best N" matches a calculation by hand, also with fewer than N trades: `backtest_check.mjs`
+  - With a filter on, only what is known: `backtest_check.mjs` checks each filter; the fall, holding and the result at double fees show "–" or say that they aren't known
+- Looked at in Chrome on the copy: run 4 and run 1, wide and 390 pixels narrow, no message in the console
+- Review by a fresh agent: the arithmetic was right, 7 real bugs, all fixed. The worst: the table kept the rows of the run before. The others: a rounding error said that nothing-left was still something, buttons that did nothing when steps are missing, no slider in a replay, the keyboard's place lost in three spots, a wrong reason for missing costs, the wrong row in bold. The stand-in browser of the tests let everything take the focus; now it is as strict as a real one
+- Status: Done
+- Decisions: none new
+- Next: P10.20
+
 ## 2026-12-28: P10.18, the Backtest page shows the answer, the account and every trade (Claude Code)
 - Did: `app/saved.py` with two addresses that only read (`/api/runs/N`, `/api/runs/N/candles?trade=I`); a new `backtest.html` and `backtest.js`; the arithmetic in `account.mjs`, shared parts in `page.mjs`. The list holds every run, not only the newest 100: the one real verdict, run 4, was missing from it
 - Proof, for each line of "Done when":
