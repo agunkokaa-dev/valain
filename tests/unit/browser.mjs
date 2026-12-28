@@ -22,6 +22,7 @@ export class Part {
   /* As in a browser: what is hidden, switched off or takes no focus leaves it where it is */
   focus() { for (let part = this; part; part = part.up) if (part.hidden) return; if (!this.disabled && (['button', 'input', 'select', 'summary'].includes(this.tag) || (this.tag === 'a' && this.getAttribute('href')) || this.getAttribute('tabindex') !== null)) document.activeElement = this; }
   scrollIntoView() {}
+  getContext() { return this.g ??= new Proxy({ painted: 0 }, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'clearRect') o.painted += 1; return k === 'measureText' ? { width: 10 } : undefined; }, set: (o, k, v) => { o[k] = v; return true; } }); } // counts how often it is painted
   setPointerCapture() {}
   getBoundingClientRect() { return { x: 0, y: 0, width: 1000, height: 300 }; }
 }
@@ -41,6 +42,7 @@ export function browser(folder, file, tmp, hash) {
   Object.assign(globalThis, {
     document: { getElementById: $, querySelector: (one) => page.querySelector(one), createElement: (tag) => new Part(tag), createElementNS: (_, tag) => new Part(tag), activeElement: null },
     location: { now: hash, get hash() { return this.now; }, set hash(to) { this.now = '#' + String(to).replace('#', ''); queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: (name, does) => { heard[name] = does; }, CSS: { escape: String },
+    matchMedia: () => ({ matches: true }), // no motion, so a view changes at once
     localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)) },
     setTimeout: (next) => { state.poll = next; }, setInterval: (does) => { state.ticks.push(does); return does; }, clearInterval: (does) => { state.ticks = state.ticks.filter((t) => t !== does); },
     fetch: async (url, sent) => { asked.push([url, sent]); const answer = structuredClone(state.answers[url]); if (!answer) throw new Error('no answer'); return { json: async () => answer }; },

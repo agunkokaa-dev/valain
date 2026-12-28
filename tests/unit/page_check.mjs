@@ -32,8 +32,10 @@ const shown = () => [said('its-values'), ...$('its-numbers').children.map((row) 
 assert.deepEqual([seen('lost'), seen('mapped'), seen('one'), said('map-name'), said('lost').startsWith('The settings of run 3 can’t be shown: ')], [true, false, false, 'Settings map', true]);
 /* While the verdict goes on, the view and the try that a human looks at stay */
 await again({ ...running, '/api/jobs/3': { ...job, steps: job.steps.slice(0, job.steps.findLastIndex((s) => s.event === 'train')) } });
-assert.deepEqual([seen('places'), seen('one'), said('lost'), said('map-name'), option('view')], [true, true, '', 'Settings map of run 3', ['1']]);
+assert.deepEqual([seen('space'), seen('one'), said('lost'), said('map-name'), option('view')], [true, true, '', 'Settings map of run 3', ['1']]);
 slide(2); const kept = shown(); await again(all); assert.deepEqual([option('view'), shown(), $('one-try').value], [['1'], kept, 2]);
+/* It opens in 3D, and says so. The rest of this check is about the flat picture. */
+assert.deepEqual([seen('ways'), seen('solid'), seen('level'), $('in-3d').kept['aria-pressed'], $('in-flat').kept['aria-pressed']], [true, true, false, 'true', 'false']); $('in-flat').onclick(); assert.deepEqual([seen('ways'), seen('solid'), seen('level'), $('in-3d').kept['aria-pressed'], option('view')], [true, false, true, 'false', ['1']]);
 /* Each view has every try of its part of the verdict once, at the place of its values, with the numbers of its saved step. The rules have n from 2 to 40 and k from -1.5 to 3. */
 const views = {}; let part = null; for (const s of job.steps) if (s.event === 'train' || s.event === 'configurations') views[s.window ?? null] = part = []; else if (s.event === 'try') part.push(s);
 assert.deepEqual($('view').children.map((o) => o.value), ['null', '1', '2']); assert.ok(seen('view') && !seen('across') && !seen('up'));
@@ -56,6 +58,7 @@ await again(five); assert.ok(said('lost').startsWith('The settings of run 5 can�
 await again({ ...five, '/api/jobs/5': { steps: [{ event: 'train', window: 1, of: 1 }, ...three] } }); assert.equal(said('lost'), '');
 assert.equal(said('map-name'), 'Settings map of run 3'); $('picks').children.find((b) => b.textContent === '5').onclick(); await settled(); // a new run doesn't take the place of the chosen one
 const axes = () => [option('across')[0], option('up')[0]]; assert.deepEqual([said('map-name'), axes(), seen('across'), seen('up')], ['Settings map of run 5', ['a', 'b'], true, true]);
+$('in-3d').onclick(); assert.deepEqual([seen('ways'), seen('solid'), seen('level')], [false, false, true]); $('in-flat').onclick(); // three values: several tries would stand in one place at different heights
 assert.deepEqual(marks().map((m) => [m.style.left, m.style.top]), [['calc(0.00% + -5px)', '100.00%'], ['calc(0.00% + 5px)', '100.00%'], ['calc(100.00% + 0px)', '0.00%']]);
 for (const [x, at] of [[-5, 1], [5, 2], [999, 3]]) { $('places').onpointerdown({ clientX: x, clientY: at === 3 ? 0 : 300 }); assert.equal($('one-try').value, at); }
 const looked = shown(); $('across').onchange({ target: { value: 'b' } }); assert.deepEqual([axes(), shown()], [['b', 'a'], looked]);
@@ -122,6 +125,27 @@ $('view').onchange({ target: { value: '1' } }); slide(1);
   const ring = (row) => row.all().find((c) => c.className === 'ring').style.left, violet = (row) => row.all().find((c) => c.kept.class === 'plus').kept.d.split('M').length - 1, param = job.steps.filter((s) => s.event === 'test').map((s) => ((s.params.p_n - 2) / 38 * 100).toFixed(2) + '%');
   assert.deepEqual($('by').children.map((row) => [ring(row), violet(row)]), param.map((v, i) => [v, views[i + 1].filter((s) => s.sharpe > 0).length]));
   $('value').onchange({ target: { value: 'k' } }); assert.deepEqual([table(), said('value-range')], [chose('p_k').map((v, i) => [v, got[i]]), '→ k, from −1.5 to 3']); $('value').onchange({ target: { value: 'n' } });
+}
+/* 3D and flat say the same words about each try, and a click in 3D chooses the try under it, by the same address in the list */
+{
+  const words = () => ['which-try', 'its-values', 'its-numbers', 'around', 'its-window', 'about', 'heap-said'].map(said), painted = () => $('canvas').getContext().painted, { SIDE, ABOVE, camera, landscape, ridges } = await import(pathToFileURL(join(folder, 'scene.mjs'))), { laid, rows, settings } = await import(pathToFileURL(join(folder, 'tries.mjs'))), { read: retold } = await import(pathToFileURL(join(folder, 'runs.mjs')));
+  const press = (turn) => $('turns').children.find((b) => b.dataset.turn === turn).onclick(), at = (see, t) => { const [a, b] = see(t.at); const e = { clientX: a, clientY: b, button: 0 }; $('space').onpointerdown(e); $('space').onpointerup(e); };
+  for (const [value, tries] of Object.entries(views)) {
+    const flat_ = []; $('in-flat').onclick(); $('view').onchange({ target: { value } }); for (let i = 1; i <= tries.length; i += 1) { slide(i); flat_.push(words()); }
+    $('in-3d').onclick(); assert.deepEqual([seen('solid'), option('view'), words()], [true, [value], flat_.at(-1)]); for (let i = 1; i <= tries.length; i += 1) { const n = painted(); slide(i); assert.deepEqual([words(), painted()], [flat_[i - 1], n + 1]); }
+    const { maps } = settings(job.steps), m = maps.find((v) => String(v.window) === value), scene = landscape(laid(m.tries, judged.source, 'n', 'k').dots, value === 'null' ? judged.luck.sharpe : null); assert.equal(/grey sheet/.test(said('solid-said')), value === 'null');
+    for (const [turn, view] of [['side', SIDE], ['above', ABOVE]]) { press(turn); const see = camera(view, scene, 1000, 300); scene.tries.forEach((t, i) => { at(see, t); assert.deepEqual([words(), option('view')], [flat_[i], [value]]); }); }
+  }
+  const step = job.steps.find((s) => s.event === 'test' && s.window === 2), profit = job.steps.find((s) => s.event === 'tested' && s.window === 2).profit; $('view').onchange({ target: { value: '2' } }); assert.deepEqual([said('its-window'), said('its-values')], ['Window 2 chose ' + values(step.params) + '. The unseen days after it brought ' + money(profit) + ' USDT.', values(step.params)]); // it begins at the value that was chosen
+  assert.ok(said('solid-said').includes('less than 30% of the ranges apart'));
+  /* One tuned value: all windows at once, and it begins with the first one. A click on another ridge goes to that window. The fixed settings have no ridge, so they are flat, and the button leads back. */
+  const strip = (s) => s.params ? { ...s, params: { p_n: s.params.p_n } } : s, single = { ...job, steps: job.steps.map(strip) }, alone = { ...judged, number: 8, source: judged.source.replace(/let k.*/, '') }, now = { ...all, '/api/research': { ...told, runs: [alone] }, '/api/jobs/8': single };
+  { await again(now); const [a, b] = job.steps.filter((s) => s.event === 'test').map((s) => 'n = ' + s.params.p_n); assert.deepEqual([seen('solid'), option('view'), said('its-values')], [true, ['1'], a]);
+    press('side'); const scene = ridges(rows(retold(single, single.steps), settings(single.steps).maps, 'n', alone.source), 'n'); at(camera(SIDE, scene, 1000, 300), scene.chosen[1]); assert.deepEqual([option('view'), said('its-values')], [['2'], b]); const three = words(); $('in-flat').onclick(); assert.deepEqual([seen('level'), words()], [true, three]); $('in-3d').onclick(); assert.deepEqual([seen('solid'), words()], [true, three]);
+    $('view').onchange({ target: { value: 'null' } }); assert.deepEqual([seen('ways'), seen('solid'), seen('level'), option('view')], [true, false, true, ['null']]); $('in-3d').onclick(); assert.deepEqual([seen('solid'), option('view'), said('its-values')], [true, ['1'], a]); }
+  /* A search with one value has one ridge: nothing to turn. An exam has nothing at all. */
+  await again({ ...now, '/api/research': { ...told, runs: [{ ...alone, number: 9, kind: 'hyperopt', luck: null }] }, '/api/jobs/9': { ...single, number: 9, kind: 'hyperopt', days: ['2021-01-01', '2021-01-02'], steps: single.steps.filter((s) => s.event === 'try').slice(0, 2).reduce((l, s) => [...l, s], [{ event: 'begin' }, { event: 'train', window: 1, of: 1, tries: 2, text: '' }]) } }); assert.deepEqual([seen('map'), seen('ways'), seen('solid'), seen('level')], [true, false, false, true]);
+  await again(all); $('in-flat').onclick();
 }
 /* What is about the human only is on the Backtest page since P10.19 (backtest_check.mjs) */
 assert.deepEqual(['could', 'budget', 'loss', 'starts'].map((id) => $(id)), [null, null, null, null]);

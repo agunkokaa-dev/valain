@@ -135,6 +135,16 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         ["node", check, *given_], capture_output=True, text=True, encoding="utf-8", timeout=60
     )
     assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+    # The same tries in 3D (P10.23).
+    check = check.with_name("scene_check.mjs")
+    ran = subprocess.run(
+        ["node", check, PAGE, tmp_path / "told.json", tmp_path / "job.json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
     # And the script of the page itself, with the same answers.
     check = check.with_name("page_check.mjs")
     ran = subprocess.run(

@@ -405,6 +405,11 @@ summary::before{content:"▸";width:22px}
 .laid .mark.lay3{color:#4fd1c5}
 .map path.web{stroke:#fff;stroke-opacity:.6;stroke-width:1.5}
 .map .near{outline:1px solid #fff;outline-offset:2px}
+.space{height:470px;margin-top:12px;touch-action:pan-y;cursor:grab}
+.space:active{cursor:grabbing}
+.space canvas{display:block;width:100%;height:100%}
+#turns{flex-wrap:wrap;margin:8px 0}
+#ways{align-self:end}
 .heap{height:130px;margin:14px 16px 0;border-bottom:1px solid var(--edge)}
 .heap .under{position:absolute;top:100%;transform:translateX(-50%);padding-top:6px;font-size:13px;color:var(--soft)}
 .heap+.soft{margin-top:34px}
@@ -435,7 +440,7 @@ summary::before{content:"▸";width:22px}
 .fall i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:#7a63ff}
 .fall .over{background:var(--warn)}
 .fall b{position:absolute;top:-5px;width:3px;height:24px;margin-left:-1px;background:var(--text)}
-@media (max-width:600px){.map{margin-left:12px}.page{padding:18px 14px 24px}.list{padding:6px 12px}.one{padding:18px 14px}th,td{padding-inline:6px}.half :is(th,td){padding-inline:0}
+@media (max-width:600px){.space{height:340px}.map{margin-left:12px}.page{padding:18px 14px 24px}.list{padding:6px 12px}.one{padding:18px 14px}th,td{padding-inline:6px}.half :is(th,td){padding-inline:0}
 .inner{padding:0}.runs,.charts,.half,.says,.sums,.history,.terminal,.picture aside{padding-inline:14px}.picture aside{border-left:0;border-top:1px solid var(--line)}.name h2{font-size:28px}.controls{flex:1 1 100%}
 .log{font-size:13px;line-height:22px}}
 

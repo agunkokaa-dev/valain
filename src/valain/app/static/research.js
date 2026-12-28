@@ -4,6 +4,8 @@ import { look as backup } from '/static/backup.js';
 import { $, ask, button, clock, figures, fill, lines, make, pc, picture as drawing, say, show } from '/static/page.mjs';
 import { coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
 import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, title, without } from '/static/tries.mjs';
+import { APART, landscape, ridges } from '/static/scene.mjs';
+import { space } from '/static/turn.mjs';
 
 const DRAWN = 12, KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' }, TONES = ['lay1', 'lay2', 'lay3'];
 let all = null, chosen = null, typed = false, typedAll = false, turn = 0, retry = false; // typed: a limit that isn't saved yet, typedAll: the ceiling. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
@@ -100,10 +102,12 @@ async function pictured(mine) {
 }
 
 /* The settings map (P10.13). on: what the human chose to see, for this run only. It starts with the fixed settings and the try farthest left: none is called the best. */
-let on = {}, near = () => {};
+let on = {}, near = () => {}, grab = () => {}, flat = false; // grab: a click in the 3D picture, flat: the human wants no 3D, until the page is closed
 function map(r, maps, lost) {
   $('map').hidden = !maps.length && !lost; $('lost').textContent = lost; $('map-name').textContent = title(r, maps); $('mapped').hidden = $('one').hidden = !maps.length; if (!maps.length) return;
   if (on.run !== r.number) on = { run: r.number };
+  const { run } = of(r), one = Object.keys(maps[0].tries[0].params).length === 1, many = one && r.kind === 'verdict' && run ? maps.filter((m) => m.window !== null) : [], picked = (m) => { const w = m.window === null ? null : run?.windows[m.window - 1]; return w?.params ? JSON.stringify(w.params) : null; }; // with one value there is a ridge for each window, so 3D begins with the first of them
+  if (many.length > 1 && !flat && !on.view) on.view = String(many[0].window);
   const again = () => map(r, maps, lost), choose = (id, list, now) => fill($(id), list.map(([v, text]) => [v, text, v === now]), option);
   const seen = maps.find((m) => String(m.window) === on.view) || maps[0], names = Object.keys(seen.tries[0].params).map((p) => p.slice(2));
   const across = on.across || names[0], up = names.length < 2 ? null : on.up || names[1], { x, y, most, dots } = laid(seen.tries, r.source, across, up), stay = () => { on.view = String(seen.window); }; // what a human looks at isn't changed by a run that goes on
@@ -118,18 +122,29 @@ function map(r, maps, lost) {
   const marks = dots.map((d) => { const e = make('b', d.look); e.style.left = 'calc(' + pc(d.x) + ' + ' + d.beside + 'px)'; e.style.top = pc(d.y); e.style.setProperty('--much', pc(d.much)); return e; });
   const below = x.marks.map((m) => { const s = make('span', 'under', exact(m.value)); s.style.left = pc(m.at); return s; });
   const web = drawing('', [['web', 'M0 0']]), thread = web.firstChild; $('places').replaceChildren(...scaled(y.marks), web, ...below, ...marks);
-  const row = heap(seen, dots, r);
+  const row = heap(seen, dots, r), can = names.length === 2 ? dots.length > 1 : many.length > 1, solid = can && !flat && !(one && seen.window === null), luck = seen.window === null ? r.luck?.sharpe ?? null : null, w = seen.window === null ? null : run?.windows[seen.window - 1];
+  show('ways', can); show('solid', solid); show('level', !solid); $('in-3d').setAttribute('aria-pressed', String(solid)); $('in-flat').setAttribute('aria-pressed', String(!solid));
+  $('in-3d').onclick = () => { flat = false; if (one && seen.window === null) on.view = on.dot = null; else stay(); again(); }; $('in-flat').onclick = () => { flat = true; stay(); again(); };
+  say('its-window', w?.params ? 'Window ' + seen.window + ' chose ' + values(w.params) + '.' + (w.profit === null ? '' : ' The unseen days after it brought ' + money(w.profit) + ' USDT.') : '');
+  let shape = null; if (solid) {
+    const found = one ? rows(run, maps, across, r.source) : null, scene = one ? ridges(found, across) : landscape(dots, luck), named = (list) => list.map((m) => ({ ...m, text: exact(m.value) })), within = (low, high, at) => named(ticks(low, high).filter((v) => v >= low - 1e-9 && v <= high + 1e-9).map((v) => ({ value: v, at: at(v) })));
+    const step = one ? Math.ceil(found.list.length / 14) : 1; shape = { scene, x: { name: across, marks: one ? within(found.low, found.high, found.x) : named(x.marks) }, z: one ? { name: 'Test window', marks: found.list.map((v, i) => ({ value: v.window, at: i / (found.list.length - 1), text: String(v.window) })).filter((_, i) => i % step === 0) } : { name: up, marks: named(y.marks) }, y: within(scene.low, scene.high, () => 0), said: luck === null ? '' : 'Best by luck alone, ' + ratio(luck), window: one ? seen.window : null };
+    say('solid-said', (one ? 'One ridge for each test window, the first at the back. A ring marks the value it chose: violet if the unseen days after it earned, white if they lost. ' : 'The two values are the ground. ' + (luck === null ? '' : 'The grey sheet is what the best of all tries counted by then would reach by luck alone. ')) + 'The height is the Sharpe ratio per year, and the ground is 0. Every corner is one saved try. ' + (one ? 'The line between two tries only joins them:' : 'Only tries less than ' + Math.round(APART * 100) + '% of the ranges apart are joined:') + ' between them nothing is known. Heights are easier to compare in “Flat”.');
+  }
   $('places').setAttribute('aria-label', some(dots.length, 'try', 'tries') + ' by ' + (up ? across + ' and ' + up : across) + '. The slider below goes through them, and says the numbers of each.');
   const slider = $('one-try'), pick = (i) => {
     const d = dots[i]; on.dot = JSON.stringify(d.params); marks.forEach((m, k) => m.classList.toggle('picked', k === i)); slider.value = i + 1;
     const near_ = nearest(dots, i, r.source), p = (v) => (v * 1000).toFixed(1); thread.setAttribute('d', near_.map((k) => 'M' + p(d.x) + ' ' + p(d.y) + 'L' + p(dots[k].x) + ' ' + p(dots[k].y)).join('')); marks.forEach((m, k) => m.classList.toggle('near', near_.includes(k))); say('around', neighbours(dots, near_)); row(i, near_);
+    if (shape) turning.show({ ...shape, id: on.dot, near: near_.map((k) => JSON.stringify(dots[k].params)) });
     slider.setAttribute('aria-valuetext', read(d) + '. ' + neighbours(dots, near_)); $('which-try').textContent = nth(dots, i); $('its-values').textContent = values(d.params);
     $('its-numbers').replaceChildren(...figures([['Sharpe ratio per year', ratio(d.sharpe)], ['Trades', count(d.trades)], ['After costs, USDT', money(d.profit)]]));
   };
-  slider.max = dots.length; slider.oninput = () => { stay(); pick(slider.value - 1); }; pick(Math.max(0, dots.findIndex((d) => JSON.stringify(d.params) === on.dot)));
+  slider.max = dots.length; slider.oninput = () => { stay(); pick(slider.value - 1); }; pick(Math.max(0, dots.findIndex((d) => JSON.stringify(d.params) === (on.dot ?? picked(seen)))));
+  grab = (t) => { if (!t) return; if (t.window === null) stay(); else on.view = String(t.window); on.dot = t.id; again(); };
   near = (e) => { const b = $('places').getBoundingClientRect(), far = (d) => Math.hypot(b.x + d.x * b.width + d.beside - e.clientX, b.y + d.y * b.height - e.clientY); stay(); pick(dots.reduce((a, d, i) => far(d) < far(dots[a]) ? i : a, 0)); };
 }
 $('places').onpointermove = $('places').onpointerdown = (e) => near(e);
+const turning = space($('space'), $('canvas'), $('turns').children, (t) => grab(t));
 /* The same tries in a row. Gives what marks the chosen one and its neighbours. */
 function heap(seen, dots, r) {
   const { marks, spots, high, luck } = heaped(dots, seen.window === null ? r.luck?.sharpe ?? null : null), step = 1 / Math.max(12, high + 1), y = (s) => 1 - (s.under + .5) * step, p = (v) => (v * 1000).toFixed(1), path = (which) => spots.filter((_, i) => which(dots[i], i)).map((s) => 'M' + p(s.x) + ' ' + p(y(s)) + 'h.01').join('');
