@@ -12,8 +12,10 @@ assert.deepEqual(['s5', 'm1', 'm5'].map((tf) => along('live', 'WIF', 0.4321, tf)
 /* Made-up tries are no practice, and an exam is shown as one. */
 const i = { tries: 0, made_up: 0, exams: 0 };
 assert.deepEqual([i, { ...i, made_up: 5 }, { ...i, tries: 1 }, { ...i, tries: 2, exams: 1 }, { ...i, exams: 1 }].map(where), ['Not tested', 'Not tested', 'In practice', 'Exam taken', 'Exam taken']);
-assert.equal(next(i), 'No run on real data yet. Your agent can write the rules now.');
-assert.equal(next({ ...i, made_up: 5 }), 'No run on real data yet. Your agent can write the rules now. On made-up data: 5 tries. That says nothing about the idea and doesn’t count.');
+assert.equal(next(i, true), 'No try on real data is counted yet. Your agent can write the rules now.');
+/* A run that failed early counts no try, so "no run" isn't known from the count. After an exam or a run nobody is told to begin. */
+assert.equal(next(i), 'No try on real data is counted yet.'); assert.equal(next({ ...i, exams: 1 }, true), 'No try on real data is counted yet. It took an exam, so the exam days are no longer new for it.');
+assert.equal(next({ ...i, made_up: 5 }, true), 'No try on real data is counted yet. On made-up data: 5 tries. That says nothing about the idea and doesn’t count.');
 assert.equal(next({ tries: 1200, made_up: 0, exams: 1 }), 'The record counts 1,200 tries for it. It took an exam, so the exam days are no longer new for it.');
 assert.equal(total({ tries: 0, without: 0 }), 'The record counts 0 tries on real data in all.');
 assert.equal(total({ tries: 7, without: 4 }), 'The record counts 7 tries on real data in all, 4 of them without a saved idea.');
@@ -62,7 +64,7 @@ assert.equal(parts(reason('BTC', full, ['candles']).replace('Saw: ', 'Saw:  '))[
 assert.deepEqual(parts(reason('BTC', { ...full, who: 'Longs\nWrong if: it rises' }, ['candles']))[1], ['Who acts, and why', 'Longs Wrong if: it rises']);
 /* Any other text is no text of the form: free words, a label in the middle of a line, a line without one, one twice, in another order, without its space, or a part missing */
 const whole_ = reason('BTC', full, ['candles']), lines_ = whole_.split('\n');
-for (const other of ['', 'Buyers wait below', 'I saw this. Saw: 3 waves. Wrong if: it falls', 'Saw: 3 waves', 'A note\n' + whole_, whole_ + '\nA note', whole_ + '\n', whole_ + '\n' + lines_[0], [lines_[1], lines_[0], ...lines_.slice(2)].join('\n'), whole_.replace('Saw: ', 'Saw:'), whole_.replace('Saw: ', ' Saw: '), whole_.replace('Saw: ', 'saw: '), ...[0, 1, 2, 3].map((k) => lines_.filter((_, i) => i !== k).join('\n'))]) assert.equal(parts(other), null, other);
+for (const other of ['', 'Buyers wait below', 'I saw this. Saw: 3 waves. Wrong if: it falls', 'Saw: 3 waves', 'A note\n' + whole_, whole_ + '\nA note', whole_ + '\n', whole_ + '\n' + lines_[0], lines_[0] + '\n' + whole_, [lines_[1], lines_[0], ...lines_.slice(2)].join('\n'), whole_.replace('Saw: ', 'Saw:'), whole_.replace('Saw: ', ' Saw: '), whole_.replace('Saw: ', 'saw: '), ...[0, 1, 2, 3, 4, 5].map((k) => lines_.filter((_, i) => i !== k).join('\n'))]) assert.equal(parts(other), null, other);
 /* A labelled line for each filled field, "Saw:" first, then the data and the answer */
 assert.equal(reason('SOL', { ...full, not: 'In a crash', boring: 'Chance; the whole market rose' }, ['candles', 'funding']), `Saw: Fell 3% in 20 minutes
 Who acts, and why: Longs with borrowed money must sell

@@ -163,7 +163,7 @@ form input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--ed
 .beside-claim>div{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .claim{margin:0;display:grid;gap:14px}
 .claim dt{font-size:14px;color:var(--soft)}
-.claim dd{margin:2px 0 0;overflow-wrap:anywhere}
+.claim dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .claim .wrong{padding-left:12px;border-left:3px solid var(--warn)}
 .said{width:100%;margin:0;padding:0;list-style:none}
 .said li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}

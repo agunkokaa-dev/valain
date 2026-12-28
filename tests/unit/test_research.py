@@ -110,7 +110,8 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         "trials": count,
         "sharpe": expected_best(count, spread) * math.sqrt(365),
     }
-    assert count == 12 and judged["costs"] == doc["costs"] and judged["answer"] == doc["answer"]
+    assert count == 12 and judged["costs"] == doc["costs"]
+    assert (judged["answer"], judged["reason"]) == (doc["answer"], doc["reason"])
     for run in (first, judged):
         page = home / "reports" / "practice" / f"{run['saved']}.json"
         honest = json.loads(page.read_text("utf-8"))["honest"]

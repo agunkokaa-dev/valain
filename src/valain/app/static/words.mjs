@@ -43,7 +43,7 @@ export function reason(coin, typed, data) {
 const LABELS = [...FIELDS.map(([, label]) => label), 'Data needed', 'Can it be tested'];
 export function parts(text) {
   const found = text.split('\n').map((line) => [LABELS.findIndex((label) => line.startsWith(label + ': ')), line]), order = found.map(([k]) => k);
-  if (order.some((k, i) => k < 0 || (i && k <= order[i - 1])) || FIELDS.some(([, , asked], k) => asked && !order.includes(k))) return null;
+  if (order.some((k, i) => k < 0 || (i && k <= order[i - 1])) || LABELS.some((_, k) => (!FIELDS[k] || FIELDS[k][2]) && !order.includes(k))) return null;
   return found.map(([k, line]) => [LABELS[k], line.slice(LABELS[k].length + 2)]);
 }
 /* Letters as the server counts them: an emoji is one, though it takes two places in a text here */
@@ -57,7 +57,8 @@ export function missing(live, typed, data, n) {
 
 /* Where an idea is now. Only tries on real data count, and an exam is more than practice. */
 export const where = (i) => i.exams ? 'Exam taken' : i.tries ? 'In practice' : 'Not tested';
-export const next = (i) => (i.tries ? 'The record counts ' + many(i.tries) + ' for it.' : 'No run on real data yet. Your agent can write the rules now.')
+/* fresh: it is known that no run of it began. A run that failed early counts no try. */
+export const next = (i, fresh) => (i.tries ? 'The record counts ' + many(i.tries) + ' for it.' : 'No try on real data is counted yet.' + (fresh && !i.exams && !i.made_up ? ' Your agent can write the rules now.' : ''))
   + (i.exams ? ' It took ' + (i.exams === 1 ? 'an exam' : count(i.exams) + ' exams') + ', so the exam days are no longer new for it.' : '')
   + (i.made_up ? ' On made-up data: ' + many(i.made_up) + '. That says nothing about the idea and doesn’t count.' : '');
 export const total = (j) => 'The record counts ' + many(j.tries) + ' on real data in all' + (j.tries ? ', ' + count(j.without) + ' of them without a saved idea.' : '.');

@@ -15,6 +15,18 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.22, the claim beside the result (Claude Code)
+- Did: the Ideas page shows the claim of an idea in the parts of the form, with "Wrong if" marked, beside each of its runs with result, just holding and a link. The six steps are gone. `parts()` in `words.mjs` takes a text apart, and `/api/research` sends the sentence of a verdict too
+- Proof, for each line of "Done when":
+  - A text of the form comes back in its parts, letter for letter: `test_a_text_made_by_the_form_comes_back_unchanged` (through the real server), `words_check.mjs`, and on the page `ideas_check.mjs`
+  - An older free text is shown whole, and a label in the middle of a line begins no part: the same three
+  - The empty page, an idea without a run, and one with an exam: one part each of `ideas_check.mjs`, run by `test_research.py`
+  - Headless Chrome on a copy of the real record at 1,440 and 390 wide, no message in the console. The real record has no saved idea, so the empty page was looked at there, and three made-up ideas in a second copy
+- Review by a fresh agent: 9 problems, all fixed and tested. The worst made evidence look better than it is: a verdict that was blocked showed "0.00 USDT" and not why, lost files of some runs weren't mentioned, and results on made-up data were offered as evidence
+- Status: Done
+- Decisions: none new
+- Next: P10.24 waits for 10 saved ideas with runs (D-041). The human merges #74 to #79 in order
+
 ## 2026-12-28: P10.21, against chance (Claude Code)
 - Did: `chance.mjs` with the 120 results of P7.12, "Against chance" on the Research page (all of them, and one idea beside its three random twins with their accounts) and "Among random rules" on the Backtest page. `bars()` and the drawing of accounts over each other are shared now instead of written twice
 - Proof, for each line of "Done when":

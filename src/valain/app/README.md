@@ -75,8 +75,10 @@ An idea never changes and can't be deleted: it is a line in `registry/ideas.json
 The Ideas page lists every idea, newest first, with how many tries the record counts for it and whether it took an exam. Of the chosen one it shows **the claim beside what its runs said** (P10.22):
 
 - The claim stands in the parts of the form, with "Wrong if" marked. A text that the form didn't write is shown whole: `parts()` in `words.mjs` takes a text apart only if every line begins with a label, in the order of the form, and no required one is missing.
-- Each run of the idea has its result after real costs, just holding, and a link to the Backtest page. Then: only you can say if this fits "Wrong if". The page judges nothing, and a good result on days you know is no proof.
-- Runs in progress, failed runs and searches have no result. If the files of the runs are gone, the page says so. An exam shows only that it was taken.
+- Each run of the idea has its result after real costs, just holding, and a link to the Backtest page. A verdict has its own sentence too. Above them: only you can say if this fits "Wrong if". The page judges nothing, and a good result on days you know is no proof.
+- That sentence needs a run on real data that traded. Made-up data, runs in progress, failed runs, searches and runs without a trade are listed, but they are no evidence.
+- If files of runs are gone, the page says so, also when only some are. An exam shows only that it was taken.
+- The chosen idea is in the address (`/ideas#2`), so the way back from a run leads to it.
 
 "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
 

@@ -17,7 +17,7 @@ ABOUT = (
     *("kind", "strategy", "source", "made_up", "snapshot", "pairs", "timeframe", "days", "idea"),
     *("wallet", "stake_amount", "max_open_trades", "time"),
 )
-FOUND = ("answer", "costs", "honest", "luck", "saved")
+FOUND = ("answer", "reason", "costs", "honest", "luck", "saved")
 
 
 LOGS = ("ideas.jsonl", "main/trials.jsonl", "dev/trials.jsonl", "main/bias.jsonl")
