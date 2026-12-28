@@ -1,6 +1,6 @@
 /* What the Backtest page works out from the days and the trades of a run (P10.18). Nothing here touches a page, so node can test it.
    A day is a whole number: the days since 1970, in UTC. Places in a picture go from 0 at the left or the top to 1. */
-import { ticks } from './runs.mjs';
+import { random, ticks } from './runs.mjs';
 
 const MS = 864e5;
 export const number = (day) => Date.parse(day + 'T00:00:00Z') / MS;
@@ -90,6 +90,12 @@ export function around(list, t) {
   return { up: drawn(true), down: drawn(false), entry: [x(minute(t.opened)), y(t.open_price)], exit: [x(minute(t.closed)), y(t.close_price)], stop: far ? null : y(t.stop), far };
 }
 
+/* Several accounts over each other, on one time axis and one scale: each a line from 0 on its first day, and where it ends */
+export function together(list) {
+  const first = Math.min(...list.map((a) => a.first)), last = Math.max(...list.map((a) => a.first + a.days.length)), x = (day) => (day - first) / (last - first || 1), { marks, y } = scale(list.flatMap((a) => a.sums));
+  return { first, last: last - 1, x, y, marks, lines: list.map((a) => 'M' + p(x(a.first)) + ' ' + p(y(0)) + a.sums.map((v, i) => 'L' + p(x(a.first + i + 1)) + ' ' + p(y(v))).join('')), ends: list.map((a) => [x(a.first + a.days.length), y(a.sums.at(-1) ?? 0)]) };
+}
+
 /* ---------- where the result came from (P10.19) ---------- */
 const HELD = [['Up to 4 hours', 4], ['4 to 24 hours', 24], ['1 to 7 days', 168], ['More than 7 days', Infinity]], hours = (t) => (Date.parse(t.closed) - Date.parse(t.opened)) / 36e5;
 export const PARTS = { Coin: (t) => t.pair.replace(/USDT$/, ''), Side: (t) => t.side, 'How it ended': (t) => t.exit, 'How long it was held': (t) => HELD.find(([, most]) => hours(t) <= most)[0] };
@@ -126,6 +132,6 @@ export function months(a, wallet, limit, watched) {
 /* ---------- which run ---------- */
 /* Every run in one group, in the order of time inside it: this is no ranking */
 export function groups(list) {
-  const of = (r) => r.error ? 'Can’t be read' : r.state === 'running' ? 'Going on now' : r.exam ? 'Exams' : r.kind === 'verdict' ? 'Verdicts' : r.kind === 'hyperopt' ? 'Searches for values' : /^random_\d\d$/.test(r.strategy) && !r.made_up ? 'Random rules (P7.12)' : 'Backtests';
+  const of = (r) => r.error ? 'Can’t be read' : r.state === 'running' ? 'Going on now' : r.exam ? 'Exams' : r.kind === 'verdict' ? 'Verdicts' : r.kind === 'hyperopt' ? 'Searches for values' : random(r) ? 'Random rules (P7.12)' : 'Backtests';
   return ['Going on now', 'Verdicts', 'Searches for values', 'Backtests', 'Random rules (P7.12)', 'Exams', 'Can’t be read'].map((name) => [name, list.filter((r) => of(r) === name)]).filter(([, runs]) => runs.length);
 }

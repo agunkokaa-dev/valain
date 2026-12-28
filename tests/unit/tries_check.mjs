@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const { about, changed, compared, dots, ends, fall, fell, gone, laid, left, live, nothing, nth, read, result, settings, title, without } = await import(pathToFileURL(process.argv[2]));
+const { about, added, changed, compared, dots, ends, entries, fall, fell, gone, heaped, laid, left, live, marked, moved, nearest, neighbours, nothing, nth, read, result, rows, settings, title, without } = await import(pathToFileURL(process.argv[2]));
+const { read: retold } = await import(pathToFileURL(process.argv[2].replace('tries.mjs', 'runs.mjs')));
 const [told, job, verdict] = process.argv.slice(3).map((f) => JSON.parse(readFileSync(f, 'utf8')));
 
 /* The page compares what the verdict compared: the configurations over all its tested days. */
@@ -102,6 +103,42 @@ assert.equal(pair(of('long  when a # x'), of('long when a')), 'Same rules again'
 assert.equal(pair(of('a', { days: ['x', 'z'] }), of('a')), 'Same rules, other days');
 assert.equal(pair(of('a', { pairs: ['B'] }), of('a')), 'Same rules, other coins');
 assert.equal(pair(of('a', { kind: 'verdict', days: null }), of('a')), 'Same rules, now a verdict');
+
+/* P10.20. What can be chosen: the ideas, newest first, then the strategies without one, and the random rules as one. Every run is in exactly one. */
+const ran = (number, strategy, more) => ({ number, strategy, idea: null, made_up: false, ...more });
+const many = [ran(10, 'null'), ran(9, 'random_90'), ran(8, 'b'), ran(7, 'a', { idea: 1 }), ran(6, 'random_01'), ran(5, 'a'), ran(4, 'b'), ran(3, 'random_02', { made_up: true }), ran(2, 'random_rules'), ran(1, 'lost', { idea: 7 })];
+const chosen_ = entries({ ideas: [{ number: 1 }, { number: 2 }], runs: many }); same(chosen_.map((e) => [e.key, e.runs.map((r) => r.number)]), [['2', []], ['1', [7]], ['null', [10]], ['b', [8, 4]], ['a', [5]], ['random_02', [3]], ['random_rules', [2]], ['lost', [1]], ['random-rules', [9, 6]]]);
+same(chosen_.flatMap((e) => e.runs.map((r) => r.number)).sort(), many.map((r) => r.number).sort()); same(new Set(chosen_.map((e) => e.key)).size, chosen_.length); same(entries({ ideas: [], runs: [] }), []);
+/* What changed, marked in the rules */
+const text_ = (l) => l.map(([kind, words]) => kind ? kind + '(' + words + ')' : words).join(' '), shown_ = (a, b) => marked('dsl 1\nstrategy x\n' + a, 'dsl 1\nstrategy y\n' + b).map(text_);
+same(shown_('let n = 5\nlong when a > n\nstoploss 5%', 'let n = 7 # new\nlong when a > n\nleverage 2'), ['let n = del(5) ins(7)', 'long when a > n', 'ins(leverage 2)', 'del(stoploss 5%)']);
+same([shown_('long when a and b', 'long when a and c and b'), shown_('long when a and a', 'long when a'), shown_('x 1', 'x 1')], [['long when a and ins(c and) b'], ['long when a del(and a)'], ['x 1']]);
+same(shown_('exit long when a\nlong when a', 'long when b\nexit long when c'), ['long when del(a) ins(b)', 'exit long when del(a) ins(c)']); // each with its own kind of rule
+/* The six nearest, by hand. One value: 4 is 1, 3, 3, 4, 4, 5 and 6 away from the others, and the first of two at the same distance comes first. */
+const at_ = (...v) => ({ params: Object.fromEntries(v.map((x, i) => ['p_' + 'abc'[i], x])), profit: v[0] - 5 }), wide = 'let a = ??(0..10, default 5)\nlet b = ??(0..1000, default 5)\nlet c = ??(1..3, default 1)';
+same(nearest([0, 1, 3, 4, 7, 8, 9, 10].map((a) => at_(a)), 3, wide), [2, 1, 4, 0, 5, 6]);
+/* Two values, from (5, 500): .1 = 100 of 1000, .15 = 1.5 of 10, .2, .3, .4, .5; and .71 is left out */
+same(nearest([at_(5, 500), at_(5, 900), at_(8, 500), at_(5, 600), at_(3, 500), at_(0, 500), at_(10, 1000), at_(6.5, 500)], 0, wide), [3, 7, 4, 2, 1, 5]);
+/* Three, from (5, 500, 2): 0, .17 = three times .1, .22 = .2 and .1, .4, .45, .5 = .3 and .4; and .87 is left out */
+same(nearest([at_(8, 900, 2), at_(5, 500, 2.8), at_(7, 500, 2.2), at_(5, 500, 2), at_(5, 500, 2), at_(0, 0, 1), at_(6, 600, 2.2), at_(9.5, 500, 2)], 3, wide), [4, 6, 2, 1, 7, 0]);
+same(nearest([at_(0), at_(9), at_(5)], 0, wide), [2, 1]); same(nearest([at_(3)], 0, wide), []); // fewer than seven: all the others
+const near_ = [at_(4), at_(5), at_(6), at_(7)]; // the profit of each is its value less 5: exactly 0 didn't earn
+same([neighbours(near_, [0, 1, 2]), neighbours(near_, [0, 1]), neighbours(near_, [2]), neighbours(near_, [1]), neighbours(near_, [])], ['Of its 3 nearest settings, 1 earned money.', 'Of its 2 nearest settings, none earned money.', 'The only other setting earned money.', 'The only other setting didn’t earn money.', 'There is no other setting to compare it with.']);
+/* All tries in a row, on the scale that also has 0 and the luck line */
+const row_ = heaped([{ sharpe: 1 }, { sharpe: 1 }, { sharpe: 0.5 }, { sharpe: -1 }], 2); same(row_.marks.map((m) => [m.value, Number(m.at.toFixed(9))]), [[-1, 0], [0, 0.333333333], [1, 0.666666667], [2, 1]]);
+same([row_.spots.map((s) => [Number(s.x.toFixed(9)), s.under]), row_.high, row_.luck], [[[0.666666667, 0], [0.666666667, 1], [0.5, 0], [0, 0]], 2, 1]); same([heaped([{ sharpe: 2 }], null).luck, heaped([{ sharpe: 2 }], 2).spots[0].under], [null, 0]);
+/* Window by window: every try of its search, and the value that its step says was chosen */
+const tests = job.steps.filter((s) => s.event === 'test'), after = job.steps.filter((s) => s.event === 'tested'); assert.equal(tests.length, 2);
+for (const name of ['n', 'k']) {
+  const { list, low, high, x } = rows(retold(job, job.steps), maps, name, run.source); same([low, high, x(low), x(high)], name === 'n' ? [2, 40, 0, 1] : [-1.5, 3, 0, 1]);
+  same(list.map((w) => [w.window, w.chosen, w.profit]), tests.map((s, i) => [s.window, s.params['p_' + name], after[i].profit])); same(list.map((w) => w.tries), searches.map((m) => m.tries));
+}
+const windows_ = (...chosen) => ({ list: chosen.map((c) => ({ chosen: c })), low: 2, high: 40 }); same([moved(windows_(9, null, 30, 4), 'n'), moved(windows_(9, 9), 'n'), moved(windows_(null), 'n')], ['The chosen n went from 4 to 30, in a range from 2 to 40.', 'Every window chose n = 9, in a range from 2 to 40.', 'No value is chosen yet.']);
+const begun = rows({ windows: [{ test: ['x', 'y'], params: null, profit: null }, { test: ['y', 'z'], params: null, profit: null }] }, [{ window: 1, tries: [at_(4)] }], 'a', wide); same(begun.list.map((w) => [w.window, w.tries.length, w.chosen, w.profit]), [[1, 1, null, null]]); // a search that goes on, and a window that hasn't begun
+/* The bar: exactly at the ceiling is allowed, one more isn't. Without one, or with one of 0, nothing breaks. */
+const bar = (...a) => { const { used, more, past } = added(...a); return [used, more, past]; }; same([bar(50, 100, 25), bar(50, 100, 50), bar(50, 100, 51), bar(150, 100, 1), bar(0, 0, 1), bar(0, 0, 0)], [[0.5, 0.25, false], [0.5, 0.5, false], [0.5, 0.5, true], [1, 0, true], [1, 0, true], [1, 0, false]]);
+const free = bar(90, null, 10); near(free[0], 90 / 110); near(free[1], 10 / 110); same([free[2], bar(0, null, 0)], [false, [0, 0, false]]);
+same([added(1000, null, 1).text, added(1000, 1001, 1).text, added(1000, 1001, 2).text], ['Then 1,001 would be used. You set no ceiling.', 'Then 1,001 of your 1,001 would be used.', 'Then 1,002 of your 1,001 would be used. That is past your ceiling, so it would be refused.']);
 
 assert.equal(left(1, null), 'No limit. It has used 1 try.');
 assert.equal(left(1200, 1500), '1,200 tries used, 300 left.');

@@ -70,6 +70,59 @@ assert.deepEqual([...['which', 'view', 'across', 'up'].map((id) => $(id).tag), s
 assert.deepEqual($('runs').children.map((row) => [Number.parseInt(cells(row)[0], 10), cells(row)[3]]), [[3, '25.00%'], [2, '–'], [1, 'not known']]);
 assert.equal(said('compared').startsWith('The best white dot reached '), true);
 
+/* The accounts over each other (P10.20): the newest three first, at most three, and a search has none. Ticking builds no row anew, so the keyboard stays where it is and an open list stays open. */
+{
+  const box = (n) => $('runs').children.find((row) => Number.parseInt(cells(row)[0], 10) === n).children[0].children[0], ticks = () => [3, 2, 1].map((n) => [box(n).checked, box(n).disabled]), on = async (n, v) => { box(n).checked = v; box(n).onchange(); await new Promise((r) => wait(r, 20)); };
+  const tags = () => $('laid').children.filter((c) => c.className?.startsWith('mark lay')).map((c) => [c.className, c.textContent]), begin = { event: 'begin' }, one = (n, days) => ({ ...job, number: n, kind: 'backtest', days: ['2021-01-01', '2021-01-04'], steps: [begin, { event: 'tested', window: 1, profit: days.reduce((a, b) => a + b, 0), trades: 1, days }, { event: 'end', state: 'done' }] });
+  assert.deepEqual([box(3).type, box(3).kept['aria-label'], ticks()], ['checkbox', 'Lay the account of run 3 over the others', [[true, false], [false, true], [true, false]]]);
+  const three_ = { ...told, runs: [{ ...first, number: 7 }, { ...first, number: 6 }, { ...first, number: 15 }, ...told.runs] }, now = { ...all, '/api/research': three_, '/api/jobs/7': one(7, [5, -2, 1]), '/api/jobs/6': one(6, [10, 0]), '/api/jobs/15': { error: 'Not there' } };
+  await again(now); assert.deepEqual([tags(), said('over-read')], [[['mark lay2', 'Run 6'], ['mark lay1', 'Run 7']], 'The account of run 15 can’t be shown: Not there Move over the picture to read a day.']);
+  assert.deepEqual([box(3).checked, box(3).disabled, box(15).checked, box(15).disabled], [false, true, true, false]); // three are ticked, so no fourth
+  const row = box(15); await on(15, false); assert.ok(box(15) === row && !box(3).disabled && said('over-read') === 'Move over the picture to read a day.');
+  /* Each line begins at 0 and ends where its account ends, on one scale: 0 to 10 USDT, three days */
+  const drawn = () => $('laid').all().filter((c) => c.tag === 'path' && /^lay/.test(c.kept.class)).map((c) => c.kept.d.split(/[ML]/).slice(1).map((s) => s.split(' ').map((v) => Math.round(Number(v))))); assert.deepEqual(drawn(), [[[0, 1000], [333, 500], [667, 700], [1000, 600]], [[0, 1000], [333, 0], [667, 0]]]);
+  assert.deepEqual($('laid').children.filter((c) => c.className?.startsWith('mark lay')).map((c) => c.style.top), ['0.00%', '60.00%']);
+  /* What is read is the sum up to that day: here three days are 1,000 pixels */
+  const touch = $('laid-touch'), at = (x) => { touch.onpointermove({ clientX: x }); return said('over-read'); }; assert.deepEqual([at(1), at(400), at(999)], ['1 Jan 2021: run 7 +5.00, run 6 +10.00 USDT.', '2 Jan 2021: run 7 +3.00, run 6 +10.00 USDT.', '3 Jan 2021: run 7 +4.00, run 6 +10.00 at its end USDT.']);
+  await again(now); assert.equal(said('over-read').slice(0, 10), '3 Jan 2021'); // asking again wipes nothing away
+  touch.onpointerleave(); assert.ok(!seen('laid-cross')); const key = (k) => { let stopped = false; touch.onkeydown({ key: k, preventDefault() { stopped = true; } }); return [stopped, said('over-read').slice(0, 10)]; };
+  assert.deepEqual([key('ArrowRight'), key('ArrowRight'), key('ArrowLeft'), key('ArrowLeft'), key('Tab')], [[true, '1 Jan 2021'], [true, '2 Jan 2021'], [true, '1 Jan 2021'], [true, '1 Jan 2021'], [false, '1 Jan 2021']]); touch.onblur();
+  await on(7, false); await on(6, false); assert.ok(!seen('over')); await on(6, true); assert.deepEqual([tags(), seen('over')], [[['mark lay1', 'Run 6']], true]); await on(6, false); await again(all);
+}
+/* Another entry: nothing of the one before stays, also if its answer comes later. A file with a step missing gives no account, instead of a wrong one. What changed is marked in the rules. */
+{
+  const rules = (...lines) => ['dsl 1', 'strategy other', ...lines].join('\n'), begin = { event: 'begin' }, tested = { event: 'tested', window: 1, profit: 5, trades: 1, days: [2, 3] }, file = (n, ...steps) => ({ ...job, number: n, kind: 'backtest', days: ['2021-01-01', '2021-01-03'], steps: [begin, ...steps, { event: 'end', state: 'done' }] });
+  const runs = [{ ...first, number: 32, strategy: 'late', idea: null }, { ...first, number: 31, strategy: 'other', idea: null, source: rules('long when b', 'stoploss 5%') }, { ...first, number: 30, strategy: 'other', idea: null, source: rules('long when a', 'stoploss 5%') }];
+  const tags = () => $('laid').children.filter((c) => c.className?.startsWith('mark lay')).map((c) => c.textContent), choose = (value) => $('which').onchange({ target: { value } });
+  await again({ ...all, '/api/research': { ...told, runs: [...runs, ...told.runs] }, '/api/jobs/32': file(32, tested), '/api/jobs/31': file(31, tested), '/api/jobs/30': file(30, { ...tested, window: 9 }, tested) });
+  choose('other'); await new Promise((r) => wait(r, 50)); assert.deepEqual([tags(), said('over-read')], [['Run 31'], 'Run 30 has no account to show. Move over the picture to read a day.']);
+  const [new_, old_] = $('runs').children.map((row) => row.children[0].all().filter((c) => c.className === 'rules').map((c) => c.children.map((l) => l.children.map((w) => [w.tag, w.textContent?.trim()]))));
+  assert.deepEqual([new_[0], new_[1].slice(1).length, old_.length], [[[['span', 'long when'], ['del', 'a'], ['ins', 'b']]], 2, 1]); // only what changed, then all in a list that opens; the first version has only that list
+  choose('late'); choose('other'); await new Promise((r) => wait(r, 50)); assert.deepEqual([said('title'), tags()], ['other', ['Run 31']]);
+  const box = $('runs').children[0].children[0].children[0]; box.checked = false; box.onchange(); await new Promise((r) => wait(r, 20)); assert.deepEqual([tags(), said('laid')], [[], 'Run 30 has no account to show.']);
+  choose('late'); await new Promise((r) => wait(r, 50)); choose('other'); await new Promise((r) => wait(r, 50)); assert.deepEqual(tags(), ['Run 31']); // chosen anew, so nothing is ticked by hand any more
+  choose('1'); await again(all);
+}
+/* Twelve runs at first, then more */
+{
+  const lots = Array.from({ length: 30 }, (_, i) => ({ ...first, number: 40 - i })), long = { ...all, '/api/research': { ...told, runs: [...lots, ...told.runs] } }, size = () => [$('runs').children.length, seen('rest'), said('shown')];
+  await again(long); assert.deepEqual(size(), [12, true, '12 of 33 runs']); $('more-runs').onclick(); assert.deepEqual(size(), [24, true, '24 of 33 runs']); $('more-runs').onclick(); assert.deepEqual(size(), [33, false, '33 of 33 runs']); await again(all);
+}
+/* The neighbours of the chosen try: marked on the map and in the row, and told */
+$('view').onchange({ target: { value: '1' } }); slide(1);
+{
+  const tries = views['1'], near = marks().filter((m) => m.className.includes('near')).length; assert.equal(near, Math.min(6, tries.length - 1)); assert.match(said('around'), /earn/); assert.ok($('one-try').kept['aria-valuetext'].endsWith(said('around')));
+  assert.equal($('places').all().find((c) => c.kept.class === 'web').kept.d.split('M').length - 1, near); assert.ok(!$('heap').querySelector('.best') && /fewer days/.test(said('heap-said'))); // the luck line isn't theirs
+  $('view').onchange({ target: { value: 'null' } }); assert.ok($('heap').querySelector('.best')); const above = views.null.filter((s) => s.sharpe > judged.luck.sharpe).length; assert.ok(said('heap-said').includes(' ' + above + ' of these ' + views.null.length + ' lie above it.'));
+}
+/* Window by window: what the steps say was chosen, and what the unseen days brought */
+{
+  const chose = (k) => job.steps.filter((s) => s.event === 'test').map((s) => String(s.params[k]).replace('-', '−')), got = job.steps.filter((s) => s.event === 'tested').map((s) => money(s.profit)), table = () => $('by').children.map((row) => cells(row).slice(2));
+  assert.deepEqual([seen('by-window'), $('value').children.map((o) => o.value), table()], [true, ['n', 'k'], chose('p_n').map((v, i) => [v, got[i]])]);
+  const ring = (row) => row.all().find((c) => c.className === 'ring').style.left, violet = (row) => row.all().find((c) => c.kept.class === 'plus').kept.d.split('M').length - 1, param = job.steps.filter((s) => s.event === 'test').map((s) => ((s.params.p_n - 2) / 38 * 100).toFixed(2) + '%');
+  assert.deepEqual($('by').children.map((row) => [ring(row), violet(row)]), param.map((v, i) => [v, views[i + 1].filter((s) => s.sharpe > 0).length]));
+  $('value').onchange({ target: { value: 'k' } }); assert.deepEqual([table(), said('value-range')], [chose('p_k').map((v, i) => [v, got[i]]), '→ k, from −1.5 to 3']); $('value').onchange({ target: { value: 'n' } });
+}
 /* What is about the human only is on the Backtest page since P10.19 (backtest_check.mjs) */
 assert.deepEqual(['could', 'budget', 'loss', 'starts'].map((id) => $(id)), [null, null, null, null]);
 const before = asked.length, move = (id, value) => { $(id).value = String(value); $(id).oninput(); };
@@ -80,6 +133,13 @@ assert.ok(asked.every(([url, sent]) => sent === undefined && /^\/api\/(backup|re
 /* The ceiling for all tries (P10.16): it goes to the app under the name `all`, and an answer of the app is what the page shows. What is being typed isn't lost when the page asks again. */
 const press = (id) => $(id).onsubmit({ preventDefault() {} }), sent = () => asked.filter(([url]) => url === '/api/limit').map(([, s]) => JSON.parse(s.body)), tries = told.tries.toLocaleString('en-US');
 assert.deepEqual([seen('ceiling'), $('most-all').value, said('left-all')], [true, '', 'No ceiling. ' + tries + ' tries on real data so far.']);
+/* What a run would add. Pressing starts nothing and sends nothing. */
+{
+  const one = (n) => $('what-if').children.find((b) => b.dataset.tries === n), widths = () => $('room').children.map((c) => [c.style.width, c.className]);
+  assert.deepEqual([one('1').textContent, one('100').textContent, one('1343').textContent], ['A backtest', 'A search of 100', 'A verdict']); await again({ ...all, '/api/research': { ...told, tries: 50, most: 200 } }); const then = asked.length;
+  one('100').onclick(); assert.deepEqual([said('adds'), widths(), one('100').kept['aria-pressed'], one('1').kept['aria-pressed']], ['A search of 100 adds 100 tries. Then 150 of your 200 would be used.', [['25.00%', ''], ['50.00%', 'more']], 'true', 'false']);
+  one('1343').onclick(); assert.deepEqual([said('adds').endsWith('That is past your ceiling, so it would be refused.'), widths()[1]], [true, ['75.00%', 'more over']]); one('1343').onclick(); assert.deepEqual([said('adds'), asked.length], ['Press one. It starts nothing.', then]); await again(all);
+}
 press('ceiling-form'); assert.deepEqual([said('refused-all'), sent()], ['Write a number, or press “No ceiling”.', []]);
 move('most-all', 8300); await again({ ...all, '/api/research': { ...told, gone: [9] } }); assert.equal($('most-all').value, '8300');
 await again(all); state.answers['/api/limit'] = { idea: 'all', most: 8300 }; await press('ceiling-form'); await new Promise((r) => wait(r, 50));
@@ -95,8 +155,9 @@ await again({ ...all, '/api/research': { ...told, most: 5 } }); assert.deepEqual
 state.answers['/api/limit'] = { idea: 1, most: null }; $('free').onclick(); await new Promise((r) => wait(r, 50)); assert.deepEqual(sent().at(-1), { idea: 1, most: null }); await again(all);
 
 /* Another idea is chosen: here the runs without one. Nothing of the idea before stays. */
-$('which').onchange({ target: { value: 'none' } }); await new Promise((r) => wait(r, 50));
-assert.deepEqual([said('title'), $('runs').children.map((row) => Number.parseInt(cells(row)[0], 10)), seen('limit'), seen('luck')], ['Runs without an idea', [4], false, false]);
+const entry = told.runs.find((r) => r.number === 4).strategy; assert.deepEqual($('which').children.map((g) => [g.label, g.children.map((o) => [o.value, o.textContent, o.selected])]), [['Ideas', [['1', '1. Buyers wait below', true]]], ['Runs without an idea', [[entry, entry, false]]]]);
+$('which').onchange({ target: { value: entry } }); await new Promise((r) => wait(r, 50));
+assert.deepEqual([said('title'), $('runs').children.map((row) => Number.parseInt(cells(row)[0], 10)), seen('limit'), seen('luck'), seen('by-window'), location.hash], [entry, [4], false, false, false, '#' + entry]);
 /* No runs at all: a sentence, and no map of a run that was shown before */
 location.hash = '1'; await again({ ...all, '/api/research': { ...told, runs: [] } });
 assert.deepEqual([seen('table'), seen('norun'), said('norun').startsWith('There is no practice run to show, but the record keeps '), seen('luck'), seen('map')], [false, true, true, false, false]);

@@ -177,10 +177,11 @@ def test_budget_and_limit_stay_in_the_browser() -> None:
     script = (PAGE / "research.js").read_text("utf-8")
     assert re.findall(r"\bask\((.*?)\)[,;]", script) == [
         "'/api/jobs/' + r.number",
-        "'/api/limit', { idea, most }",
+        "'/api/limit', { method: 'POST', headers: { 'content-type': 'application/json' }, "
+        "body: JSON.stringify({ idea, most }) }",
         "'/api/research'",
     ]
-    assert len(re.findall(r"fetch\(|XMLHttpRequest|sendBeacon|WebSocket", script)) == 1  # in ask()
+    assert not re.findall(away, script)
 
 
 def test_tries_of_a_run_that_died_and_nothing_of_an_exam(home: Path) -> None:
@@ -286,6 +287,7 @@ def test_the_page_says_what_a_run_takes(monkeypatch: pytest.MonkeyPatch) -> None
     assert most == 13 * 101 + 30
     page = (PAGE / "research.html").read_text("utf-8")
     assert f"A practice verdict on BTC and SOL takes up to {most:,}." in page
+    assert f'data-tries="{most}">A verdict</button>' in page  # and what it would add to the bar
 
 
 def test_the_limits_are_copied_when_they_change(

@@ -32,7 +32,7 @@ export function browser(folder, file, tmp, hash) {
     if (said) { at.append(said); continue; }
     if (end) { assert.equal(at.tag, tag, file + ' closes ' + tag + ' inside ' + at.tag); at = at.up; continue; }
     const part = new Part(tag); at.append(part); if (!['meta', 'link', 'input'].includes(tag)) at = part;
-    for (const [, k, v] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) if (k === 'hidden') part.hidden = true; else if (k === 'class') part.className = v; else part.kept[k] = v;
+    for (const [, k, v] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) if (k === 'hidden') part.hidden = true; else if (k === 'class') part.className = v; else { part.kept[k] = v; if (k.startsWith('data-')) part.dataset[k.slice(5)] = v; }
   }
   /* A name that isn't there is null, as in a browser. What is seen has nothing hidden around it. */
   const $ = (id) => page.all().find((part) => part.kept.id === id) ?? null, seen = (id) => { for (let part = $(id); part !== page; part = part.up) if (part.hidden) return false; return true; };

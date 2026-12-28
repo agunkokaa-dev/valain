@@ -11,7 +11,7 @@
 </head>
 <body>
 <header class="box top"><span class="brand">Valain</span><h1>Research</h1>
-<label class="end which" id="choose" hidden>Idea <select id="which"></select></label></header>
+<label class="end which" id="choose" hidden>Idea or strategy <select id="which"></select></label></header>
 <main class="body">
 <div class="box middle page">
 <p class="warn" id="problem" role="alert"></p>
@@ -27,11 +27,16 @@
 <p class="warn" id="made" hidden>Runs on made-up data say nothing about the idea, and don’t count for it.</p>
 
 <section class="card runs" aria-labelledby="runs-name">
-<h3 id="runs-name">Practice runs</h3>
-<p class="soft">Every change is kept, also the bad ones. Each try makes a PASS harder. Newest first, this is no ranking.</p>
+<h3 id="runs-name">Every version, newest first</h3>
+<p class="soft">Every change is kept, also the bad ones. Each try makes a PASS harder. This is no ranking. Tick up to three to lay their accounts over each other.</p>
 <div class="wide" id="table" tabindex="0" role="region" aria-labelledby="runs-name" hidden><table>
 <thead><tr><th scope="col">What changed</th><th scope="col">Tries</th><th scope="col">After costs, USDT</th><th scope="col">Largest fall</th><th scope="col">Just holding, USDT</th><th scope="col">Look closer</th></tr></thead>
 <tbody id="runs"></tbody></table></div>
+<p class="controls" id="rest" hidden><button type="button" class="plain" id="more-runs">Show 12 more</button><span class="soft" id="shown"></span></p>
+<div id="over" hidden><h4>Accounts after real costs, USDT</h4>
+<p class="read" id="over-read"></p>
+<div class="lanes"><div class="plot high laid" id="laid"></div><div class="plot years" id="laid-years" aria-hidden="true"></div>
+<div class="touch" id="laid-touch" tabindex="0" role="group" aria-label="The accounts of the ticked runs. The left and right arrow keys read them day by day, with Shift month by month."><i class="cross" id="laid-cross" hidden></i></div></div></div>
 <p id="norun">No run yet. Your agent starts them.</p>
 <p class="soft" id="gone"></p>
 <p>A good practice result is not proof. Only new days can give that.</p>
@@ -52,7 +57,7 @@
 <div class="charts"><h3 id="map-name">Settings map</h3>
 <p class="warn" id="lost"></p>
 <div id="mapped">
-<p class="soft">Each dot is one try with its own values. If the good ones form a wide area, the exact value hardly matters. A lone good one is probably luck.</p>
+<p class="soft">Is it a wide hill or a lone peak? Each dot is one try with its own values. If the good ones form a wide area, the exact value hardly matters. A lone good one is probably luck.</p>
 <div class="axes"><label>Tries <select id="view"></select></label><label id="for-across">Across <select id="across"></select></label><label id="for-up">Up <select id="up"></select></label></div>
 <p class="soft" id="about"></p>
 <h4 id="upwards"></h4>
@@ -60,9 +65,20 @@
 <h4 id="sideways"></h4>
 <p class="soft signs"><span class="plus">Above 0</span><span class="minus">0 or less</span><span id="strength"></span></p>
 <input type="range" id="one-try" min="1" step="1" aria-label="Go through the tries, from left to right">
+<h4>All these tries in a row, by Sharpe ratio per year</h4>
+<div class="plot heap" id="heap" role="img"></div>
+<p class="soft" id="heap-said"></p>
 <p>Changing the range after looking at this is a new try on days you have already seen.</p>
 </div></div>
-<aside aria-label="Chosen try" id="one"><p class="soft" id="which-try"></p><h3 id="its-values"></h3><dl id="its-numbers"></dl></aside>
+<aside aria-label="Chosen try" id="one"><p class="soft" id="which-try"></p><h3 id="its-values"></h3><dl id="its-numbers"></dl><p id="around"></p><p class="soft">The lines go to its nearest settings. If they earned too, the exact value hardly matters. If they didn’t, it was probably luck.</p></aside>
+</section>
+
+<section class="card runs" id="by-window" aria-labelledby="window-name" hidden>
+<h3 id="window-name">Window by window</h3>
+<p class="soft">One row for each test window: every try of its search at its value, on the days it was tuned on. The ring is the value it chose. If the good values stay in one place, the past says something about the days after it.</p>
+<div class="axes" id="for-value"><label>Value <select id="value"></select></label></div>
+<div class="wide" tabindex="0" role="region" aria-labelledby="window-name"><table class="by"><thead><tr><th scope="col">Window</th><th scope="col" id="value-range"></th><th scope="col">Chosen</th><th scope="col">Unseen days, USDT</th></tr></thead><tbody id="by"></tbody></table></div>
+<p id="moved"></p>
 </section>
 
 <div class="two">
@@ -77,12 +93,20 @@
 </div>
 </div>
 <div class="two" id="ceiling" hidden>
+<section class="card half" aria-labelledby="bar-name">
+<h3 id="bar-name">Every try raises the bar</h3>
+<p class="soft">The more you try, the better the best one looks by luck alone. So each try makes a PASS harder, for every idea.</p>
+<p class="got" id="left-all" role="status"></p>
+<div class="fall" id="room" aria-hidden="true"><i></i><i class="more"></i></div>
+<div class="controls" id="what-if" role="group" aria-label="What would a run add?"><span class="soft">What would it add?</span><button type="button" class="plain" data-tries="1">A backtest</button><button type="button" class="plain" data-tries="100">A search of 100</button><button type="button" class="plain" data-tries="1343">A verdict</button></div>
+<p class="soft" id="adds" role="status">Press one. It starts nothing.</p>
+</section>
 <section class="card half" aria-labelledby="ceiling-name">
 <h3 id="ceiling-name">Ceiling for all tries</h3>
-<p class="soft">For all runs on real data together, with an idea or without. A run of your agent that would go past it is refused. It changes no result. Every try makes a PASS harder for all ideas, so look at what you have before you raise it.</p>
+<p class="soft">For all runs on real data together, with an idea or without. A run of your agent that would go past it is refused. It changes no result. Look at what you have before you raise it.</p>
 <form id="ceiling-form"><label for="most-all">Most tries of all runs</label><input id="most-all" type="number" min="0" max="1000000" step="1" inputmode="numeric">
 <div class="controls"><button type="submit" class="main">Save</button><button type="button" class="plain" id="free-all">No ceiling</button></div></form>
-<p id="left-all" role="status"></p><p class="warn" id="refused-all" role="alert"></p>
+<p class="warn" id="refused-all" role="alert"></p>
 </section>
 </div>
 </div>
