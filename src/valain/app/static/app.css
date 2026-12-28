@@ -419,10 +419,10 @@ summary::before{content:"▸";width:22px}
 .laid path.lay4{stroke:#e28fd0}
 .laid .mark.lay4{color:#e28fd0}
 .heap.piles{height:200px;margin-top:18px}
-.piles path{stroke-width:8;stroke-linecap:round}
+.heap.piles path{stroke-width:var(--dot)}
 .piles .grey{stroke:#a8a3b8}
 .piles .claude{stroke:#7a63ff}
-.piles .hole{stroke:#000;stroke-width:4}
+.heap.piles .hole{stroke:#000;stroke-width:calc(var(--dot)*.45)}
 .piles .upright{position:absolute;top:0;bottom:0;border-left:1px solid var(--edge)}
 .piles .whose{position:absolute;top:0;right:0;font-size:14px;font-weight:600}
 .piles .low{top:auto;bottom:8px;color:var(--buy)}

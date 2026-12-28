@@ -15,6 +15,19 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.21, against chance (Claude Code)
+- Did: `chance.mjs` with the 120 results of P7.12, "Against chance" on the Research page (all of them, and one idea beside its three random twins with their accounts) and "Among random rules" on the Backtest page. `bars()` and the drawing of accounts over each other are shared now instead of written twice
+- Proof, for each line of "Done when":
+  - The file equals the table in chance-check.md, line by line, and gives 9, 34 and 18 again: `test_the_app_has_the_numbers_of_the_check`
+  - Texts 44 and 74 are hollow, 65 and 88 are named as without a result: `chance_check.mjs`, and on both pages `page_check.mjs` and `backtest_check.mjs`
+  - Other coins, days, candles or money get no yardstick, nor does a verdict, a search or made-up data: `chance_check.mjs`, `backtest_check.mjs`
+  - "Better than chance" or "beats chance" is said of no single run: the same test in `test_random_rules.py` searches all pages. The only such sentence is about all 30 ideas
+  - Headless Chrome on a copy of the real record at 1,440, 768 and 390 wide, no message in the console. `slow_breakout` is 4,967 pixels tall at 1,440, still under the 5,000 of P10.20
+- Review by a fresh agent: 3 real bugs and 4 small ones, all fixed. Dots hid each other, so "one dot for each text" wasn't what one saw; now each finds a free place, at any width. If the app was silent for a moment, the page said that files were missing. While accounts loaded, those of the idea before stood under the new one
+- Status: Done
+- Decisions: none new
+- Next: P10.22
+
 ## 2026-12-28: P10.23, the tries in 3D (Claude Code)
 - Did: `scene.mjs` (places, shapes, turning, all without a page), `turn.mjs` (one canvas, mouse, fingers, keys and buttons) and "3D" / "Flat" on the settings map. One tuned value: a ridge for each test window. Two: a landscape over the ground of the two values. Three or more: flat only
 - Proof, for each line of "Done when":

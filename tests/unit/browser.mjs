@@ -48,7 +48,7 @@ export function browser(folder, file, tmp, hash) {
   const asked = [], saved = new Map(), heard = {}, state = { answers: {}, poll: null, ticks: [] };
   Object.assign(globalThis, {
     document: { getElementById: $, querySelector: (one) => page.querySelector(one), createElement: (tag) => new Part(tag), createElementNS: (_, tag) => new Part(tag), activeElement: null },
-    location: { now: hash, get hash() { return this.now; }, set hash(to) { this.now = '#' + String(to).replace('#', ''); queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: (name, does) => { heard[name] = does; }, CSS: { escape: String },
+    location: { now: hash, get hash() { return this.now; }, set hash(to) { this.now = '#' + String(to).replace('#', ''); queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: (name, does) => { const first = heard[name]; heard[name] = first ? (...e) => { first(...e); does(...e); } : does; }, CSS: { escape: String },
     matchMedia: () => ({ matches: true }), // no motion, so a view changes at once
     localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)) },
     setTimeout: (next) => { state.poll = next; }, setInterval: (does) => { state.ticks.push(does); return does; }, clearInterval: (does) => { state.ticks = state.ticks.filter((t) => t !== does); },
