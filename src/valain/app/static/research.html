@@ -34,6 +34,7 @@
 <tbody id="runs"></tbody></table></div>
 <p class="controls" id="rest" hidden><button type="button" class="plain" id="more-runs">Show 12 more</button><span class="soft" id="shown"></span></p>
 <div id="over" hidden><h4>Accounts after real costs, USDT</h4>
+<p class="soft" id="unlike" hidden>These runs didn’t all have the same days, coins and data, so this is no fair comparison.</p>
 <p class="read" id="over-read"></p>
 <div class="lanes"><div class="plot high laid" id="laid"></div><div class="plot years" id="laid-years" aria-hidden="true"></div>
 <div class="touch" id="laid-touch" tabindex="0" role="group" aria-label="The accounts of the ticked runs. The left and right arrow keys read them day by day, with Shift month by month."><i class="cross" id="laid-cross" hidden></i></div></div></div>
@@ -70,12 +71,12 @@
 <p class="soft" id="heap-said"></p>
 <p>Changing the range after looking at this is a new try on days you have already seen.</p>
 </div></div>
-<aside aria-label="Chosen try" id="one"><p class="soft" id="which-try"></p><h3 id="its-values"></h3><dl id="its-numbers"></dl><p id="around"></p><p class="soft">The lines go to its nearest settings. If they earned too, the exact value hardly matters. If they didn’t, it was probably luck.</p></aside>
+<aside aria-label="Chosen try" id="one"><p class="soft" id="which-try"></p><h3 id="its-values"></h3><dl id="its-numbers"></dl><p id="around"></p><p class="soft">The lines go to its nearest settings. If all of them earned, the exact value hardly matters. If it earned and they didn’t, that was probably luck.</p></aside>
 </section>
 
 <section class="card runs" id="by-window" aria-labelledby="window-name" hidden>
 <h3 id="window-name">Window by window</h3>
-<p class="soft">One row for each test window: every try of its search at its value, on the days it was tuned on. The ring is the value it chose. If the good values stay in one place, the past says something about the days after it.</p>
+<p class="soft">One row for each test window: every try of its search at its value, on the days it was tuned on. The ring is the value it chose. Neighbouring searches share most of their days, so good values that stay in one place prove little.</p>
 <div class="axes" id="for-value"><label>Value <select id="value"></select></label></div>
 <div class="wide" tabindex="0" role="region" aria-labelledby="window-name"><table class="by"><thead><tr><th scope="col">Window</th><th scope="col" id="value-range"></th><th scope="col">Chosen</th><th scope="col">Unseen days, USDT</th></tr></thead><tbody id="by"></tbody></table></div>
 <p id="moved"></p>

@@ -15,6 +15,19 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.20, Research shows one strategy at a time (Claude Code)
+- Did: `entries()`, `marked()`, `nearest()`, `heaped()`, `rows()` and `added()` in `tries.mjs`, `together()` in `account.mjs`, and the page around them. You choose a saved idea or a strategy; the random rules are one entry
+- Proof, for each line of "Done when":
+  - On a copy of the real record `slow_breakout` has runs 4 and 1 and is about 4,000 pixels tall at 1,440: headless Chrome, no message in the console
+  - No run is lost: `tries_check.mjs` by hand; on the copy the 31 entries have all 121 runs, each once
+  - The six nearest by hand, with one, two and three tuned values: `tries_check.mjs`. The reviewer's own calculation gave the same for all 30 fixed settings of run 4
+  - The chosen value in each window equals the saved step: `tries_check.mjs` and `page_check.mjs`; on the copy all 13 windows
+  - Limit and ceiling work as before, an exam shows only that it was taken: `page_check.mjs`, `test_tries_of_a_run_that_died_and_nothing_of_an_exam`; saving in Chrome on a copy of its own
+- Review by a fresh agent: 11 real bugs, all fixed. The worst: the page jumped to another strategy as soon as the agent began a new one, and two sentences about the windows weren't true ("went from 100 to 400" was the smallest and the largest value, and values that stay in one place prove little, because neighbouring searches share three quarters of their days)
+- Status: Done
+- Decisions: none new
+- Next: P10.23, which the human wants before P10.21
+
 ## 2026-12-28: P10.19, the Backtest page shows where the money came from (Claude Code)
 - Did: in `account.mjs` the groups, the result without the best trades, the costs and the starting months, all worked out in the browser from what P10.18 already sends. "Could you live with it?" moved here from Research, with a box for each starting month. All trades as a table
 - Proof, for each line of "Done when":

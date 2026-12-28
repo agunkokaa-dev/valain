@@ -1,14 +1,14 @@
 /* The Research page (P10.7, P10.20): the runs of an idea or a strategy side by side, next to what luck alone would give. */
 import { account, date, number, periods, together } from '/static/account.mjs';
 import { look as backup } from '/static/backup.js';
-import { $, ask, button, clock, figures, fill, lines, make, pc, picture as drawing, say, show } from '/static/page.mjs';
+import { $, ask, button, clock, ended, figures, fill, lines, make, pc, picture as drawing, say, show } from '/static/page.mjs';
 import { coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
 import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, title, without } from '/static/tries.mjs';
 
 const DRAWN = 12, KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' }, TONES = ['lay1', 'lay2', 'lay3'];
 let all = null, chosen = null, typed = false, typedAll = false, turn = 0, retry = false; // typed: a limit that isn't saved yet, typedAll: the ceiling. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
 let listed = DRAWN, ticked = null, adds = null; // listed: how many runs the table shows, ticked: whose accounts lie over each other, null until the human ticks one, adds: which run is held against the ceiling
-const tries = new Map(), boxes = new Map(); // tries: of each run, `ended` if no more will come. boxes: the one to tick of each run
+const tries = new Map(), boxes = new Map(), lists = new Map(); // tries: of each run, `ended` if no more will come. boxes and lists: the box to tick and the list of all rules, of each run
 
 const list = () => { const found = entries(all); return found.length ? found : [{ key: '', name: 'Runs without an idea', idea: null, runs: [] }]; };
 const entry = () => { const found = list(), asked = location.hash.slice(1); return found.find((e) => e.key === asked) ?? found[0]; };
@@ -17,19 +17,21 @@ const scaled = (marks) => lines(marks.map(({ value, at }) => ({ at, text: exact(
 const of = (r) => tries.get(r.number) || { tuned: [], whole: [], maps: [], out: 0 };
 /* Asks for the steps of a run, unless they are here and no more will come. What went wrong, or nothing. */
 async function fetched(r) {
-  if (tries.get(r.number)?.ended) return '';
+  const had = tries.get(r.number), now = turn; if (had?.ended || had?.turn === now) return ''; // once for each drawing of the page, though two parts of it need the same run
   const j = await ask('/api/jobs/' + r.number); if (!j.steps) return j.error;
-  tries.set(r.number, { ...dots(j.steps), ...settings(j.steps), run: j.kind ? retold(j, j.steps) : null, wallet: j.wallet, ended: r.state !== 'running' }); return '';
+  tries.set(r.number, { ...dots(j.steps), ...settings(j.steps), run: j.kind ? retold(j, j.steps) : null, wallet: j.wallet, turn: now, ended: r.state !== 'running' }); return '';
 }
 
 function table(mine) {
   $('table').hidden = !mine.length; $('norun').hidden = mine.length > 0;
   const some_ = mine.slice(0, listed), full = over(mine); show('rest', some_.length < mine.length); say('shown', count(some_.length) + ' of ' + some(mine.length, 'run', 'runs'));
+  const at = document.activeElement, opened = [...lists].filter(([, l]) => l.open).map(([n]) => n), had = some_.map((r) => r.number).find((n) => boxes.get(n) === at || lists.get(n)?.firstChild === at), ticking = boxes.get(had) === at;
   fill($('runs'), some_, (r, i) => {
     const tick = make('input', ''); tick.type = 'checkbox'; tick.setAttribute('aria-label', 'Lay the account of run ' + r.number + ' over the others'); boxes.set(r.number, tick);
     tick.onchange = () => { const now = over(mine); ticked = tick.checked ? [...now, r.number] : now.filter((n) => n !== r.number); draw(); };
-    const what = random(r) ? r.strategy : changed(mine, i), old = random(r) ? null : mine[i + 1], cut = old ? marked(old.source, r.source) : [], new_ = cut.filter((l) => l.some(([kind]) => kind)), text = (l) => make('div', '', ...l.map(([kind, words]) => make(kind || 'span', '', words + ' ')));
-    const whole = make('details', 'rules', make('summary', '', 'All rules'), ...(old ? cut : marked(r.source, r.source)).map(text));
+    const old = random(r) ? null : mine[i + 1], cut = old ? marked(old.source, r.source) : [], new_ = cut.filter((l) => l.some(([kind]) => kind)), text = (l) => make('div', '', ...l.map(([kind, words]) => make(kind || 'span', '', words + ' ')));
+    const also = changed(mine, i), what = random(r) ? r.strategy : new_.length ? 'Changed rules' + (also.includes('. Also ') ? ', ' + also.split('. Also ')[1] : '') : also;
+    const whole = make('details', 'rules', make('summary', '', 'All rules'), ...(old ? cut : marked(r.source, r.source)).map(text)); lists.set(r.number, whole);
     const got = result(r), h = r.honest || {}, th = make('th', '', tick, make('span', 'what', r.number + '. ' + what), ...(new_.length ? [make('div', 'rules', ...new_.map(text))] : []), whole, make('span', 'soft', KINDS[r.kind] + ' of ' + r.strategy + ' on ' + coins(r.pairs) + (r.days ? ', ' + span(r.days) : '') + (r.made_up ? ', made-up data' : '') + '. ' + clock(r.time) + '.'));
     const watch = make('a', '', 'Steps'), page = make('a', '', 'Trades'), links = make('td', '', watch); th.scope = 'row';
     watch.href = '/backtest#' + r.number; watch.setAttribute('aria-label', 'Steps of run ' + r.number);
@@ -37,17 +39,19 @@ function table(mine) {
     const state = { running: 'running', failed: 'failed', stopped: 'stopped' }[r.state];
     return make('tr', '', th, make('td', '', r.tries == null ? 'not known' : count(r.tries)), make('td', 'much', got ? money(got.profit) : state || '–'), make('td', '', fall(r)), make('td', '', h.holding == null ? '–' : money(h.holding)), links);
   });
-  for (const r of some_) { const box = boxes.get(r.number); box.checked = full.includes(r.number); box.disabled = !lays(r) || (full.length === 3 && !box.checked); } // not by drawing the table again: that would close the rules that are open, and lose the place of the keyboard
+  for (const r of some_) { const box = boxes.get(r.number); if (opened.includes(r.number)) lists.get(r.number).open = true; box.checked = full.includes(r.number); box.disabled = !lays(r) || (full.length === 3 && !box.checked); } // a tick draws no row again, and a row that must be drawn again keeps what was open
+  if (had) (ticking ? boxes.get(had) : lists.get(had).firstChild).focus();
 }
 
 /* The accounts of the ticked runs, or of the newest three at first */
-const lays = (r) => r.kind !== 'hyperopt' && r.state !== 'failed', over = (mine) => ticked ? ticked.filter((n) => mine.some((r) => r.number === n)) : mine.filter(lays).slice(0, 3).map((r) => r.number); // in the order of ticking, so a line keeps its colour
+const lays = (r) => r.kind !== 'hyperopt' && r.state !== 'failed', over = (mine) => ticked ? ticked.filter((n) => mine.some((r) => r.number === n && lays(r))) : mine.filter(lays).slice(0, 3).map((r) => r.number); // in the order of ticking, so a line keeps its colour
 let lay = null, at = null; // lay: what lies over each other now, at: the day that is read
 async function accounts(mine) {
   const now = turn, full = over(mine), runs_ = full.map((n) => mine.find((r) => r.number === n)), missing = [];
-  for (const r of runs_) { const lost = await fetched(r); if (now !== turn) return; if (lost) { retry = true; missing.push('The account of run ' + r.number + ' can’t be shown: ' + lost); } }
+  for (const r of runs_) { const lost = await fetched(r); if (now !== turn) return; if (lost) { retry = true; if (!tries.has(r.number)) missing.push(ended('The account of run ' + r.number + ' can’t be shown: ' + lost)); } }
   const found = runs_.map((r) => ({ r, a: of(r).run && !of(r).run.missing ? account(of(r).run, of(r).wallet) : null })), known = found.filter(({ a }) => a?.days.length); for (const { r, a } of found) if (!a?.days.length && !missing.some((m) => m.includes(' ' + r.number + ' '))) missing.push('Run ' + r.number + ' has no account to show.');
   const key = JSON.stringify([full, missing, known.map(({ a }) => [a.first, a.days.length, a.sums.at(-1)])]); show('over', runs_.length); if (lay?.key === key) return; // nothing new: the day that is read stays
+  show('unlike', new Set(known.map(({ r }) => JSON.stringify([r.pairs, r.days, r.made_up, r.snapshot]))).size > 1);
   lay = null; at = null; show('laid-touch', known.length); if (!known.length) { $('laid').replaceChildren(make('p', 'nothing', missing.join(' ') || 'Tick a run above')); $('laid-years').replaceChildren(); say('over-read', ''); return; }
   lay = { ...together(known.map(({ a }) => a)), known, missing, key }; const words = known.map(({ r }) => 'run ' + r.number).join(', ');
   const tags = known.map(({ r }, i) => ({ r, i, top: lay.ends[i][1] })).sort((a, b) => a.top - b.top); tags.forEach((t, k) => { if (k) t.top = Math.max(t.top, tags[k - 1].top + .07); });
@@ -57,7 +61,7 @@ async function accounts(mine) {
 function told() {
   show('laid-cross', at !== null); if (at === null) { say('over-read', [...lay.missing, 'Move over the picture to read a day.'].join(' ')); return; }
   at = Math.max(lay.first, Math.min(lay.last, at)); $('laid-cross').style.left = pc(lay.x(at + 1));
-  say('over-read', day(date(at)) + ': ' + lay.known.map(({ r, a }) => { const i = at - a.first; return 'run ' + r.number + ' ' + (i < 0 ? 'not begun' : money(a.sums[Math.min(i, a.sums.length - 1)]) + (i >= a.sums.length ? ' at its end' : '')); }).join(', ') + ' USDT.');
+  say('over-read', day(date(at)) + ': ' + lay.known.map(({ r, a }) => { const i = at - a.first; return 'run ' + r.number + (r.made_up ? ' (made-up data) ' : ' ') + (i < 0 ? 'not begun' : money(a.sums[Math.min(i, a.sums.length - 1)]) + ' USDT' + (i >= a.sums.length ? ' at its end' : '')); }).join(', ') + '.');
 }
 {
   const box = $('laid-touch'), live_ = (on) => $('over-read').setAttribute('aria-live', on);
@@ -143,9 +147,9 @@ function heap(seen, dots, r) {
 /* Window by window (P10.20) */
 let value = null;
 function windows(r) {
-  const names = r && r.kind === 'verdict' ? Object.keys(of(r).maps.find((m) => m.window !== null)?.tries[0].params ?? {}).map((k) => k.slice(2)) : [], run = r && of(r).run; show('by-window', names.length && run); if (!names.length || !run) return;
+  const names = r && r.kind === 'verdict' ? Object.keys(of(r).maps.find((m) => m.window !== null)?.tries[0].params ?? {}).map((k) => k.slice(2)) : [], run = r && of(r).run; show('by-window', false); if (!names.length || !run) return;
   if (!names.includes(value)) value = names[0]; show('for-value', names.length > 1); fill($('value'), names.map((n) => [n, n, n === value]), option); $('value').onchange = (e) => { value = e.target.value; windows(r); };
-  const found = rows(run, of(r).maps, value, r.source), p = (v) => (v * 1000).toFixed(1); say('value-range', '→ ' + ends(value, found)); say('moved', moved(found, value));
+  const found = rows(run, of(r).maps, value, r.source), p = (v) => (v * 1000).toFixed(1); if (!found.list.length) return; show('by-window', true); say('value-range', '→ ' + ends(value, found)); say('moved', moved(found, value));
   fill($('by'), found.list.map((w) => [w, value, found.low, found.high]), ([w]) => {
     const path = (up) => w.tries.filter((t) => t.sharpe > 0 === up).map((t) => 'M' + p(found.x(t.params['p_' + value])) + ' 500h.01').join(''), ring = make('b', 'ring'), box = make('div', 'plot', drawing('', [['minus', path(false)], ['plus', path(true)]])), th = make('th', '', String(w.window), make('span', 'soft', span(w.test))); th.scope = 'row';
     if (w.chosen !== null) { ring.style.left = pc(found.x(w.chosen)); box.append(ring); }
@@ -154,7 +158,7 @@ function windows(r) {
 }
 
 function room() {
-  const more = adds?.[0] ?? 0, b = added(all.tries, all.most, more), [used, new_] = $('room').children; used.style.width = pc(b.used); new_.style.left = pc(b.used); new_.style.width = pc(b.more); new_.className = b.past ? 'more over' : 'more';
+  const more = adds?.[0] ?? 0, b = added(all.tries, all.most, more), [used, new_] = $('room').children; show('room', all.most != null); used.style.width = pc(b.used); new_.style.left = pc(b.used); new_.style.width = pc(b.more); new_.className = b.past ? 'more over' : 'more';
   say('adds', adds ? adds[1] + (more === 1343 ? ' on BTC and SOL adds up to ' : ' adds ') + some(more, 'try', 'tries') + '. ' + b.text : 'Press one. It starts nothing.'); for (const e of $('what-if').children) if (e.dataset.tries) e.setAttribute('aria-pressed', String(Number(e.dataset.tries) === more));
 }
 function draw() {
@@ -163,11 +167,12 @@ function draw() {
   $('left-all').textContent = all.most == null ? 'No ceiling. ' + some(all.tries, 'try', 'tries') + ' on real data so far.' : left(all.tries, all.most); room();
   const none = !all.ideas.length && !all.runs.length && !all.gone.length;
   $('none').hidden = !none; $('idea').hidden = none; $('choose').hidden = none; if (none) return;
+  if (now.key && location.hash.slice(1) !== now.key) history.replaceState(null, '', '#' + now.key); // what is being read stays, also when a newer strategy or idea comes
   const named = (e) => [e.key, e.idea ? e.idea.number + '. ' + e.idea.reason.split('\n')[0].slice(0, 60) : e.name, e.key === now.key], found = list();
   fill($('which'), [['Ideas', found.filter((e) => e.idea).map(named)], ['Runs without an idea', found.filter((e) => !e.idea).map(named)]].filter(([, some_]) => some_.length), ([label, some_]) => { const g = make('optgroup', '', ...some_.map(option)); g.label = label; return g; });
   $('title').textContent = idea ? 'Idea ' + idea.number : now.name;
   $('seen').textContent = idea ? idea.coin + ' at ' + idea.price.toLocaleString('en-US', { maximumFractionDigits: 10 }) + ', ' + clock(idea.time) : '';
-  $('reason').textContent = idea ? idea.reason : now.key === 'random-rules' ? 'Made by a program from random building blocks, to compare Claude’s ideas with. They follow no idea.' : 'Your agent didn’t name an idea for these runs, so their tries are counted for none.';
+  $('reason').textContent = idea ? idea.reason : now.key === 'random-rules' ? 'Made by a program from random building blocks, to compare Claude’s ideas with. They follow no idea.' : mine.some((r) => r.idea !== null) ? 'Your agent named an idea for some of these runs that isn’t among your saved ones.' : 'Your agent didn’t name an idea for these runs, so their tries are counted for none.';
   $('used').textContent = 'Try as often as you like. ' + some(real.length, 'run', 'runs') + ' so far' + (idea ? ', ' + some(idea.tries, 'try', 'tries') + ' counted' + (idea.exams ? ', those of exams too.' : '.') : ', ' + (known ? '' : 'at least ') + some(sum, 'try', 'tries') + '.');
   $('exam').textContent = idea?.exams ? 'Taken ' + (idea.exams === 1 ? 'once' : count(idea.exams) + ' times') + '. Its days and results aren’t shown here.' : 'Closed for now. Nobody looks at these days.';
   $('made').hidden = real.length === mine.length;
@@ -193,7 +198,7 @@ $('most').oninput = () => { typed = true; history.replaceState(null, '', '#' + e
 $('most-all').oninput = () => { typedAll = true; };
 $('which').onchange = (e) => { location.hash = e.target.value; };
 for (const b of $('what-if').children) if (b.dataset.tries) b.onclick = () => { adds = adds?.[1] === b.textContent ? null : [Number(b.dataset.tries), b.textContent]; room(); };
-$('more-runs').onclick = () => { listed += DRAWN; table(runs()); };
+$('more-runs').onclick = () => { const next = runs()[listed]; listed += DRAWN; table(runs()); if ($('rest').hidden) lists.get(next.number).firstChild.focus(); };
 addEventListener('hashchange', () => { chosen = null; typed = false; listed = DRAWN; ticked = null; value = null; lay = null; show('over', false); $('refused').textContent = ''; if (all) draw(); });
 
 let known = '';

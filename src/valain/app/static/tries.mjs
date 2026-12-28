@@ -5,8 +5,12 @@ import { count, money, random, ranges, some, ticks, values } from './runs.mjs';
 export const REAL = 'After real costs';
 export const result = (r) => r.costs?.find((c) => c.name === REAL);
 
-/* The lines of the rules, without comments and without the name */
-const rules = (source) => source.split('\n').map((l) => l.replace(/#.*/, '').replace(/\s+/g, ' ').trim()).filter((l) => l && !/^(dsl|strategy) /.test(l));
+/* The rules, each as one line, without comments and without the name. A line goes on in the next one while a parenthesis is open (dsl.md). */
+function rules(source) {
+  const out = []; let open = 0;
+  for (const l of source.split('\n').map((v) => v.replace(/#.*/, '').replace(/\s+/g, ' ').trim()).filter(Boolean)) { out.push(open > 0 ? out.pop() + ' ' + l : l); open += l.split('(').length - l.split(')').length; }
+  return out.filter((l) => !/^(dsl|strategy) /.test(l));
+}
 
 /* What can be chosen (P10.20): the saved ideas, newest first; then each strategy whose runs name none of them, the one with the newest run first; the random rules as one, at the end. Each run is in exactly one. */
 export function entries({ ideas, runs }) {
@@ -92,11 +96,11 @@ export function laid(tries, source, across, up) {
   return { x, y, most, dots };
 }
 
-/* The settings nearest to one of them (P10.20), as places in the list, nearest first. How far: the distance between the values, each divided by its range in the rules, so that a wide range doesn't outweigh a narrow one. */
+/* The settings nearest to one of them (P10.20), as places in the list, nearest first. How far: the distance between the values, each divided by its range in the rules, so that a wide range doesn't outweigh a narrow one. Of two that are as near, the one with the lower values, so that the answer doesn't hang on how the map is shown. */
 export function nearest(tries, i, source, most = 6) {
   const wide = Object.fromEntries(ranges(source).map(([name, low, high]) => ['p_' + name, Math.abs(high - low) || 1])), me = tries[i].params;
-  const far = (t) => Math.hypot(...Object.keys(me).map((k) => (t.params[k] - me[k]) / (wide[k] ?? 1)));
-  return tries.map((t, k) => [k, far(t)]).filter(([k]) => k !== i).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, most).map(([k]) => k);
+  const far = (t) => Math.round(1e9 * Math.hypot(...Object.keys(me).map((k) => (t.params[k] - me[k]) / (wide[k] ?? 1)))), lower = (a, b) => Object.keys(me).map((k) => tries[a].params[k] - tries[b].params[k]).find((v) => v) ?? 0;
+  return tries.map((t, k) => [k, far(t)]).filter(([k]) => k !== i).sort((a, b) => a[1] - b[1] || lower(a[0], b[0])).slice(0, most).map(([k]) => k);
 }
 export function neighbours(tries, near) {
   const good = near.filter((k) => tries[k].profit > 0).length; if (!near.length) return 'There is no other setting to compare it with.';
@@ -116,12 +120,12 @@ export function rows(run, maps, name, source) {
 }
 export function moved({ list, low, high }, name) {
   const all = list.map((r) => r.chosen).filter((v) => v !== null); if (!all.length) return 'No value is chosen yet.';
-  const [a, b] = [Math.min(...all), Math.max(...all)]; return (a === b ? 'Every window chose ' + name + ' = ' + exact(a) : 'The chosen ' + name + ' went from ' + exact(a) + ' to ' + exact(b)) + ', in a range from ' + exact(low) + ' to ' + exact(high) + '.';
+  const [a, b] = [Math.min(...all), Math.max(...all)]; return (a === b ? 'Every window chose ' + name + ' = ' + exact(a) : 'The chosen ' + name + ' lay between ' + exact(a) + ' and ' + exact(b)) + ', in a range from ' + exact(low) + ' to ' + exact(high) + '.';
 }
-/* What a run would add to the tries, as shares of the bar. most: the ceiling, null if there is none */
+/* What a run would add to the tries, as shares of the bar. most: the ceiling, null if there is none, and then there is no bar */
 export function added(used, most, more) {
-  const all = most ?? Math.max(1, (used + more) * 1.1), past = most != null && used + more > most;
-  return { used: all ? Math.min(1, used / all) : 1, more: all ? Math.max(0, Math.min(1, (used + more) / all) - Math.min(1, used / all)) : 0, past,
+  const past = most != null && used + more > most, share = (v) => most ? Math.min(1, v / most) : 1;
+  return { used: share(used), more: share(used + more) - share(used), past,
     text: 'Then ' + count(used + more) + (most == null ? ' would be used. You set no ceiling.' : ' of your ' + count(most) + ' would be used.' + (past ? ' That is past your ceiling, so it would be refused.' : '')) };
 }
 

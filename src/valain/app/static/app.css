@@ -385,7 +385,8 @@ summary::before{content:"▸";width:22px}
 .signs span[class]::before{content:"";display:inline-block;margin-right:8px;vertical-align:-1px}
 #one-try{width:100%}
 #its-values{overflow-wrap:anywhere}
-.runs th input{float:left;width:20px;height:20px;margin:2px 12px 24px 0;accent-color:#7a63ff}
+#runs th{position:relative;padding-left:38px}
+#runs th input{position:absolute;left:6px;top:14px;width:20px;height:20px;margin:0;accent-color:#7a63ff}
 .rules{overflow-wrap:anywhere;font:13px/1.6 "IBM Plex Mono",ui-monospace,monospace;color:var(--soft);white-space:normal}
 .runs .rules span{display:inline}
 .rules ins{text-decoration:none;color:var(--buy)}
