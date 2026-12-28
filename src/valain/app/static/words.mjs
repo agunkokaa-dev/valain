@@ -39,6 +39,13 @@ export function reason(coin, typed, data) {
   if (data.length) lines.push(['Data needed', data.join(', ')], ['Can it be tested', name + '. ' + why]);
   return lines.filter(([, said]) => said).map(([label, said]) => label + ': ' + said).join('\n');
 }
+/* The parts of a text that the form wrote: [label, said] of each line. Nothing for any other text: every line must begin with a label, in the order of the form, and none that the form asks for may be missing. */
+const LABELS = [...FIELDS.map(([, label]) => label), 'Data needed', 'Can it be tested'];
+export function parts(text) {
+  const found = text.split('\n').map((line) => [LABELS.findIndex((label) => line.startsWith(label + ': ')), line]), order = found.map(([k]) => k);
+  if (order.some((k, i) => k < 0 || (i && k <= order[i - 1])) || FIELDS.some(([, , asked], k) => asked && !order.includes(k))) return null;
+  return found.map(([k, line]) => [LABELS[k], line.slice(LABELS[k].length + 2)]);
+}
 /* Letters as the server counts them: an emoji is one, though it takes two places in a text here */
 export const left = (text) => LONGEST - [...text].length;
 export const room = (n) => n < 0 ? count(-n) + (n === -1 ? ' letter' : ' letters') + ' too many' : count(n) + ' of ' + count(LONGEST) + ' letters left. The labels and the badge count too.';
@@ -50,7 +57,7 @@ export function missing(live, typed, data, n) {
 
 /* Where an idea is now. Only tries on real data count, and an exam is more than practice. */
 export const where = (i) => i.exams ? 'Exam taken' : i.tries ? 'In practice' : 'Not tested';
-export const next = (i) => (i.tries ? 'The record counts ' + many(i.tries) + ' for it.' : 'Your agent can write the rules now.')
+export const next = (i) => (i.tries ? 'The record counts ' + many(i.tries) + ' for it.' : 'No run on real data yet. Your agent can write the rules now.')
   + (i.exams ? ' It took ' + (i.exams === 1 ? 'an exam' : count(i.exams) + ' exams') + ', so the exam days are no longer new for it.' : '')
   + (i.made_up ? ' On made-up data: ' + many(i.made_up) + '. That says nothing about the idea and doesn’t count.' : '');
 export const total = (j) => 'The record counts ' + many(j.tries) + ' on real data in all' + (j.tries ? ', ' + count(j.without) + ' of them without a saved idea.' : '.');

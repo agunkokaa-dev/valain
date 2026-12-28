@@ -145,16 +145,16 @@ def test_a_run_past_the_most_tries_is_refused_and_the_page_shows_the_others(
         timeout=60,
     )
     assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
-    # And the script of the page itself, with the same answers.
-    check = check.with_name("page_check.mjs")
-    ran = subprocess.run(
-        ["node", check, PAGE, tmp_path],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=60,
-    )
-    assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
+    # And the script of the page itself, with the same answers. Then of the Ideas page (P10.22).
+    for name in ("page_check.mjs", "ideas_check.mjs"):
+        ran = subprocess.run(
+            ["node", check.with_name(name), PAGE, tmp_path],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+        )
+        assert (ran.returncode, ran.stdout) == (0, "OK\n"), ran.stderr
 
 
 def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
@@ -172,7 +172,8 @@ def test_the_fall_in_percent_and_not_the_other_one(home: Path) -> None:
 
 def test_budget_and_limit_stay_in_the_browser() -> None:
     """All that the pages ask the app for. Research: the runs, one job, and the most tries of an
-    idea. Backtest: the jobs, one of them, its trades, their candles, and to stop it."""
+    idea. Backtest: the jobs, one of them, its trades, their candles, and to stop it. Ideas: only
+    to read them and the runs."""
     script = (PAGE / "backtest.js").read_text("utf-8")
     assert re.findall(r"\bask\((.*?)\)(?:[,;]| :)", script) == [
         "'/api/runs/' + job.number + '/candles?trade=' + t.i",
@@ -191,6 +192,9 @@ def test_budget_and_limit_stay_in_the_browser() -> None:
         "body: JSON.stringify({ idea, most }) }",
         "'/api/research'",
     ]
+    assert not re.findall(away, script)
+    script = (PAGE / "ideas.js").read_text("utf-8")
+    assert re.findall(r"\bask\((.*?)\)[,;]", script) == ["'/api/research'", "'/api/ideas'"]
     assert not re.findall(away, script)
 
 

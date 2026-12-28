@@ -11,6 +11,7 @@ export const money = (v) => { const [whole, cents] = Math.abs(v).toFixed(2).spli
 export const day = (d) => Number(d.slice(8)) + ' ' + MONTHS[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4);
 export const span = ([a, b]) => day(a) + ' to ' + day(b);
 export const length = ([a, b]) => Math.round((at(b) - at(a)) / MS) + 1;
+export const KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' };
 export const coins = (pairs) => pairs.map((p) => p.replace(/USDT$/, '')).join(', ');
 export const values = (params) => Object.entries(params).map(([k, v]) => k.replace(/^p_/, '') + ' = ' + Number(v.toPrecision(10))).join(', ');
 export const candle = (tf) => { const n = parseInt(tf, 10); return some(n, ...{ m: ['minute', 'minutes'], h: ['hour', 'hours'], d: ['day', 'days'] }[tf.at(-1)]); };

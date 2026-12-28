@@ -2,13 +2,13 @@
 import { account, date, number, periods, together } from '/static/account.mjs';
 import { look as backup } from '/static/backup.js';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture as drawing, piles, say, show } from '/static/page.mjs';
-import { coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
+import { KINDS, coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
 import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, title, without } from '/static/tries.mjs';
 import { CLAUDE, TEXTS, alike, answer, missing, piled, twins } from '/static/chance.mjs';
 import { APART, landscape, ridges } from '/static/scene.mjs';
 import { space } from '/static/turn.mjs';
 
-const DRAWN = 12, KINDS = { backtest: 'Backtest', hyperopt: 'Search for values', verdict: 'Verdict' }, TONES = ['lay1', 'lay2', 'lay3', 'lay4'];
+const DRAWN = 12, TONES = ['lay1', 'lay2', 'lay3', 'lay4'];
 let all = null, chosen = null, typed = false, typedAll = false, turn = 0, retry = false; // typed: a limit that isn't saved yet, typedAll: the ceiling. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
 let listed = DRAWN, ticked = null, adds = null; // listed: how many runs the table shows, ticked: whose accounts lie over each other, null until the human ticks one, adds: which run is held against the ceiling
 const tries = new Map(), boxes = new Map(), lists = new Map(); // tries: of each run, `ended` if no more will come. boxes and lists: the box to tick and the list of all rules, of each run

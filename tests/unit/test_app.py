@@ -187,6 +187,10 @@ if (fill !== null) typed.boring = '🐋'.repeat(room + fill);
 const text = reason(coin, typed, data), n = left(text);
 process.stdout.write(JSON.stringify([text, n, missing(true, typed, data, n)]));"""
 
+PARTS = """import { text } from 'node:stream/consumers';
+const { parts } = await import(process.argv[1]), reasons = JSON.parse(await text(process.stdin));
+process.stdout.write(JSON.stringify(reasons.map(parts)));"""
+
 
 def form(coin: str, typed: dict[str, str], data: list[str], fill: int | None = None) -> list[Any]:
     """What the page makes of the fields: the text, the letters left, and what is missing.
@@ -236,6 +240,21 @@ def test_a_text_made_by_the_form_comes_back_unchanged(site: Site) -> None:
     reasons = ["Why\nnot?", text, longest, "Why\nnot?"]
     assert [e["body"]["reason"] for e in log.verify()] == reasons
     assert [i["reason"] for i in json.loads(site.ask("/api/ideas")[2])["ideas"]] == reasons
+    # The Ideas page takes them apart again (P10.22): each part as typed, the older one whole.
+    given = json.dumps([i["reason"] for i in json.loads(site.ask("/api/ideas")[2])["ideas"]])
+    ran = subprocess.run(
+        ["node", "--input-type=module", "-e", PARTS, (APP / "static" / "words.mjs").as_uri()],
+        input=given,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    first, second, third, last = json.loads(ran.stdout)
+    assert first is None and last is None
+    assert second == [line.split(": ", 1) for line in text.splitlines()]
+    assert dict(second)["Saw"] == typed["saw"].replace("\n", " ")
+    assert "\n".join(": ".join(part) for part in third) == longest
     # One letter more: the page says so, and the server would refuse it. Nothing is cut.
     more, left, missing = form("ETH", typed, ["candles"], 1)
     assert (len(more), left) == (LONGEST + 1, -1) and missing.startswith("The text is too long.")

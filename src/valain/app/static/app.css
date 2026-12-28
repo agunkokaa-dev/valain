@@ -156,7 +156,18 @@ form input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--ed
 #logs{display:grid;gap:2px}
 #when,#logs,.note{overflow-wrap:anywhere}
 #logs dd{margin-bottom:8px;font-size:13px}
-.one ol:not(.path){margin:6px 0 0;padding-left:22px;color:var(--soft)}
+.one ol{margin:6px 0 0;padding-left:22px;color:var(--soft)}
+.claims .list{flex:2 1 420px}
+.claims .one{flex:3 1 560px}
+.beside-claim{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:24px 32px}
+.beside-claim>div{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.claim{margin:0;display:grid;gap:14px}
+.claim dt{font-size:14px;color:var(--soft)}
+.claim dd{margin:2px 0 0;overflow-wrap:anywhere}
+.claim .wrong{padding-left:12px;border-left:3px solid var(--warn)}
+.said{width:100%;margin:0;padding:0;list-style:none}
+.said li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.said .soft{grid-column:1/-1;font-size:14px}
 #reason{font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:4px 12px;text-align:left;font-weight:400;border-bottom:1px solid var(--line)}
@@ -171,10 +182,6 @@ tbody button :is(strong,span){display:block;font-weight:600}
 tbody button .soft{font-weight:400}
 .chip{display:inline-block;padding:3px 10px;border:1px solid var(--buy);border-radius:3px;color:var(--buy);font-size:14px;font-weight:600;white-space:nowrap}
 .chip.on{border-color:var(--fill);background:var(--fill);color:#fff}
-.path{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:8px 0 10px;padding:0;list-style:none;font-size:12.5px;color:#8d889f}
-.path li::before{content:"";display:block;height:8px;margin-bottom:5px;border-radius:2px;background:#221f2c}
-.path .done{color:var(--text)}
-.path .done::before{background:#7a63ff}
 /* ---------- backtest ---------- */
 .which{display:flex;align-items:center;gap:8px;color:var(--soft)}
 .which label{display:flex;align-items:center;gap:8px}

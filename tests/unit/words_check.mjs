@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const { DATA, FIELDS, LONGEST, OFF, alarm, along, badge, left, lost, missing, next, reason, room, short, total, where } = await import(pathToFileURL(process.argv[2]));
+const { DATA, FIELDS, LONGEST, OFF, alarm, along, badge, left, lost, missing, next, parts, reason, room, short, total, where } = await import(pathToFileURL(process.argv[2]));
 /* Only a live price is saved, and it is the one that was given, with the candle length of the page. */
 for (const state of ['wait', 'none', undefined]) assert.equal(along(state, 'SOL', 100, 's5'), null);
 assert.equal(along('live', 'SOL', 0, 's5'), null);
@@ -12,8 +12,8 @@ assert.deepEqual(['s5', 'm1', 'm5'].map((tf) => along('live', 'WIF', 0.4321, tf)
 /* Made-up tries are no practice, and an exam is shown as one. */
 const i = { tries: 0, made_up: 0, exams: 0 };
 assert.deepEqual([i, { ...i, made_up: 5 }, { ...i, tries: 1 }, { ...i, tries: 2, exams: 1 }, { ...i, exams: 1 }].map(where), ['Not tested', 'Not tested', 'In practice', 'Exam taken', 'Exam taken']);
-assert.equal(next(i), 'Your agent can write the rules now.');
-assert.equal(next({ ...i, made_up: 5 }), 'Your agent can write the rules now. On made-up data: 5 tries. That says nothing about the idea and doesn’t count.');
+assert.equal(next(i), 'No run on real data yet. Your agent can write the rules now.');
+assert.equal(next({ ...i, made_up: 5 }), 'No run on real data yet. Your agent can write the rules now. On made-up data: 5 tries. That says nothing about the idea and doesn’t count.');
 assert.equal(next({ tries: 1200, made_up: 0, exams: 1 }), 'The record counts 1,200 tries for it. It took an exam, so the exam days are no longer new for it.');
 assert.equal(total({ tries: 0, without: 0 }), 'The record counts 0 tries on real data in all.');
 assert.equal(total({ tries: 7, without: 4 }), 'The record counts 7 tries on real data in all, 4 of them without a saved idea.');
@@ -54,6 +54,15 @@ assert.deepEqual([need(wide(spare)), need(wide(spare + 1))], ['', 'The text is t
 for (const n of [spare, spare + 1, spare + 5000]) { const text = reason('BTC', { ...full, ...wide(n) }, ['candles']); assert.deepEqual([[...text].length, text.split('🐋').length - 1], [2000 - spare + n, n]); assert.equal(left(text), spare - n); }
 assert.deepEqual([1234, 0, -1, -1200].map(room), ['1,234 of 2,000 letters left. The labels and the badge count too.', '0 of 2,000 letters left. The labels and the badge count too.', '1 letter too many', '1,200 letters too many']);
 assert.equal(left(''), 2000);
+/* P10.22: a text of the form comes back in its parts, letter for letter, whatever was typed: the labels themselves, a colon, an emoji, spaces inside */
+const typed_ = [full, { ...full, not: 'In a crash', boring: 'Chance; the whole market rose' }, { saw: 'Saw: 3  waves', who: 'Wrong if: nobody. Who acts, and why: me', then: 'Can it be tested: 1', wrong: ': 🐋 <b>x</b>', not: 'Data needed: none', boring: 'Should happen: 5' }];
+for (const t of typed_) { const whole = reason('BTC', t, ['candles', 'volume']), back = parts(whole); assert.deepEqual(back.slice(0, -2), FIELDS.filter(([name]) => t[name]).map(([name, label]) => [label, t[name]])); assert.deepEqual(back.slice(-2).map(([label]) => label), ['Data needed', 'Can it be tested']); assert.equal(back.map(([label, said]) => label + ': ' + said).join('\n'), whole); }
+assert.equal(parts(reason('BTC', full, ['candles']).replace('Saw: ', 'Saw:  '))[0][1], ' ' + full.saw); // nothing is trimmed
+/* A line break inside a field is a space, so what looks like a label there begins no part */
+assert.deepEqual(parts(reason('BTC', { ...full, who: 'Longs\nWrong if: it rises' }, ['candles']))[1], ['Who acts, and why', 'Longs Wrong if: it rises']);
+/* Any other text is no text of the form: free words, a label in the middle of a line, a line without one, one twice, in another order, without its space, or a part missing */
+const whole_ = reason('BTC', full, ['candles']), lines_ = whole_.split('\n');
+for (const other of ['', 'Buyers wait below', 'I saw this. Saw: 3 waves. Wrong if: it falls', 'Saw: 3 waves', 'A note\n' + whole_, whole_ + '\nA note', whole_ + '\n', whole_ + '\n' + lines_[0], [lines_[1], lines_[0], ...lines_.slice(2)].join('\n'), whole_.replace('Saw: ', 'Saw:'), whole_.replace('Saw: ', ' Saw: '), whole_.replace('Saw: ', 'saw: '), ...[0, 1, 2, 3].map((k) => lines_.filter((_, i) => i !== k).join('\n'))]) assert.equal(parts(other), null, other);
 /* A labelled line for each filled field, "Saw:" first, then the data and the answer */
 assert.equal(reason('SOL', { ...full, not: 'In a crash', boring: 'Chance; the whole market rose' }, ['candles', 'funding']), `Saw: Fell 3% in 20 minutes
 Who acts, and why: Longs with borrowed money must sell
