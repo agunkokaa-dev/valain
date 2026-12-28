@@ -15,6 +15,29 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P7.12, the answer: Claude's ideas did not beat chance (Claude Code)
+- **Not reached.** 9 of Claude's 30 ideas earned money after real costs with 30 trades or more, and 34 of the 90 random texts. The row "34 to 36" asks for 18. So the research loop stops for good (D-039, answer 5), and P10.17 is dropped
+- Did: 117 backtests, jobs 5 to 121, in the order of the design. Result and all 120 numbers in docs/spec/chance-check.md §2. §1 is the same as before the first run
+- Without ideas 1 to 3: 7 of 27 against 28 of 81. It decides nothing
+- Two runs ended without a result: random texts 65 and 88 have too few trades for the bias gates, so they didn't earn. None failed because of the PC
+- Tries: from 2,840 to 2,955. Those two never got to their backtest, so they aren't tries
+- Proof: a script compared each of the 118 saved results with the design (text, coins, days, money, snapshot, one engine for all) and with the round files, and counted. A second count from the round files alone gave the same. `test_the_result_follows_from_its_own_table` counts the table in the document again
+- Not reviewed by a second agent: the one review of this pull request was used for the design, before the first run
+- Status: Done
+- Decisions: none new
+- Next: the human merges, and decides whether the forward test (L.2) begins: slow_breakout earned money in its practice verdict but missed the DSR and the PBO
+
+## 2026-12-28: P7.12, second part: 90 random texts instead of 30, still before any run (Claude Code)
+- Did: on the human's word the design compares Claude's 30 ideas with 90 random texts (D-040). Texts 1 to 30 are the same, byte for byte. Texts 31 to 90 come from the same program and seed, and each frame is used by three texts. The table is Fisher's exact test for 30 against 90. Everything else stays
+- Why: if 60% of Claude's ideas earn in truth, against a third of the random ones, the check notices it in 76% of the cases instead of 56%. On the 40 made-up worlds 29.6 of the 90 earned by luck alone, 9.6 of Claude's 30, and the check gave no false "reached"
+- Known: Claude begins with 2 of 3. That head start weighs more with 90 texts, see D-040
+- No text ran, and no try was added: still 2,840
+- Proof: `tests/unit/test_random_rules.py` (the same seed gives the same 90 texts, the design has the hashes of all 120, no two enter by the same conditions on either side, the table and the power table against the program, and Fisher's test for unequal sides against a count of every deal)
+- Review by a fresh subagent: 0 critical, 0 high, 4 medium, 8 low. It worked the table out with two programs of its own: every cell is right. Medium, fixed: the plan still described the runs of the first design, D-039 pointed to the old table, D-040 played the head start down, and this entry was missing. The low ones are fixed too, except that no test pins texts 1 to 30 against `main` or the numbers of the head start
+- Status: In progress
+- Decisions: D-040
+- Next: the 117 backtests, then the answer
+
 ## 2026-12-28: P7.12, first part: the design of "do Claude's ideas beat chance?" (Claude Code)
 - Did: docs/spec/chance-check.md fixes everything before the first run: the hashes of 30 ideas by Claude and 30 random texts, how the random ones are drawn, the order of the 57 runs, what a failed run means, and the measure with its whole table. `tests/fixtures/random_rules.py` draws the texts, `random_rules.txt` has them. Random text i has the sides, the number of conditions, the stop, the longest hold and about the trade frequency of Claude's idea i. Only the conditions are chance
 - **What the human should know before the merge:** unless Claude's advantage is large, the check will most likely say "not reached". The example in the plan, on which decision 5 was made, has 10% of the random ideas earning. On 40 made-up worlds where only luck can earn, 10.1 of 30 did (a third), and 9.6 of Claude's. Then Claude needs about 18 of 30, and a true share of 60% is noticed in 55% of the cases, one of 50% in 26%. The table and the decision stay as they were accepted. Whoever wants another measure has to say so before the first run

@@ -1,4 +1,4 @@
-"""P7.12: 30 random strategies, to set beside the 30 that Claude thought up. No real data is read.
+"""P7.12: 90 random strategies, to set beside the 30 that Claude thought up. No real data is read.
 
 The design was committed before any of them ran: docs/spec/chance-check.md §1. Its numbers are here.
 Usage: python tests/fixtures/random_rules.py        draw the texts again: random_rules.txt
@@ -23,10 +23,12 @@ from dsl_reference import H, Reference, simulate
 from valain.dsl.parser import Strategy, parse
 
 SEED = "valain P7.12"
+TEXTS = 90
 FILE = Path(__file__).with_name("random_rules.txt")
 # The frame of each of Claude's 30 texts, in their order: sides, conditions to enter (a window of
 # hours is one), conditions to exit, longest hold in hours (0: none), stop in percent, and how often
-# it trades on coin(). Random text i gets frame i, so only the conditions differ.
+# it trades on coin(). Random text i gets frame i, and after 30 they begin anew (D-040), so only the
+# conditions differ.
 FRAMES = (
     *(("LS", 1, 1, 0, 10, 32), ("LS", 2, 1, 72, 6, 57), ("L", 2, 1, 48, 8, 21)),
     *(("LS", 2, 1, 0, 5, 52), ("L", 3, 1, 120, 6, 5), ("LS", 2, 0, 48, 6, 26)),
@@ -119,10 +121,14 @@ SIDELESS = (volume, swings, hours, days)  # say when, not which way: the same fo
 Kind = Callable[[random.Random], Pair]
 
 
+def frame(i: int) -> tuple[str, int, int, int, int, int]:
+    return FRAMES[(i - 1) % len(FRAMES)]
+
+
 def draw(i: int, attempt: int) -> str:
     """One text. Each kind of condition at most once, and at least one that says which way."""
     r = random.Random(f"{SEED} {i} {attempt}")
-    sides, entries, exits, hold, stop, _ = FRAMES[i - 1]
+    sides, entries, exits, hold, stop, _ = frame(i)
     first = r.choice(SIDED)
     entry: list[Kind] = [first, *r.sample([k for k in SIDED + SIDELESS if k != first], entries - 1)]
     leave: list[Kind] = r.sample([k for k in SIDED if k not in entry], exits)
@@ -180,11 +186,12 @@ def trades(s: Strategy, *which: int) -> list[tuple]:
 
 
 def texts() -> list[str]:
-    """The 30. One is drawn again if on the made-up coin it trades less than half or more than twice
+    """All 90. One is drawn again if on the made-up coin it trades less than half or more than twice
     as often as Claude's: else the costs of trading more would decide, and not the conditions. And
     if an earlier one enters by the same conditions."""
     out, known = [], set()
-    for i, (*_, often) in enumerate(FRAMES, 1):
+    for i in range(1, TEXTS + 1):
+        often = frame(i)[-1]
         for attempt in count(1):
             text = draw(i, attempt)
             if (rule := entry_rule(text)) in known:
@@ -202,7 +209,7 @@ def entry_rule(text: str) -> frozenset[str]:
 
 
 def lucky(world: int, some: list[str] | None = None) -> int:
-    """How many of the 30 texts earn in a world where only luck can earn: three coins, three years,
+    """How many of the texts earn in a world where only luck can earn: three coins, three years,
     0.11% costs per trade. What is paid for funding is left out."""
     earned = 0
     for s in map(parse, some or saved()):
@@ -221,38 +228,38 @@ def saved() -> list[str]:
     return ["dsl 1" + t.rstrip("\n") + "\n" for t in FILE.read_text("utf-8").split("dsl 1")[1:]]
 
 
-def needed(chance: int, n: int = 30) -> int | None:
-    """How many of n ideas by Claude have to earn if `chance` of n random ones did: Fisher's exact
+def needed(chance: int, n: int = len(FRAMES), m: int = TEXTS) -> int | None:
+    """How many of n ideas by Claude have to earn if `chance` of m random ones did: Fisher's exact
     test, one-sided, 5%. None: not even all of them would do."""
     for claude in range(n + 1):
         both = claude + chance
-        as_good = sum(comb(n, k) * comb(n, both - k) for k in range(claude, min(n, both) + 1))
-        if as_good / comb(2 * n, both) <= 0.05:
+        as_good = sum(comb(n, k) * comb(m, both - k) for k in range(claude, min(n, both) + 1))
+        if as_good / comb(n + m, both) <= 0.05:
             return claude
     return None
 
 
-def noticed(claude: float, chance: float, n: int = 30) -> float:
+def noticed(claude: float, chance: float, n: int = len(FRAMES), m: int = TEXTS) -> float:
     """How often the check notices it if in truth these shares of the ideas earn."""
 
-    def exactly(k: int, share: float) -> float:
-        return comb(n, k) * share**k * (1 - share) ** (n - k)
+    def exactly(k: int, of: int, share: float) -> float:
+        return comb(of, k) * share**k * (1 - share) ** (of - k)
 
     return sum(
-        exactly(c, chance) * sum(exactly(k, claude) for k in range(least, n + 1))
-        for c in range(n + 1)
-        if (least := needed(c, n)) is not None
+        exactly(c, m, chance) * sum(exactly(k, n, claude) for k in range(least, n + 1))
+        for c in range(m + 1)
+        if (least := needed(c, n, m)) is not None
     )
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["table"]:
-        print(*(f"{c} {needed(c)}" for c in range(31)), sep="\n")
+        print(*(f"{c} {needed(c)}" for c in range(TEXTS + 1)), sep="\n")
     elif sys.argv[1:] == ["luck"]:
         with ProcessPoolExecutor(4) as pool:
             found = list(pool.map(lucky, range(1, WORLDS + 1)))
-        print(sorted(found), f"on average {sum(found) / WORLDS:.1f} of 30")
-        for chance in (0.1, 0.2, 0.3, 0.4, 0.5):
+        print(sorted(found), f"on average {sum(found) / WORLDS:.1f} of {TEXTS}")
+        for chance in (0.1, 0.2, 0.3, 1 / 3, 0.4, 0.5):
             told = (f"{share:.0%}: {noticed(share, chance):.0%}" for share in SHARES)
             print(f"random {chance:.0%}, noticed if Claude's is", ", ".join(told))
     else:
