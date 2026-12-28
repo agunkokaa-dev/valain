@@ -4,6 +4,13 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/* A canvas that writes down what is painted, since it was last cleared: [what, colour, width, places], and a text as ['text', colour, words, place], its edge as ['edge', colour, words]. painted: how often it was cleared. */
+export function brush(wide = 10) {
+  let path = []; const did = [], set = { painted: 0, did }, paint = (what) => did.push([what, set[what === 'fill' ? 'fillStyle' : 'strokeStyle'], what === 'fill' ? null : set.lineWidth, path]);
+  const does = { clearRect: () => { set.painted += 1; did.length = 0; }, beginPath: () => { path = []; }, moveTo: (x, y) => path.push([x, y]), lineTo: (x, y) => path.push([x, y]), arc: (x, y, r) => path.push([x, y, r]), fill: () => paint('fill'), stroke: () => paint('stroke'), fillText: (text, x, y) => did.push(['text', set.fillStyle, text, [x, y]]), strokeText: (text) => did.push(['edge', set.strokeStyle, text, []]), measureText: () => ({ width: wide }) };
+  return new Proxy(set, { get: (o, k) => k in o ? o[k] : does[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
+}
+
 export class Part {
   constructor(tag) { Object.assign(this, { tag, up: null, children: [], hidden: false, disabled: false, value: '', className: '', dataset: {}, kept: {}, style: { setProperty(k, v) { this[k] = v; } } }); }
   get textContent() { return this.children.map((c) => typeof c === 'string' ? c : c.textContent).join(''); }
@@ -22,7 +29,7 @@ export class Part {
   /* As in a browser: what is hidden, switched off or takes no focus leaves it where it is */
   focus() { for (let part = this; part; part = part.up) if (part.hidden) return; if (!this.disabled && (['button', 'input', 'select', 'summary'].includes(this.tag) || (this.tag === 'a' && this.getAttribute('href')) || this.getAttribute('tabindex') !== null)) document.activeElement = this; }
   scrollIntoView() {}
-  getContext() { return this.g ??= new Proxy({ painted: 0 }, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'clearRect') o.painted += 1; return k === 'measureText' ? { width: 10 } : undefined; }, set: (o, k, v) => { o[k] = v; return true; } }); } // counts how often it is painted
+  getContext() { return this.g ??= brush(); }
   setPointerCapture() {}
   getBoundingClientRect() { return { x: 0, y: 0, width: 1000, height: 300 }; }
 }

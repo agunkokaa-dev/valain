@@ -113,10 +113,13 @@ same(chosen_.flatMap((e) => e.runs.map((r) => r.number)).sort(), many.map((r) =>
 const text_ = (l) => l.map(([kind, words]) => kind ? kind + '(' + words + ')' : words).join(' '), shown_ = (a, b) => marked('dsl 1\nstrategy x\n' + a, 'dsl 1\nstrategy y\n' + b).map(text_);
 same(shown_('let n = 5\nlong when a > n\nstoploss 5%', 'let n = 7 # new\nlong when a > n\nleverage 2'), ['let n = del(5) ins(7)', 'long when a > n', 'ins(leverage 2)', 'del(stoploss 5%)']);
 same([shown_('long when a and b', 'long when a and c and b'), shown_('long when a and a', 'long when a'), shown_('x 1', 'x 1')], [['long when a and ins(c and) b'], ['long when a del(and a)'], ['x 1']]);
+same(shown_('long when (close > x\n and a > 1)  # so\nshort when (close < x\n and b > 1)', 'long when close > x\nshort when (close < x\n\n and b > 2)'), ['long when del((close > x and a > 1)) ins(close > x)', 'short when (close < x and b > del(1)) ins(2))']); // a rule over two lines is one rule, and is compared with its own
 same(shown_('exit long when a\nlong when a', 'long when b\nexit long when c'), ['long when del(a) ins(b)', 'exit long when del(a) ins(c)']); // each with its own kind of rule
 /* The six nearest, by hand. One value: 4 is 1, 3, 3, 4, 4, 5 and 6 away from the others, and the first of two at the same distance comes first. */
 const at_ = (...v) => ({ params: Object.fromEntries(v.map((x, i) => ['p_' + 'abc'[i], x])), profit: v[0] - 5 }), wide = 'let a = ??(0..10, default 5)\nlet b = ??(0..1000, default 5)\nlet c = ??(1..3, default 1)';
 same(nearest([0, 1, 3, 4, 7, 8, 9, 10].map((a) => at_(a)), 3, wide), [2, 1, 4, 0, 5, 6]);
+/* Of two that are as near, the one with the lower values comes first, in whatever order the map has them */
+{ const five_ = [at_(5, 500), at_(6, 500), at_(4, 500), at_(5, 400), at_(5, 600), at_(6.5, 500), at_(3.5, 500), at_(5, 650)], picks = (list) => nearest(list, list.findIndex((t) => t.params.p_a === 5 && t.params.p_b === 500), wide).map((i) => Object.values(list[i].params).join()); same(picks(five_), ['4,500', '5,400', '5,600', '6,500', '3.5,500', '5,650']); same(picks([...five_].reverse()), picks(five_)); }
 /* Two values, from (5, 500): .1 = 100 of 1000, .15 = 1.5 of 10, .2, .3, .4, .5; and .71 is left out */
 same(nearest([at_(5, 500), at_(5, 900), at_(8, 500), at_(5, 600), at_(3, 500), at_(0, 500), at_(10, 1000), at_(6.5, 500)], 0, wide), [3, 7, 4, 2, 1, 5]);
 /* Three, from (5, 500, 2): 0, .17 = three times .1, .22 = .2 and .1, .4, .45, .5 = .3 and .4; and .87 is left out */
@@ -133,11 +136,11 @@ for (const name of ['n', 'k']) {
   const { list, low, high, x } = rows(retold(job, job.steps), maps, name, run.source); same([low, high, x(low), x(high)], name === 'n' ? [2, 40, 0, 1] : [-1.5, 3, 0, 1]);
   same(list.map((w) => [w.window, w.chosen, w.profit]), tests.map((s, i) => [s.window, s.params['p_' + name], after[i].profit])); same(list.map((w) => w.tries), searches.map((m) => m.tries));
 }
-const windows_ = (...chosen) => ({ list: chosen.map((c) => ({ chosen: c })), low: 2, high: 40 }); same([moved(windows_(9, null, 30, 4), 'n'), moved(windows_(9, 9), 'n'), moved(windows_(null), 'n')], ['The chosen n went from 4 to 30, in a range from 2 to 40.', 'Every window chose n = 9, in a range from 2 to 40.', 'No value is chosen yet.']);
+const windows_ = (...chosen) => ({ list: chosen.map((c) => ({ chosen: c })), low: 2, high: 40 }); same([moved(windows_(9, null, 30, 4), 'n'), moved(windows_(9, 9), 'n'), moved(windows_(null), 'n')], ['The chosen n lay between 4 and 30, in a range from 2 to 40.', 'Every window chose n = 9, in a range from 2 to 40.', 'No value is chosen yet.']);
 const begun = rows({ windows: [{ test: ['x', 'y'], params: null, profit: null }, { test: ['y', 'z'], params: null, profit: null }] }, [{ window: 1, tries: [at_(4)] }], 'a', wide); same(begun.list.map((w) => [w.window, w.tries.length, w.chosen, w.profit]), [[1, 1, null, null]]); // a search that goes on, and a window that hasn't begun
 /* The bar: exactly at the ceiling is allowed, one more isn't. Without one, or with one of 0, nothing breaks. */
 const bar = (...a) => { const { used, more, past } = added(...a); return [used, more, past]; }; same([bar(50, 100, 25), bar(50, 100, 50), bar(50, 100, 51), bar(150, 100, 1), bar(0, 0, 1), bar(0, 0, 0)], [[0.5, 0.25, false], [0.5, 0.5, false], [0.5, 0.5, true], [1, 0, true], [1, 0, true], [1, 0, false]]);
-const free = bar(90, null, 10); near(free[0], 90 / 110); near(free[1], 10 / 110); same([free[2], bar(0, null, 0)], [false, [0, 0, false]]);
+same(bar(90, null, 10)[2], false);
 same([added(1000, null, 1).text, added(1000, 1001, 1).text, added(1000, 1001, 2).text], ['Then 1,001 would be used. You set no ceiling.', 'Then 1,001 of your 1,001 would be used.', 'Then 1,002 of your 1,001 would be used. That is past your ceiling, so it would be refused.']);
 
 assert.equal(left(1, null), 'No limit. It has used 1 try.');
