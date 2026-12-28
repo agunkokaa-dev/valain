@@ -50,14 +50,15 @@ export const twins = (number) => TEXTS.slice(4 * (number - 1), 4 * number);
 export const answer = () => 'Claude’s ideas did not beat chance: ' + earned(CLAUDE) + ' of ' + CLAUDE.length + ' earned, ' + earned(RANDOM) + ' of ' + RANDOM.length + ' random rules did, and ' + NEEDED + ' were needed.';
 export const missing = () => 'Hollow: fewer than ' + LEAST + ' trades, so it can’t count (random rules ' + named(RANDOM.filter((t) => t.usdt !== null && t.few)) + '). Random rules ' + named(RANDOM.filter((t) => t.usdt === null)) + ' have no dot: with 10 trades or fewer they have no result, so they didn’t earn.';
 
-/* Dots piled up by result, each side for itself: how far right each lies (0 to 1), and how many of its side lie nearer to the middle there. more: results that must fit in, too */
-export function piled(list, more = [], columns = 64) {
-  const there = list.filter((t) => t.usdt !== null), all = [0, ...there.map((t) => t.usdt), ...more], marks = ticks(Math.min(...all), Math.max(...all)), wide = marks.at(-1) - marks[0], x = (v) => (v - marks[0]) / wide, heap = { random: [], claude: [] };
-  const spots = there.map((t) => { const c = Math.min(columns - 1, Math.floor(x(t.usdt) * columns)), side = heap[t.claude ? 'claude' : 'random'], under = side[c] ?? 0; side[c] = under + 1; return { t, x: x(t.usdt), under }; });
-  return { spots, x, marks: marks.map((value) => ({ value, at: x(value) })), high: { random: Math.max(0, ...heap.random.filter(Boolean)), claude: Math.max(0, ...heap.claude.filter(Boolean)) } };
+/* Dots piled up by result, each side for itself: how far right each lies (0 to 1), and how many levels are under it. Each takes the lowest level where no dot of its side is nearer than `room`, the width of a dot, so none hides another. more: results that must fit in, too */
+export function piled(list, more, room) {
+  const there = list.filter((t) => t.usdt !== null), all = [0, ...there.map((t) => t.usdt), ...more], marks = ticks(Math.min(...all), Math.max(...all)), wide = marks.at(-1) - marks[0], x = (v) => (v - marks[0]) / wide, levels = { random: [], claude: [] };
+  const spots = there.map((t) => { const at = x(t.usdt), side = levels[t.claude ? 'claude' : 'random'], free = side.findIndex((level) => level.every((v) => Math.abs(v - at) >= room)), under = free < 0 ? side.length : free; (side[under] ??= []).push(at); return { t, x: at, under }; });
+  return { spots, x, marks: marks.map((value) => ({ value, at: x(value) })), high: { random: levels.random.length, claude: levels.claude.length } };
 }
 
 /* The random rules are only fair beside a backtest on the same coins, days, candles and money */
 const SAME = { kind: 'backtest', made_up: false, timeframe: '1h', wallet: 10000, stake_amount: 1000, max_open_trades: 3 };
 export const alike = (job) => Object.entries(SAME).every(([k, v]) => job[k] === v) && [...job.pairs].sort().join() === 'BTCUSDT,SOLUSDT,SXPUSDT' && job.days?.join() === '2021-01-01,2023-12-31';
-export const yardstick = (profit, trades) => 'On these coins and days ' + earned(RANDOM) + ' of ' + RANDOM.length + ' random rules earned money' + (profit > 0 ? ', too' : '') + '.' + (trades < LEAST ? ' This run has fewer than ' + LEAST + ' trades. There, that was too few to count.' : '');
+/* own: the run is one of the 90 itself */
+export const yardstick = (profit, trades, own) => (own ? 'This run is one of the ' + RANDOM.length + ' random rules. On these coins and days ' + earned(RANDOM) + ' of them earned money.' : 'On these coins and days ' + earned(RANDOM) + ' of ' + RANDOM.length + ' random rules earned money' + (profit > 0 ? ', too' : '') + '.') + (trades < LEAST ? ' This run has fewer than ' + LEAST + ' trades. There, that was too few to count.' : '');

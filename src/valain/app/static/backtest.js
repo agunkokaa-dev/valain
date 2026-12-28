@@ -2,8 +2,8 @@
    It can ask a run to stop. It can't start one. */
 import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, totals, within } from '/static/account.mjs';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture, piles, say, show } from '/static/page.mjs';
-import { RANDOM, alike, piled, yardstick } from '/static/chance.mjs';
-import { candle, coins, count, day, length, money, read, some, span, tuned, values } from '/static/runs.mjs';
+import { RANDOM, alike, yardstick } from '/static/chance.mjs';
+import { candle, coins, count, day, length, money, random, read, some, span, tuned, values } from '/static/runs.mjs';
 import { live } from '/static/tries.mjs';
 
 const SPEEDS = { 1: 3, 3: 8, 8: 1 }, STATES = { running: 'running', done: 'finished', failed: 'failed', stopped: 'stopped' }, KEEP = ' All its tries stay in the record and count.';
@@ -172,8 +172,7 @@ function living(run) {
 
 /* The random rules of P7.12 behind a backtest that had the same conditions (P10.21) */
 function yard(profit, trades) {
-  const all = piled(RANDOM, [profit]), box = $('yard-piles'), line = make('i', 'this'), word = make('span', 'this-word', 'This run, ' + money(profit)), at = all.x(profit); say('yard-said', yardstick(profit, trades));
-  piles(box, all, false); line.style.left = pc(at); if (at > .5) word.style.right = pc(1 - at); else word.style.left = pc(at); box.append(line, word);
+  say('yard-said', yardstick(profit, trades, random(job))); piles($('yard-piles'), RANDOM, { mine: { value: profit, text: 'This run, ' + money(profit) } });
 }
 
 /* ---------- the page ---------- */

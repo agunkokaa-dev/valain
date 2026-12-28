@@ -1,4 +1,5 @@
 /* What the pages share (P10.18): their parts, made one by one. Text goes in as text only, never as HTML. */
+import { piled } from '/static/chance.mjs';
 import { count, money } from '/static/runs.mjs';
 
 export const $ = (id) => document.getElementById(id);
@@ -39,10 +40,16 @@ export function bars(list, build = (...inside) => make('div', '', ...inside)) {
   const all = list.map(([, v]) => v), low = Math.min(0, ...all), wide = Math.max(0, ...all) - low || 1;
   return list.map(([name, v, more, ...rest]) => { const bar = make('span', 'way', make('i', v > 0 ? 'won' : 'lost')), one = bar.firstChild.style; one.left = pc((Math.min(v, 0) - low) / wide); one.width = pc(Math.abs(v) / wide); return build(make('span', name === 'After real costs' ? 'who much' : 'who', name), make('span', 'much', money(v)), bar, make('span', 'soft', more ?? ''), ...rest); });
 }
-/* Dots piled up by result (P10.21), of piled() in chance.mjs. both: the random rules above the middle and Claude's ideas below, otherwise only the random rules, from the ground up. lit: which ones get a ring */
-export function piles(box, { spots, marks, x, high }, both, lit = () => false) {
-  const step = 1 / (both ? high.random + high.claude + 2 : high.random + 1), middle = both ? (high.random + 1) * step : 1, y = (s) => middle + (s.t.claude ? 1 : -1) * (s.under + .75) * step, path = (which) => spots.filter((s) => which(s.t)).map((s) => 'M' + (s.x * 1000).toFixed(1) + ' ' + (y(s) * 1000).toFixed(1) + 'h.01').join('');
-  const zero = make('i', 'upright'), of = (claude) => spots.filter((s) => s.t.claude === claude).map((s) => s.t.usdt), told = (name, all) => all.length ? [count(all.length) + ' ' + name + ' from ' + money(Math.min(...all)) + ' to ' + money(Math.max(...all)) + ' USDT'] : []; zero.style.left = pc(x(0));
-  box.replaceChildren(...marks.map((m) => { const s = make('span', 'under', money(m.value).replace('.00', '')); s.style.left = pc(m.at); return s; }), zero, picture('', [['grey', path((t) => !t.claude)], ['claude', path((t) => t.claude)], ['hole', path((t) => t.few)]]), ...spots.filter((s) => lit(s.t)).map((s) => { const b = make('b', 'me'); b.style.left = pc(s.x); b.style.top = pc(y(s)); return b; }), ...(both ? [make('span', 'whose', 'Random rules'), make('span', 'whose low', 'Claude’s ideas')] : []));
-  box.setAttribute('aria-label', [...told('random rules', of(false)), ...told('ideas by Claude', of(true))].join(', and '));
+/* Dots piled up by result (P10.21). both: the random rules above the middle and Claude's ideas below, otherwise only the random rules, from the ground up. lit: which ones get a ring. mine: { value, text } of a run that stands among them.
+   The dots are as large as they can be without hiding each other, so a window with a new width draws them again. */
+const piles_ = new Map();
+export function piles(box, list, { both = false, lit = () => false, mine = null }) {
+  piles_.set(box, () => piles(box, list, { both, lit, mine })); const { width, height } = box.getBoundingClientRect(), tall = (height || 200) - (mine ? 22 : 0); let size = 9, found; // above the dots is room for the words about the run
+  for (;; size -= 1) { found = piled(list, mine ? [mine.value] : [], size / (width || 1000)); if (size === 3 || (found.high.random + (both ? found.high.claude : 0) + 1) * size <= tall) break; }
+  const { spots, marks, x, high } = found, step = tall / (height || 200) / (high.random + (both ? high.claude : 0) + 1), middle = 1 - (both ? high.claude + .5 : .25) * step, y = (s) => middle + (s.t.claude ? 1 : -1) * (s.under + .5) * step, path = (which) => spots.filter((s) => which(s.t)).map((s) => 'M' + (s.x * 1000).toFixed(1) + ' ' + (y(s) * 1000).toFixed(1) + 'h.01').join('');
+  const zero = make('i', 'upright'), of = (claude) => spots.filter((s) => s.t.claude === claude).map((s) => s.t.usdt), told = (name, all) => all.length ? [count(all.length) + ' ' + name + ' from ' + money(Math.min(...all)) + ' to ' + money(Math.max(...all)) + ' USDT'] : [], run = mine ? [make('i', 'this'), make('span', 'this-word', mine.text)] : []; zero.style.left = pc(x(0)); box.style.setProperty('--dot', size + 'px');
+  if (mine) { const at = x(mine.value); run[0].style.left = pc(at); if (at > .5) run[1].style.right = pc(1 - at); else run[1].style.left = pc(at); }
+  box.replaceChildren(...marks.map((m) => { const s = make('span', 'under', money(m.value).replace('.00', '')); s.style.left = pc(m.at); return s; }), zero, picture('', [['grey', path((t) => !t.claude)], ['claude', path((t) => t.claude)], ['hole', path((t) => t.few)]]), ...spots.filter((s) => lit(s.t)).map((s) => { const b = make('b', 'me'); b.style.left = pc(s.x); b.style.top = pc(y(s)); return b; }), ...(both ? [make('span', 'whose', 'Random rules'), make('span', 'whose low', 'Claude’s ideas')] : []), ...run);
+  box.setAttribute('aria-label', [...(mine ? [mine.text + ' USDT'] : []), ...told('random rules', of(false)), ...told('ideas by Claude', of(true))].join(', and '));
 }
+addEventListener('resize', () => { for (const again of piles_.values()) again(); });

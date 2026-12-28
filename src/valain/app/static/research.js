@@ -4,7 +4,7 @@ import { look as backup } from '/static/backup.js';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture as drawing, piles, say, show } from '/static/page.mjs';
 import { coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
 import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, title, without } from '/static/tries.mjs';
-import { CLAUDE, TEXTS, alike, answer, missing, piled, twins } from '/static/chance.mjs';
+import { CLAUDE, TEXTS, alike, answer, missing, twins } from '/static/chance.mjs';
 import { APART, landscape, ridges } from '/static/scene.mjs';
 import { space } from '/static/turn.mjs';
 
@@ -178,18 +178,18 @@ function windows(r) {
 }
 
 /* Against chance (P10.21): all 120 together, and one idea beside its random twins */
-let twin = null, pairing = 0; // twin: the idea that the human chose; without one it is the strategy shown above, or the first
+let twin = null, pairing = 0, unpaired = false; // twin: the idea that the human chose; without one it is the strategy shown above, or the first. unpaired: an account couldn't be had, so it is asked for again
 function chance(now) {
   const number = twin ?? (CLAUDE.findIndex((t) => t.name === now.key) + 1 || 1), four = twins(number), named = (t) => t.claude ? t.number + '. ' + t.name : 'Random rule ' + t.number, there = four.filter((t) => t.usdt !== null);
   show('chance', true); say('chance-said', answer()); say('chance-few', missing()); fill($('twin'), CLAUDE.map((t) => [String(t.number), named(t), t.number === number]), option);
-  if ($('piles').dataset.shown !== String(number)) { $('piles').dataset.shown = number; piles($('piles'), piled(TEXTS), true, (t) => four.includes(t)); $('twins').replaceChildren(...bars(there.map((t) => [named(t), t.usdt, some(t.trades, 'trade', 'trades') + ', ' + (t.earned ? 'earned' : t.few ? 'too few to count' : 'didn’t earn')]))); }
+  if ($('piles').dataset.shown !== String(number)) { $('piles').dataset.shown = number; show('twins-over', false); say('twins-lost', ''); piles($('piles'), TEXTS, { both: true, lit: (t) => four.includes(t) }); $('twins').replaceChildren(...bars(there.map((t) => [named(t), t.usdt, some(t.trades, 'trade', 'trades') + ', ' + (t.earned ? 'earned' : t.few ? 'too few to count' : 'didn’t earn')]))); }
   twinned(four, named);
 }
 async function twinned(four, named) {
-  const mine = pairing += 1, runs_ = four.map((t) => t.usdt === null ? null : all.runs.filter((r) => r.strategy === t.name && alike(r) && Math.abs((result(r)?.profit ?? NaN) - t.usdt) < .01).at(-1)), known = []; // the very run of the check: its result is the one in the table
-  for (const [i, r] of runs_.entries()) if (r) { if (await fetched(r)) retry = true; if (mine !== pairing) return; const run = of(r).run, a = run && !run.missing ? account(run, of(r).wallet) : null; if (a?.days.length) known.push({ name: four[i].claude ? 'Idea' : 'No. ' + four[i].number, a }); }
-  const none = four.filter((t) => t.usdt === null), key = known.map((k) => k.name).join(); show('twins-over', known.length); if ($('twins-laid').dataset.shown !== key + four[0].number && known.length) { $('twins-laid').dataset.shown = key + four[0].number; overlay('twins-laid', known); }
-  say('twins-lost', [...none.map((t) => named(t) + ' has no result: it had 10 trades or fewer.'), ...(known.length + none.length < 4 ? [(known.length ? 'Not all' : 'None') + ' of these accounts can be shown here: their files aren’t on this PC or can’t be read.'] : [])].join(' '));
+  const mine = pairing += 1, runs_ = four.map((t) => t.usdt === null ? null : all.runs.filter((r) => r.strategy === t.name && alike(r) && Math.abs((result(r)?.profit ?? NaN) - t.usdt) < .01).at(-1)), known = [], lost = []; let failed = false; // the very run of the check: its result is the one in the table
+  for (const [i, r] of runs_.entries()) if (r) { const why = await fetched(r); if (mine !== pairing) return; if (why) { failed = true; if (!tries.has(r.number)) { lost.push(ended('The account of ' + (four[i].claude ? 'the idea' : 'No. ' + four[i].number) + ' can’t be shown: ' + why)); continue; } } const run = of(r).run, a = run && !run.missing ? account(run, of(r).wallet) : null; if (a?.days.length) known.push({ name: four[i].claude ? 'Idea' : 'No. ' + four[i].number, a }); }
+  unpaired = failed; const none = four.filter((t) => t.usdt === null), key = known.map((k) => k.name).join(); show('twins-over', known.length); if ($('twins-laid').dataset.shown !== key + four[0].number && known.length) { $('twins-laid').dataset.shown = key + four[0].number; overlay('twins-laid', known); }
+  say('twins-lost', [...none.map((t) => named(t) + ' has no result: it had 10 trades or fewer.'), ...lost, ...(known.length + none.length + lost.length < 4 ? [(known.length ? 'Not all' : 'None') + ' of these accounts can be shown here: their files aren’t on this PC or can’t be read.'] : [])].join(' '));
 }
 $('twin').onchange = (e) => { twin = Number(e.target.value); chance(entry()); };
 
@@ -241,6 +241,6 @@ let known = '';
 /* gone: missing if the app still runs the code from before an update */
 async function look() {
   const j = await ask('/api/research'); $('problem').textContent = j.error || '';
-  if (!j.error && JSON.stringify(j) !== known) { all = { gone: [], ...j }; draw(); known = JSON.stringify(j); } else if (!j.error && (retry || j.runs.some((r) => r.state === 'running'))) { turn += 1; picture(runs()); }
+  if (!j.error && JSON.stringify(j) !== known) { all = { gone: [], ...j }; draw(); known = JSON.stringify(j); } else if (!j.error && (retry || unpaired || j.runs.some((r) => r.state === 'running'))) { turn += 1; picture(runs()); chance(entry()); }
 }
 for (;;) { await look().catch((e) => { $('problem').textContent = 'This page can’t show everything: ' + e.message; }); await new Promise((r) => setTimeout(r, 10000)); }
