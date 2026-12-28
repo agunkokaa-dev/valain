@@ -65,6 +65,8 @@ And three problems of today's app that the prototype doesn't mention:
 
 ### Movement
 
+**Changed on 2026-12-28 by D-042 (P10.25):** falling dots, running figures and growing bars are back. What follows is the first version.
+
 Three movements stay: the lines draw themselves once when a run opens (at most one second, with all numbers there from the start), the last day of a running job beats, and the 3D picture glides when you press one of its buttons. Nothing moves if the PC asks for less motion. Falling dots, running figures, gliding rows and the 3D picture turning by itself are left out.
 
 ## Rules for all of it

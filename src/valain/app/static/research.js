@@ -3,10 +3,11 @@ import { account, date, number, periods, together } from '/static/account.mjs';
 import { look as backup } from '/static/backup.js';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture as drawing, piles, say, show } from '/static/page.mjs';
 import { KINDS, coins, count, day, money, random, read as retold, some, span, ticks, values } from '/static/runs.mjs';
-import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, title, without } from '/static/tries.mjs';
+import { about, added, changed, compared, dots, ends, entries, exact, fall, gone, heaped, laid, left, marked, moved, nearest, neighbours, nothing, nth, ratio, read, result, rows, settings, solid as turns, title, without } from '/static/tries.mjs';
 import { CLAUDE, TEXTS, alike, answer, missing, twins } from '/static/chance.mjs';
 import { APART, landscape, ridges } from '/static/scene.mjs';
 import { space } from '/static/turn.mjs';
+import { appear, dropped, grown, rise, still } from '/static/motion.mjs';
 
 const DRAWN = 12, TONES = ['lay1', 'lay2', 'lay3', 'lay4'];
 let all = null, chosen = null, typed = false, typedAll = false, turn = 0, retry = false; // typed: a limit that isn't saved yet, typedAll: the ceiling. turn: an answer for an idea that isn't shown any more is dropped. retry: something couldn't be drawn
@@ -77,7 +78,7 @@ function told() {
   box.onkeydown = (e) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!step || !lay) return; e.preventDefault(); live_('polite'); at = (at ?? (step > 0 ? lay.first - 1 : lay.last + 1)) + step * (e.shiftKey ? 30 : 1); told(); };
 }
 
-const picture = (mine) => (async () => { const now = turn; await pictured(mine); if (now === turn) await accounts(mine); })().catch((e) => { retry = true; $('problem').textContent = 'This page can’t show everything: ' + e.message; });
+const picture = (mine) => (async () => { const now = turn; await pictured(mine); if (now === turn) await accounts(mine); if (now === turn) landed(); })().catch((e) => { retry = true; $('problem').textContent = 'This page can’t show everything: ' + e.message; });
 async function pictured(mine) {
   const now = turn, drawn = mine.slice(0, DRAWN).reverse(), lost = []; let failed = false;
   for (const r of drawn) {
@@ -86,7 +87,7 @@ async function pictured(mine) {
   }
   retry = failed;
   const seen = drawn.filter((r) => of(r).tuned.length + of(r).whole.length);
-  $('luck').hidden = !seen.length; if (!seen.some((r) => r.number === chosen)) chosen = seen.at(-1)?.number;
+  $('luck').hidden = !seen.length; if (seen.some((r) => r.number === jump)) chosen = jump; else if (!seen.some((r) => r.number === chosen)) chosen = seen.at(-1)?.number;
   const r = seen.find((x) => x.number === chosen); if (!r) { map(null, [], lost.join(' ')); windows(null); return; }
   const values = seen.flatMap((r) => [...of(r).tuned, ...of(r).whole, ...(r.luck ? [r.luck.sharpe] : [])]), marks = ticks(Math.min(0, ...values), Math.max(0, ...values));
   const low = marks[0], high = marks.at(-1), y = (v) => (high - v) / (high - low), wide = 1 / seen.length;
@@ -108,6 +109,19 @@ async function pictured(mine) {
   $('numbers').replaceChildren(...figures([['Tuning tries', count(of(r).tuned.length)], ['Tries over all tested days', count(of(r).whole.length)], ...numbers]));
   $('outcome').textContent = r.answer ? 'The verdict said ' + r.answer + '.' : '';
   map(r, of(r).maps, [...lost, without(r, of(r).out)].filter(Boolean).join(' ')); windows(r);
+}
+
+/* The way to 3D (P10.25): it is far down, and only a few runs have it. jump: the run whose 3D picture the human asked for, until it is there. */
+let jump = null;
+function way(now) {
+  const own = now.runs.slice(0, DRAWN).find(turns), other = own ? null : list().find((e) => e.runs.slice(0, DRAWN).some(turns)), r = own ?? other?.runs.find(turns); show('see-3d', r); show('way', now.runs.length);
+  say('why-3d', own ? 'Run ' + own.number + ' tried many settings, so you can turn them in 3D.' : 'No 3D here: that needs a verdict or a search with one or two tuned values, and ' + (other ? 'these runs aren’t one.' : 'no run is one yet.')); say('see-3d', own ? 'See it in 3D' : 'Go to one in 3D');
+  $('see-3d').onclick = () => { jump = r.number; flat = false; on = {}; if (own) { turn += 1; picture(runs()); } else location.hash = other.key; };
+}
+let fell = false; // the dots of “Against chance” fall once, and not before the page has its height: until then they are in view for a moment
+function landed() {
+  if (!fell) { fell = true; dropped($('piles')); appear($('twins')); }
+  if (jump === null) return; jump = null; if ($('solid').hidden) return; $('map').scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); $('space').focus({ preventScroll: true });
 }
 
 /* The settings map (P10.13). on: what the human chose to see, for this run only. It starts with the fixed settings and the try farthest left, or in 3D with one value at what the first window chose: none is called the best. */
@@ -144,7 +158,7 @@ function map(r, maps, lost) {
   const slider = $('one-try'), pick = (i) => {
     const d = dots[i]; on.dot = JSON.stringify(d.params); marks.forEach((m, k) => m.classList.toggle('picked', k === i)); slider.value = i + 1;
     const near_ = nearest(dots, i, r.source), p = (v) => (v * 1000).toFixed(1); thread.setAttribute('d', near_.map((k) => 'M' + p(d.x) + ' ' + p(d.y) + 'L' + p(dots[k].x) + ' ' + p(dots[k].y)).join('')); marks.forEach((m, k) => m.classList.toggle('near', near_.includes(k))); say('around', neighbours(dots, near_)); row(i, near_);
-    if (shape) turning.show({ ...shape, id: on.dot, near: near_.map((k) => JSON.stringify(dots[k].params)) });
+    if (shape) turning.show({ ...shape, run: r.number, id: on.dot, near: near_.map((k) => JSON.stringify(dots[k].params)) });
     slider.setAttribute('aria-valuetext', read(d) + '. ' + neighbours(dots, near_)); $('which-try').textContent = nth(dots, i); $('its-values').textContent = values(d.params);
     $('its-numbers').replaceChildren(...figures([['Sharpe ratio per year', ratio(d.sharpe)], ['Trades', count(d.trades)], ['After costs, USDT', money(d.profit)]]));
   };
@@ -182,7 +196,7 @@ let twin = null, pairing = 0, unpaired = false; // twin: the idea that the human
 function chance(now) {
   const number = twin ?? (CLAUDE.findIndex((t) => t.name === now.key) + 1 || 1), four = twins(number), named = (t) => t.claude ? t.number + '. ' + t.name : 'Random rule ' + t.number, there = four.filter((t) => t.usdt !== null);
   show('chance', true); say('chance-said', answer()); say('chance-few', missing()); fill($('twin'), CLAUDE.map((t) => [String(t.number), named(t), t.number === number]), option);
-  if ($('piles').dataset.shown !== String(number)) { $('piles').dataset.shown = number; show('twins-over', false); say('twins-lost', ''); piles($('piles'), TEXTS, { both: true, lit: (t) => four.includes(t) }); $('twins').replaceChildren(...bars(there.map((t) => [named(t), t.usdt, some(t.trades, 'trade', 'trades') + ', ' + (t.earned ? 'earned' : t.few ? 'too few to count' : 'didn’t earn')]))); }
+  if ($('piles').dataset.shown !== String(number)) { $('piles').dataset.shown = number; show('twins-over', false); say('twins-lost', ''); piles($('piles'), TEXTS, { both: true, lit: (t) => four.includes(t) }); const rows_ = () => $('twins').replaceChildren(...bars(there.map((t) => [named(t), t.usdt, some(t.trades, 'trade', 'trades') + ', ' + (t.earned ? 'earned' : t.few ? 'too few to count' : 'didn’t earn')]))); if (fell) grown($('twins'), rows_); else rows_(); }
   twinned(four, named);
 }
 async function twinned(four, named) {
@@ -213,7 +227,7 @@ function draw() {
   $('exam').textContent = idea?.exams ? 'Taken ' + (idea.exams === 1 ? 'once' : count(idea.exams) + ' times') + '. Its days and results aren’t shown here.' : 'Closed for now. Nobody looks at these days.';
   $('made').hidden = real.length === mine.length;
   $('norun').textContent = idea || !all.gone.length ? nothing(idea) : 'No run to show.'; $('gone').textContent = gone(all.gone);
-  table(mine); turn += 1; picture(mine);
+  table(mine); way(now); turn += 1; picture(mine);
   $('limit').hidden = !idea; if (!idea) return;
   if (!typed) $('most').value = idea.most ?? '';
   $('left').textContent = left(idea.tries, idea.most) + (idea.made_up ? ' On made-up data: ' + left(idea.made_up, idea.most) : '');
@@ -241,6 +255,6 @@ let known = '';
 /* gone: missing if the app still runs the code from before an update */
 async function look() {
   const j = await ask('/api/research'); $('problem').textContent = j.error || '';
-  if (!j.error && JSON.stringify(j) !== known) { all = { gone: [], ...j }; draw(); known = JSON.stringify(j); } else if (!j.error && (retry || unpaired || j.runs.some((r) => r.state === 'running'))) { turn += 1; picture(runs()); chance(entry()); }
+  if (!j.error && JSON.stringify(j) !== known) { const first = !all; all = { gone: [], ...j }; draw(); if (first) rise(); known = JSON.stringify(j); } else if (!j.error && (retry || unpaired || j.runs.some((r) => r.state === 'running'))) { turn += 1; picture(runs()); chance(entry()); }
 }
 for (;;) { await look().catch((e) => { $('problem').textContent = 'This page can’t show everything: ' + e.message; }); await new Promise((r) => setTimeout(r, 10000)); }

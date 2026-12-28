@@ -22,6 +22,9 @@ export function entries({ ideas, runs }) {
   return [...found.values(), ...(last.runs.length ? [last] : [])];
 }
 
+/* Whether the tries of a run can be turned in 3D (P10.23): one tuned value, window by window, or two against each other. A backtest tries one setting only. */
+export const solid = (r) => { const n = r.state === 'done' ? ranges(r.source).length : 0; return n === 1 ? r.kind === 'verdict' : n === 2 && r.kind !== 'backtest'; };
+
 const part = (l) => l.match(/^(let \w+|exit \w+|\w*)/)[0]; // which rule a line is, whatever it says
 /* The rules of a version, line by line, each in pieces of [kind, text]: 'ins' is new, 'del' was there before, '' is the same */
 export function marked(old, now) {

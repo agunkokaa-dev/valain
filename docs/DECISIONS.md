@@ -566,3 +566,14 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - Only `src/valain/app/`, `tests/` and `docs/` change. No check, limit or cost of a verdict changes (Rule I7), no run is started and no try is added (Rule I1).
   - The trades of a verdict on made-up data aren't shown, because its report doesn't say `practice`. Those of a backtest are.
   - Nothing of an exam is shown but its number and its window, as before (D-034).
+
+## D-042: The movements of the prototype come back
+- Status: Accepted (human, 2026-12-28)
+- Date: 2026-12-28
+- Task: P10.25
+- Context: plan-redesign.md left most movements out and said so only in its text, not among the six questions of D-041. The human missed them, and also 3D (which only 1 of 31 strategies has), playing a run again, and seeing a run live.
+- Decision: the movements come back. "Watch it run again" plays the account day by day. Research shows the way to 3D from every strategy, and Backtest says whether a run goes on now.
+- Consequences:
+  - The answer and all figures are there at once. Movement only covers them for a moment, and nothing moves if the system asks for less motion.
+  - 3D is still offered only where every height is the saved result of one try (D-041, answer 1).
+  - The app still can't start a run (D-035). A live run is one that the agent started.

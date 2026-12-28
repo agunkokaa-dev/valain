@@ -16,6 +16,7 @@
 <div class="box middle page">
 <p class="warn" id="problem" role="alert"></p>
 <p id="none" hidden>No run yet. Your agent starts them, for example Claude Code. As soon as one goes, you can watch it here.</p>
+<p class="going" id="going" hidden><b aria-hidden="true"></b><span id="going-said" role="status"></span><button type="button" class="plain" id="see" hidden>Watch it live</button></p>
 
 <div class="name" id="lead" hidden><h2 id="title"></h2><p id="about"></p></div>
 <p class="warn" id="made" hidden>Made-up data: this says nothing about the strategy.</p>
@@ -37,7 +38,7 @@
 
 <div class="beside" id="picture" hidden>
 <section class="card history" aria-labelledby="tape-name">
-<h3 id="tape-name">The account, day by day</h3>
+<div class="split2"><h3 id="tape-name">The account, day by day</h3><button type="button" class="plain" id="film" hidden>Watch it run again</button></div>
 <div class="tabs" id="periods" role="group" aria-label="Period"></div>
 <p class="read" id="read"></p>
 <div class="plot wins" id="wins" role="group" aria-label="Test windows"></div>
@@ -103,7 +104,7 @@
 </details>
 
 <details class="card terminal" id="terminal" hidden><summary id="log-name">The log, step by step</summary>
-<p id="again"><button type="button" class="link" id="watch">Watch it run again</button></p>
+<p id="again"><button type="button" class="link" id="watch">Replay it step by step, with every combination it tried</button></p>
 <div class="log" id="log" tabindex="0" role="region" aria-labelledby="log-name"></div>
 </details>
 </div>
