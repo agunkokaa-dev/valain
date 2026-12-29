@@ -484,7 +484,8 @@ def test_the_app_starts_a_run_only_through_the_gate() -> None:
     allowed = {
         *("valain.registry", "valain.jobs.files", "valain.gate", "valain.dsl.words"),
         *("valain.data_guard.universe", "valain.data_guard.holdout", "valain.engine.base"),
-        "valain.validation.walk_forward.DAY",
+        *("valain.validation.walk_forward.DAY", "valain.agent.chat.Chat"),
+        "valain.agent.claude.Closed",
     }
     starters = ("subprocess", "importlib", "runpy", "multiprocessing", "ctypes")
     asked, made = set(), set()

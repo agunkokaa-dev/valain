@@ -93,6 +93,8 @@ The Ideas page lists every idea, newest first, with how many tries the record co
 
 **From your idea to its rules (P10.27).** "Copy for my agent" gives you a text for Claude Code or another agent. The agent reads the idea, writes the rules and hands them in as a [draft](../gate/README.md#drafts). The page looks for it every two seconds and opens it. Orange marks what your agent says it added, because your idea doesn't say it. That is only its own word, so read the other rows too. If it hands in new rules while you read, the page says so, and the old ones can't be run until you open them again on purpose.
 
+**The chat (P10.28).** Beside the rules you can talk to Claude Code, if it is on your PC: it writes the rules of the idea, changes one thing, or explains a result. It has only Valain's tools. It can't open a file or a web page, and it can't press Run. The first time, press "Test the locks": Valain then checks that this is true on your PC. After an update of Claude Code it does so again by itself. How it is locked in, and what it does with your login (nothing): [agent](../agent/README.md). Without Claude Code all the rest works as described here.
+
 What happens when you press **Run**:
 
 - The page sends no rules. It names where they are and the fingerprint of what it showed. If they changed since, nothing starts and the page shows the new ones.
@@ -189,4 +191,5 @@ Limits: the runs come from the files in `build/jobs/`. The registry counts every
 - Any website that is open in your browser can send requests to 127.0.0.1 too. So a request is refused if it names another host, comes from another website, or changes something without saying where it comes from (`Guard` in `server.py`).
 - A page may only load the app's own files and connect to Binance's public stream (`SAFE` in `server.py`). Scripts and styles inside a page are blocked, so text that somebody typed can never run.
 - It can't keep out other programs on your PC. Whatever runs there can send any request, and could also open the project folder itself.
+- Claude Code in the chat gets no way in either: it has no tool that opens an address or sends a request ([agent](../agent/README.md)).
 - `test_the_app_starts_a_run_only_through_the_gate`: the app imports no part of Valain that runs, tunes or judges anything, and asks the gate for one thing only, a backtest on practice days (D-043).

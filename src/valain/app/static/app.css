@@ -481,6 +481,25 @@ summary::before{content:"▸";width:22px}
 @media (max-width:900px){.line{display:none}.side{width:100%}.stage{flex:none;height:580px}.stage canvas{top:20px;height:560px}.left .icon{width:40px}.status{margin-left:0}
 .foot .end{margin-left:8px}}
 /* ---------- work on an idea ---------- */
+.agent{flex:none;width:clamp(300px,27vw,380px);align-self:flex-start;position:sticky;top:4px;max-height:calc(100vh - 8px);display:flex;flex-direction:column;gap:12px;padding:16px;overflow-y:auto;scrollbar-width:thin}
+.agent h2{font-size:17px;font-weight:600}
+.agent .plain{min-height:36px;padding:0 12px;font-size:14px}
+#closed{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.checks{margin:0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
+.checks:empty{display:none}
+.checks li{padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.checks .bad{color:var(--warn)}
+.talk{flex:1 1 auto;min-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.talk p{min-width:0;padding:9px 12px;border-radius:4px;background:#14121c;overflow-wrap:anywhere}
+.talk span{white-space:pre-wrap}
+.talk strong{display:block;font-size:13px;color:var(--soft);font-weight:500}
+.talk .you{background:var(--on)}
+.talk .you strong{color:var(--onink)}
+.talk .app{background:transparent;padding-inline:0;color:var(--soft);font-size:14px}
+#write label{font-size:14px;color:var(--soft)}
+#write textarea{margin-top:4px}
+#write .main{margin-top:8px;width:100%}
+@media (max-width:900px){.agent{order:2;width:100%;position:static;max-height:none}.talk{max-height:420px}}
 .step{display:flex;flex-direction:column;gap:20px}
 .work .name{flex:none}
 .work .name h2{font-size:28px}

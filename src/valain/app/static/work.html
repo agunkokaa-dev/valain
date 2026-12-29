@@ -13,6 +13,15 @@
 <header class="box top"><span class="brand">Valain</span><h1>Work on an idea</h1><strong id="whose"></strong>
 <div class="seg" role="group" aria-label="Step"><button type="button" id="to-rules" aria-pressed="true">1 Rules</button><button type="button" id="to-watch" aria-pressed="false" disabled>2 Watch</button><button type="button" id="to-answer" aria-pressed="false" disabled>3 Answer</button></div></header>
 <main class="body">
+<aside class="box agent" aria-labelledby="agent-name">
+<div class="split2"><h2 id="agent-name">Your agent</h2><button type="button" class="plain" id="anew" hidden>Begin anew</button></div>
+<div id="closed"><p id="closed-said" role="status"></p><ul class="checks" id="checks"></ul><button type="button" class="main" id="test" hidden></button></div>
+<div class="talk" id="talk" role="log" tabindex="0" aria-label="What you and your agent said" hidden></div>
+<p class="going on" id="doing" hidden><b aria-hidden="true"></b><span id="doing-said" role="status"></span><button type="button" class="plain" id="halt">Stop</button></p>
+<div id="write" hidden><label for="message">Write to your agent</label><textarea id="message" rows="3" maxlength="4000"></textarea><button type="button" class="main" id="send">Send</button></div>
+<p class="warn" id="agent-problem" role="alert"></p>
+<p class="soft" id="agent-is">It has only Valain’s tools: no files, no web, and it can’t press Run. It uses your own Claude plan, and what you write goes to Anthropic.</p>
+</aside>
 <div class="box middle page work">
 <p class="warn" id="problem" role="alert"></p>
 

@@ -28,6 +28,7 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 - **What this can't prevent.** Whoever can write files on this computer can start Freqtrade by hand with a command of their own, edit the record of a snapshot so that it counts as made up, or work in a second project folder. No registry entry shows that here. If somebody finds good values that way and then asks for a verdict, the trial count is too low and the verdict too lenient. So don't.
 - **No tool takes a folder, a key or an order.** Runs always go into the project's own registry. There is nothing for live trading (Rule S1).
 - **The holdout is off limits**, for every tool and by date.
+- **In the app's chat (P10.28)** the server is started with `--chat` and offers seven tools only: no `start_` tool is there. `--idea N` says which idea the chat is about, and every draft belongs to that one ([agent](../agent/README.md)).
 - `--home DIR` starts the server on another project folder with made-up data. Runs there are logged in that folder's `registry/dev/` and never give a PASS (Rule I2). Real data is logged only in the registry of the folder that really holds it, whatever `--home` says.
 
 ## Connect an agent (P8.3)

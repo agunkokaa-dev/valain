@@ -4,6 +4,7 @@
 import { account, date, lanes, move, placed, totals, within } from '/static/account.mjs';
 import { move as moved, rise, rolled, still } from '/static/motion.mjs';
 import { $, ask, bars, clock, ended, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
+import { chat, write } from '/static/chat.mjs';
 import { coins, count, day, money, random, read } from '/static/runs.mjs';
 import { about, asked, common, first, lines as told_, newer, own, place, rows, stages, tries, twin, when, wrong } from '/static/work.mjs';
 import { short } from '/static/words.mjs';
@@ -41,7 +42,7 @@ async function open(where) {
   const found = from && await ask('/api/rules/' + from.place + '/' + from.name); if (mine !== turn) return; known = told.drafts[0]?.number ?? 0;
   shown = found && !found.lost && found.source !== undefined ? found : null; say('problem', found?.error && !shown ? found.error : '');
   if (!choice || shown?.settings) choice = chosen(shown?.settings); choice.idea = shown?.idea ?? idea ?? (choice.idea && told.ideas.some((i) => i.number === choice.idea) ? choice.idea : null);
-  rules(); go('rules', false);
+  rules(); go('rules', false); chat(choice?.idea ?? 0);
 }
 function rules() {
   menu(); news(); show('shown', shown); show('none', !shown); say('whose', about(told, choice?.idea)); say('copy', 'Copy for my agent'); show('copy', choice?.idea);
@@ -102,7 +103,7 @@ async function watch(n) {
   pause(); job = { number: n, state: 'running' }; steps = []; saved = now = null; at = 0; sure = false; look_(); await look();
   if (job.kind && (job.exam || job.kind !== 'backtest')) { location.href = '/backtest#' + n; return; }
   if (!job.kind) { job = null; go('rules', false); if (!shown) rules(); return; }
-  go('watch');
+  go('watch'); chat(job.idea ?? 0);
 }
 const look_ = () => { say('watch-name', 'Run ' + job.number); say('watch-said', ''); $('stages').replaceChildren(); show('film', false); show('see', false); show('stop', false); show('sure', false); };
 function made() {
@@ -152,7 +153,7 @@ $('which').onchange = (e) => { if (e.target.value) location.hash = '#' + e.targe
 set('snapshot', () => { const s = told.snapshots.find((x) => x.name === $('snapshot').value); Object.assign(choice, { snapshot: s.name, ...first(s) }); });
 set('first', () => { choice.days = [$('first').value, choice.days[1]]; }); set('last', () => { choice.days = [choice.days[0], $('last').value]; });
 for (const [id, k] of [['wallet', 'wallet'], ['stake', 'stake_amount'], ['open', 'max_open_trades']]) set(id, () => { choice[k] = number(id); });
-set('idea', () => { choice.idea = Number($('idea').value) || null; });
+set('idea', () => { choice.idea = Number($('idea').value) || null; chat(choice.idea ?? 0); });
 $('run').onclick = run; $('newer').onclick = () => { location.hash = '#draft-' + newer(told, shown, choice.idea, known).number; };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(asked(choice.idea)); say('copy', 'Copied, paste it in Claude Code'); } catch { say('copy', 'The browser doesn’t allow copying'); } };
 $('to-rules').onclick = async () => { if (!shown && job) { location.hash = '#run-' + job.number; return; } go('rules'); if (shown) settled(); };
@@ -160,7 +161,7 @@ $('to-watch').onclick = () => go('watch'); $('to-answer').onclick = $('see').onc
 $('play').onclick = () => film ? pause() : play(); $('speed').onclick = () => { speed = { 1: 3, 3: 8, 8: 1 }[speed]; drawn(); }; $('slider').oninput = (e) => { at = Number(e.target.value); pause(); };
 $('stop').onclick = () => { sure = true; show('sure', true); $('no').focus(); }; $('no').onclick = () => { sure = false; show('sure', false); $('stop').focus(); };
 $('yes').onclick = async () => { sure = false; const j = await ask('/api/jobs/' + job.number + '/stop', { method: 'POST' }); if (j.error) say('problem', j.error); else job.stopping = true; watched(); $('watch-name').focus(); };
-$('change').onclick = () => { location.hash = '#run-' + job.number; }; $('leave').onclick = () => say('left', 'Fine. Nothing is deleted: the rules, the run and its try stay in the record.');
+$('change').onclick = () => { location.hash = '#run-' + job.number; write('I want to change one thing: '); }; $('leave').onclick = () => say('left', 'Fine. Nothing is deleted: the rules, the run and its try stay in the record.');
 addEventListener('hashchange', async () => { const t = await ask('/api/work'); if (!t.error) told = t; await come(); });
 
 told = await ask('/api/work');

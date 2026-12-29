@@ -190,7 +190,8 @@ def where(node: ast.AST, function: str = "<module>") -> Iterator[tuple[ast.AST, 
 
 def test_nothing_else_can_start_the_engine() -> None:
     """Only the adapter starts programs, and only the interface, which logs, calls the adapter.
-    One other place starts one: the runner, which does the jobs (P10.5)."""
+    Two other places start one: the runner, which does the jobs (P10.5), and Claude Code in the
+    app's chat, which can start nothing itself (P10.28)."""
     programs, adapters, inner, sdk = set(), set(), set(), set()
     for file, tree in parsed():
         for node in ast.walk(tree):
@@ -217,11 +218,12 @@ def test_nothing_else_can_start_the_engine() -> None:
                 or ast.unparse(node.value) == "subprocess"
             ):
                 inner.add((file, function, node.attr))
-    assert programs == {"engine/freqtrade_adapter.py", "jobs/start.py"}
+    assert programs == {"engine/freqtrade_adapter.py", "jobs/start.py", "agent/claude.py"}
     assert PROGRAM == [sys.executable, "-m", "valain.jobs"]
     assert adapters == {"engine/__init__.py"}
     assert sdk == {"mcp_server/server.py"}
     base, adapter, runner = "engine/base.py", "engine/freqtrade_adapter.py", "jobs/start.py"
+    claude = "agent/claude.py"
     assert inner == {
         (base, "run", "_run"),
         (base, "hyperopt", "_hyperopt"),
@@ -240,6 +242,11 @@ def test_nothing_else_can_start_the_engine() -> None:
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
         *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
         (runner, "_started", "Popen"),  # a type
+        *((claude, "version", name) for name in ("run", "DEVNULL", "TimeoutExpired")),
+        *((claude, "__init__", name) for name in ("Popen", "PIPE")),
+        (claude, "events", "TimeoutExpired"),
+        (claude, "_end", "run"),  # ends it on Windows
+        (claude, "_hidden", "CREATE_NO_WINDOW"),
     }
 
 

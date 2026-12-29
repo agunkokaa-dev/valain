@@ -42,7 +42,8 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 | Gate | The only way to a run: checks it, writes the job down and starts the runner. The MCP server and the app both go through it (D-043) | **ours** | `gate/` | P10.26 |
 | Entry point | MCP server: the way in for agents | **ours** | `mcp_server/` | P8.x |
 | Job runner | Runs every backtest, hyperopt and verdict in a program of its own, one at a time (D-037) | **ours** | `jobs/` | P10.5 |
-| Screen | Local app: watch the market, save an idea, read its rules, start a backtest on practice days, watch it (D-035, D-043). It starts nothing else | **ours** | `app/` | P10.x |
+| Screen | Local app: watch the market, save an idea, read its rules, start a backtest on practice days, watch it (D-035, D-043). It starts no other run | **ours** | `app/` | P10.x |
+| Chat | Claude Code in the app, with Valain's tools only and none that starts a run. Closed until its lock test has passed (D-043) | **ours** | `agent/` | P10.28 |
 
 ## 4. Pipeline
 
@@ -100,6 +101,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── gate/                 # the only way to a run (D-043)
 │   ├── mcp_server/
 │   ├── jobs/                 # runs every job in a program of its own (D-037)
+│   ├── agent/                # starts Claude Code for the app's chat, locked in (D-043)
 │   └── app/                  # local web app, for this PC only (D-035)
 ├── freqtrade/                # docker-compose.yml with the pinned version, config templates
 ├── tests/
