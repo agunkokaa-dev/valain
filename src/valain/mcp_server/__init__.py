@@ -1,1 +1,1 @@
-"""MCP server: the only way in."""
+"""MCP server: the way in for agents."""

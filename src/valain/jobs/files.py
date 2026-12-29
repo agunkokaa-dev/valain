@@ -1,6 +1,6 @@
 """The file of a job (P10.5): what was asked for, every step, and how it ended.
 
-The MCP server writes the first line, the runner all others. This module starts nothing and opens
+The gate writes the first line, the runner all others. This module starts nothing and opens
 no data, so the app may use it. Format: README.md in this folder.
 """
 
@@ -15,7 +15,7 @@ from valain.registry.trials import busy
 
 FORMAT = "valain-job-v1"
 RUNNING = Path("build", "job.lock")  # held by the runner, so the system knows if it is alive
-STARTING = Path("build", "jobs.lock")  # held by the MCP server until the runner has begun
+STARTING = Path("build", "jobs.lock")  # held by the gate until the runner has begun
 
 
 @dataclass(frozen=True)

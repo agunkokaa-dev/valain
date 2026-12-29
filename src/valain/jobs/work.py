@@ -1,6 +1,6 @@
 """What a job does (P10.5): a backtest, a hyperopt or a verdict, from the file of the job.
 
-The MCP server has checked what was asked for. The engine interface checks again what must never
+The gate has checked what was asked for. The engine interface checks again what must never
 happen: days of an exam or the holdout, and a strategy that didn't come from the compiler.
 """
 

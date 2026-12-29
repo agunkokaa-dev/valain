@@ -1,6 +1,6 @@
 """The runner (P10.5): a program that does one job and ends. python -m valain.jobs HOME NUMBER
 
-The MCP server starts it. It holds the lock as long as it works, so there is one run at a time, and
+The gate starts it. It holds the lock as long as it works, so there is one run at a time, and
 everybody can see if it has died. Nothing resumes a job: its runs so far stay in the count.
 """
 

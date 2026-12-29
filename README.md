@@ -55,7 +55,7 @@ Then [connect your agent](src/valain/mcp_server/README.md#connect-an-agent-p83) 
 
 ### Open the app
 
-Run `make app`. It opens a page in your browser that only this PC can reach. There you watch the live market, from Binance's public data, and save an idea with its reason. You also watch the runs that your agent starts, and see all tries of an idea side by side ([what works](src/valain/app/README.md)). The app itself can't start a run. If you set Valain up in Windows itself instead of WSL (`uv sync --locked`), double-click `Valain.cmd`.
+Run `make app`. It opens a page in your browser that only this PC can reach. There you watch the live market, from Binance's public data, and save an idea with its reason. You can read the rules of an example or an earlier run and test them with one press on **Run**, on practice days and without an agent. You also watch the runs, and see all tries of an idea side by side ([what works](src/valain/app/README.md)). Every run is checked and counted the same way, whoever starts it. If you set Valain up in Windows itself instead of WSL (`uv sync --locked`), double-click `Valain.cmd`.
 
 ### Look at the trades
 

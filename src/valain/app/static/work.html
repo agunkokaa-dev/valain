@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work on an idea, Valain</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/backup.js"></script>
+<script type="module" src="/static/work.js"></script>
+</head>
+<body>
+<header class="box top"><span class="brand">Valain</span><h1>Work on an idea</h1><strong id="whose"></strong>
+<div class="seg" role="group" aria-label="Step"><button type="button" id="to-rules" aria-pressed="true">1 Rules</button><button type="button" id="to-watch" aria-pressed="false" disabled>2 Watch</button><button type="button" id="to-answer" aria-pressed="false" disabled>3 Answer</button></div></header>
+<main class="body">
+<div class="box middle page work">
+<p class="warn" id="problem" role="alert"></p>
+
+<section class="step" id="rules" aria-labelledby="rules-name" hidden>
+<div class="name"><h2 id="rules-name" tabindex="-1">Is this what you want to test?</h2><p class="soft" id="from"></p></div>
+<div class="which"><label>Rules <select id="which"></select></label></div>
+<p id="none" hidden></p>
+<div id="shown" class="step" hidden>
+<p class="warn" id="mistake"></p>
+<details class="code" id="code"><summary>Show it in the strategy language</summary><pre id="source" tabindex="0" role="region" aria-label="The rules in the strategy language"></pre></details>
+<section aria-labelledby="takes"><h3 id="takes">What this run takes</h3>
+<p class="warn" id="no-data"></p>
+<div class="takes" id="choices">
+<div id="data-from"><label for="snapshot">Data</label><select id="snapshot"></select></div>
+<fieldset><legend>Coins</legend><div id="coins"></div></fieldset>
+<div><span id="days-name">Days</span><div class="controls"><input type="date" id="first" aria-label="First day"><span>to</span><input type="date" id="last" aria-label="Last day"></div><p class="soft" id="days-said"></p></div>
+<div class="money"><label>Wallet, USDT<input type="number" id="wallet" min="1" step="100"></label><label>Per trade, USDT<input type="number" id="stake" min="1" step="100"></label><label>Open at once<input type="number" id="open" min="1" step="1"></label></div>
+<div><label for="idea">For which idea</label><select id="idea"></select><p class="soft" id="idea-said"></p></div>
+</div>
+<dl class="facts"><div><dt>Costs</dt><dd>Fees, funding and worse fills</dd></div><div><dt>This try</dt><dd id="tries"></dd></div></dl>
+</section>
+<p class="soft" id="twin" hidden></p>
+<div class="go"><button type="button" class="main" id="run">Run on practice days</button><p class="soft" id="ready">The try is counted for good, whatever comes out.</p></div>
+<p class="warn" id="refused" role="alert"></p>
+</div>
+</section>
+
+<section class="step" id="watch" aria-labelledby="watch-name" hidden>
+<div class="split2"><div class="name"><h2 id="watch-name" tabindex="-1"></h2><p class="soft" id="watch-said" role="status"></p></div><div class="controls"><button type="button" class="plain" id="stop" hidden>Stop this run</button><button type="button" class="main" id="see" hidden>See the answer</button></div></div>
+<div class="sure" id="sure" hidden><p>What it tried so far stays in the record and counts, and it can’t go on later.</p><button type="button" class="main" id="yes">Stop it</button><button type="button" class="plain" id="no">Let it run</button></div>
+<ol class="stages" id="stages"></ol>
+<div class="step" id="film" hidden>
+<div class="controls"><button type="button" class="main" id="play">Play</button><button type="button" class="plain" id="speed">1x</button><input type="range" id="slider" min="0" step="1" aria-label="Day of the run"><strong id="date"></strong></div>
+<div class="sums"><dl id="now"></dl></div>
+<div class="lanes" id="lanes"><h4>Account after real costs, USDT</h4><div class="plot high" id="account"></div><h4>Fall from the highest balance</h4><div class="plot low" id="falls"></div><h4>Each trade, when it closed, USDT</h4><div class="plot low" id="closed"></div></div>
+<h4>Last trades</h4><div class="log short" id="log"></div>
+</div>
+</section>
+
+<section class="step" id="answer" aria-labelledby="word" hidden>
+<div class="name"><h2 id="word" tabindex="-1"></h2><p class="soft" id="reason"></p></div>
+<div class="sums"><dl id="sums"></dl></div>
+<section id="went" aria-labelledby="went-name"><h3 id="went-name">Where the money went, USDT</h3><div class="bars" id="costs"></div></section>
+<div id="words"></div>
+<section class="then" aria-labelledby="then"><h3 id="then">What now?</h3><p class="soft">Each change is one more try, and more tries make luck look like skill.</p>
+<div class="controls"><button type="button" class="main" id="change">Change one thing</button><button type="button" class="plain" id="leave">Stop with this idea</button><a class="link" id="all">See every trade</a></div><p id="left" role="status"></p></section>
+</section>
+</div>
+<div class="box rail right">
+<!--bar-->
+</div>
+</main>
+<footer class="box foot"><span class="end">Runs only on this PC. No orders, no API keys.</span></footer>
+</body>
+</html>

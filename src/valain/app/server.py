@@ -1,6 +1,7 @@
 """The app's small server (P10.1): it serves the pages to the browser on this PC, and nobody else.
 
-It can't start a run of any kind, and takes no key (D-035, Rule S1). How it works: README.md here.
+It can start one kind of run, a backtest on practice days, and only through the gate (D-043). It
+takes no key (Rule S1). How it works: README.md here.
 Run: python -m valain.app [--home DIR] [--port N] [--no-browser]
 --home: another project folder, e.g. one with made-up data.
 """
@@ -12,7 +13,7 @@ import mimetypes
 import socket
 import threading
 import webbrowser
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from pathlib import Path
 
@@ -27,8 +28,10 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from valain.app import research, runs, saved
+from valain.app import research, runs, saved, work
 from valain.app.market import COINS, Binance
+from valain.data_guard.universe import universe
+from valain.gate.gate import Gate
 from valain.registry.backup import Backup
 from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit
@@ -128,10 +131,16 @@ def _later(request: Request) -> HTMLResponse:
     return HTMLResponse(page.replace("{title}", title).replace("{text}", text))
 
 
-def create(home: Path, port: int) -> ASGIApp:
-    """home: the project folder. port: the one it listens on, which every request must name."""
+def _gate(home: Path) -> Gate:
+    return Gate(home, universe())
+
+
+def create(home: Path, port: int, door: Callable[[Path], Gate] = _gate) -> ASGIApp:
+    """home: the project folder. port: the one it listens on, which every request must name. door:
+    makes the gate, through which a run starts; tests have their own."""
 
     binance, registry, backup = Binance(), home / "registry", Backup(home)
+    gate = door(home)
 
     def live(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("live.html", "/"))
@@ -186,6 +195,25 @@ def create(home: Path, port: int) -> ASGIApp:
         except (OSError, ValueError) as e:
             return JSONResponse({"error": str(e)}, 400)
 
+    def working(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("work.html", "/ideas"))  # the bar shows the page it belongs to
+
+    def offered(_: Request) -> JSONResponse:
+        try:
+            return JSONResponse(work.state(home))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
+
+    def written(request: Request) -> JSONResponse:
+        try:
+            return JSONResponse(work.rules(home, **request.path_params))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": f"These rules can't be shown: {e}"}, 400)
+
+    async def start(request: Request) -> JSONResponse:
+        status, answer = await run_in_threadpool(work.run, gate, await _sent(request))
+        return JSONResponse(answer, status)
+
     def tried(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("research.html", "/research"))
 
@@ -232,6 +260,10 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/api/jobs/{number:int}/stop", job, methods=["POST"]),
         Route("/api/runs/{number:int}", result, methods=["GET"]),
         Route("/api/runs/{number:int}/candles", result, methods=["GET"]),
+        Route("/work", working),
+        Route("/api/work", offered, methods=["GET"]),
+        Route("/api/rules/{place}/{name}", written, methods=["GET"]),
+        Route("/api/run", start, methods=["POST"]),
         Route("/research", tried),
         Route("/api/research", found, methods=["GET"]),
         Route("/api/limit", most, methods=["POST"]),

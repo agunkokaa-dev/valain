@@ -21,7 +21,7 @@ function draw() {
     return make('tr', '', th, make('td', '', make('span', i.tries ? 'chip on' : 'chip', where(i))), make('td', '', i.tries.toLocaleString('en-US')));
   }));
   say('name', 'Idea ' + one.number); say('seen', seen(one) + ', on ' + { '5s': '5-second', '1m': '1-minute', '5m': '5-minute' }[one.candle] + ' candles');
-  say('copy', 'Copy for my agent'); claimed();
+  say('copy', 'Copy for my agent'); $('work').href = '/work#idea-' + one.number; claimed();
 }
 function claimed() {
   const claim = parts(one.reason), mine = (runs ?? []).filter((r) => r.idea === one.number), got = mine.filter((r) => !r.made_up && result(r)?.trades), used = one.tries + one.made_up + one.exams;

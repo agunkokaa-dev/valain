@@ -11,6 +11,7 @@ import json
 import math
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -35,6 +36,28 @@ COMPOSE = Path(__file__).resolve().parents[3] / "freqtrade" / "docker-compose.ym
 # Freqtrade's margin table: a data file, so ours may be laid over it (Rule F1)
 TIERS = "/freqtrade/freqtrade/exchange/binance_leverage_tiers.json"
 NEVER = 4_102_444_800_000  # the year 2100, in ms
+ANSWERS = 20.0  # seconds that Docker gets to say that it is there
+
+
+def ready() -> str:
+    """Whether Docker answers. Starts no container. "" if it does, else what the human has to do."""
+    if sys.platform == "win32":
+        hidden = subprocess.CREATE_NO_WINDOW
+    else:
+        hidden = 0
+    try:
+        ran = subprocess.run(
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=ANSWERS,
+            creationflags=hidden,
+        )
+    except FileNotFoundError:
+        return "Docker isn't installed, or this program can't find it. Install Docker Desktop"
+    except OSError, subprocess.TimeoutExpired:
+        return "Docker doesn't answer. Open Docker Desktop, or start it again"
+    return "Docker is closed. Open Docker Desktop" if ran.returncode else ""
 
 
 def _pair(symbol: str) -> str:

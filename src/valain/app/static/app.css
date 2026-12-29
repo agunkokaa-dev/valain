@@ -197,6 +197,7 @@ select{font:inherit;min-height:44px;max-width:min(70vw,420px);padding:0 10px;bor
 .controls .main{min-width:92px}
 .plain{min-height:44px;min-width:44px;padding:0 16px;border:1px solid var(--edge);border-radius:3px;background:transparent;font-weight:500}
 .plain:disabled{opacity:.55;cursor:default}
+a.plain{display:inline-flex;align-items:center;color:var(--text);text-decoration:none}
 input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#7a63ff}
 .sure{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;border:1px solid var(--warn);border-radius:4px}
 .sure p{flex:1 1 320px}
@@ -479,3 +480,46 @@ summary::before{content:"▸";width:22px}
 
 @media (max-width:900px){.line{display:none}.side{width:100%}.stage{flex:none;height:580px}.stage canvas{top:20px;height:560px}.left .icon{width:40px}.status{margin-left:0}
 .foot .end{margin-left:8px}}
+/* ---------- work on an idea ---------- */
+.step{display:flex;flex-direction:column;gap:20px}
+.work .name{flex:none}
+.work .name h2{font-size:28px}
+.work .name h2:focus{outline:none}
+.work .which{flex-wrap:wrap}
+#whose{overflow-wrap:anywhere}
+.seg button:disabled{opacity:.45;cursor:default}
+.code pre{margin:0 0 6px;overflow-x:auto;font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;color:#d9d6e6}
+.code summary{font-size:15px;color:var(--buy)}
+.takes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 40px;margin-top:12px}
+.takes>:is(div,fieldset){min-width:0}
+.takes fieldset{margin:0;padding:0;border:0}
+.takes :is(legend,#days-name,label){padding:0;font-weight:500}
+.takes .tick{margin-right:16px;font-weight:400}
+.takes :is(input[type=date],input[type=number]){min-height:44px;padding:0 10px;border:1px solid var(--edge);border-radius:3px;background:#0c0a12;font:inherit;color:inherit}
+.takes select{display:block;margin-top:4px;max-width:100%}
+.takes .controls{flex-wrap:wrap;margin-top:4px}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.money input{display:block;width:100%;margin-top:4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 40px;margin-top:14px}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.facts dt{color:var(--soft)}
+.facts dd{text-align:right;font-weight:600}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.go .main{min-height:48px;font-size:17px}
+.go p{flex:1 1 260px}
+.stages{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px}
+.stages li{padding:9px 12px;border-radius:4px;background:#14121c;color:var(--soft)}
+.stages .done{background:var(--on);color:#d3ccff}
+.stages .now{background:var(--fill);color:#fff}
+.stages :is(strong,span){display:block}
+.stages span{font-size:13px}
+.work .sums{padding:0}
+.work .sums dl{margin:0}
+.low{height:72px}
+.short{height:156px;margin:0}
+.short div{white-space:pre;overflow-wrap:normal}
+#date{min-width:7.5em;text-align:right;font-variant-numeric:tabular-nums}
+.then{border-top:1px solid var(--line);padding-top:18px}
+.then .controls{flex-wrap:wrap;margin-top:14px}
+.then .link{display:inline-flex;align-items:center;padding:0 12px}
+.then #left{margin-top:12px}

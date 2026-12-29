@@ -20,6 +20,7 @@ from typing import Any
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
+from valain import engine
 from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
 from valain.data_guard.universe import universe
 from valain.engine.base import Config, is_real, log_folder
@@ -125,11 +126,16 @@ class Server(MCPServer):
             raise ToolError(f"{name} failed. {type(cause).__name__}: {cause}") from e
 
 
-def create(home: Path = ROOT, start_job: Callable[[Path, int], bool] = start_runner) -> MCPServer:
+def create(
+    home: Path = ROOT,
+    start_job: Callable[[Path, int], bool] = start_runner,
+    ready: Callable[[], str] = lambda: "",
+) -> MCPServer:
     """home: the project folder. start_job: starts the runner, valain.jobs, and says if it goes on
-    without us; tests have their own."""
+    without us; tests have their own. ready: what the engine still needs from the human. The
+    program itself asks engine.ready."""
     server = Server("valain", instructions=INSTRUCTIONS)
-    gate = Gate(home, universe(), start_job)
+    gate = Gate(home, universe(), start_job, ready)
     registry = gate.registry
     told: set[object] = set()  # the exams that somebody was warned about
 
@@ -287,8 +293,13 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], bool] = start_run
         if days.end - days.start < MIN_DAYS * DAY:
             raise ToolError(f"to compare combinations it takes {MIN_DAYS} days or more")
         covered(config, days, _lives)
-        searched = {"days": ends(days), "epochs": epochs, "seed": seed}
-        return told_of(gate.start("hyperopt", strategy, config, idea, lambda: epochs, **searched))
+        run = gate.start(
+            *("hyperopt", strategy, config, idea, lambda: epochs),
+            days=ends(days),
+            epochs=epochs,
+            seed=seed,
+        )
+        return told_of(run)
 
     @server.tool()
     def start_verdict(
@@ -397,4 +408,4 @@ def _loaded(home: Path, number: int) -> files.Job:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Valain's MCP server, over standard input and output.")
     ap.add_argument("--home", type=Path, default=ROOT, help="project folder, for made-up data")
-    create(ap.parse_args().home.resolve()).run()
+    create(ap.parse_args().home.resolve(), ready=engine.ready).run()

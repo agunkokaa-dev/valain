@@ -1,6 +1,6 @@
 """What the Backtest page gets to know about the jobs (P10.6), from their files in build/jobs/.
 
-It reads them, and can ask a runner to stop. It can't start one (D-035).
+It reads them, and can ask a runner to stop. Starting one is in work.py (D-043).
 """
 
 from collections.abc import Mapping

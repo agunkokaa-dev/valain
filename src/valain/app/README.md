@@ -1,6 +1,6 @@
 # The local app
 
-Valain's own screen. It runs on your PC and answers only this PC. It can't start a backtest, a hyperopt, a verdict or an exam: your agent does that through the [MCP server](../mcp_server/README.md), so every run is counted. It has no place for an API key and no way to place an order.
+Valain's own screen. It runs on your PC and answers only this PC. It can start one kind of run, a backtest on practice days, and only when you press Run. That goes through the same [gate](../gate/README.md) as the runs of your agent, so every run is checked and counted (D-043). A search for values, a verdict or an exam it can't start. It has no place for an API key and no way to place an order.
 
 ## Start
 
@@ -22,6 +22,7 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 |---|---|
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
+| Work on an idea (from the Ideas page) | The rules, the Run button, the run as it goes, and its answer (below) |
 | Backtest | The run that goes on now and the ended ones: the answer, the account and every trade (below) |
 | Research | The runs of an idea side by side, next to what luck alone would give (below) |
 | Forward test | later |
@@ -82,9 +83,27 @@ The Ideas page lists every idea, newest first, with how many tries the record co
 
 "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
 
+## Work on an idea
+
+"Work on this" on the Ideas page opens it with that idea, and "Run an example" without one. Three steps, and the address says which rules or which run is shown.
+
+1. **Rules.** From an example strategy or an earlier run. Below them: what the run takes. Data, coins, days, money and the idea can be changed, and the page says why Run is off, for example because a coin has no data on some of the days. Rules of an earlier run stay with the idea they were made for.
+2. **Watch.** First what the run does now, then its account and trades day by day, as fast as you like. Closing the page changes nothing: the run goes on.
+3. **Answer.** The result after costs, just holding the same coins, double fees, and where the money went. Then you change one thing, which is a new try, or stop.
+
+What happens when you press **Run**:
+
+- The page sends no rules. It names where they are and the fingerprint of what it showed. If they changed since, nothing starts and the page shows the new ones.
+- The [gate](../gate/README.md) checks everything again. What it refuses costs no try, and the page says why, with a link to what is in the way: the run that is going, or the limit to change.
+- Pressed twice, it is still one run. The page sends the number of the last run it knew of, and a later one that asked for just the same is opened instead.
+- If the same rules ran on the same coins, days and money before, the page says so: again would give the same answer and use one more try.
+- Only the app's own page can press it. A request of another website is refused, like every change (below).
+
+It is one backtest with the default values of the rules, so one try. Tuning and verdicts are started by your agent.
+
 ## Backtest
 
-Your agent starts a run, and here you watch it and read its result. The page reads the file of the job in `build/jobs/` ([format](../jobs/README.md)) once a second, so you can close the page, the app or Claude Code and come back.
+You or your agent start a run, and here you watch it and read its result. The page reads the file of the job in `build/jobs/` ([format](../jobs/README.md)) once a second, so you can close the page, the app or Claude Code and come back.
 
 From top to bottom:
 
@@ -101,7 +120,7 @@ From top to bottom:
 - **All trades as a table**, folded, 60 at a time.
 - **"Watch it run again"** beside the account plays all of it, or the chosen period, in 10 seconds, day by day. It only covers what comes later: nothing is run and nothing is worked out anew. A click, an arrow key or "Stop" ends it.
 - **The log**, folded. A verdict or a search can be replayed there step by step, with every combination it tried.
-- **Whether a run goes on now** is said at the top, with a button that goes to it. The app can't start one (D-035).
+- **Whether a run goes on now** is said at the top, with a button that goes to it. Runs start on the page above, or from your agent.
 - **Movement (P10.25):** lines draw themselves, figures run to their new number, bars grow from the length they had, and dots fall when they are first seen (`motion.mjs`). The page is complete underneath from the start, and nothing moves if your system asks for less motion.
 
 **While it goes** the page says which window it is at, how many combinations it has tried and how the account does. The trades come at the end. "Hide results until the end" takes the results off the page, so that a bad start doesn't tempt you to stop. **"Stop this run"** ends it within seconds, and nothing continues it. All it tried so far stays in the record and counts.
@@ -140,8 +159,8 @@ Choose an idea or a strategy, and see all its runs, newest first. Nothing is ran
 - **Window by window**, only for a verdict: one row for each test window, with every try of its search at its value, a ring at the value that was chosen, and what the unseen days after it brought. With more than one tuned value you choose which one to see. Each search trains on 365 days and the next one begins 90 days later, so neighbours share most of their days: good values that stay in one place prove little.
 - **Against chance (P10.21):** the answer of P7.12, which is about all 30 ideas by Claude together: they did not beat chance. One dot for each of the 118 texts with a result, by that result after real costs, random rules above and Claude's below. A hollow dot had fewer than 30 trades and can't count. Below, one idea beside the three random rules that share its frame, with their accounts if the very runs of the check are on this PC. The 120 results are in `chance.mjs`, so the picture needs no file of a job. A test compares them with [chance-check.md](../../../docs/spec/chance-check.md) §2, line by line.
 - **Every try raises the bar:** the tries used, your ceiling, and what a backtest, a search of 100 or a verdict on BTC and SOL would add. The buttons start nothing. Without a ceiling there is no bar, only the numbers.
-- **Most tries for this idea:** the MCP server works out how many tries a run needs, and refuses it if the idea would go past your number. A backtest needs 1, a search its number of combinations, a verdict (combinations + 1) for each window and 30 more. That is the most it can take: a search never tries the same values twice, so rules with few possible values take less. Made-up data is counted on its own. On real data a practice verdict on BTC and SOL has 13 windows of 100 combinations, so it takes up to 13 × 101 + 30 = 1,343. The page says so, and `test_the_page_says_what_a_run_takes` compares it with the number the MCP server uses. The number you set is in `registry/limits.json`, and the backup copies it. No tool of the agent can change it, but a run without the number of an idea isn't held back by it: the page lists those by the name of their strategy.
-- **Ceiling for all tries (P10.16)**, at the bottom: one number for all runs on real data together, with an idea or without. The MCP server refuses every run that would go past it. Without one all is as before. It is in the same file under the name `all`, and if that file is damaged no run on real data starts.
+- **Most tries for this idea:** the gate works out how many tries a run needs, and refuses it if the idea would go past your number. A backtest needs 1, a search its number of combinations, a verdict (combinations + 1) for each window and 30 more. That is the most it can take: a search never tries the same values twice, so rules with few possible values take less. Made-up data is counted on its own. On real data a practice verdict on BTC and SOL has 13 windows of 100 combinations, so it takes up to 13 × 101 + 30 = 1,343. The page says so, and `test_the_page_says_what_a_run_takes` compares it with the number the MCP server uses. The number you set is in `registry/limits.json`, and the backup copies it. No tool of the agent can change it, but a run without the number of an idea isn't held back by it: the page lists those by the name of their strategy.
+- **Ceiling for all tries (P10.16)**, at the bottom: one number for all runs on real data together, with an idea or without. The gate refuses every run that would go past it. Without one all is as before. It is in the same file under the name `all`, and if that file is damaged no run on real data starts.
 - **Exam days are closed:** an idea's exams are only counted here.
 
 Limits: the runs come from the files in `build/jobs/`. The registry counts every try even if those are gone, and the count at the top of the page is the registry's. If the file of a run is gone or damaged, the tries of the runs before it can show as "not known". The page names such runs, but can't tell whose they were. If only a step in the middle can't be read, the run is listed, and the page says that its settings can't be shown. If the step that begins a search is missing, or a number of a try, it says how many tries that leaves out of the map. A try whose own step is missing can't be named, because nothing in the file tells of it. If every file after a run is gone, nobody can tell that there were more, only that the registry holds more tries. The picture shows the newest 12 runs. The page asks every ten seconds. Checking the logs takes longer the more is in them, so with a long record the numbers of a run that is going can be some minutes old.
@@ -150,7 +169,7 @@ Limits: the runs come from the files in `build/jobs/`. The registry counts every
 
 `registry/` holds every idea and every try, but not the rules and trades of a run: those are in `reports/` and `build/jobs/`. All of it exists only on your PC. The record can't be rebuilt, and making a result again costs a try. So the app copies them to a folder you choose. Until you choose one, every page says so in orange, and also if a copy failed or takes long. Take another drive, a USB stick, or a folder that your cloud program copies. It has to be your own and not shared: the results hold prices of single trades from Binance's data (Rule D5).
 
-- **When:** at each start of the app, after each saved idea or limit, after each run of your agent, also if the app is closed (not if Docker hung when you stopped it), and when you press the button on the Backup page.
+- **When:** at each start of the app, after each saved idea or limit, after each run, also if the app is closed (not if Docker hung when you stopped it), and when you press the button on the Backup page.
 - **What:** all logs (`*.jsonl`) and the most tries of your ideas and of all runs (`limits.json`), into `valain-backup/registry/` in the folder you chose. Your choice, and when each log was last copied, are in `registry/backup.json`, which isn't copied.
 - **The results too (P10.15):** `reports/practice/*.json`, `reports/verdicts/*.json` and `*.md`, `reports/rounds/*.md` and `build/jobs/*.jsonl`, into the same folders in `valain-backup/`. The pages (`.html`) stay out, because they have up to 10 MB each and the JSON has every number and trade.
   - A saved result never changes. So it is copied once, and if the two differ later, both stay and the page says so. The file of a job grows, like a log. A round file may change, so its newest version replaces the copy, unless it is empty. If it is shorter than the copy, that one is kept beside it as `NAME.md.before-TIME`.
@@ -168,4 +187,4 @@ Limits: the runs come from the files in `build/jobs/`. The registry counts every
 - Any website that is open in your browser can send requests to 127.0.0.1 too. So a request is refused if it names another host, comes from another website, or changes something without saying where it comes from (`Guard` in `server.py`).
 - A page may only load the app's own files and connect to Binance's public stream (`SAFE` in `server.py`). Scripts and styles inside a page are blocked, so text that somebody typed can never run.
 - It can't keep out other programs on your PC. Whatever runs there can send any request, and could also open the project folder itself.
-- `test_the_app_can_not_start_a_run`: the app imports no part of Valain that runs or judges anything. Of the job runner it knows only the module that reads the files of the jobs and can ask a run to stop.
+- `test_the_app_starts_a_run_only_through_the_gate`: the app imports no part of Valain that runs, tunes or judges anything, and asks the gate for one thing only, a backtest on practice days (D-043).

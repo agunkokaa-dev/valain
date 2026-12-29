@@ -39,17 +39,18 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 | **L3 Execution & cost** | Freqtrade base costs (fees, 1-candle delay, `--timeframe-detail`) + our overlay: square-root impact, real funding, mark-price liquidation + fees, 2× fee re-run | Freqtrade + **ours** | `costs/` | P5.2, P6.x |
 | **L4 Validation** | Freqtrade backtesting/hyperopt + bias gates + our walk-forward, DSR, PBO, decision rule | Freqtrade + **ours** | `engine/`, `validation/` | P3.1–P3.2, P5.1, P7.x |
 | **L5 Audit integrity** | Trial registry, dataset hashes, holdout vault, forward-test registry, certificate | **ours** | `registry/` | P3.3, P4.4, P8.2, L.1–L.3 |
-| Entry point | MCP server: the only way in | **ours** | `mcp_server/` | P8.x |
+| Gate | The only way to a run: checks it, writes the job down and starts the runner. The MCP server and the app both go through it (D-043) | **ours** | `gate/` | P10.26 |
+| Entry point | MCP server: the way in for agents | **ours** | `mcp_server/` | P8.x |
 | Job runner | Runs every backtest, hyperopt and verdict in a program of its own, one at a time (D-037) | **ours** | `jobs/` | P10.5 |
-| Screen | Local app: watch the market, save an idea, watch a run. It can't start one (D-035) | **ours** | `app/` | P10.x |
+| Screen | Local app: watch the market, save an idea, read its rules, start a backtest on practice days, watch it (D-035, D-043). It starts nothing else | **ours** | `app/` | P10.x |
 
 ## 4. Pipeline
 
 ```
- You / AI agent (Claude Code, Cursor)
+ You, in the app / AI agent (Claude Code, Cursor), through the MCP server
         │  DSL strategy (never Python)
         ▼
- MCP server ───── every call logged as a trial ─────►  Trial registry (L5, hash-chained)
+ Gate ─────────── every run logged as a trial ──────►  Trial registry (L5, hash-chained)
         │                                                     ▲
         ▼                                                     │ trial count
  DSL compiler (L2) → generated Freqtrade strategy class       │
@@ -96,6 +97,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── engine/               # adapter interface + freqtrade_adapter.py
 │   ├── validation/           # L4: walk-forward, dsr.py, pbo.py, verdict.py
 │   ├── registry/             # L5: trial registry, hashing
+│   ├── gate/                 # the only way to a run (D-043)
 │   ├── mcp_server/
 │   ├── jobs/                 # runs every job in a program of its own (D-037)
 │   └── app/                  # local web app, for this PC only (D-035)

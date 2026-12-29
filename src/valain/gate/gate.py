@@ -9,6 +9,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from valain import engine
 from valain.data_guard.universe import Period
 from valain.dsl.parser import Strategy
 from valain.engine.base import Config, check_config, is_real, log_folder
@@ -27,6 +28,7 @@ class Started:
     number: int
     what: str  # a line for people
     alone: bool  # whether it goes on without the program that asked for it
+    again: bool = False  # it was there already: somebody pressed Run twice
 
 
 class Gate:
@@ -35,10 +37,12 @@ class Gate:
         home: Path,
         coins: Mapping[str, Sequence[Period]],
         start_job: Callable[[Path, int], bool] = start_runner,
+        ready: Callable[[], str] = engine.ready,
     ) -> None:
         """home: the project folder. coins: when each coin of the research traded. start_job:
-        starts the runner, valain.jobs, and says if it goes on without us; tests have their own."""
-        self.home, self.coins, self.start_job = home, coins, start_job
+        starts the runner, valain.jobs, and says if it goes on without us. ready: what the engine
+        still needs from the human, if anything. Tests have their own of both."""
+        self.home, self.coins, self.start_job, self.ready = home, coins, start_job, ready
         self.registry = home / "registry"
 
     def backtest(
@@ -52,12 +56,20 @@ class Gate:
         wallet: float,
         most: int,
         idea: int | None,
+        seen: str | None = None,
+        newest: int | None = None,
     ) -> Started:
-        """One backtest with the default values of the rules. It counts as one try."""
+        """One backtest with the default values of the rules. It counts as one try.
+
+        seen: the fingerprint (DSL hash) of the rules that the human has read. Others are refused.
+        newest: the last job that the human knew of when they pressed Run, see start()."""
         strategy, config = self.prepare(source, snapshot, pairs, stake, wallet, most)
+        if seen is not None and strategy.hash() != seen:
+            raise Refused("the rules are not the ones that were read", "changed")
         days = period(first_day, last_day)
         covered(config, days)
-        return self.start("backtest", strategy, config, idea, lambda: 1, days=ends(days))
+        asked = {"days": ends(days)}
+        return self.start("backtest", strategy, config, idea, lambda: 1, newest, **asked)
 
     def prepare(
         self,
@@ -90,10 +102,12 @@ class Gate:
         config: Config,
         idea: int | None,
         needs: Callable[[], int],
+        newest: int | None = None,
         **asked: object,
     ) -> Started:
         """Write the job down and start the runner. One at a time: an engine run needs most of the
-        memory. needs: how many tries it takes, for the limits that the human has set."""
+        memory. needs: how many tries it takes, for the limits that the human has set. newest: if a
+        later job than this one asked for just the same, it is given back and nothing starts."""
         home, exam = self.home, asked.get("exam")
         what = f"{kind} {'on' if kind == 'verdict' else 'of'} {strategy.name}{self.named(idea)}"
         job = {
@@ -112,8 +126,12 @@ class Gate:
             "exam": None,
             **asked,
         }
+        if todo := self.ready():  # before anything is written: it would cost a failed job
+            raise Refused(f"{todo}. Nothing was started, and no try was used", "engine", todo=todo)
         (home / "build").mkdir(exist_ok=True)
         with locked(home / files.STARTING):  # two may ask at the same moment
+            if newest is not None and (same := _same(home, job, newest)):
+                return Started(same, str(job["what"]), alone=True, again=True)
             until = time.monotonic() + 2  # a runner that has just ended is gone in a moment
             while busy(home / files.RUNNING):
                 if time.monotonic() > until:
@@ -186,6 +204,17 @@ class Gate:
                 used=used,
                 most=most,
             )
+
+
+def _same(home: Path, job: Mapping[str, object], after: int) -> int | None:
+    """A job after this number that asked for the same."""
+    for n in files.numbers(home):
+        if n > after:
+            with suppress(ValueError):
+                asked = files.load(home, n, whole=False).asked
+                if all(asked.get(k) == v for k, v in job.items()):
+                    return n
+    return None
 
 
 def _newest(home: Path) -> tuple[int | None, str]:

@@ -233,6 +233,8 @@ def test_nothing_else_can_start_the_engine() -> None:
         (adapter, "_started", "run"),  # removes the container
         *((adapter, "_started", constant) for constant in ("PIPE", "STDOUT", "DEVNULL")),
         (adapter, "<module>", "Popen"),  # the type of a field
+        # Asks Docker if it is there, and starts no container (P10.26)
+        *((adapter, "ready", n) for n in ("run", "DEVNULL", "CREATE_NO_WINDOW", "TimeoutExpired")),
         *((runner, "start", name) for name in ("run", "DEVNULL")),
         (runner, "<module>", "CREATE_NO_WINDOW"),
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
