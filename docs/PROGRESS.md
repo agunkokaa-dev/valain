@@ -15,6 +15,20 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-28: P10.25, movement, playing it again, and the way to 3D (Claude Code)
+- Did: the human missed four things of the prototype. The account can be played again day by day beside the chart (before, a replay went through the five steps of a backtest in half a second). Research says at its top whether the strategy has a 3D picture, and goes to one. Figures, bars, dots, scores, test windows and the 3D hills move, in the new `motion.mjs`. Backtest says whether a run goes on now, and goes to it. In the app only `static/` changed: no new address and no package
+- Proof, for each part of "Done when":
+  - Every chosen day, and the page as it was afterwards: the P10.25 part of `backtest_check.mjs` (200 pictures from the first to the last day, also for one year; four ways to stop it; another run)
+  - Less motion: `motion_check.mjs`, `scene_check.mjs`, and headless Chrome with that setting: no movement was started on Research and Backtest
+  - The way to 3D from a strategy without it, also after "Flat", and if no run has it: `page_check.mjs`
+  - Headless Chrome on a copy of the real record: 118 dots fell once and only when seen, no error in the console. The largest run (3,468 trades) played with 14 ms for the slowest picture. A saved verdict that was fed in step by step showed as live
+- Found and fixed on the way: on Research the dots fell while the page was still loading, before anybody could see them
+- Found and fixed in the review before the merge: a click while the 3D hills grew left them half grown, so their heights were wrong; and every run that was opened added one more fall of the same dots
+- Not done: gliding rows on the Ideas page, because that list can't be sorted. At 390 pixels wide the run chooser of Backtest is 16 pixels too wide, as before
+- Status: Done
+- Decisions: D-042
+- Next: P10.24 waits for 10 saved ideas with runs (D-041)
+
 ## 2026-12-28: P10.22, the claim beside the result (Claude Code)
 - Did: the Ideas page shows the claim of an idea in the parts of the form, with "Wrong if" marked, beside each of its runs with result, just holding and a link. The six steps are gone. `parts()` in `words.mjs` takes a text apart, and `/api/research` sends the sentence of a verdict too
 - Proof, for each line of "Done when":

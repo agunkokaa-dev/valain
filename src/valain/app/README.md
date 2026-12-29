@@ -99,7 +99,10 @@ From top to bottom:
 - **What costs did to it:** the price move, then each cost. A backtest saves no single costs, so there they are one figure, and so they are if the report of a verdict is gone. The result at double fees comes from the run's own test at double fees.
 - **Among random rules (P10.21):** a finished backtest with the same coins, days, candle length and money as the check of P7.12 is shown among its random rules, 34 of 90 of which earned money too. A verdict, a search and any other backtest get none, because the comparison would not be fair. It is one more reason for doubt and no check: the more ideas you try, the easier it is to be above most of them. So no page says of a single run that it is better than chance.
 - **All trades as a table**, folded, 60 at a time.
-- **The log**, folded. "Watch it run again" plays it.
+- **"Watch it run again"** beside the account plays all of it, or the chosen period, in 10 seconds, day by day. It only covers what comes later: nothing is run and nothing is worked out anew. A click, an arrow key or "Stop" ends it.
+- **The log**, folded. A verdict or a search can be replayed there step by step, with every combination it tried.
+- **Whether a run goes on now** is said at the top, with a button that goes to it. The app can't start one (D-035).
+- **Movement (P10.25):** lines draw themselves, figures run to their new number, bars grow from the length they had, and dots fall when they are first seen (`motion.mjs`). The page is complete underneath from the start, and nothing moves if your system asks for less motion.
 
 **While it goes** the page says which window it is at, how many combinations it has tried and how the account does. The trades come at the end. "Hide results until the end" takes the results off the page, so that a bad start doesn't tempt you to stop. **"Stop this run"** ends it within seconds, and nothing continues it. All it tried so far stays in the record and counts.
 

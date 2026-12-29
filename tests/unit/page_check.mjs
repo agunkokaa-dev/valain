@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { browser } from './browser.mjs';
 
 const [folder, tmp] = process.argv.slice(2), text = (...at) => readFileSync(join(...at), 'utf8');
-const { count, money, values } = await import(pathToFileURL(join(folder, 'runs.mjs'))), { exact, ratio } = await import(pathToFileURL(join(folder, 'tries.mjs')));
+const { count, money, values } = await import(pathToFileURL(join(folder, 'runs.mjs'))), { exact, ratio, solid } = await import(pathToFileURL(join(folder, 'tries.mjs')));
 const [told, job] = ['told', 'job'].map((name) => JSON.parse(text(tmp, name + '.json')));
 
 const wait = setTimeout, { page, $, seen, asked, saved, heard, state, start, said } = browser(folder, 'research.html', tmp, '#1');
@@ -241,6 +241,15 @@ assert.deepEqual([said('title'), $('runs').children.map((row) => Number.parseInt
     state.answers = silent; $('twin').onchange({ target: { value: '3' } }); assert.deepEqual([seen('twins-over'), said('twins-lost')], [false, '']); await rest(); assert.ok(!seen('twins-over') && said('twins-lost').startsWith('The account of the idea can’t be shown: The Valain app doesn’t answer.') && !said('twins-lost').includes('files')); await again(with_); await rest(); assert.deepEqual([seen('twins-over'), tags(), said('twins-lost')], [true, ['Idea', 'No. 3', 'No. 33', 'No. 63'], '']); await pick(2); await again(now); }
   await pick(1); assert.ok(!seen('twins-over')); $('twin').onchange({ target: { value: '2' } }); await pick(1); assert.ok(!seen('twins-over')); // an answer that comes too late is for another idea
   $('which').onchange({ target: { value: '1' } }); await rest(); assert.equal($('twin').children.findIndex((o) => o.selected), 0); $('which').onchange({ target: { value: 'crowded_side' } }); await rest(); assert.ok(seen('twins-over')); $('which').onchange({ target: { value: '1' } }); await again(all);
+}
+/* P10.25: the way to 3D, from a strategy that has it and from one that hasn't */
+{
+  const jumps = []; $('map').scrollIntoView = () => jumps.push('map'); const base = told.runs.find((r) => r.number === job.number), plain = { ...base, number: 41, kind: 'backtest', strategy: 'plain_one', idea: null, reason: null }, one = { ...base, number: 40, strategy: 'turning', idea: null, source: base.source }, now_ = (runs) => ({ ...all, '/api/research': { ...told, ideas: [], runs }, '/api/jobs/40': { ...job, number: 40 }, '/api/jobs/41': { steps: [] } });
+  location.hash = 'plain_one'; await again(now_([plain, one])); assert.deepEqual([seen('way'), seen('see-3d'), said('see-3d'), said('why-3d')], [true, true, 'Go to one in 3D', 'No 3D here: that needs a verdict or a search with one or two tuned values, and these runs aren’t one.']);
+  $('see-3d').onclick(); await settled_(); await settled_(); assert.deepEqual([said('title'), said('why-3d'), said('see-3d'), seen('solid'), jumps, document.activeElement === $('space')], ['turning', 'Run 40 tried many settings, so you can turn them in 3D.', 'See it in 3D', true, ['map'], true]);
+  $('in-flat').onclick(); assert.ok(!seen('solid')); $('see-3d').onclick(); await settled_(); assert.deepEqual([seen('solid'), jumps.length], [true, 2]); // also after "Flat"
+  await again(now_([plain])); location.hash = 'plain_one'; await settled_(); assert.deepEqual([seen('see-3d'), said('why-3d').endsWith('and no run is one yet.')], [false, true]);
+  for (const [n, kind, state_, has] of [[0, 'verdict', 'done', false], [1, 'verdict', 'done', true], [1, 'hyperopt', 'done', false], [2, 'hyperopt', 'done', true], [2, 'verdict', 'done', true], [2, 'backtest', 'done', false], [2, 'verdict', 'running', false], [3, 'verdict', 'done', false]]) assert.equal(solid({ kind, state: state_, source: Array.from({ length: n }, (_, i) => 'let v' + i + ' = ??(1..9, default 2)').join('\n') }), has, [n, kind, state_].join(' '));
 }
 /* No runs at all: a sentence, and no map of a run that was shown before */
 location.hash = '1'; await again({ ...all, '/api/research': { ...told, runs: [] } });

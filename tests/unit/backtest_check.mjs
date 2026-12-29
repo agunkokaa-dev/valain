@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { browser } from './browser.mjs';
 
 const [folder, tmp] = process.argv.slice(2), told = JSON.parse(readFileSync(join(tmp, 'told.json'), 'utf8')), load = (name) => import(pathToFileURL(join(folder, name)));
-const { account, around, cut, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, placed, scale, totals, within } = await load('account.mjs'), { count, day, money, read, span } = await load('runs.mjs');
+const { account, periods, around, cut, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, placed, scale, totals, within } = await load('account.mjs'), { count, day, money, read, span } = await load('runs.mjs');
 const near = (a, b, room = 1e-9) => assert.ok(Math.abs(a - b) <= room, a + ' is not ' + b);
 
 /* ---------- the arithmetic, against numbers worked out by hand ---------- */
@@ -226,6 +226,27 @@ const live = part(until('tested'), {}); const m = await open(live, judged.result
 $('watch').onclick(); assert.ok(seen('playing') && !seen('stopping') && !seen('trade')); $('slider').oninput({ target: { value: String(until('try', 3)) } }); assert.equal(said('word'), 'Window 1 of 2, learning'); assert.ok(said('more').startsWith('A replay'));
 /* A window that is chosen in the replay has no result again when it is wound back */
 $('slider').oninput({ target: { value: String(judged.job.steps.length) } }); $('wins').children[1].onclick(); assert.ok(said('read').startsWith('Window 2')); $('slider').oninput({ target: { value: String(until('tested')) } }); assert.ok(!said('read').includes('0.00'), said('read')); $('periods').children[0].onclick(); $('result').onclick(); assert.equal(said('word'), 'PRACTICE'); check(judged);
+
+/* P10.25: the account day by day, in 10 seconds. It covers what comes later, says each day as the picture does, and leaves everything as it was. */
+{
+  await open(backtest.job, backtest.result); assert.ok(seen('film') && !seen('again')); // a backtest has no combinations to go through
+  const own = [...state.ticks], film = () => state.ticks.filter((t) => !own.includes(t)), a = account(read(backtest.job, backtest.job.steps), backtest.job.wallet), before = [figures(), $('account').all().length, said('read')], days = new Set(), covered = [];
+  const line = (d) => day(date(d)) + ': account ' + money(a.sums[d - a.first]) + ' USDT, ', run = (from, to) => { let shown_ = 0; while (film().length) { const d = [...Array(to - from + 1).keys()].map((i) => from + i).find((n) => said('read').startsWith(line(n))); assert.ok(d >= from && d <= to, said('read')); days.add(d); covered.push(Number.parseFloat($('lanes').style['--cut'])); assert.equal(film().length, 1); film()[0](); shown_ += 1; } return shown_; };
+  $('film').onclick(); assert.deepEqual([said('film'), $('lanes').className], ['Stop', 'lanes film']); $('over').onpointermove(e(5)); $('over').onpointerleave(); $('over').onblur(); // the mouse doesn't disturb it
+  const frames = run(a.first, a.first + a.days.length - 1); assert.deepEqual([frames, Math.min(...days), Math.max(...days)], [200, a.first, a.first + a.days.length - 1]); assert.ok(covered.every((v, i) => !i || v <= covered[i - 1]) && covered[0] > 90 && covered.at(-1) === 0);
+  assert.deepEqual([said('film'), $('lanes').className, figures(), $('account').all().length, said('read')], ['Watch it run again', 'lanes', ...before]);
+  days.clear(); $('periods').children[1].onclick(); const [, from, to] = periods(a)[0]; $('film').onclick(); run(from, Math.min(to, a.first + a.days.length - 1)); assert.deepEqual([Math.min(...days), Math.max(...days)], [from, Math.min(to, a.first + a.days.length - 1)]); // only the chosen period
+  for (const stop of [() => $('film').onclick(), () => $('periods').children[0].onclick(), () => $('over').onpointerdown(e(400)), () => $('over').onkeydown({ key: 'ArrowRight', preventDefault() {} })]) { $('film').onclick(); assert.equal(film().length, 1); stop(); assert.deepEqual([film().length, said('film'), $('lanes').className], [0, 'Watch it run again', 'lanes']); }
+  $('film').onclick(); await open(part(until('tested'))); assert.deepEqual([film().length, seen('film'), $('lanes').className], [0, false, 'lanes']); // another run, and one that goes on has nothing to repeat
+  await open(judged.job, judged.result); assert.ok(seen('film') && seen('again'));
+}
+/* Whether a run goes on now, and the way to it. It is not told while one looks at that very run. */
+{
+  const [on, exam] = [{ ...backtest.job, number: 900, state: 'running' }, { number: 901, state: 'running', exam: 2, strategy: 'secret' }].map(({ steps, ...j }) => j), told_now = async (first) => { await open(backtest.job, backtest.result); state.answers['/api/jobs'].jobs.unshift(...first); await tick(6); return [seen('going'), seen('see'), said('going-said')]; };
+  const [there, see, idle] = await told_now([]); assert.deepEqual([there, see], [true, false]); assert.ok(idle.startsWith('Nothing is running now. Your agent starts the runs') && idle.endsWith('Each run is a try and counts.'));
+  assert.deepEqual(await told_now([exam]), [true, true, 'Exam 2 is going on now.']); assert.deepEqual(await told_now([on]), [true, true, 'Run 900, ' + on.strategy + ', is going on now.']);
+  state.answers['/api/jobs/900?after=0'] = { ...on, time: new Date().toISOString(), steps: [] }; $('see').onclick(); await rest(); await tick(6); assert.deepEqual([said('title'), seen('going')], ['Live: ' + on.strategy, false]);
+}
 
 /* Failed, stopped by the human, or its program died: it says so, and what is known stays */
 for (const [st, tail, word, why] of [['failed', [{ event: 'end', state: 'failed', why: 'no Docker' }], 'It failed', 'Why: no Docker. All its tries'], ['stopped', [{ event: 'end', state: 'stopped' }], 'It was stopped', 'You stopped it. All its tries'], ['stopped', [], 'It was stopped', 'The program that did it has ended. All its tries']]) {

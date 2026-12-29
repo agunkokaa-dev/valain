@@ -329,10 +329,17 @@ summary::before{content:"▸";width:22px}
 .log .head{color:#fff;font-weight:600}
 .log .violet{color:var(--buy)}
 .log .orange{color:var(--warn)}
+.going{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:14px;color:var(--soft)}
+.going b{position:relative;width:10px;height:10px;border-radius:50%;background:var(--edge)}
+.going.on{color:var(--text)}
+.going.on b{background:var(--buy)}
+/* The account day by day: what comes later is covered (P10.25) */
+.film .plot svg{clip-path:inset(-20px var(--cut) -20px -20px);animation:none}
+.film .ring{display:none}
 /* The lines draw themselves once when a run opens, and the last day of a run that goes on beats. Nothing moves for somebody who asked for less motion. */
 @media (prefers-reduced-motion:no-preference){
 .fresh svg{animation:drawn .9s ease-out}
-.beat::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--buy);animation:beat 1.7s ease-out infinite}
+:is(.beat,.going.on b)::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--buy);animation:beat 1.7s ease-out infinite}
 }
 @keyframes drawn{from{clip-path:inset(-20px 100% -20px -20px)}to{clip-path:inset(-20px)}}
 @keyframes beat{from{opacity:.9}to{opacity:0;transform:scale(3.4)}}

@@ -1,5 +1,6 @@
 /* The Ideas page (P10.3, P10.22): what each idea claims, beside what its runs said. */
 import { $, ask, button, clock, ended, make, say, show } from '/static/page.mjs';
+import { rise } from '/static/motion.mjs';
 import { KINDS, coins, money } from '/static/runs.mjs';
 import { gone, nothing, result } from '/static/tries.mjs';
 import { lost, next, parts, short, total, where } from '/static/words.mjs';
@@ -43,6 +44,6 @@ addEventListener('hashchange', () => { chosen = asked(); kind = 'All'; if (ideas
 const later = ask('/api/research'), j = await ask('/api/ideas'); // the ideas don't wait for the runs
 if (j.error) say('problem', j.error);
 else {
-  ideas = j.ideas.reverse(); draw(); say('total', total(j)); say('problem', lost(j));
+  ideas = j.ideas.reverse(); draw(); rise(); say('total', total(j)); say('problem', lost(j));
   const told = await later; if (told.error) why = 'Its runs can’t be shown: ' + ended(told.error); else { runs = told.runs; missing = told.gone ?? []; } if (one) claimed();
 }

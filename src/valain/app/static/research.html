@@ -17,7 +17,8 @@
 <p class="warn" id="problem" role="alert"></p>
 <p id="none" hidden>No ideas and no runs yet. Save an idea on the <a href="/">Live market</a> page, and let your agent try it.</p>
 <div id="idea" class="page inner" hidden>
-<div class="name"><h2 id="title"></h2><p class="soft" id="seen"></p><p id="reason"></p></div>
+<div class="name"><h2 id="title"></h2><p class="soft" id="seen"></p><p id="reason"></p>
+<p class="going" id="way" hidden><span id="why-3d"></span><button type="button" class="plain" id="see-3d" hidden></button></p></div>
 
 <section aria-label="Which data has been used" class="days">
 <div class="practice"><h3><span>Practice</span><span>up to 2023</span></h3><p id="used"></p></div>
@@ -36,7 +37,7 @@
 <div id="over" hidden><h4>Accounts after real costs, USDT</h4>
 <p class="soft" id="unlike" hidden>These runs didn’t all have the same days, coins and data, so this is no fair comparison.</p>
 <p class="read" id="over-read"></p>
-<div class="lanes"><div class="plot high laid" id="laid"></div><div class="plot years" id="laid-years" aria-hidden="true"></div>
+<div class="lanes"><div class="plot high laid fresh" id="laid"></div><div class="plot years" id="laid-years" aria-hidden="true"></div>
 <div class="touch" id="laid-touch" tabindex="0" role="group" aria-label="The accounts of the ticked runs. The left and right arrow keys read them day by day, with Shift month by month."><i class="cross" id="laid-cross" hidden></i></div></div></div>
 <p id="norun">No run yet. Your agent starts them.</p>
 <p class="soft" id="gone"></p>
@@ -109,7 +110,7 @@
 <div class="axes"><label>One of Claude’s ideas and its three random twins <select id="twin"></select></label></div>
 <p class="soft">A twin has the same sides, stop, longest time and number of conditions as the idea. Its conditions were drawn at random. They have a ring above.</p>
 <div class="twins"><div class="bars" id="twins"></div>
-<div id="twins-over" hidden><h4>Their accounts after real costs, USDT</h4><div class="plot high laid" id="twins-laid"></div><div class="plot years" id="twins-laid-years" aria-hidden="true"></div></div></div>
+<div id="twins-over" hidden><h4>Their accounts after real costs, USDT</h4><div class="plot high laid fresh" id="twins-laid"></div><div class="plot years" id="twins-laid-years" aria-hidden="true"></div></div></div>
 <p class="soft" id="twins-lost"></p>
 </section>
 <div class="two" id="ceiling" hidden>

@@ -65,7 +65,7 @@ assert.equal(hit(() => [0, 0, 0], [], 1, 1), null); { const two = [{ at: [0.5, 1
 same(sorted(SIDE, [0.5, 1, 0], (z) => [0, 0, z]), [0, 0.5, 1]); same(sorted({ yaw: Math.PI, pitch: 0 }, [0.5, 1, 0], (z) => [0, 0, z]), [1, 0.5, 0]); // the back is painted first
 
 /* ---------- the canvas ---------- */
-const place = mkdtempSync(join(tmpdir(), 'turn')); writeFileSync(join(place, 'package.json'), '{"type":"module"}'); for (const name of ['turn.mjs', 'scene.mjs', 'runs.mjs']) writeFileSync(join(place, name), readFileSync(join(folder, name), 'utf8').replaceAll("'/static/", "'./"));
+const place = mkdtempSync(join(tmpdir(), 'turn')); writeFileSync(join(place, 'package.json'), '{"type":"module"}'); for (const name of ['turn.mjs', 'scene.mjs', 'runs.mjs', 'motion.mjs']) writeFileSync(join(place, name), readFileSync(join(folder, name), 'utf8').replaceAll("'/static/", "'./"));
 const frames = [], heard = {}; let turns = 0; let still = false, wide = 800; Object.assign(globalThis, { requestAnimationFrame: (f) => { frames.push(f); }, matchMedia: (q) => ({ matches: still && q.includes('reduce') }), addEventListener: (name, does) => { heard[name] = does; }, devicePixelRatio: 2 });
 const { space } = await import(pathToFileURL(join(place, 'turn.mjs'))), g = brush(20), texts = () => g.did.filter(([what]) => what === 'text').map((d) => d[2]);
 const holder = {}, canvas = { getContext: () => g, getBoundingClientRect: () => ({ x: 10, y: 20, width: wide, height: 400 }) }, buttons = ['left', 'right', 'side', 'above', 'start'].map((turn) => ({ dataset: { turn } })), picks = [], it = space(holder, canvas, buttons, (t) => picks.push(t), () => { turns += 1; });
@@ -86,6 +86,16 @@ same(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].map((k) => key(k
 press('above'); same([frames.length, it.look() === ABOVE], [1, false]); frames.shift()(performance.now() + 100); const half = it.look().pitch; assert.ok(half > 0.1 && half < Math.PI / 2 && frames.length === 1); frames.shift()(performance.now() + 9999); same([it.look(), frames.length], [ABOVE, 0]);
 /* Pressed twice on the way: two steps, not one and a half */
 { press('start'); frames.shift()(performance.now() + 9999); const was = it.look().yaw; press('right'); frames.shift()(performance.now() + 100); press('right'); while (frames.length) frames.shift()(performance.now() + 9999); near(it.look().yaw, was + 0.96); }
+/* P10.25: a run that is seen for the first time grows out of the ground and turns to its place, once. A key on the way leaves it whole. A quick drag swings on, a slow one doesn't. */
+{
+  let look = null; globalThis.IntersectionObserver = class { constructor(tell) { this.tell = tell; } observe() { look = () => this.tell([{ isIntersecting: true }]); } disconnect() {} }; const step = (ms) => frames.shift()(performance.now() + ms), tall = () => { const x = it.where({ at: [0.5, 1, 0.5] })[1], y = it.where({ at: [0.5, 0, 0.5] })[1]; return y - x; };
+  it.show({ ...what, run: 1 }); same(it.look(), START); const full = tall(); look(); step(0); assert.ok(tall() < full / 10 && it.look().yaw < START.yaw - 0.5); step(600); const mid = tall(); assert.ok(mid > full / 10 && mid < full * 1.1); step(9999); same([it.look(), frames.length], [START, 0]); near(tall(), full);
+  look = null; it.show({ ...what, run: 1 }); same(look, null); it.show({ ...what, run: 2 }); look(); step(0); key('ArrowLeft'); const now_ = tall(); step(9999); near(tall(), now_); assert.ok(now_ > full / 2 && frames.length === 0);
+  it.show({ ...what, run: 4 }); look(); step(0); assert.ok(tall() < full / 10); const half = g.painted; holder.onpointerdown({ ...finger(100, 100), timeStamp: 0 }); assert.ok(g.painted > half && tall() > full / 2); holder.onpointercancel(finger(100, 100)); while (frames.length) step(9999); // a click on the way too: a hill that stays half grown would show a wrong height
+  const drag = (ms) => { holder.onpointerdown({ ...finger(100, 100), timeStamp: 0 }); holder.onpointermove({ ...finger(140, 100), timeStamp: 20 }); const was = it.look().yaw; holder.onpointerup({ ...finger(140, 100), timeStamp: 20 + ms }); while (frames.length) step(9999); return it.look().yaw - was; };
+  holder.onpointerup({}); // let go without having pressed: nothing happens
+  press('start'); step(9999); assert.ok(drag(10) > 0.5); press('start'); step(9999); same(drag(500), 0); still = true; same(drag(10), 0); look = null; it.show({ ...what, run: 3 }); same(look, null); still = false; delete globalThis.IntersectionObserver; it.show({ ...what, run: undefined });
+}
 press('side'); key('ArrowDown'); const held = it.look(); frames.shift()(performance.now() + 9999); same([it.look(), frames.length], [held, 0]);
 still = true; for (const [turn, view] of [['side', SIDE], ['above', ABOVE], ['start', START]]) { press(turn); same(it.look(), view); } press('left'); assert.ok(it.look().yaw < START.yaw); press('right'); near(it.look().yaw, START.yaw); same(frames.length, 0);
 /* What is painted: each thing in its colour, at the place that the camera gives, and what is nearer after what is farther */

@@ -1,18 +1,19 @@
 /* The 3D picture of the settings (P10.23): a canvas that paints what scene.mjs works out, and the ways to turn it. */
 import { ABOVE, SIDE, START, between, camera, front, hit, sorted, tilted } from '/static/scene.mjs';
+import { seen, still } from '/static/motion.mjs';
 
-const VIOLET = '122,99,255', WHITE = '244,242,251', GREY = '168,163,184', ORANGE = '#ffa24d', STEP = 0.16, GLIDE = 380;
+const VIOLET = '122,99,255', WHITE = '244,242,251', GREY = '168,163,184', ORANGE = '#ffa24d', STEP = 0.16, GLIDE = 380, RISE = 1300;
 const VIEWS = { left: (v) => tilted(v, -3 * STEP, 0), right: (v) => tilted(v, 3 * STEP, 0), side: () => SIDE, above: () => ABOVE, start: () => START };
 
 /* holder: gets the keys and the mouse, canvas: inside it, buttons: each with the name of a view in data-turn. picked: is called with the try that was clicked, touched: whenever it is turned. */
 export function space(holder, canvas, buttons, picked, touched = () => {}) {
-  const g = canvas.getContext('2d'); let now = null, view = START, see = null, from = null, gliding = 0, goal = null; // goal: where it glides to
-  /* now: { scene, x and z: { marks: [{ value, at }], name }, id and window of the chosen try, near: its neighbours } */
+  const g = canvas.getContext('2d'); let now = null, view = START, see = null, from = null, gliding = 0, goal = null, grow = 1, risen = null; // goal: where it glides to, grow: how far the hills have grown out of the ground, risen: the run whose hills did
+  /* now: { run, scene, x and z: { marks: [{ value, at }], name }, id and window of the chosen try, near: its neighbours } */
   function paint() {
     if (!now || holder.hidden) return; const box = canvas.getBoundingClientRect(), W = Math.floor(box.width), H = Math.floor(box.height), dpr = Math.min(3, globalThis.devicePixelRatio || 1); if (!W || !H) return;
     if (canvas.width !== W * dpr || canvas.height !== H * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = g.lineCap = 'round'; g.font = '13px "IBM Plex Sans", system-ui, sans-serif';
-    const { scene } = now; see = camera(view, scene, W, H);
+    const { scene } = now, flat_ = camera(view, scene, W, H); see = grow === 1 ? flat_ : ([x, y, z]) => flat_([x, y * grow, z]);
     const way = (points, closed) => { g.beginPath(); for (const p of points) { const [x, y] = see(p); g.lineTo(x, y); } if (closed) g.closePath(); }, line = (points, colour, wide = 1) => { way(points); g.strokeStyle = colour; g.lineWidth = wide; g.stroke(); };
     const flat = (y) => [[0, y, 0], [1, y, 0], [1, y, 1], [0, y, 1]], round = (at, r, colour, ring) => { const [x, y] = see(at); g.beginPath(); g.arc(x, y, r, 0, 7); g[ring ? 'strokeStyle' : 'fillStyle'] = colour; if (ring) { g.lineWidth = ring; g.stroke(); } else g.fill(); };
     const lit = (it) => it.window === null || it.window === undefined || it.window === now.window, tone = (side) => side > 0 ? VIOLET : WHITE;
@@ -48,19 +49,23 @@ export function space(holder, canvas, buttons, picked, touched = () => {}) {
     if (view.pitch < 1.35) { const corner = [[0, 0], [0, 1], [1, 0], [1, 1]].reduce((a, b) => see([b[0], 0, b[1]])[0] < see([a[0], 0, a[1]])[0] ? b : a); for (const m of now.y) put(m.text, [corner[0], m.value, corner[1]], undefined, [-8, 4], 'right'); const [a, b] = [scene.low, scene.high].map((y) => see([corner[0], y, corner[1]])); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = '#5a5470'; g.lineWidth = 1; g.stroke(); }
     if (scene.luck !== null) put(now.said, [0.5, scene.luck, 0], ORANGE, [0, -7]);
   }
-  const still = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function go(to) {
-    touched(); const start = view, began = performance.now(), mine = ++gliding; if (still()) { view = to; paint(); return; }
+    halt(); touched(); const start = view, began = performance.now(), mine = ++gliding; if (still()) { view = to; paint(); return; }
     goal = to;
     const frame = (time) => { if (mine !== gliding) return; const t = Math.max(0, Math.min(1, (time - began) / GLIDE)); view = between(start, to, t); paint(); if (t < 1) requestAnimationFrame(frame); else goal = null; }; requestAnimationFrame(frame);
   }
-  const halt = () => { gliding += 1; goal = null; }, at = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
-  holder.onpointerdown = (e) => { if (e.button || from) return; halt(); from = { id: e.pointerId, x: e.clientX, y: e.clientY, view, moved: false }; holder.setPointerCapture?.(e.pointerId); };
-  holder.onpointermove = (e) => { if (from?.id !== e.pointerId || !from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; from.moved ||= Math.hypot(dx, dy) > 4; if (from.moved) { touched(); view = tilted(from.view, dx * 0.008, dy * 0.006); paint(); } };
-  holder.onpointerup = (e) => { if (from?.id !== e.pointerId) return; const was = from; from = null; if (!was || was.moved || !see) return; const there = front(view, see, now.scene.shapes, ...at(e)); picked(hit(see, now.scene.tries.filter((t) => there === null || t.window === there), ...at(e))); }; // a ridge hides what is behind it
+  /* A run is seen for the first time: its hills grow while it turns to where it stays */
+  function rise() {
+    if (!now || holder.hidden) return; halt(); const began = performance.now(), mine = gliding; goal = START;
+    const frame = (time) => { if (mine !== gliding) return; const t = Math.max(0, Math.min(1, (time - began) / RISE)), left = (1 - t) ** 3; grow = 1 - left; view = left ? tilted(START, -0.75 * left, -0.16 * left) : START; paint(); if (t < 1) requestAnimationFrame(frame); else goal = null; }; requestAnimationFrame(frame);
+  }
+  const halt = () => { gliding += 1; goal = null; grow = 1; }, at = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.x, e.clientY - b.y]; };
+  holder.onpointerdown = (e) => { if (e.button || from) return; const half = grow < 1; halt(); if (half) paint(); from = { id: e.pointerId, x: e.clientX, y: e.clientY, view, moved: false, spin: 0, last: e.clientX, time: e.timeStamp }; holder.setPointerCapture?.(e.pointerId); };
+  holder.onpointermove = (e) => { if (from?.id !== e.pointerId || !from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; from.moved ||= Math.hypot(dx, dy) > 4; if (from.moved) { touched(); view = tilted(from.view, dx * 0.008, dy * 0.006); paint(); } from.spin = (e.clientX - from.last) / Math.max(1, e.timeStamp - from.time); from.last = e.clientX; from.time = e.timeStamp; };
+  holder.onpointerup = (e) => { if (from?.id !== e.pointerId) return; const was = from; from = null; if (!was) return; if (was.moved && !still() && e.timeStamp - was.time < 60 && Math.abs(was.spin) > 0.15) { go(tilted(view, Math.max(-1, Math.min(1, was.spin * 0.6)), 0)); return; } if (was.moved || !see) return; const there = front(view, see, now.scene.shapes, ...at(e)); picked(hit(see, now.scene.tries.filter((t) => there === null || t.window === there), ...at(e))); }; // a ridge hides what is behind it
   holder.onpointercancel = (e) => { if (from?.id === e.pointerId) from = null; };
   holder.onkeydown = (e) => { const [right, down] = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }[e.key] ?? []; if (right === undefined || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); halt(); touched(); view = tilted(view, right, down); paint(); };
   for (const b of buttons) b.onclick = () => go(VIEWS[b.dataset.turn](goal ?? view)); // pressed again on the way: from where it goes to
   addEventListener('resize', paint);
-  return { show(what) { now = what; paint(); }, paint, look: () => view, where: (t) => see(t.at) };
+  return { show(what) { now = what; if (what.run !== risen) { risen = what.run; halt(); view = START; seen(holder, rise); } paint(); }, paint, look: () => view, where: (t) => see(t.at) };
 }

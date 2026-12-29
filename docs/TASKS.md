@@ -146,6 +146,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.22 | Ideas page: the claim in its parts, beside what the runs said | Done | Claude Code 2026-12-28 | — | P10.21 | A text of the form comes back in its parts, letter for letter; an older free text is shown whole | — | docs/plan-redesign.md §6 |
 | P10.23 | Research page: the tries in 3D, window by window or as a landscape of two settings | Done | Claude Code 2026-12-28 | — | P10.20 | Each height equals its saved step; 3D and flat say the same words; it works with the keyboard alone | — | docs/plan-redesign.md §4. Only where every height is one saved try (D-041) |
 | P10.24 | Ideas page: which building blocks each idea uses | Blocked | | — | P10.22 | To be written when it starts | — | Waits for 10 saved ideas with runs (D-041) |
+| P10.25 | Movement as in the prototype, the account played again day by day, a way to 3D, and a line that says if a run goes on | Done | Claude Code 2026-12-28 | — | P10.22 | Playing it again goes through every chosen day and leaves the page as it was; nothing moves if the system asks for less motion; the way to 3D works from any strategy | — | D-042 |
 
 ## V: Validation (human-owned)
 
