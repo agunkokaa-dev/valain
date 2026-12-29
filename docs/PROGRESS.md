@@ -23,6 +23,7 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
   - The way to 3D from a strategy without it, also after "Flat", and if no run has it: `page_check.mjs`
   - Headless Chrome on a copy of the real record: 118 dots fell once and only when seen, no error in the console. The largest run (3,468 trades) played with 14 ms for the slowest picture. A saved verdict that was fed in step by step showed as live
 - Found and fixed on the way: on Research the dots fell while the page was still loading, before anybody could see them
+- Found and fixed in the review before the merge: a click while the 3D hills grew left them half grown, so their heights were wrong; and every run that was opened added one more fall of the same dots
 - Not done: gliding rows on the Ideas page, because that list can't be sorted. At 390 pixels wide the run chooser of Backtest is 16 pixels too wide, as before
 - Status: Done
 - Decisions: D-042

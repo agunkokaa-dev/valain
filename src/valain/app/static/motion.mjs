@@ -4,10 +4,11 @@ import { money } from '/static/runs.mjs';
 export const still = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 export const move = (e, frames, time = 380, wait = 0) => { if (!still()) e?.animate?.(frames, { duration: time, delay: wait, easing: 'cubic-bezier(.22,.8,.24,1)', fill: 'backwards' }); };
 
-/* Once, when this part comes into view */
+/* Once, when this part comes into view. Asked again before that, only the last one counts. */
+const eyes = new WeakMap();
 export function seen(box, play) {
   if (still() || !globalThis.IntersectionObserver) return;
-  const eye = new IntersectionObserver((found) => { if (found.some((f) => f.isIntersecting)) { eye.disconnect(); play(); } }); eye.observe(box);
+  const eye = new IntersectionObserver((found) => { if (found.some((f) => f.isIntersecting)) { eye.disconnect(); play(); } }); eyes.get(box)?.disconnect(); eyes.set(box, eye); eye.observe(box);
 }
 /* The page opens: its parts rise one after the other */
 export function rise() {

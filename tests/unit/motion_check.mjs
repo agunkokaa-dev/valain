@@ -36,5 +36,8 @@ grown(rows, () => { rows.all = [bar('b', 'lost', '10%', '40%'), bar('a', 'won', 
 const dots = { grey: Array.from({ length: 88 }, () => animated({})), claude: Array.from({ length: 30 }, () => animated({})) }; dropped({ querySelectorAll: (q) => dots[q.replace('path.', '')] ?? [] }); look();
 assert.equal(ran.length, 118); assert.ok(ran.every(([, how]) => how.at(-1).transform === 'none' && how.at(-1).opacity === 1)); const last = ran.slice(0, 88).at(-1)[2].delay, first = ran[88][2].delay; assert.ok(first >= last); assert.ok(Math.max(...ran.map(([, , w]) => w.delay + w.duration)) < 3000);
 
+/* Drawn again before it was seen: it still moves once */
+const part = {}; let moved = 0; seen(part, () => { moved += 1; }); seen(part, () => { moved += 1; }); for (const [, eye] of eyes.splice(0)) if (!eye.off) eye.tell([{ isIntersecting: true }]); assert.equal(moved, 1);
+
 calm = true; assert.ok(still()); seen({}, assert.fail); assert.equal(eyes.length, 0);
 console.log('OK');
