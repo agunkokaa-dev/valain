@@ -15,6 +15,21 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-29: P10.26 to P10.28, the Run button, the Rules page and Claude Code in the app (Claude, cloud)
+- Did: goals 1 to 3 of the human's plan "Claude Code and the Run button in Valain", one commit each. They are in one pull request, because each needs the one before
+  - P10.26: the checks of a run moved out of the MCP server into `gate/`, first and with every test unchanged. Then the page "Work on an idea" with Run, watch and answer, for examples and the rules of earlier runs. It sends no rules, only where they are and their fingerprint
+  - P10.27: `dsl/words.py` says any rules in plain words, written from the code. An agent hands rules in with the new tool `hand_in_draft`, and the page marks what the agent says it added
+  - P10.28: `agent/`, the only place that starts Claude Code, with a lock test. The chat stays closed until that test has passed on the PC
+- Proof, for each line of "Done when":
+  - The same job for the same rules: `test_the_app_and_the_agent_start_the_same_job`. Refused: `test_exam_days_and_the_holdout_are_refused`, `test_one_run_at_a_time`, `test_two_presses_are_one_run`, `test_another_website_cannot_press_run`
+  - Every example in plain words: `test_every_example_reads_correctly`. And 1,200 random rules, each with small changes: the same words always mean the same signals (`test_the_words_say_what_the_rules_do`). Unread: `test_changed_rules_cannot_be_run_unread`, `test_a_draft_that_was_replaced_cannot_be_run_unread`, `test_new_rules_also_replace_an_earlier_run_and_an_example`
+  - The locks: all 9 checks held with the real Claude Code 2.1.358 on Linux, with a stand-in for the model. With the locks taken off the test noticed (`test_the_real_claude_code_is_locked_in`). A stand-in breaks one lock at a time (`test_the_lock_test_notices_every_open_lock`)
+- Review by a fresh agent: 21 problems, all fixed or written down. The worst: two parts of the page had the same name, so a finished run broke the chat; after "Change one thing" a new draft wasn't noticed, so the old rules could still be run; with an API key a message could go out before it was stopped; and "1 hour earlier" was said where the rule means 5 minutes
+- Not checked: a chat with a real login, Windows, and a look in a real browser. The page was driven in the stand-in for the browser, and its layout was looked at as pictures at 1,280 and 390 wide, on made-up data
+- Status: Done
+- Decisions: D-043 (Proposed): the four questions of the plan, built as the plan advises. One line of D-035 changes with it
+- Next: the human answers D-043, presses "Test the locks" on the PC and tries the chat. Goal 4 of the plan, building rules without an agent, comes later
+
 ## 2026-12-28: P10.25, movement, playing it again, and the way to 3D (Claude Code)
 - Did: the human missed four things of the prototype. The account can be played again day by day beside the chart (before, a replay went through the five steps of a backtest in half a second). Research says at its top whether the strategy has a 3D picture, and goes to one. Figures, bars, dots, scores, test windows and the 3D hills move, in the new `motion.mjs`. Backtest says whether a run goes on now, and goes to it. In the app only `static/` changed: no new address and no package
 - Proof, for each part of "Done when":

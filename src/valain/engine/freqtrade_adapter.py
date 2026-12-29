@@ -57,6 +57,11 @@ def ready() -> str:
         return "Docker isn't installed, or this program can't find it. Install Docker Desktop"
     except OSError, subprocess.TimeoutExpired:
         return "Docker doesn't answer. Open Docker Desktop, or start it again"
+    if ran.returncode and b"permission denied" in ran.stderr.lower():
+        return (
+            "Docker refuses this program: permission denied. Open Docker Desktop, or on Linux add "
+            "yourself to the group docker"
+        )
     return "Docker is closed. Open Docker Desktop" if ran.returncode else ""
 
 

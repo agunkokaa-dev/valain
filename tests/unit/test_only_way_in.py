@@ -242,9 +242,9 @@ def test_nothing_else_can_start_the_engine() -> None:
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
         *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
         (runner, "_started", "Popen"),  # a type
-        *((claude, "version", name) for name in ("run", "DEVNULL", "TimeoutExpired")),
+        *((claude, name, "TimeoutExpired") for name in ("version", "signed_in", "events")),
+        *((claude, "_asked", name) for name in ("run", "DEVNULL")),  # about itself
         *((claude, "__init__", name) for name in ("Popen", "PIPE")),
-        (claude, "events", "TimeoutExpired"),
         (claude, "_end", "run"),  # ends it on Windows
         (claude, "_hidden", "CREATE_NO_WINDOW"),
     }

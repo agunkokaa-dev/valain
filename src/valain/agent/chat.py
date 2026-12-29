@@ -37,6 +37,10 @@ BY_KEY = (
     "cost money of its own. Nothing was sent. Type claude in a terminal, then /login, and choose "
     "your plan."
 )
+LATE_KEY = (
+    "Claude Code uses an API key here and not your plan, so this message may have cost money of "
+    "its own. It was ended. Type claude in a terminal, then /login, and choose your plan."
+)
 
 
 class Chat:
@@ -81,7 +85,8 @@ class Chat:
             return "untested", version
         if not tested.passed:
             return "failed", version
-        return ("ready" if tested.version == version else "changed"), version
+        same = tested.version == version and tested.of == locks.mark()
+        return ("ready" if same else "changed"), version
 
     def _version(self, program: Path) -> str:
         """Asked once for each file, because that starts the program."""
@@ -101,6 +106,7 @@ class Chat:
             if (program := self.find()) is None:
                 raise claude.Closed("Claude Code isn’t there.")
             self.testing = True
+            self.versions.clear()  # the file may be the same after an update
 
         def run() -> None:
             try:
@@ -125,8 +131,8 @@ class Chat:
             why, version = self._why(locks.last(self.home))
             if why != "ready" or not (program := self.find()) or not version:
                 raise claude.Closed("The chat is closed until its locks are tested.")
+            self._add(number, "you", text)  # if this fails, nothing is on its way
             self.busy, self.doing, self.halted = number, "Starts", False
-        self._add(number, "you", text)
         given = (program, version, idea, text)
         threading.Thread(target=self._pass_on, args=given, daemon=True).start()
 
@@ -151,6 +157,12 @@ class Chat:
     def _pass_on(self, program: Path, version: str, idea: int | None, text: str) -> None:
         number = idea or 0
         try:
+            if (how := claude.signed_in(program)) in ("no", "key"):
+                self._add(number, "app", SIGN_IN if how == "no" else BY_KEY)
+                return
+            if self.halted:
+                self._add(number, "app", "You stopped it. Nothing was sent.")
+                return
             folder, session = claude.prepare(self.home, idea), self._session(number)
             began = self._once(program, version, idea, folder, session, text)
             if session and not began:  # Claude Code has deleted it, for example because it is old
@@ -163,7 +175,9 @@ class Chat:
                 why = self.complaint or "It says no reason."
                 self._add(number, "app", f"Claude Code ended without an answer. {why}")
         except (claude.Closed, OSError) as e:
-            self._add(number, "app", f"{e} Nothing more was sent.")
+            self.versions.clear()  # perhaps it was updated behind the same file
+            with suppress(OSError):
+                self._add(number, "app", f"{e} Nothing more was sent.")
         finally:
             self.busy, self.doing, self.running = None, "", None
 
@@ -203,10 +217,10 @@ class Chat:
                     running.stop()
                     running.stopped = False  # by us, and the reason is said
                     raise
-                if event.get("apiKeySource") not in (None, "none"):
+                if event.get("apiKeySource") not in (None, "none"):  # signed_in() didn't notice
                     running.stop()
                     running.stopped = False
-                    raise claude.Closed(BY_KEY)
+                    raise claude.Closed(LATE_KEY)
                 checked = True
                 if isinstance(session := event.get("session_id"), str):
                     self._keep(number, {"session": session})

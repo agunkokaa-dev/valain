@@ -446,7 +446,9 @@ def create(
                 lines += [f"{n}. {e}"]
                 continue
             now = f"running, {files.progress(job)}" if job.state == "running" else job.state
-            lines += [f"{n}. {job.asked['what']}, {job.asked['time']}: {now}"]
+            exam = job.asked["exam"] if chat else None  # there only that it was one (D-034)
+            what = job.asked["what"] if exam is None else f"exam number {exam}"
+            lines += [f"{n}. {what}, {job.asked['time']}: {now}"]
         return "\n".join(lines or ["No jobs yet."])
 
     return server

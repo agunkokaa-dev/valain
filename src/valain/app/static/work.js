@@ -17,7 +17,9 @@ let step = 'rules', at = 0, speed = 1, film = null, turn = 0; // at: the day tha
 
 const snapshot = () => told.snapshots.find((s) => s.name === choice?.snapshot) ?? null, number = (id) => $(id).value === '' ? NaN : Number($(id).value), going = () => job?.state === 'running';
 const option = (value, text, on) => { const o = make('option', '', text); o.value = value; o.selected = on; return o; };
-const link = (href, text) => { const a = make('a', '', text); a.href = href; return a; };
+/* A browser says nothing if the address stays as it is, so then the page has to be opened again from here */
+const visit = (hash) => { if (location.hash === hash) again(); else location.hash = hash; };
+const link = (href, text) => { const a = make('a', '', text); a.href = href; if (href[0] === '#') a.onclick = (e) => { e.preventDefault(); visit(href); }; return a; };
 
 function go(to, focus = true) {
   step = to; if (to !== 'watch') pause();
@@ -45,10 +47,10 @@ async function open(where) {
   rules(); go('rules', false); chat(choice?.idea ?? 0);
 }
 function rules() {
-  menu(); news(); show('shown', shown); show('none', !shown); say('whose', about(told, choice?.idea)); say('copy', 'Copy for my agent'); show('copy', choice?.idea);
+  menu(); if (!shown) news(); show('shown', shown); show('none', !shown); say('whose', about(told, choice?.idea)); say('copy', 'Copy for my agent'); show('copy', choice?.idea);
   say('none-said', choice?.idea ? 'There are no rules for idea ' + choice.idea + ' yet. Your agent writes them and hands them in, and they appear here for you to read. Or choose an example, and the try counts for this idea.' : 'Choose an example, or the rules of an earlier run.');
   const draft = shown?.place === 'draft'; say('rules-name', draft ? 'Is this what you meant?' : 'Is this what you want to test?');
-  say('from', !shown ? '' : draft ? 'Draft ' + shown.name + ', ' + clock(shown.time) + '. Read each rule before you run it. Orange marks what your agent says it added.' : shown.place === 'example' ? 'An example. It shows the language and is no trading advice.' : 'The rules of run ' + shown.name + '.'); if (!shown) return;
+  say('from', !shown ? '' : draft ? 'Draft ' + shown.name + ', ' + clock(shown.time) + '. Read each rule before you run it. Orange marks what your agent says it added to your idea.' : shown.place === 'example' ? 'An example. It shows the language and is no trading advice.' : 'The rules of run ' + shown.name + '.'); if (!shown) return;
   show('note', shown.note); say('note', shown.note ? 'Your agent says: ' + shown.note : ''); show('table', shown.parts); show('meaning', shown.terms?.length); $('table').classList.toggle('drafted', draft);
   $('parts').replaceChildren(...rows(shown.parts ?? [], draft).map(({ part, span, word, text, from }) => { const th = part && make('th', '', part); if (th) { th.scope = 'rowgroup'; th.setAttribute('rowspan', String(span)); } return make('tr', from === 'Agent' ? 'added' : '', ...(th ? [th] : []), make('td', '', ...(word ? [make('b', 'join', word), ' '] : []), text), make('td', 'by', from)); }));
   $('terms').replaceChildren(...(shown.terms ?? []).map((text) => make('li', '', text)));
@@ -67,40 +69,41 @@ function takes() {
   settled();
 }
 /* An agent has handed in rules for this idea since these were opened */
-function news() { const n = newer(told, shown, choice?.idea, known); show('new', n); if (n) say('new-said', 'Your agent has handed in new rules: draft ' + n.number + '. These can’t be run any more unless you open them again.'); }
+function news() { const n = newer(told, shown, choice?.idea, known); show('new', shown && n); if (n) say('new-said', 'Your agent has handed in new rules' + (choice?.idea ? ' for idea ' + choice.idea : '') + ': draft ' + n.number + '.'); return n; }
 async function drafts() {
   if (step !== 'rules' || !choice) return; const j = await ask('/api/drafts'); if (!j.drafts || JSON.stringify(j.drafts) === JSON.stringify(told.drafts)) return;
-  told.drafts = j.drafts; if (!shown && choice.idea) { const n = newer(told, null, choice.idea, known); if (n) { location.hash = '#draft-' + n.number; return; } } menu(); news();
+  told.drafts = j.drafts; if (!shown && choice.idea) { const n = newer(told, null, choice.idea, known); if (n) { visit('#draft-' + n.number); return; } } menu(); if (shown) settled(); else news();
 }
 /* Whether Run is on, and what this try would be */
 function settled() {
-  const s = snapshot(), t = tries(told, choice.idea, Boolean(s?.made_up)), why = shown.error || told.no_data ? ' ' : wrong(s, choice), same = !why && twin(told.jobs, shown.source, choice.idea, s.made_up, choice);
+  const s = snapshot(), t = tries(told, choice.idea, Boolean(s?.made_up)), unread = news(), why = shown.error || told.no_data ? ' ' : unread ? 'Look at the new rules first, or stay with these.' : wrong(s, choice), same = !why && twin(told.jobs, shown.source, choice.idea, s.made_up, choice);
   say('tries', t.text); say('whose', about(told, choice.idea)); $('run').disabled = Boolean(why) || t.full !== null || starting; say('run', s?.made_up ? 'Run on made-up days' : 'Run on practice days');
   $('ready').replaceChildren(...(starting ? ['Starting…'] : why ? [why.trim()] : t.full !== null ? ['No try is left. ', link('/research' + (t.full === 'all' ? '' : '#' + t.full), 'Change the limit on Research')] : ['The try is counted for good, whatever comes out.']));
   show('twin', same); if (same) $('twin').replaceChildren('Run ' + same.number + ' took just the same. Again would give the same answer and use one more try. ', link('#watch-' + same.number, 'Open run ' + same.number));
 }
 async function run() {
-  if ($('run').disabled) return; starting = true; say('refused', ''); settled();
+  if ($('run').disabled) return; const here = document.activeElement === $('run'); starting = true; say('refused', ''); settled();
   const { days: [first_day, last_day], ...rest } = choice, r = await ask('/api/run', { method: 'POST', body: JSON.stringify({ place: shown.place, name: shown.name, fingerprint: shown.fingerprint, first_day, last_day, newest: told.newest, drafts: known, ...rest }) }); starting = false;
-  if (r.job && !r.error) { location.hash = '#watch-' + r.job; return; }
+  if (r.job && !r.error) { visit('#watch-' + r.job); return; }
   if (r.rules) { const j = await ask('/api/drafts'); if (j.drafts) told.drafts = j.drafts; known = told.drafts[0]?.number ?? 0; shown = r.rules; rules(); }
   $('refused').replaceChildren((r.lost ? ASK : r.error) + ' ', ...(r.lost ? [link('/backtest', 'Open Backtest')] : r.kind === 'limit' ? [link('/research' + (r.idea ? '#' + r.idea : ''), 'Change the limit on Research')] : r.job ? [link('/backtest#' + r.job, 'Open run ' + r.job)] : [])); settled();
+  if (here) $($('run').disabled ? 'rules-name' : 'run').focus(); // a button that is off loses it
 }
 
 /* ---------- 2 watch ---------- */
-let asking = false;
+let poll = null; // the question that is on its way. If another run is opened meanwhile, its answer is dropped
 async function look() {
-  if (asking || !job || (job.state !== 'running' && now)) return; asking = true;
+  if (poll || !job || (job.state !== 'running' && now)) return; const mine = poll = {}, late = () => poll !== mine;
   try {
-    const of = job.number, j = await ask('/api/jobs/' + of + '?after=' + steps.length); if (job?.number !== of) return;
+    const of = job.number, j = await ask('/api/jobs/' + of + '?after=' + steps.length); if (late()) return;
     if (j.error) { say('problem', j.error); return; } say('problem', '');
     const live = now !== null; steps.push(...j.steps); job = j;
-    if (!going()) { const r = steps.at(-1)?.saved ? await ask('/api/runs/' + of) : null; if (job.number !== of) return; saved = r?.trades ? r : null; if (live) { const t = await ask('/api/work'); if (!t.error) told = t; } }
+    if (!going()) { const r = steps.at(-1)?.saved ? await ask('/api/runs/' + of) : null; if (late()) return; saved = r?.trades ? r : null; if (live) { const t = await ask('/api/work'); if (late()) return; if (!t.error) told = t; } }
     made(); watched(); if (!going() && live && step === 'watch') { go('watch', false); if (now.l && !still()) play(); }
-  } finally { asking = false; }
+  } finally { if (!late()) poll = null; }
 }
 async function watch(n) {
-  pause(); job = { number: n, state: 'running' }; steps = []; saved = now = null; at = 0; sure = false; look_(); await look();
+  const mine = turn += 1; pause(); poll = null; job = { number: n, state: 'running' }; steps = []; saved = now = null; at = 0; sure = false; look_(); await look(); if (mine !== turn) return;
   if (job.kind && (job.exam || job.kind !== 'backtest')) { location.href = '/backtest#' + n; return; }
   if (!job.kind) { job = null; go('rules', false); if (!shown) rules(); return; }
   go('watch'); chat(job.idea ?? 0);
@@ -119,7 +122,7 @@ function watched() {
   const marks = ({ marks: all, y }) => lines(all.map((v) => ({ at: y(v), text: money(v).replace('.00', ''), zero: !v })));
   $('account').replaceChildren(...marks(l.money), picture('The account after ' + count(a.days.length) + ' days: ' + money(a.sums.at(-1)) + ' USDT', [['area', l.line.area], ['plus', l.line.plus], ['minus', l.line.minus]]));
   $('falls').replaceChildren(...lines(l.deep.map((v) => ({ at: v / l.deep.at(-1), text: v ? '−' + v + '%' : '0', zero: !v }))), picture('How far the account was below its highest balance', [['fallen', l.fallen], ['fell', l.falls]]));
-  $('closed').replaceChildren(...(trades.length ? [...marks(l.each), picture(count(trades.length) + ' trades, each at the day it closed and with its result', [['won', l.won[0]], ['lost', l.lost[0]]])] : [make('p', 'nothing', 'No trade')]));
+  $('ends').replaceChildren(...(trades.length ? [...marks(l.each), picture(count(trades.length) + ' trades, each at the day it closed and with its result', [['won', l.won[0]], ['lost', l.lost[0]]])] : [make('p', 'nothing', 'No trade')]));
   $('slider').max = a.days.length - 1; $('lanes').classList.toggle('film', true); drawn();
 }
 /* The run until one day: what comes later is covered */
@@ -149,20 +152,21 @@ async function come() {
   await open(where ?? { place: 'example', name: told.examples[0] });
 }
 const set = (id, does) => { $(id).onchange = () => { does(); takes(); }; };
-$('which').onchange = (e) => { if (e.target.value) location.hash = '#' + e.target.value; };
+$('which').onchange = (e) => { if (e.target.value) visit('#' + e.target.value); };
 set('snapshot', () => { const s = told.snapshots.find((x) => x.name === $('snapshot').value); Object.assign(choice, { snapshot: s.name, ...first(s) }); });
 set('first', () => { choice.days = [$('first').value, choice.days[1]]; }); set('last', () => { choice.days = [choice.days[0], $('last').value]; });
 for (const [id, k] of [['wallet', 'wallet'], ['stake', 'stake_amount'], ['open', 'max_open_trades']]) set(id, () => { choice[k] = number(id); });
 set('idea', () => { choice.idea = Number($('idea').value) || null; chat(choice.idea ?? 0); });
-$('run').onclick = run; $('newer').onclick = () => { location.hash = '#draft-' + newer(told, shown, choice.idea, known).number; };
+$('run').onclick = run; $('newer').onclick = () => visit('#draft-' + newer(told, shown, choice.idea, known).number);
+$('stay').onclick = () => { known = told.drafts[0].number; settled(); $('run').focus(); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(asked(choice.idea)); say('copy', 'Copied, paste it in Claude Code'); } catch { say('copy', 'The browser doesn’t allow copying'); } };
-$('to-rules').onclick = async () => { if (!shown && job) { location.hash = '#run-' + job.number; return; } go('rules'); if (shown) settled(); };
+$('to-rules').onclick = async () => { if (!shown && job) { visit('#run-' + job.number); return; } go('rules'); if (shown) settled(); };
 $('to-watch').onclick = () => go('watch'); $('to-answer').onclick = $('see').onclick = () => { answered(); go('answer'); };
 $('play').onclick = () => film ? pause() : play(); $('speed').onclick = () => { speed = { 1: 3, 3: 8, 8: 1 }[speed]; drawn(); }; $('slider').oninput = (e) => { at = Number(e.target.value); pause(); };
 $('stop').onclick = () => { sure = true; show('sure', true); $('no').focus(); }; $('no').onclick = () => { sure = false; show('sure', false); $('stop').focus(); };
 $('yes').onclick = async () => { sure = false; const j = await ask('/api/jobs/' + job.number + '/stop', { method: 'POST' }); if (j.error) say('problem', j.error); else job.stopping = true; watched(); $('watch-name').focus(); };
-$('change').onclick = () => { location.hash = '#run-' + job.number; write('I want to change one thing: '); }; $('leave').onclick = () => say('left', 'Fine. Nothing is deleted: the rules, the run and its try stay in the record.');
-addEventListener('hashchange', async () => { const t = await ask('/api/work'); if (!t.error) told = t; await come(); });
+$('change').onclick = () => { visit('#run-' + job.number); write('I want to change one thing: '); }; $('leave').onclick = () => say('left', 'Fine. Nothing is deleted: the rules, the run and its try stay in the record.');
+const again = async () => { const t = await ask('/api/work'); if (!t.error) told = t; await come(); }; addEventListener('hashchange', again);
 
 told = await ask('/api/work');
 if (told.error) say('problem', told.error); else { await come(); rise(); setInterval(look, 1000); setInterval(drafts, 2000); moved($('stages'), [{ opacity: 0 }, { opacity: 1 }]); }

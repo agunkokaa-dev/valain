@@ -149,7 +149,7 @@ def run(gate: Gate, sent: bytes) -> tuple[int, dict[str, Any]]:
             raise ValueError(f"these rules belong to idea {idea}")
     except (OSError, ValueError, RecursionError) as e:
         return 400, {"error": f"Not started: {e}"}
-    if newer := _newer(gate.home, given):
+    if newer := _newer(gate.home, shown, given):
         why = "Your agent has handed in new rules since you opened these. Nothing was started."
         return 409, {"error": why, "kind": "changed", "rules": newer}
     if shown.get("fingerprint") != given["fingerprint"]:
@@ -171,15 +171,15 @@ def run(gate: Gate, sent: bytes) -> tuple[int, dict[str, Any]]:
     return 200 if started.again else 201, {"job": started.number, "again": started.again}
 
 
-def _newer(home: Path, given: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The rules that have taken the place of this draft since the page showed it. drafts: the last
-    draft that the page knew of then, so an older one that is opened on purpose can still run."""
-    if given["place"] != "draft":
-        return None
-    mine = drafts.load(home, int(given["name"]))
+def _newer(home: Path, shown: Mapping[str, Any], given: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The rules that an agent has handed in for the same idea since the page showed these. drafts:
+    the last draft that the page knew of then, so older rules can still run if they are opened on
+    purpose. Without an idea, only a draft of the same name takes the place of another draft."""
+    draft_, idea = given["place"] == "draft", shown["idea"]
+    idea = idea if draft_ or idea is not None else given["idea"]
     for draft in drafts.listed(home):
-        same = draft.idea == mine.idea and (mine.idea or draft.strategy == mine.strategy)
-        if draft.number > given["drafts"] and same:
+        same = idea is not None or (draft_ and draft.strategy == shown.get("strategy"))
+        if draft.number > given["drafts"] and draft.idea == idea and same:
             return rules(home, "draft", str(draft.number))
     return None
 

@@ -314,18 +314,19 @@ def test_it_knows_if_docker_is_there_without_starting_anything(
 ) -> None:
     asked: list[list[str]] = []
 
-    def says(answer: int | Exception) -> str:
+    def says(answer: int | Exception, error: bytes = b"") -> str:
         def run(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[bytes]:
             asked.append(cmd)
             if isinstance(answer, Exception):
                 raise answer
-            return subprocess.CompletedProcess(cmd, answer)
+            return subprocess.CompletedProcess(cmd, answer, b"", error)
 
         monkeypatch.setattr(subprocess, "run", run)
         return engine.ready()
 
     assert says(0) == ""
     assert "Open Docker Desktop" in says(1)
+    assert "permission denied" in says(1, b"Permission denied while trying to connect")
     assert "Install Docker Desktop" in says(FileNotFoundError(2, "no docker"))
     assert "Open Docker Desktop" in says(subprocess.TimeoutExpired("docker", 20))
     assert "Open Docker Desktop" in says(PermissionError(13, "no"))

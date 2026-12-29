@@ -1,7 +1,6 @@
 """P10.27: a strategy in plain words says what the strategy does, and nothing else."""
 
 import random
-from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
@@ -10,7 +9,7 @@ import pytest
 from dsl_reference import Reference
 from test_dsl_parser import EXAMPLES, strategy
 
-from valain.dsl.parser import Expr, Strategy, parse
+from valain.dsl.parser import DslError, Expr, Strategy, parse
 from valain.dsl.words import _Words, told
 
 H = 3_600_000
@@ -148,7 +147,7 @@ def test_each_line_names_the_values_that_are_in_it() -> None:
         (
             "funding_rate - sma(funding_rate, 168) > 0.00005",
             "The funding rate is above the average funding rate over the last 7 days by more than "
-            "0.005%.",
+            "0.005 percentage points.",
         ),
         (
             "(close - sma(close, 72)) / stdev(close, 72) < -1.0",
@@ -181,28 +180,84 @@ def test_other_rules_in_plain_words(rule: str, words: str) -> None:
     assert " ".join(x for x in rules(strategy(rule))["long"] if x != "all:") == words
 
 
+@pytest.mark.parametrize(
+    ("rule", "words", "term"),
+    [
+        (  # the last closed hour is left out, not the 5 minutes that have just closed
+            "close > ago(highest(high@1h, 3), 1)",
+            "The price is above the highest high on 1-hour candles of the 3 hours before the last "
+            "closed 1-hour candle.",
+            "On 1-hour candles: from the last 1-hour candle that has closed.",
+        ),
+        (  # 5 minutes earlier, because the price of the 5-minute candle is in it
+            "ago((ema(close@1h, 2) - ema(close@1h, 4)) / close > 0, 1)",
+            "((the 2-hour EMA of the price on 1-hour candles minus the 4-hour EMA of the price on "
+            "1-hour candles) divided by the price is above 0) 5 minutes earlier.",
+            "If both sides want to open on the same candle",
+        ),
+        (
+            "ago(close@1h > open@1h, 2)",
+            "(the price on 1-hour candles is above the opening price on 1-hour candles) 2 hours "
+            "earlier.",
+            "nothing opens",
+        ),
+        (
+            "crosses_above(ema(close@1h, 2), ema(close@1h, 4))",
+            "The 2-hour EMA of the price on 1-hour candles crosses above the 4-hour EMA of the "
+            "price on 1-hour candles.",
+            "stays true until the next 1-hour candle closes",
+        ),
+        (
+            "atr(14)@1h / close < 0.01 and close > ago(close, 12)",
+            "The 14-hour ATR on 1-hour candles is below 1% of the price. The price is above the "
+            "price 1 hour earlier.",
+            "ATR: how far",
+        ),
+    ],
+)
+def test_1_hour_candles_in_a_5_minute_strategy(rule: str, words: str, term: str) -> None:
+    parts, terms = told(parse(strategy(rule, tf="5m")))
+    assert " ".join(x.text for x in parts[0].lines) == words
+    assert any(term in t for t in terms), terms
+
+
+def test_a_tunable_value_keeps_its_name_also_if_it_is_0() -> None:
+    lets = "let k = ??(-2..2, default 0)\nlet f = ??(0.0000..0.0010, default 0.0000)"
+    said = rules(strategy("(close - open) / atr(24) > k and funding_rate > f", lets))
+    assert said["long"] == [
+        "all:",
+        "The price is above the opening price by more than 0 (k) times the 24-hour ATR.",
+        "The funding rate is above 0.00% (f).",
+    ]
+    assert said["??"][1] == "f is 0.00% here. A search would try 0.00% to 0.10%, in steps of 0.01%."
+
+
 # The words against the meaning, on random rules
 
 
 class Made:
     """Random rules, and small changes of them."""
 
-    def __init__(self, seed: int) -> None:
-        self.rng = random.Random(seed)
+    def __init__(self, seed: int, hourly: bool) -> None:
+        """hourly: for a 5-minute strategy that reads 1-hour candles too."""
+        self.rng, self.hourly = random.Random(seed), hourly
 
     def value(self, kind: str, deep: int) -> Expr:
         pick, r = self.rng.choice, self.rng.random()
         if kind == "number" and (deep <= 0 or r < 0.3):
-            return pick(["0.5", "1.5", "2", "70", "funding_rate", "hour", "weekday", ("-", "2")])
+            plain = ["0.5", "1.5", "2", "70", "funding_rate", "hour", "weekday", ("-", "2")]
+            return pick([*plain, "k", "z"])  # the last two can be tuned
         if deep <= 0 or r < 0.2:
-            return pick(["close", "open", "high", "low"]) if kind == "price" else "volume"
+            data = pick(["close", "open", "high", "low"]) if kind == "price" else "volume"
+            return ("@1h", data) if self.hourly and self.rng.random() < 0.5 else data
         x = self.value(kind, deep - 1)
         n = pick(["1", "2", "3", "4"])
         if r < 0.5:
             f = pick(["ago", "sma", "ema", "stdev", "highest", "lowest"])
             return (f, x, n if f == "ago" else pick(["2", "3", "4"]))
         if r < 0.6 and kind == "price":
-            return ("atr", pick(["2", "3"]))
+            atr = ("atr", pick(["2", "3"]))
+            return ("@1h", atr) if self.hourly and self.rng.random() < 0.5 else atr
         if r < 0.7 and kind == "number":
             return pick(
                 [
@@ -220,22 +275,27 @@ class Made:
             return (pick(["and", "or"]), self.rule(deep - 1), self.rule(deep - 1))
         if r < 0.36:
             return ("not", self.rule(deep - 1))
+        if r < 0.45:
+            return ("ago", self.rule(deep - 1), pick(["1", "2"]))
         kind = pick(["price", "price", "number", "volume"])
         a, b = self.value(kind, deep), self.value(kind, deep)
         if r > 0.85:
             return (pick(["crosses_above", "crosses_below"]), a, b)
         if kind == "price" and r > 0.7:
             c = ("/", ("-", a, b), self.value("price", 1))
-            return (pick(["<", "<=", ">", ">="]), c, pick(["0", "1.5", ("-", "1.5")]))
+            return (pick(["<", "<=", ">", ">="]), c, pick(["0", "1.5", ("-", "1.5"), "k", "z"]))
         return (pick(["<", "<=", ">", ">="]), a, pick([b, "0"]))
 
     def changed(self, tree: Expr) -> Expr:
         """One place of it is something else that fits there too."""
         if isinstance(tree, str):
             other = {"close": "open", "open": "high", "high": "low", "low": "close"}
+            other |= {"k": "z", "z": "0"}
             other |= {"hour": "weekday", "weekday": "funding_rate", "funding_rate": "hour"}
             return other.get(tree) or {"0": "0", "volume": "volume"}.get(tree, "3")
         op, *args = tree
+        if op == "@1h" and self.rng.random() < 0.4:
+            return args[0]
         groups = (("<", "<=", ">", ">="), ("and", "or"), ("min", "max", "+"), ("sma", "ema"))
         groups += (("stdev", "highest", "lowest"), ("crosses_above", "crosses_below"))
         for group in groups:
@@ -250,43 +310,64 @@ class Made:
 def text(tree: Expr) -> str:
     if isinstance(tree, str):
         return tree
+    if tree[0] == "@1h":
+        return f"{text(tree[1])}@1h"
     op, *args = (tree[0], *(text(a) for a in tree[1:]))
     if str(op)[0].isalpha() and op not in ("and", "or", "not"):
         return f"{op}({', '.join(args)})"
     return f"({op} {args[0]})" if len(args) == 1 else f"({args[0]} {op} {args[1]})"
 
 
-def market(rows: int = 160) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
-    """Prices with many equal values, so that > and >= differ. Funding goes above and below 0."""
+def market(rows: int, step: int) -> pl.DataFrame:
+    """Prices with many equal values, so that > and >= differ."""
     rng, price, candles = random.Random(5), 20.0, []
     for i in range(rows):
         o = price
         price = max(8.0, price + rng.choice([-2.0, -1.0, 0.0, 0.0, 1.0, 2.0]))
         high, low = max(o, price) + rng.randint(0, 2), min(o, price) - rng.randint(0, 2)
-        candles.append((i * H, o, float(high), float(low), price, float(rng.randint(1, 5))))
-    names = ["date", "open", "high", "low", "close", "volume"]
-    base = pl.DataFrame(candles, names, orient="row")
-    rates = [rng.choice([-3, -1, 0, 1, 2, 80]) / 100 for _ in range(rows)]
-    return base, base, pl.DataFrame({"date": [i * H for i in range(rows)], "funding_rate": rates})
+        candles.append((i * step, o, float(high), float(low), price, float(rng.randint(1, 5))))
+    return pl.DataFrame(candles, ["date", "open", "high", "low", "close", "volume"], orient="row")
+
+
+def funding(hours: int) -> pl.DataFrame:
+    """Above and below 0."""
+    rng = random.Random(6)
+    rates = [rng.choice([-3, -1, 0, 1, 2, 80]) / 100 for _ in range(hours)]
+    return pl.DataFrame({"date": [i * H for i in range(hours)], "funding_rate": rates})
 
 
 def signals(s: Strategy, tree: Expr, data: tuple[pl.DataFrame, ...]) -> list[bool | None]:
     """On every candle. None: a value is missing, and a rule that ends up so isn't true."""
-    return list(Reference(replace(s, lets=()), *data).on(tree, "base"))
+    return list(Reference(s, *data).on(tree, "base"))
 
 
-def test_the_words_say_what_the_rules_do() -> None:
+TUNED = "let k = ??(-3..3, default 1)\nlet z = ??(-2..2, default 0)"
+
+
+@pytest.mark.parametrize(("tf", "seed"), [("1h", 3), ("1h", 4), ("5m", 5), ("5m", 6)])
+def test_the_words_say_what_the_rules_do(tf: str, seed: int) -> None:
     """Two rules with the same words give the same signals on every candle. And the tidied form of
     a comparison, which the words are written from, is true exactly when the rule is."""
-    made, data, same, known, zero = Made(3), market(), 0, 0, 0
-    for _ in range(700):
+    hourly = tf == "5m"
+    base = market(420, H // 12) if hourly else market(160, H)
+    data = (base, market(36, H) if hourly else base, funding(160))
+    made, same, known, zero = Made(seed, hourly), 0, 0, 0
+    for _ in range(300):
         tree = made.rule(2)
         found = []
         for form in (tree, *(made.changed(tree) for _ in range(4))):
-            s = parse(strategy(f"not not ({text(form)})"))  # so that it is one line
+            # So that it is one line, and that both tunable values are used
+            source = strategy(f"not not ({text(form)}) or (k + z) * close > 9 * close", TUNED, tf)
+            try:
+                s = parse(source)
+            except DslError as e:  # a name in the place of a number of candles
+                assert "crosses" in str(e) or "mixes" in str(e) or "meaning" in str(e), e
+                continue
             words = _Words(s)
-            said, tidy = words.rule("long", "").lines[0].text, words.tidy(s.rules["long"])
-            want, got = signals(s, s.rules["long"], data), signals(s, tidy, data)
+            rule = s.rules["long"][1]
+            whole = words.inlined(rule)
+            said, tidy = words.condition(words.tidy(whole)), words.tidy(whole)
+            want, got = signals(s, rule, data), signals(s, plain(tidy), data)
             if "zero" in words.terms:  # a division is gone, and a term says when that matters
                 zero += got != want
                 got = [w if w is None else g for g, w in zip(got, want, strict=True)]
@@ -298,7 +379,16 @@ def test_the_words_say_what_the_rules_do() -> None:
                 same += 1
                 both = [(v, w) for v, w in zip(x, y, strict=True) if None not in (v, w)]
                 assert all(v == w for v, w in both), a
-    assert same > 50 and known > 1500 and zero > 5  # it was put to the test
+    assert same > 20 and known > 500 and zero > 1, (same, known, zero)  # it was put to the test
+
+
+def plain(tree: Expr) -> Expr:
+    """A tunable value as its default, for the second implementation of the language."""
+    if isinstance(tree, str):
+        return tree
+    if tree[0] == "??":
+        return ("??", tree[2], tree[2], tree[2])
+    return (tree[0], *(plain(a) for a in tree[1:]))
 
 
 def test_the_random_rules_of_the_chance_check_all_have_words() -> None:

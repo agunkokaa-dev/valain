@@ -17,10 +17,6 @@ from valain.registry.ideas import Ideas
 from valain.registry.trials import locked
 
 FORMAT = "valain-draft-v1"
-PARTS = (
-    *("timeframe", "long", "short", "exit long", "exit short"),
-    *("stoploss", "take_profit", "max_hold", "leverage"),
-)
 MAX_SOURCE, MAX_NOTE = 20_000, 1000  # letters
 
 

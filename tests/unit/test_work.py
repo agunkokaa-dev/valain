@@ -253,6 +253,24 @@ def test_a_run_that_cannot_start_is_told(home: Path) -> None:
         assert look(site, "/api/jobs/1")["state"] == "failed" and tries(home) == 0
 
 
+def test_run_can_be_pressed_again_after_a_job_that_failed(home: Path) -> None:
+    broken = [True]
+
+    def begin(home: Path, number: int) -> bool:
+        if broken.pop():
+            raise OSError("no such program")
+        broken.append(False)
+        return in_a_thread(Scripted())(home, number)
+
+    with served(home, door=lambda h: Gate(h, {}, begin, lambda: "")) as site:
+        sent = wanted(site)  # the page stays as it is
+        assert press(site, sent)[1]["job"] == 1
+        broken.append(False)
+        assert press(site, sent) == (201, {"job": 2, "again": False})
+        ended(site, 2)
+        assert press(site, sent) == (200, {"job": 2, "again": True})
+
+
 def test_what_is_no_run_is_refused(app: Site, home: Path) -> None:
     sent = wanted(app)
     for wrong in (

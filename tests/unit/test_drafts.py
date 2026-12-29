@@ -156,6 +156,27 @@ def test_a_draft_that_was_replaced_cannot_be_run_unread(
     ended(app, 1)
 
 
+def test_new_rules_also_replace_an_earlier_run_and_an_example(
+    app: Site,  # noqa: F811
+    home: Path,  # noqa: F811
+    idea: Ideas,
+) -> None:
+    """As after "Change one thing": run 1 is open while the agent hands in new rules."""
+    assert press(app, wanted(app, idea=1))[0] == 201
+    ended(app, 1)
+    ran, example = wanted(app, "run", "1"), wanted(app, idea=1)
+    free, other = wanted(app), wanted(app, idea=2)
+    drafts.hand_in(home, OTHER, 1)
+    for sent in (ran, example):
+        status, told = press(app, sent)
+        assert (status, told["kind"], told["rules"]["name"]) == (409, "changed", "1")
+    for number, sent in ((2, free), (3, other)):  # they belong to no idea, or to another one
+        assert press(app, sent)[0] == 201
+        ended(app, number)
+    assert press(app, wanted(app, "run", "1"))[0] == 201  # opened again on purpose
+    ended(app, 4)
+
+
 def test_a_draft_file_that_was_changed_is_not_run(app: Site, home: Path) -> None:  # noqa: F811
     drafts.hand_in(home, STRATEGY.source, None)
     sent = wanted(app, "draft", "1")

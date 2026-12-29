@@ -34,7 +34,7 @@ export class Part {
   getBoundingClientRect() { return { x: 0, y: 0, width: 1000, height: 300 }; }
 }
 
-/* The page of this file, with its own scripts. answers: what the app says to each address, given again with every call of again(). */
+/* The page of this file, with its own scripts. answers: what the app says to each address, given again with every call of again(). strict: an address that stays the same says nothing, as in a browser; older checks use it to open a page anew. */
 export function browser(folder, file, tmp, hash) {
   const text = (name) => readFileSync(join(folder, name), 'utf8'), page = new Part('page'); let at = page;
   for (const [, end, tag, more, said] of text(file).replace(/<!.*?>/gs, '').matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
@@ -43,12 +43,13 @@ export function browser(folder, file, tmp, hash) {
     const part = new Part(tag); at.append(part); if (!['meta', 'link', 'input'].includes(tag)) at = part;
     for (const [, k, v] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) if (k === 'hidden') part.hidden = true; else if (k === 'class') part.className = v; else { part.kept[k] = v; if (k.startsWith('data-')) part.dataset[k.slice(5)] = v; }
   }
+  const names = page.all().map((part) => part.kept.id).filter(Boolean); assert.equal(new Set(names).size, names.length, file + ' has a name twice');
   /* A name that isn't there is null, as in a browser. What is seen has nothing hidden around it. */
   const $ = (id) => page.all().find((part) => part.kept.id === id) ?? null, seen = (id) => { for (let part = $(id); part !== page; part = part.up) if (part.hidden) return false; return true; };
   const asked = [], saved = new Map(), heard = {}, state = { answers: {}, poll: null, ticks: [] };
   Object.assign(globalThis, {
     document: { getElementById: $, querySelector: (one) => page.querySelector(one), createElement: (tag) => new Part(tag), createElementNS: (_, tag) => new Part(tag), activeElement: null },
-    location: { now: hash, get hash() { return this.now; }, set hash(to) { this.now = '#' + String(to).replace('#', ''); queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: (name, does) => { const first = heard[name]; heard[name] = first ? (...e) => { first(...e); does(...e); } : does; }, CSS: { escape: String },
+    location: { now: hash, get hash() { return this.now; }, set hash(to) { const was = this.now; this.now = '#' + String(to).replace('#', ''); if (this.now !== was || !state.strict) queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: (name, does) => { const first = heard[name]; heard[name] = first ? (...e) => { first(...e); does(...e); } : does; }, CSS: { escape: String },
     matchMedia: () => ({ matches: true }), // no motion, so a view changes at once
     localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)) },
     setTimeout: (next) => { state.poll = next; }, setInterval: (does) => { state.ticks.push(does); return does; }, clearInterval: (does) => { state.ticks = state.ticks.filter((t) => t !== does); },

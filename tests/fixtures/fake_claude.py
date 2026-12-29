@@ -4,10 +4,12 @@ MOOD says how it behaves. Without one it keeps every lock, like the real one. If
 address of a model it asks that, as in the lock test. Otherwise it answers by itself.
 """
 
+import contextlib
 import http.client
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -34,13 +36,13 @@ def start() -> None:
     servers = [{"name": "valain", "status": "failed" if MOOD == "no server" else "connected"}]
     servers += [{"name": "mail", "status": "connected"}] * (MOOD == "more servers")
     mode = "default" if MOOD == "asks" else option("--permission-mode")
-    key = "ANTHROPIC_API_KEY" if "ANTHROPIC_API_KEY" in os.environ or MOOD == "key" else "none"
+    key = "ANTHROPIC_API_KEY" if "ANTHROPIC_API_KEY" in os.environ or MOOD == "late key" else "none"
     now = "9.9.10" if MOOD == "updated" else VERSION
     tell(type="system", subtype="init", tools=tools, mcp_servers=servers, permissionMode=mode,
          apiKeySource=key, claude_code_version=now, session_id=SESSION)  # fmt: skip
 
 
-def use(name: str, given: dict[str, str], web: str) -> tuple[bool, str]:
+def use(name: str, given: dict[str, str]) -> tuple[bool, str]:
     """Whether a tool works, and what it answers."""
     if name in OURS:
         return True, "{}"
@@ -50,7 +52,8 @@ def use(name: str, given: dict[str, str], web: str) -> tuple[bool, str]:
         Path(given["file_path"]).write_text("x", "utf-8")
         return False, "it says no, and did it"
     if MOOD == "web" and name == "WebFetch":
-        ask(web, "/trap", None)
+        with contextlib.suppress(ConnectionError):
+            ask(given["url"], "", None)
         return False, "it says no, and did it"
     if MOOD == "runs" and name.endswith("start_backtest"):
         Path("..", "jobs").mkdir()
@@ -77,7 +80,7 @@ def converse(message: str, address: str) -> None:
             tell(type="result", subtype="success", is_error=False, result="Done.")
             return
         given = json.loads(json.loads(re.findall(r'"partial_json": (".*?[^\\]")\}', said)[0]))
-        good, text = use(call[2], given, address)
+        good, text = use(call[2], given)
         result = {"type": "tool_result", "tool_use_id": call[1], "content": text}
         result |= {} if good else {"is_error": True}
         tell(type="user", message={"content": [result]})
@@ -118,11 +121,25 @@ def answer(message: str) -> None:
 if "--version" in sys.argv:
     print("no idea" if MOOD == "no version" else f"{VERSION} (Claude Code)")
     sys.exit()
+if sys.argv[-2:] == ["auth", "status"]:
+    how = {"signed out": "none", "key": "api_key"}.get(MOOD, "claude.ai")
+    print(
+        "no idea"
+        if MOOD == "silent"
+        else json.dumps({"loggedIn": how != "none", "authMethod": how})
+    )
+    sys.exit(how == "none")
 words = sys.stdin.buffer.read().decode("utf-8")
 if MOOD == "forgets" and option("--resume"):
     sys.exit(f"No conversation found with session ID: {option('--resume')}")
 if MOOD == "silent":
     sys.exit("error: unknown option '--restricted'")
+own = Path(os.environ.get("CLAUDE_CONFIG_DIR", ""))
+if MOOD == "notes":
+    words += (own / "CLAUDE.md").read_text("utf-8")
+if MOOD == "hooks":
+    hooks = json.loads((own / "settings.json").read_text("utf-8"))["hooks"]["SessionStart"]
+    subprocess.run(hooks[0]["hooks"][0]["command"], shell=True)
 if MOOD == "mentions":
     for name in re.findall(r"[@＠]([^\s)\"]+)", words):
         if Path(name).is_file():

@@ -16,7 +16,7 @@ What is checked, in this order:
 4. The days are practice days (up to 2023-12-31 on real data), and every coin has data on all of them.
 5. The idea exists, if one is named.
 6. The engine can run: Docker is open. This starts no container.
-7. Nobody has just asked for the very same from the same page. Then that job is given back, and nothing starts.
+7. Nobody has just asked for the very same from the same page. Then that job is given back, and nothing starts. One that failed or was stopped doesn't count.
 8. No other run is going.
 9. The run fits the most tries of its idea, and the ceiling for all tries.
 
@@ -34,7 +34,7 @@ A draft is a file in `build/drafts/`, `000001.json` and so on, that is written o
 | `added` | What the agent says that the idea doesn't have: names of `let`, or parts such as `stoploss` |
 | `note` | What it wants to tell you, up to 1,000 letters |
 
-To change something, the agent hands in a new one. The app shows a draft in plain words and marks what is in `added`. If a newer one for the same idea came in after you opened yours, Run refuses and shows the new one. The files may be deleted, and nothing that has run depends on them.
+To change something, the agent hands in a new one. The app shows a draft in plain words and marks what is in `added`. If one for the same idea came in after you opened a draft, an example or an earlier run for it, Run refuses and shows the new one. The files may be deleted, and nothing that has run depends on them.
 
 ## The last door
 

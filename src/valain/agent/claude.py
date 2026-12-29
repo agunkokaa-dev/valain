@@ -72,20 +72,37 @@ def find() -> Path | None:
 def version(program: Path) -> str:
     """For example 2.1.358. Closed if it doesn't say so."""
     try:
-        ran = subprocess.run(
-            [program, "--version"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=20,
-            env=surroundings(),
-            creationflags=_hidden(),
-        )
-        said = ran.stdout.decode("utf-8", "replace")
+        said = _asked(program, "--version")
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Closed(f"Claude Code can't be started: {e}") from e
     if not (found := re.match(r"\d+\.\d+\.\d+", said)):
         raise Closed("Claude Code doesn't say which version it is.")
     return found[0]
+
+
+def signed_in(program: Path) -> str:
+    """How, before anything is sent: "plan", "key", "no", or "" if it doesn't say. Only this is
+    taken from its answer. A message that is under way can't be called back in time."""
+    try:
+        told = json.loads(_asked(program, "--setting-sources=", "auth", "status"))  # see order()
+        if not told["loggedIn"]:
+            return "no"
+        return "key" if told.get("apiKeySource") or told["authMethod"] == "api_key" else "plan"
+    except OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError:
+        return ""
+
+
+def _asked(program: Path, *what: str) -> str:
+    """What it answers to a question about itself. No message goes with it."""
+    ran = subprocess.run(
+        [program, *what],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=20,
+        env=surroundings(),
+        creationflags=_hidden(),
+    )
+    return ran.stdout.decode("utf-8", "replace")
 
 
 def surroundings(**more: str) -> dict[str, str]:

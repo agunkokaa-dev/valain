@@ -43,13 +43,13 @@ export const twin = (jobs, source, idea, made_up, c) => jobs.find((j) => j.kind 
 
 /* The rules that belong to an idea already: the newest draft, or those of its newest run if that came later */
 export const own = (told, idea) => { const j = told.jobs.find((x) => !x.error && !x.exam && x.idea === idea), d = told.drafts.find((x) => x.idea === idea); return d && (!j || d.time >= j.time) ? { place: 'draft', name: String(d.number) } : j ? { place: 'run', name: String(j.number) } : null; };
-/* A draft that has taken the place of the one that is shown since it was opened, or the first one for this idea if nothing is shown. The app checks it again: _newer() in work.py */
-export const newer = (told, shown, idea, known) => { const of = shown ? shown.idea : idea; return (shown ? shown.place === 'draft' : of) ? told.drafts.find((d) => d.number > known && d.idea === of && (of || d.strategy === shown.strategy)) ?? null : null; };
+/* A draft for the same idea that came in after these rules were opened, whatever they are. Without an idea only one of the same name takes the place of a draft. The app checks it again: _newer() in work.py */
+export const newer = (told, shown, idea, known) => { const draft = shown?.place === 'draft', of = draft ? shown.idea : shown?.idea ?? idea ?? null; return told.drafts.find((d) => d.number > known && d.idea === of && (of !== null || (draft && d.strategy === shown.strategy))) ?? null; };
 /* What an agent has to know to write the rules of an idea */
 export const asked = (idea) => 'Read idea ' + idea + ' in Valain (list_ideas). Write it in the strategy language and hand it in with hand_in_draft, idea=' + idea + '. Name in `added` every part that the idea doesn’t say. Start no run: I read the rules in the app first.';
 
-/* The plain words as rows of a table. A part with several rules has its name once, and says how they are joined. from: only for a draft, because only an agent says what it added */
-export const rows = (parts, draft) => parts.flatMap((p) => p.lines.map((l, i) => ({ part: i ? '' : p.label, span: p.lines.length, word: i ? { all: 'and', any: 'or' }[p.how] ?? '' : '', text: l.text, from: !draft || !p.there ? '' : l.added ? 'Agent' : 'You' })));
+/* The plain words as rows of a table. A part with several rules has its name once, and says how they are joined. from: only what the agent says it added. Of the rest it says nothing, so the page doesn't either */
+export const rows = (parts, draft) => parts.flatMap((p) => p.lines.map((l, i) => ({ part: i ? '' : p.label, span: p.lines.length, word: i ? { all: 'and', any: 'or' }[p.how] ?? '' : '', text: l.text, from: draft && l.added ? 'Agent' : '' })));
 
 /* The three parts of a backtest, from the steps of its file: [name, what is said about it, done | now | waits] */
 export function stages(job, steps) {

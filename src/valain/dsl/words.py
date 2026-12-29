@@ -32,10 +32,15 @@ TERMS = {
     "below: the other way round.",
     "funding": "Funding rate: what longs pay to shorts each time funding is settled. Below 0%, "
     "shorts pay longs.",
-    "hourly": "On 1-hour candles: from the last 1-hour candle that has closed.",
+    "hourly": "On 1-hour candles: from the last 1-hour candle that has closed. It stays the same "
+    "until the next one closes.",
+    "crosses hourly": "A crossing on 1-hour candles stays true until the next 1-hour candle "
+    "closes, so for twelve 5-minute candles.",
     "absolute": "Absolute value: the size of a number, without its plus or minus.",
     "zero": "If an ATR or another value that is meant as a yardstick here is 0, that rule isn't "
     "true.",
+    "conflict": "If both sides want to open on the same candle, or a side wants to open and to "
+    "close, nothing opens.",
 }
 
 SUM, PRODUCT, PHRASE, WORD = range(4)  # how tightly a text holds together
@@ -66,7 +71,7 @@ def told(strategy: Strategy) -> tuple[tuple[Part, ...], tuple[str, ...]]:
 class _Words:
     def __init__(self, strategy: Strategy) -> None:
         self.s, self.lets = strategy, dict(strategy.lets)
-        self.terms: set[str] = set()
+        self.terms = {"conflict"}
         self.rates: set[str] = set()  # tunable values that are funding rates
 
     def parts(self) -> Iterator[Part]:
@@ -164,13 +169,17 @@ class _Words:
         a, b = args
         if _literal(a) is not None and _literal(b) is None:
             op, a, b = TURNED[str(op)], b, a
-        number = _literal(b)
-        if _is(a, "/") and number is not None and _literal(a[2]) is None and _never_negative(a[2]):
-            self.terms |= set() if _data(a[2]) == "close" else {"zero"}  # a price is never 0
-            a, b = a[1], _times(b, a[2]) if number else "0"
+        if _is(a, "/") and _literal(b) is not None:
+            x, y = a[1], a[2]
+            other: Expr = "0" if _zero(b) else _times(b, y)
+            # Without y, "one candle earlier" could be another one.
+            same = _candles((op, x, other)) == _candles((op, a, b))
+            if _literal(y) is None and _never_negative(y) and same:
+                self.terms |= set() if _data(y) == "close" else {"zero"}  # a price is never 0
+                a, b = x, other
         if _is(b, "*") and _is(b[1], "-") and _literal(b[1]) is not None:  # -2 * y is -(2 * y)
             b = _times(b[1], b[2])
-        if _difference(a) and _literal(b) == 0:
+        if _difference(a) and _zero(b):
             a, b = a[1], a[2]
         return (op, a, b)
 
@@ -190,12 +199,15 @@ class _Words:
         rate = _rate(a) or _rate(b)
         if op in ("crosses_above", "crosses_below"):
             self.terms.add("crosses")
+            if (_candles(a) or _candles(b)) == "1h" and "base" not in (_candles(a), _candles(b)):
+                self.terms.add("crosses hourly")
             how = str(op).replace("_", " ")
             return f"{self.value(a, rate)[0]} {how} {self.value(b, rate)[0]}"
         if (of := _data(a)) in ("hour", "weekday") and isinstance(b, str) and b[0].isdigit():
             return _clock(of, str(op), Decimal(b))
         if by := _distance(str(op), a, b):
-            x, y, m = (self.held(t, rate, PRODUCT) for t in by)
+            x, y = (self.held(t, rate, PRODUCT) for t in by[:2])
+            m = self.step(by[2], rate, PRODUCT)
             way = "above" if op in (">", ">=") else "below"
             more = "more than" if op in ("<", ">") else "at least"
             return f"{x} is {way} {y} by {more} {m}"
@@ -236,7 +248,7 @@ class _Words:
                 return f"−{self.value(args[0], rate)[0]}", WORD
             return f"minus {self.held(args[0], rate, WORD)}", PRODUCT
         if op in ("+", "-"):
-            a, b = self.held(args[0], rate, SUM), self.held(args[1], rate, PRODUCT)
+            a, b = self.held(args[0], rate, SUM), self.step(args[1], rate, PRODUCT)
             return f"{a} {'plus' if op == '+' else 'minus'} {b}", SUM
         if op == "/":
             a, b = (self.held(x, rate and _rate(x), PHRASE) for x in args)
@@ -252,6 +264,11 @@ class _Words:
         """In brackets, unless the text holds together at least so tightly."""
         text, tight = self.value(tree, rate)
         return text if tight >= least else f"({text})"
+
+    def step(self, tree: Expr, rate: bool, least: int) -> str:
+        """Like held(), for what is added. 0.05% more could also mean 0.05% of the rate itself."""
+        text = self.held(tree, rate, least)
+        return text.replace("%", " percentage points", 1) if rate and _literal(tree) else text
 
     def noun(self, tree: Expr, the: bool = False) -> str:
         name, hourly = (tree, "") if isinstance(tree, str) else (str(tree[1]), HOURLY)
@@ -275,7 +292,8 @@ class _Words:
         if op in ("ema", "rsi"):
             of = self.noun(x, True) if data else self.held(x, _rate(x), WORD)
             return f"{self.indicator(op, n, clock)} of {of}"
-        span = f"the {self.long(n, clock)} before this candle" if before else self.last(n, clock)
+        this = "the last closed 1-hour candle" if clock == "1h" else "this candle"
+        span = f"the {self.long(n, clock)} before {this}" if before else self.last(n, clock)
         if op == "stdev":
             self.terms.add("spread")
             of = self.noun(x, True) if data else self.held(x, _rate(x), WORD)
@@ -320,6 +338,11 @@ def _part(key: str, label: str, text: str, there: bool = True) -> Part:
 
 def _is(tree: Expr, *ops: str) -> bool:
     return isinstance(tree, tuple) and tree[0] in ops
+
+
+def _zero(tree: Expr) -> bool:
+    """A written 0. A tunable value that is 0 in this run keeps its name in the words."""
+    return isinstance(tree, str) and _literal(tree) == 0
 
 
 def _difference(tree: Expr) -> bool:
@@ -396,7 +419,7 @@ def _distance(op: str, a: Expr, b: Expr) -> tuple[Expr, Expr, Expr] | None:
     up = op in (">", ">=")
     if _difference(a):  # x - y > m, and x - y < -m
         m = b if up else b[1] if _is(b, "-") and not _difference(b) else None
-        if m is not None and _never_negative(m) and _literal(m) != 0:
+        if m is not None and _never_negative(m) and not _zero(m):
             return a[1], a[2], m
     elif up and _is(b, "+"):  # x > y + m
         y, m = (b[2], b[1]) if _span(b[1]) and not _span(b[2]) else (b[1], b[2])

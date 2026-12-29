@@ -91,7 +91,7 @@ The Ideas page lists every idea, newest first, with how many tries the record co
 2. **Watch.** First what the run does now, then its account and trades day by day, as fast as you like. Closing the page changes nothing: the run goes on.
 3. **Answer.** The result after costs, just holding the same coins, double fees, and where the money went. Then you change one thing, which is a new try, or stop.
 
-**From your idea to its rules (P10.27).** "Copy for my agent" gives you a text for Claude Code or another agent. The agent reads the idea, writes the rules and hands them in as a [draft](../gate/README.md#drafts). The page looks for it every two seconds and opens it. Orange marks what your agent says it added, because your idea doesn't say it. That is only its own word, so read the other rows too. If it hands in new rules while you read, the page says so, and the old ones can't be run until you open them again on purpose.
+**From your idea to its rules (P10.27).** "Copy for my agent" gives you a text for Claude Code or another agent. The agent reads the idea, writes the rules and hands them in as a [draft](../gate/README.md#drafts). The page looks for it every two seconds and opens it. Orange marks what your agent says it added, because your idea doesn't say it. That is only its own word, so read the other rows too. If it hands in new rules for the idea while you read, the page says so, and Run is off until you look at them or press "Stay with these". That also holds for the rules of an earlier run, or an example that you took for the idea.
 
 **The chat (P10.28).** Beside the rules you can talk to Claude Code, if it is on your PC: it writes the rules of the idea, changes one thing, or explains a result. It has only Valain's tools. It can't open a file or a web page, and it can't press Run. The first time, press "Test the locks": Valain then checks that this is true on your PC. After an update of Claude Code it does so again by itself. How it is locked in, and what it does with your login (nothing): [agent](../agent/README.md). Without Claude Code all the rest works as described here.
 
@@ -99,7 +99,7 @@ What happens when you press **Run**:
 
 - The page sends no rules. It names where they are and the fingerprint of what it showed. If they changed since, nothing starts and the page shows the new ones.
 - The [gate](../gate/README.md) checks everything again. What it refuses costs no try, and the page says why, with a link to what is in the way: the run that is going, or the limit to change.
-- Pressed twice, it is still one run. The page sends the number of the last run it knew of, and a later one that asked for just the same is opened instead.
+- Pressed twice, it is still one run. The page sends the number of the last run it knew of, and a later one that asked for just the same is opened instead. One that failed or was stopped doesn't count, so you can press again.
 - If the same rules ran on the same coins, days and money before, the page says so: again would give the same answer and use one more try.
 - Only the app's own page can press it. A request of another website is refused, like every change (below).
 

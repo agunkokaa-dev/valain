@@ -207,12 +207,15 @@ class Gate:
 
 
 def _same(home: Path, job: Mapping[str, object], after: int) -> int | None:
-    """A job after this number that asked for the same."""
+    """A job after this number that asked for the same, and goes on or is done. One that failed or
+    was stopped is no answer, so it can be asked for again."""
+    going = busy(home / files.RUNNING)  # a runner that was started has begun, or it has ended
     for n in files.numbers(home):
         if n > after:
             with suppress(ValueError):
-                asked = files.load(home, n, whole=False).asked
-                if all(asked.get(k) == v for k, v in job.items()):
+                there = files.load(home, n, whole=False)
+                alive = there.end.get("state") == "done" if there.end else going
+                if alive and all(there.asked.get(k) == v for k, v in job.items()):
                     return n
     return None
 

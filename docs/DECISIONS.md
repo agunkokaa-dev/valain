@@ -602,4 +602,4 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - A run from the app is a try like any other (Rule I1), and the limits of the human hold for it.
   - No new package. The format of the registry and the strategy language stay as they are.
   - Valain works without Claude: the Run button needs no agent, and no Claude Code needs to be there.
-  - With an account of Claude, what is typed into the chat, the ideas and the results that Claude reads go to Anthropic, as they do from a terminal. Without the chat nothing leaves the PC.
+  - With an account of Claude, what is typed into the chat, the ideas and the results that Claude reads go to Anthropic, as they do from a terminal. Without the chat the app sends nothing of that anywhere; it only asks Binance for public prices, as before (D-035).

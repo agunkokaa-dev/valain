@@ -19,7 +19,7 @@ from test_mcp_server import TOOLS, in_a_thread, project
 from test_verdict import STRATEGY, Scripted
 
 from valain.agent import claude, locks
-from valain.agent.chat import BY_KEY, SIGN_IN, Chat
+from valain.agent.chat import BY_KEY, LATE_KEY, SIGN_IN, Chat
 from valain.gate import drafts
 from valain.jobs import files
 from valain.mcp_server import CHAT, server
@@ -82,7 +82,7 @@ def test_the_chat_gets_no_tool_that_starts_a_run(tmp_path: Path) -> None:
     home = project(tmp_path / "home", "A")
     Ideas(home / "registry" / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
     Ideas(home / "registry" / "ideas.jsonl").add("SOL", 1.0, "5s", "why")
-    exam = {"kind": "verdict", "what": "exam number 1", "strategy": "x", "exam": 1}
+    exam = {"kind": "verdict", "what": "exam number 1 of secret", "strategy": "secret", "exam": 1}
     files.create(home, exam)
 
     async def main() -> None:
@@ -106,6 +106,9 @@ def test_the_chat_gets_no_tool_that_starts_a_run(tmp_path: Path) -> None:
                     raise ValueError(result.content[0].text)
             result = await client.call_tool("hand_in_draft", {"source": STRATEGY.source})
             assert "Draft 1 is handed in: made_up for idea 2" in result.content[0].text
+            result = await client.call_tool("list_jobs", {})
+            text = result.content[0].text
+            assert "1. exam number 1, " in text and "secret" not in text
             result = await client.call_tool("get_result", {"job": 1})
             assert result.is_error and "nothing of an exam is shown here" in result.content[0].text
 
@@ -206,7 +209,7 @@ def test_the_lock_test_notices_every_open_lock(
     monkeypatch.setattr(claude, "find", lambda: fake)
     good = locks.test(home, fake)
     assert good.passed, good
-    assert (good.version, len(good.checks)) == ("9.9.9", 8) and locks.last(home) == good
+    assert (good.version, len(good.checks)) == ("9.9.9", 9) and locks.last(home) == good
     for mood, broken in {
         "has bash": [0],
         "more servers": [0],
@@ -220,6 +223,8 @@ def test_the_lock_test_notices_every_open_lock(
         "web": [5],
         "runs": [6],
         "endless": [7],
+        "notes": [8],
+        "hooks": [8],
         "silent": [0, 1, 2, 7],
     }.items():
         monkeypatch.setenv("MOOD", mood)
@@ -251,6 +256,9 @@ def test_the_real_claude_code_is_locked_in(home: Path, monkeypatch: pytest.Monke
     def open_(*args: Any, **more: Any) -> list[str]:
         command = order(*args, **more)
         command.remove("--restricted")
+        for lock in ("--setting-sources", "--strict-mcp-config"):
+            i = command.index(lock)
+            del command[i : i + (2 if lock == "--setting-sources" else 1)]
         command[command.index("--tools") + 1] = "default"
         command[command.index("--permission-mode") + 1] = "acceptEdits"
         return command
@@ -258,7 +266,8 @@ def test_the_real_claude_code_is_locked_in(home: Path, monkeypatch: pytest.Monke
     monkeypatch.setattr(claude, "order", open_)
     monkeypatch.setattr(claude, "harmless", lambda text: harmless("") + text)
     tested = locks.test(home, REAL)
-    assert [i for i, c in enumerate(tested.checks) if not c.good][:4] == [0, 1, 2, 3], tested
+    broken = [i for i, c in enumerate(tested.checks) if not c.good]
+    assert {0, 1, 2, 3, 8} <= {*broken}, tested
 
 
 # The conversation
@@ -302,6 +311,13 @@ def test_the_chat_is_closed_until_the_locks_are_tested(
     fake.write_bytes(fake.read_bytes() + b"\n")
     assert why() == "changed" and chat.state(1)["version"] == "9.9.10"
     closed()
+    # Valain itself was updated, so what it tested then isn't what it would start now.
+    monkeypatch.delenv("FAKE_VERSION")
+    fake.write_bytes(fake.read_bytes() + b"\n")
+    assert why() == "ready"
+    monkeypatch.setattr(locks, "mark", lambda: "other files")
+    assert why() == "changed"
+    closed()
     chat.stop()
 
 
@@ -339,6 +355,7 @@ def test_a_message_and_its_answer(chat: Chat, home: Path) -> None:
     [
         ("signed out", SIGN_IN),
         ("key", BY_KEY),
+        ("late key", LATE_KEY),
         ("limit", "Claude Code says: You've hit your limit"),
         ("too many steps", "It stopped after 20 steps. Send another message to go on."),
         ("breaks off", "Claude Code broke off. a broken pipe"),
@@ -355,7 +372,15 @@ def test_what_goes_wrong_is_told(
     chat.send(1, "Hello")
     lines = said(chat)
     assert lines[-1][0] == "app" and lines[-1][1].startswith(last), lines
-    before_the_check = mood in ("key", "has bash", "updated", "no server", "signed out", "limit")
+    before_the_check = mood in (
+        "key",
+        "late key",
+        "has bash",
+        "updated",
+        "no server",
+        "signed out",
+        "limit",
+    )
     assert (len(lines) == 2) == (before_the_check or mood == "silent"), lines
     monkeypatch.delenv("MOOD")
     chat.send(1, "Again")
