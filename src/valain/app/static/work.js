@@ -1,15 +1,17 @@
 /* The page "Work on an idea" (P10.26): read the rules, press Run, watch it, read the answer.
-   It sends no rules, only where they are and the fingerprint of what it showed, and the gate checks everything again. */
+   It sends no rules, only where they are and the fingerprint of what it showed, and the gate checks everything again.
+   The plain words come from the app, which writes them from the rules themselves (dsl/words.py). */
 import { account, date, lanes, move, placed, totals, within } from '/static/account.mjs';
 import { move as moved, rise, rolled, still } from '/static/motion.mjs';
-import { $, ask, bars, ended, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
+import { $, ask, bars, clock, ended, figures, fill, lines, make, pc, picture, say, show } from '/static/page.mjs';
 import { coins, count, day, money, random, read } from '/static/runs.mjs';
-import { about, common, first, lines as told_, own, place, stages, tries, twin, when, wrong } from '/static/work.mjs';
+import { about, asked, common, first, lines as told_, newer, own, place, rows, stages, tries, twin, when, wrong } from '/static/work.mjs';
 import { short } from '/static/words.mjs';
 
 const ASK = 'The Valain app doesn’t answer. Look at Backtest before you press Run again: the run may have started.', NAMES = ['rules', 'watch', 'answer'];
 let told = null, shown = null, choice = null, starting = false; // told: what can be chosen. shown: the rules on the page. choice: what the run takes
 let job = null, steps = [], saved = null, now = null, sure = false; // the run that is watched. now: what its pictures are made of
+let known = 0; // the last draft that was there when these rules were opened
 let step = 'rules', at = 0, speed = 1, film = null, turn = 0; // at: the day that is shown, counted from the first. film: the timer while it plays. turn: an answer that comes too late is dropped
 
 const snapshot = () => told.snapshots.find((s) => s.name === choice?.snapshot) ?? null, number = (id) => $(id).value === '' ? NaN : Number($(id).value), going = () => job?.state === 'running';
@@ -26,7 +28,7 @@ function go(to, focus = true) {
 /* ---------- 1 the rules, and what the run takes ---------- */
 function menu() {
   const on = shown ? shown.place + '-' + shown.name : '', runs = told.jobs.filter((j) => !j.error && !j.exam && !random(j));
-  const list = [['Examples', told.examples.map((name) => ['example-' + name, name, on === 'example-' + name])], ['Earlier runs', runs.map((j) => ['run-' + j.number, j.number + '. ' + j.strategy + (j.idea ? ', idea ' + j.idea : '') + (j.made_up ? ', made-up data' : ''), on === 'run-' + j.number])]].filter(([, all]) => all.length);
+  const list = [['Drafts of your agent', told.drafts.map((d) => ['draft-' + d.number, d.number + '. ' + d.strategy + (d.idea ? ', idea ' + d.idea : ''), on === 'draft-' + d.number])], ['Examples', told.examples.map((name) => ['example-' + name, name, on === 'example-' + name])], ['Earlier runs', runs.map((j) => ['run-' + j.number, j.number + '. ' + j.strategy + (j.idea ? ', idea ' + j.idea : '') + (j.made_up ? ', made-up data' : ''), on === 'run-' + j.number])]].filter(([, all]) => all.length);
   fill($('which'), [...(on ? [] : [['', [['', 'Choose…', true]]]]), ...list], ([name, all]) => { if (!name) return option('', 'Choose…', true); const g = make('optgroup', '', ...all.map((o) => option(...o))); g.label = name; return g; });
 }
 function chosen(settings) {
@@ -36,15 +38,19 @@ function chosen(settings) {
 }
 async function open(where) {
   const mine = turn += 1, idea = where.place === 'idea' ? Number(where.name) : null, from = idea ? own(told, idea) : where; say('refused', '');
-  const found = from && await ask('/api/rules/' + from.place + '/' + from.name); if (mine !== turn) return;
+  const found = from && await ask('/api/rules/' + from.place + '/' + from.name); if (mine !== turn) return; known = told.drafts[0]?.number ?? 0;
   shown = found && !found.lost && found.source !== undefined ? found : null; say('problem', found?.error && !shown ? found.error : '');
   if (!choice || shown?.settings) choice = chosen(shown?.settings); choice.idea = shown?.idea ?? idea ?? (choice.idea && told.ideas.some((i) => i.number === choice.idea) ? choice.idea : null);
   rules(); go('rules', false);
 }
 function rules() {
-  menu(); show('shown', shown); show('none', !shown); say('whose', about(told, choice?.idea));
-  say('none', choice?.idea ? 'There are no rules for idea ' + choice.idea + ' yet. Your agent can write them: press “Copy for my agent” on the Ideas page. Or choose an example, and the try counts for this idea.' : 'Choose an example, or the rules of an earlier run.');
-  say('from', !shown ? '' : shown.place === 'example' ? 'An example. It shows the language and is no trading advice.' : 'The rules of run ' + shown.name + '.'); if (!shown) return;
+  menu(); news(); show('shown', shown); show('none', !shown); say('whose', about(told, choice?.idea)); say('copy', 'Copy for my agent'); show('copy', choice?.idea);
+  say('none-said', choice?.idea ? 'There are no rules for idea ' + choice.idea + ' yet. Your agent writes them and hands them in, and they appear here for you to read. Or choose an example, and the try counts for this idea.' : 'Choose an example, or the rules of an earlier run.');
+  const draft = shown?.place === 'draft'; say('rules-name', draft ? 'Is this what you meant?' : 'Is this what you want to test?');
+  say('from', !shown ? '' : draft ? 'Draft ' + shown.name + ', ' + clock(shown.time) + '. Read each rule before you run it. Orange marks what your agent says it added.' : shown.place === 'example' ? 'An example. It shows the language and is no trading advice.' : 'The rules of run ' + shown.name + '.'); if (!shown) return;
+  show('note', shown.note); say('note', shown.note ? 'Your agent says: ' + shown.note : ''); show('table', shown.parts); show('meaning', shown.terms?.length); $('table').classList.toggle('drafted', draft);
+  $('parts').replaceChildren(...rows(shown.parts ?? [], draft).map(({ part, span, word, text, from }) => { const th = part && make('th', '', part); if (th) { th.scope = 'rowgroup'; th.setAttribute('rowspan', String(span)); } return make('tr', from === 'Agent' ? 'added' : '', ...(th ? [th] : []), make('td', '', ...(word ? [make('b', 'join', word), ' '] : []), text), make('td', 'by', from)); }));
+  $('terms').replaceChildren(...(shown.terms ?? []).map((text) => make('li', '', text)));
   say('mistake', shown.error ? ended('These rules can’t run: ' + shown.error) : ''); say('source', shown.source); if (shown.error) $('code').open = true;
   show('data-from', told.snapshots.length > 1); fill($('snapshot'), told.snapshots.map((s) => [s.name, (s.made_up ? 'Made-up data' : 'Real data') + ', ' + s.name.slice(0, 12), s.name === choice.snapshot]), (o) => option(...o));
   say('no-data', told.no_data ? ended('No run can start: ' + told.no_data) : ''); takes();
@@ -59,6 +65,12 @@ function takes() {
   fill($('idea'), [['', 'No idea', !choice.idea], ...[...told.ideas].reverse().map((i) => [String(i.number), i.number + '. ' + short(i.reason), i.number === choice.idea])], (o) => option(...o)); $('idea').disabled = shown.idea !== null; say('idea-said', shown.idea !== null ? 'These rules belong to this idea, so the try counts for it.' : 'The try is counted for the idea you name.');
   settled();
 }
+/* An agent has handed in rules for this idea since these were opened */
+function news() { const n = newer(told, shown, choice?.idea, known); show('new', n); if (n) say('new-said', 'Your agent has handed in new rules: draft ' + n.number + '. These can’t be run any more unless you open them again.'); }
+async function drafts() {
+  if (step !== 'rules' || !choice) return; const j = await ask('/api/drafts'); if (!j.drafts || JSON.stringify(j.drafts) === JSON.stringify(told.drafts)) return;
+  told.drafts = j.drafts; if (!shown && choice.idea) { const n = newer(told, null, choice.idea, known); if (n) { location.hash = '#draft-' + n.number; return; } } menu(); news();
+}
 /* Whether Run is on, and what this try would be */
 function settled() {
   const s = snapshot(), t = tries(told, choice.idea, Boolean(s?.made_up)), why = shown.error || told.no_data ? ' ' : wrong(s, choice), same = !why && twin(told.jobs, shown.source, choice.idea, s.made_up, choice);
@@ -68,9 +80,9 @@ function settled() {
 }
 async function run() {
   if ($('run').disabled) return; starting = true; say('refused', ''); settled();
-  const { days: [first_day, last_day], ...rest } = choice, r = await ask('/api/run', { method: 'POST', body: JSON.stringify({ place: shown.place, name: shown.name, fingerprint: shown.fingerprint, first_day, last_day, newest: told.newest, ...rest }) }); starting = false;
+  const { days: [first_day, last_day], ...rest } = choice, r = await ask('/api/run', { method: 'POST', body: JSON.stringify({ place: shown.place, name: shown.name, fingerprint: shown.fingerprint, first_day, last_day, newest: told.newest, drafts: known, ...rest }) }); starting = false;
   if (r.job && !r.error) { location.hash = '#watch-' + r.job; return; }
-  if (r.rules) { shown = r.rules; rules(); }
+  if (r.rules) { const j = await ask('/api/drafts'); if (j.drafts) told.drafts = j.drafts; known = told.drafts[0]?.number ?? 0; shown = r.rules; rules(); }
   $('refused').replaceChildren((r.lost ? ASK : r.error) + ' ', ...(r.lost ? [link('/backtest', 'Open Backtest')] : r.kind === 'limit' ? [link('/research' + (r.idea ? '#' + r.idea : ''), 'Change the limit on Research')] : r.job ? [link('/backtest#' + r.job, 'Open run ' + r.job)] : [])); settled();
 }
 
@@ -141,7 +153,8 @@ set('snapshot', () => { const s = told.snapshots.find((x) => x.name === $('snaps
 set('first', () => { choice.days = [$('first').value, choice.days[1]]; }); set('last', () => { choice.days = [choice.days[0], $('last').value]; });
 for (const [id, k] of [['wallet', 'wallet'], ['stake', 'stake_amount'], ['open', 'max_open_trades']]) set(id, () => { choice[k] = number(id); });
 set('idea', () => { choice.idea = Number($('idea').value) || null; });
-$('run').onclick = run;
+$('run').onclick = run; $('newer').onclick = () => { location.hash = '#draft-' + newer(told, shown, choice.idea, known).number; };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(asked(choice.idea)); say('copy', 'Copied, paste it in Claude Code'); } catch { say('copy', 'The browser doesn’t allow copying'); } };
 $('to-rules').onclick = async () => { if (!shown && job) { location.hash = '#run-' + job.number; return; } go('rules'); if (shown) settled(); };
 $('to-watch').onclick = () => go('watch'); $('to-answer').onclick = $('see').onclick = () => { answered(); go('answer'); };
 $('play').onclick = () => film ? pause() : play(); $('speed').onclick = () => { speed = { 1: 3, 3: 8, 8: 1 }[speed]; drawn(); }; $('slider').oninput = (e) => { at = Number(e.target.value); pause(); };
@@ -151,4 +164,4 @@ $('change').onclick = () => { location.hash = '#run-' + job.number; }; $('leave'
 addEventListener('hashchange', async () => { const t = await ask('/api/work'); if (!t.error) told = t; await come(); });
 
 told = await ask('/api/work');
-if (told.error) say('problem', told.error); else { await come(); rise(); setInterval(look, 1000); moved($('stages'), [{ opacity: 0 }, { opacity: 1 }]); }
+if (told.error) say('problem', told.error); else { await come(); rise(); setInterval(look, 1000); setInterval(drafts, 2000); moved($('stages'), [{ opacity: 0 }, { opacity: 1 }]); }

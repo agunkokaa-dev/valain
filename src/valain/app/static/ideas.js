@@ -4,6 +4,7 @@ import { rise } from '/static/motion.mjs';
 import { KINDS, coins, money } from '/static/runs.mjs';
 import { gone, nothing, result } from '/static/tries.mjs';
 import { lost, next, parts, short, total, where } from '/static/words.mjs';
+import { asked as asks } from '/static/work.mjs';
 
 const asked = () => Number(/^#\d{1,9}$/.test(location.hash) && location.hash.slice(1)) || null;
 let ideas = [], runs = null, missing = [], why = 'Looking for its runs…', kind = 'All', chosen = asked(), one = null; // one: the idea that is shown. missing: runs without a file. why: there are no runs to show yet, or they can't be had
@@ -35,8 +36,7 @@ function claimed() {
   show('copy', !one.tries && !one.exams);
   $('copy').onclick = async () => {
     const of = one, tell = (text) => { if (of === one) say('copy', text); };
-    const text = 'Read idea ' + one.number + ' in Valain (list_ideas). Write it in the strategy language, tell me the rules in plain words, and wait for my OK. Give idea=' + one.number + ' with every run, so that its tries are counted.';
-    try { await navigator.clipboard.writeText(text); tell('Copied, paste it in Claude Code'); } catch { tell('The browser doesn’t allow copying'); }
+    try { await navigator.clipboard.writeText(asks(one.number)); tell('Copied, paste it in Claude Code'); } catch { tell('The browser doesn’t allow copying'); }
   };
 }
 

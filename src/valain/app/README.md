@@ -81,15 +81,17 @@ The Ideas page lists every idea, newest first, with how many tries the record co
 - If files of runs are gone, the page says so, also when only some are. An exam shows only that it was taken.
 - The chosen idea is in the address (`/ideas#2`), so the way back from a run leads to it.
 
-"Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas`, and gives its number with every run. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
+"Work on this" leads to its rules (next part). "Copy for my agent" puts a text on the clipboard that you can paste into Claude Code. The agent then finds the idea with the tool `list_ideas` and hands its rules in for you to read. If it starts runs too, it gives the number of the idea with every one. The count relies on that: a run without a number is counted as a try without an idea, and the page says how many there are.
 
 ## Work on an idea
 
 "Work on this" on the Ideas page opens it with that idea, and "Run an example" without one. Three steps, and the address says which rules or which run is shown.
 
-1. **Rules.** From an example strategy or an earlier run. Below them: what the run takes. Data, coins, days, money and the idea can be changed, and the page says why Run is off, for example because a coin has no data on some of the days. Rules of an earlier run stay with the idea they were made for.
+1. **Rules.** From a draft of your agent, an example strategy or an earlier run, in plain words. The words are written from the rules themselves ([how](../dsl/README.md#in-plain-words)), not by the agent. The text in the strategy language is one press away. Below: what the run takes. Data, coins, days, money and the idea can be changed, and the page says why Run is off, for example because a coin has no data on some of the days. Rules of an earlier run stay with the idea they were made for.
 2. **Watch.** First what the run does now, then its account and trades day by day, as fast as you like. Closing the page changes nothing: the run goes on.
 3. **Answer.** The result after costs, just holding the same coins, double fees, and where the money went. Then you change one thing, which is a new try, or stop.
+
+**From your idea to its rules (P10.27).** "Copy for my agent" gives you a text for Claude Code or another agent. The agent reads the idea, writes the rules and hands them in as a [draft](../gate/README.md#drafts). The page looks for it every two seconds and opens it. Orange marks what your agent says it added, because your idea doesn't say it. That is only its own word, so read the other rows too. If it hands in new rules while you read, the page says so, and the old ones can't be run until you open them again on purpose.
 
 What happens when you press **Run**:
 

@@ -6,6 +6,7 @@ The one door to a run (P10.26). Whoever asks for one comes through here: your ag
 |---|---|
 | `checks.py` | What must be right before a run starts: the rules, the coins, the days. It starts nothing |
 | `gate.py` | `Gate`: the limits of tries, one run at a time, writing the job down, starting the [runner](../jobs/README.md) |
+| `drafts.py` | Rules that an agent hands in for you to read (P10.27). They start nothing |
 
 What is checked, in this order:
 
@@ -20,5 +21,21 @@ What is checked, in this order:
 9. The run fits the most tries of its idea, and the ceiling for all tries.
 
 Who doesn't get through gets `Refused`, with a text that says why, a kind and its facts, so the app can say it in words of its own. Then nothing was written down, and no try was used. Only if the runner itself can't be started is there a job, marked as failed.
+
+## Drafts
+
+A draft is a file in `build/drafts/`, `000001.json` and so on, that is written once and never changed. The format is `valain-draft-v1`:
+
+| Key | Value |
+|---|---|
+| `number`, `time` | Counted up, and the time in UTC |
+| `idea` | The number of the saved idea, or `null` |
+| `strategy`, `source` | Its name and its text. Only a text that compiles gets in |
+| `added` | What the agent says that the idea doesn't have: names of `let`, or parts such as `stoploss` |
+| `note` | What it wants to tell you, up to 1,000 letters |
+
+To change something, the agent hands in a new one. The app shows a draft in plain words and marks what is in `added`. If a newer one for the same idea came in after you opened yours, Run refuses and shows the new one. The files may be deleted, and nothing that has run depends on them.
+
+## The last door
 
 The engine interface and the runner check the days and the compiler's mark again. They are the last door, this is the first.

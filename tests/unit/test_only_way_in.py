@@ -161,7 +161,7 @@ def test_every_tool_that_runs_something_logs_it_first(
     asyncio.run(main())
     assert ran == {
         **dict.fromkeys(("list_data", "list_ideas", "strategy_language"), []),
-        **dict.fromkeys(("compile_strategy", "get_result", "list_jobs"), []),
+        **dict.fromkeys(("compile_strategy", "hand_in_draft", "get_result", "list_jobs"), []),
         "start_backtest": ["bias-check", "backtest", "backtest"],  # the second at double fees
         "start_hyperopt": ["bias-check", "hyperopt"],
         "start_verdict": [

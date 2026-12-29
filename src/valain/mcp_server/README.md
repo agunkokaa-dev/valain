@@ -8,6 +8,7 @@ The way in for AI agents: an [MCP](https://modelcontextprotocol.io) server over 
 | `list_ideas` | The ideas that you saved in the app: time, coin, price, reason, and the tries counted for each | none |
 | `strategy_language` | The description of the strategy language (`docs/spec/dsl.md`) | none |
 | `compile_strategy` | Checks a strategy text: its hash and tunable values, or the first mistake with line and column | none |
+| `hand_in_draft` | Hands a strategy text in for you to read in the app, in plain words, with what the agent added marked. Starts nothing (P10.27) | none |
 | `start_backtest` | Bias checks, then one backtest at normal and at double fees, priced with the real costs. Saves a page with every trade on candles | 1 |
 | `start_hyperopt` | Bias checks, then many combinations of the tunable values, priced with the real costs | 1 per combination |
 | `start_verdict` | The whole path. On real data it uses practice days only, and the result is titled PRACTICE. `open_exam` is refused for now (D-034) | all its runs |

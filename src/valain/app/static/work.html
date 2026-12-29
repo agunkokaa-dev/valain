@@ -19,9 +19,13 @@
 <section class="step" id="rules" aria-labelledby="rules-name" hidden>
 <div class="name"><h2 id="rules-name" tabindex="-1">Is this what you want to test?</h2><p class="soft" id="from"></p></div>
 <div class="which"><label>Rules <select id="which"></select></label></div>
-<p id="none" hidden></p>
+<p class="going on" id="new" hidden><b aria-hidden="true"></b><span id="new-said" role="status"></span><button type="button" class="plain" id="newer">Show them</button></p>
+<div id="none" hidden><p id="none-said"></p><div class="controls"><button type="button" class="main" id="copy">Copy for my agent</button></div></div>
 <div id="shown" class="step" hidden>
 <p class="warn" id="mistake"></p>
+<p id="note" hidden></p>
+<table class="words" id="table"><thead><tr><th scope="col">Part</th><th scope="col">Rule</th><th scope="col">From</th></tr></thead><tbody id="parts"></tbody></table>
+<details id="meaning"><summary>What the words mean</summary><ul class="soft" id="terms"></ul></details>
 <details class="code" id="code"><summary>Show it in the strategy language</summary><pre id="source" tabindex="0" role="region" aria-label="The rules in the strategy language"></pre></details>
 <section aria-labelledby="takes"><h3 id="takes">What this run takes</h3>
 <p class="warn" id="no-data"></p>

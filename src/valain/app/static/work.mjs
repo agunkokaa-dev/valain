@@ -1,8 +1,8 @@
 /* What the page "Work on an idea" works out (P10.26). Nothing here touches a page, so node can test it. */
 import { coins, count, money, some, span } from './runs.mjs';
 
-/* What the address names: an example, an earlier run whose rules are shown, a saved idea, or a run to watch */
-export const place = (hash) => { const m = /^#(example|run|idea|watch)-([a-z0-9_]{1,60})$/.exec(hash); return m && (m[1] === 'example' || /^[1-9]\d{0,8}$/.test(m[2])) ? { place: m[1], name: m[2] } : null; };
+/* What the address names: an example, a draft of an agent, an earlier run whose rules are shown, a saved idea, or a run to watch */
+export const place = (hash) => { const m = /^#(example|draft|run|idea|watch)-([a-z0-9_]{1,60})$/.exec(hash); return m && (m[1] === 'example' || /^[1-9]\d{0,8}$/.test(m[2])) ? { place: m[1], name: m[2] } : null; };
 
 /* The days on which all of these coins have practice data, or null if there is none */
 export function common(list) {
@@ -41,8 +41,15 @@ export function tries(told, idea, made_up) {
 /* An ended backtest that took just the same: to run it again would use a try for an answer that is known */
 export const twin = (jobs, source, idea, made_up, c) => jobs.find((j) => j.kind === 'backtest' && j.state === 'done' && j.source === source && j.idea === idea && j.made_up === made_up && String([...j.pairs].sort()) === String([...c.pairs].sort()) && String(j.days) === String(c.days) && ['stake_amount', 'wallet', 'max_open_trades'].every((k) => j[k] === c[k]));
 
-/* The rules that belong to an idea already: those of its newest run */
-export const own = (told, idea) => { const j = told.jobs.find((x) => !x.error && !x.exam && x.idea === idea); return j ? { place: 'run', name: String(j.number) } : null; };
+/* The rules that belong to an idea already: the newest draft, or those of its newest run if that came later */
+export const own = (told, idea) => { const j = told.jobs.find((x) => !x.error && !x.exam && x.idea === idea), d = told.drafts.find((x) => x.idea === idea); return d && (!j || d.time >= j.time) ? { place: 'draft', name: String(d.number) } : j ? { place: 'run', name: String(j.number) } : null; };
+/* A draft that has taken the place of the one that is shown since it was opened, or the first one for this idea if nothing is shown. The app checks it again: _newer() in work.py */
+export const newer = (told, shown, idea, known) => { const of = shown ? shown.idea : idea; return (shown ? shown.place === 'draft' : of) ? told.drafts.find((d) => d.number > known && d.idea === of && (of || d.strategy === shown.strategy)) ?? null : null; };
+/* What an agent has to know to write the rules of an idea */
+export const asked = (idea) => 'Read idea ' + idea + ' in Valain (list_ideas). Write it in the strategy language and hand it in with hand_in_draft, idea=' + idea + '. Name in `added` every part that the idea doesn’t say. Start no run: I read the rules in the app first.';
+
+/* The plain words as rows of a table. A part with several rules has its name once, and says how they are joined. from: only for a draft, because only an agent says what it added */
+export const rows = (parts, draft) => parts.flatMap((p) => p.lines.map((l, i) => ({ part: i ? '' : p.label, span: p.lines.length, word: i ? { all: 'and', any: 'or' }[p.how] ?? '' : '', text: l.text, from: !draft || !p.there ? '' : l.added ? 'Agent' : 'You' })));
 
 /* The three parts of a backtest, from the steps of its file: [name, what is said about it, done | now | waits] */
 export function stages(job, steps) {

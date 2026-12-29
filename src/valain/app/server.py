@@ -204,6 +204,9 @@ def create(home: Path, port: int, door: Callable[[Path], Gate] = _gate) -> ASGIA
         except (OSError, ValueError) as e:
             return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
 
+    def drafted(_: Request) -> JSONResponse:
+        return JSONResponse(work.handed_in(home))
+
     def written(request: Request) -> JSONResponse:
         try:
             return JSONResponse(work.rules(home, **request.path_params))
@@ -262,6 +265,7 @@ def create(home: Path, port: int, door: Callable[[Path], Gate] = _gate) -> ASGIA
         Route("/api/runs/{number:int}/candles", result, methods=["GET"]),
         Route("/work", working),
         Route("/api/work", offered, methods=["GET"]),
+        Route("/api/drafts", drafted, methods=["GET"]),
         Route("/api/rules/{place}/{name}", written, methods=["GET"]),
         Route("/api/run", start, methods=["POST"]),
         Route("/research", tried),

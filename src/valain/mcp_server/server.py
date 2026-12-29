@@ -24,6 +24,7 @@ from valain import engine
 from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
 from valain.data_guard.universe import universe
 from valain.engine.base import Config, is_real, log_folder
+from valain.gate import drafts
 from valain.gate.checks import (
     EXAM_DAYS,
     Refused,
@@ -62,8 +63,10 @@ The way from an idea to a verdict:
 1. list_data: which frozen snapshots and coins there are, and how many exams were taken.
 2. strategy_language: how to write an idea down. Python is not accepted.
 3. compile_strategy: checks the text.
-4. start_verdict: tunes, tests and judges the idea. Takes hours on real data.
-5. get_result: how far a job is, and its result. list_jobs: the last jobs, of all sessions.
+4. hand_in_draft: shows the rules to the human in plain words, in the app. Do that if they want to \
+read them before anything runs.
+5. start_verdict: tunes, tests and judges the idea. Takes hours on real data.
+6. get_result: how far a job is, and its result. list_jobs: the last jobs, of all sessions.
 
 A job goes on by itself, also if your session ends, unless the answer of start_ says otherwise. \
 The human can watch it in the app, and stop it there. If one was stopped, don't start it again \
@@ -243,6 +246,23 @@ def create(
                 "Tunable values:",
                 *(values or ["- none, so there can be no verdict: use ??(low..high, default x)"]),
             ]
+        )
+
+    @server.tool()
+    def hand_in_draft(
+        source: str, idea: int | None = None, added: list[str] | None = None, note: str = ""
+    ) -> str:
+        """Hand a strategy text in for the human to read. Starts nothing and is no trial. The app
+        shows it to them in plain words, written from the text itself, and only they can run it
+        there. idea: the number of the saved idea it belongs to. added: every part that the idea
+        doesn't say and you filled in, so that the human looks at it: the name of a `let`, or
+        timeframe, long, short, exit long, exit short, stoploss, take_profit, max_hold, leverage.
+        note: one or two sentences for the human, for example what you weren't sure about."""
+        draft = drafts.hand_in(home, source, idea, added or (), note)
+        return (
+            f"Draft {draft.number} is handed in: {draft.strategy}{gate.named(idea)}. The human "
+            f"reads it in the app, on the page /work#draft-{draft.number} or under their idea, and "
+            "decides if it runs. To change it, hand in a new one: a draft never changes."
         )
 
     @server.tool()

@@ -482,7 +482,7 @@ def test_the_app_starts_a_run_only_through_the_gate() -> None:
     """D-043: it imports nothing that runs, judges or tunes, and asks the gate for one thing only, a
     backtest on practice days. No other module imports the app."""
     allowed = {
-        *("valain.registry", "valain.jobs.files", "valain.gate.checks", "valain.gate.gate"),
+        *("valain.registry", "valain.jobs.files", "valain.gate", "valain.dsl.words"),
         *("valain.data_guard.universe", "valain.data_guard.holdout", "valain.engine.base"),
         "valain.validation.walk_forward.DAY",
     }

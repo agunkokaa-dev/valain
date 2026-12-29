@@ -488,6 +488,18 @@ summary::before{content:"▸";width:22px}
 .work .which{flex-wrap:wrap}
 #whose{overflow-wrap:anywhere}
 .seg button:disabled{opacity:.45;cursor:default}
+.words{table-layout:fixed}
+.words :is(th,td){padding:10px 14px 10px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
+.words thead th{font-size:13px;color:var(--soft)}
+.words thead th:first-child{width:clamp(92px,22%,190px)}
+.words tbody th{font-weight:600}
+.words .join{color:var(--soft);font-weight:400}
+.words :is(.by,thead th:last-child){display:none;width:52px;padding-right:0}
+.words.drafted :is(.by,thead th:last-child){display:table-cell}
+.words .added td{color:var(--warn)}
+#meaning summary{font-size:15px;color:var(--buy)}
+#terms{margin:6px 0 0;padding-left:18px}
+#none .controls{margin-top:14px}
 .code pre{margin:0 0 6px;overflow-x:auto;font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;color:#d9d6e6}
 .code summary{font-size:15px;color:var(--buy)}
 .takes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 40px;margin-top:12px}

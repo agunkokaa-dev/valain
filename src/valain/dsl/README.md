@@ -12,6 +12,18 @@ result, double_fees = engine.run(path, config, timerange, registry)
 
 - `parser.py` (P4.2): checks the text and returns a `Strategy`, or raises `DslError` with the place and the reason.
 - `codegen.py` (P4.3): writes the strategy file. Never edit such a file; fix the generator (Rule I4).
+- `words.py` (P10.27): says a strategy in plain words, for the human who has to agree to it.
+
+## In plain words
+
+`told(strategy)` gives the strategy part by part, and what the terms in it mean. It reads the parsed rules, never the comments or anything an agent says about them, so the words can't promise something else than what runs.
+
+- **Names are gone.** Every `let` is written out where it is used. Only a tunable value keeps its name, in brackets behind the value of this run: `0.05% (limit)`.
+- **Times instead of candles:** `sma(close, 48)` is "over the last 48 hours" on 1-hour candles and "over the last 4 hours" on 5-minute ones. EMA, RSI and ATR keep the short names that traders know: "the 14-candle RSI of the price". "On 1-hour candles" stands for `@1h`.
+- **Comparisons are tidied:** `(close - sma(close, 48)) / atr(24) > 2` becomes "The price is above the average price over the last 48 hours by more than 2 times the 24-hour ATR". A number beside a funding rate is said in percent. `weekday < 5` becomes "The candle closes on Monday to Friday (UTC)".
+- **One thing is left out:** a division by 0 has no value, so the rule isn't true then. That needs an ATR of 0, for example. Where a division was tidied away, a term says so.
+
+`tests/unit/test_words.py` checks this in two ways. The words of the five examples were compared with their text by hand. And for some thousand random rules, each with small changes, two rules with the same words must give the same signals on every candle, worked out by the second implementation of the language (`tests/fixtures/dsl_reference.py`).
 
 ## The generated file
 

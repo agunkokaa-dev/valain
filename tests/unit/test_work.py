@@ -16,6 +16,7 @@ from test_mcp_server import create as tools
 from test_verdict import STRATEGY, Scripted
 
 from valain.app import runs, work
+from valain.gate import drafts
 from valain.gate.gate import Gate
 from valain.jobs import files
 from valain.registry.ideas import Ideas
@@ -64,6 +65,7 @@ def wanted(site: Site, place: str = "example", name: str = "made_up", **more: An
     (first, *_), snapshot = told["snapshots"][0]["coins"], told["snapshots"][0]["name"]
     sent = {"place": place, "name": name, "fingerprint": shown.get("fingerprint", "")}
     sent |= {"snapshot": snapshot, "pairs": [first["pair"]], "newest": told["newest"]}
+    sent |= {"drafts": max((d["number"] for d in told["drafts"]), default=0)}
     return {
         **sent,
         **{"first_day": first["first"], "last_day": first["last"], "idea": None},
@@ -258,7 +260,13 @@ def test_what_is_no_run_is_refused(app: Site, home: Path) -> None:
         *({**sent, "open_exam": True}, {**sent, "kind": "verdict"}, {**sent, "pairs": "AUSDT"}),
         *({**sent, "pairs": [["AUSDT"]]}, {**sent, "newest": True}, {**sent, "idea": True}),
         *({**sent, "wallet": "all"}, {**sent, "wallet": float("inf")}, {**sent, "first_day": 1}),
-        *({**sent, "place": "file"}, {**sent, "name": "../secret"}, {**sent, "place": "run"}),
+        *(
+            {**sent, "drafts": None},
+            {**sent, "place": "draft"},
+            {**sent, "place": "file"},
+            {**sent, "name": "../secret"},
+            {**sent, "place": "run"},
+        ),
         {**sent, "max_open_trades": 1.5},
     ):
         status, told = press(app, wrong)
@@ -298,7 +306,16 @@ def test_nothing_of_an_exam_is_offered(app: Site, home: Path) -> None:
         text = app.ask(path)[2]
         assert "secret" not in text and "2024-" not in text and "long when" not in text
     assert app.ask("/api/rules/run/1")[0] == 400
-    for path in ("run/2", "run/x", "run/%C2%B2", "file/made_up", "example/none", "example/..%2Fx"):
+    for path in (
+        "draft/1",
+        "draft/x",
+        "run/2",
+        "run/x",
+        "run/%C2%B2",
+        "file/made_up",
+        "example/none",
+        "example/..%2Fx",
+    ):
         assert app.ask(f"/api/rules/{path}")[0] in (400, 404), path
 
 
@@ -324,6 +341,10 @@ def test_the_page_runs_what_it_shows(app: Site, home: Path, tmp_path: Path) -> N
     told["job"] = ended(app, 1)
     told |= {"after": look(app, "/api/work"), "own": look(app, "/api/rules/run/1")}
     told["result"] = look(app, "/api/runs/1")
+    for n, source in enumerate((STRATEGY.source, OTHER), 1):  # both of its agent, for idea 1
+        drafts.hand_in(home, source, 1, ["exit long"], "Is <b>90%</b> too far?" * (n == 1))
+        told[f"drafts{n}"] = look(app, "/api/drafts")
+        told[f"draft{n}"] = look(app, f"/api/rules/draft/{n}")
     (tmp_path / "told.json").write_text(json.dumps(told), "utf-8")
     ran = subprocess.run(
         ["node", Path(__file__).with_name("work_check.mjs"), PAGE, tmp_path],
