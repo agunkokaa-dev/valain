@@ -15,7 +15,7 @@ One page, the first one of the app. It answers five questions about one coin, al
 
 - **Hour c:** the end of the last hour that has closed. Every answer to questions 1 to 3 is "as of c". Binance's last candle is still running, so it is always left out.
 - **Normal** is the average of the last 28 days = 672 hours. It is the same for every question that has room for it.
-- `close`, `volume` (in the coin), `funding_rate` and `sma` mean what they mean in [dsl.md](dsl.md) §3 and §4, on `1h` candles. So a sentence and its rule can't disagree.
+- `close`, `volume` (in the coin), `funding_rate` and `sma` mean what they mean in [dsl.md](dsl.md) §3 and §4, on `1h` candles. The text for the form always holds what its rule says. It also says more: by how much, or who pays.
 - A window with a missing hour in it has no answer. The page says so.
 
 ## 3. The five questions
@@ -38,7 +38,7 @@ One decimal. Under 0.05% it says "by less than 0.1%". Needs 673 closed hours.
 - `trading = sma(volume, 24) / sma(volume, 672)`
 - **Wild** if `moves ≥ 1`, else **calm**. **Busy** if `trading ≥ 1`, else **quiet**.
 
-The sentence is "Calm and busy." and so on. The rule says both halves, for example
+Two decimals. What is below normal never shows as 1.00, but as 0.99. The sentence is "Calm and busy." and so on. The rule says both halves, for example
 `sma(abs(close / ago(close, 1) - 1), 24) < sma(abs(close / ago(close, 1) - 1), 672) and sma(volume, 24) >= sma(volume, 672)`. Needs 673 closed hours. If nothing was traded or nothing moved in 28 days, there is no answer.
 
 The drawing "Market state" used an exponential average of 240 hours. In our language that needs 1,200 hours of warm-up, and the volume of one hour against its day says mostly what time it is. Whole days against 28 days have neither problem.
@@ -55,13 +55,13 @@ The drawing "Market state" used an exponential average of 240 hours. In our lang
 | rate below 0 | Shorts pay longs 0.0100% every 8 hours, more than on 25 of the 27 days before. |
 | 0 | Neither side pays the other. |
 
-If `same` isn't 0: "…, more than on 20 of the 27 days before and the same as on 5." A day on which the other side paid counts as less. Four decimals.
+If `same` isn't 0: "…, more than on 20 of the 27 days before and the same as on 5." A day on which the other side paid counts as less. Four decimals; a rate that would show as 0.0000% is "less than 0.0001%".
 
-The rule compares with normal: `sma(funding_rate, 24) > sma(funding_rate, 672)`, or `<`. If both are the same (within 1e-12) there is none. Needs a rate for each of the 672 hours. Settlement times are rounded to the full hour. If the time between payments changed in these 28 days, the rates can't be compared, and there is no answer.
+The rule compares with normal: `sma(funding_rate, 24) > sma(funding_rate, 672)`, or `<`. That isn't the same as the 27 days: one wild day can lift the average above a rate that is more than on 25 of them. So the numbers below the sentence, and the text for the form, also say "The rate is above its average of 28 days, 0.0072%.", or "below". If both are the same (within 1e-12) there is none. Needs a rate for each of the 672 hours. Settlement times are rounded to the full hour. If the time between payments changed in these 28 days, or one is missing, the rates can't be compared, and there is no answer.
 
 ### 4. Who is pushing now?
 
-From the closed 5-minute candles of the live feed: the newest 288 of them are 24 blocks of one hour. For each block:
+From the closed 5-minute candles of the live feed: the newest 288 of them are 24 blocks of one hour. A gap in them, or a newest one that ended more than 10 minutes ago, and there is no answer. For each block:
 
 - `net = (bought − sold) / (bought + sold)`, in dollars, 0 if nothing was traded
 - `move = last close / first open − 1`
@@ -78,7 +78,7 @@ A usual hour is the median of the 23 blocks before, without the sign. The last h
 
 From the order book of the live feed. `mid` is the middle between the best two prices.
 
-- **Step:** the largest of 0.01%, 0.02%, 0.05% and 0.1% with which ten steps reach at most half as far as the book was known when it was loaded (`reach`). So the scale stands still while the price moves. If even the smallest is too large, there is no answer.
+- **Step:** the largest of 0.01%, 0.02%, 0.05% and 0.1% with which ten steps reach at most half as far as the book was known when it was loaded (`reach`). So the scale stands still while the price moves. If even the smallest is too large, a side is empty, or the price has moved so far that the tenth step isn't known, there is no answer.
 - **Ten steps to each side.** Above, step k holds the sell orders with a price below `mid × (1 + (k+1) × step)`, and not those of a step before. Below, it holds the buy orders above `mid × (1 − (k+1) × step)` in the same way. In dollars. The steps up to 0.1% add up to "Waiting within 0.1% of the price" on the Live market page.
 - The largest of the 20 **stands out** if it holds at least three times the median of all 20.
 
@@ -88,11 +88,11 @@ From the order book of the live feed. `mid` is the middle between the best two p
 | it stands out, below | Many buy orders wait 0.3% to 0.4% below the price. |
 | none does | No price stands out within 1% above and below. |
 
-Under it: the forced closes seen since the page began to watch, longs and shorts apart. Always with the note that Binance reports at most one per second and coin, so a crash looks smaller than it was, and that waiting orders can be taken back at any time.
+Under it: the forced closes seen since the page began to watch, longs and shorts apart. In a crash the feed keeps only the newest 1,000 or more, and then the page says since when. Always with the note that Binance reports at most one per second and coin, so a crash looks smaller than it was, and that waiting orders can be taken back at any time.
 
 ## 4. The button
 
-"Make an idea from this" opens the form beside the live chart (P10.14) with **What I saw** filled in, as the sentence, its numbers and "As a rule: …", and with the data ticked. The rest is the human's, and nothing is saved until they press Save there. It is handed over in `sessionStorage` under `valain-from`: `{ coin, saw, data }`, read once.
+"Make an idea from this" opens the form beside the live chart (P10.14) with **What I saw** filled in, and with the data ticked. The text is the hour it is about in UTC, the sentence, its numbers and "As a rule on 1-hour candles: …". The live chart has other candles, and 672 of those are not 28 days. The rest is the human's, and nothing is saved until they press Save there. It is handed over in `sessionStorage` under `valain-from`: `{ coin, saw, data }`, read once.
 
 It is off, with the reason under it, if there is no answer, if there is no rule, or if `badge()` in `words.mjs` says that the coin or the data can't be tested today. So it is always off for questions 4 and 5.
 
@@ -100,13 +100,13 @@ It is off, with the reason under it, if there is no answer, if there is no rule,
 
 ```js
 export const H = 3600e3, FRESH = Date.UTC(2027, 0, 1), WINDOW = 672;
-export const from = (now) => …;            // startTime for the candles: at most 1,400 hours back, never before FRESH
-export const paidFrom = (now) => …;        // startTime for the rates: at most 721 hours back, never before FRESH
+export const from = (now) => …;            // startTime for the candles: 1,400 hours before the running hour, never before FRESH
+export const paidFrom = (now) => …;        // startTime for the rates: 721 hours before the running hour, never before FRESH
 export function hours(klines) => [{ t, c, v }]       // Binance's rows without the running one. t: open time
 export function rates(rows) => [{ t, r }]            // t: rounded to the full hour
 export const end = (bars) => bars.at(-1).t + H;      // c
 
-trend(bars), mood(bars), crowd(events, c), push(m5, now), jump(market)
+trend(bars, now), mood(bars, now), crowd(events, c), push(m5, now), jump(market)
 ```
 
 Each of the five gives `{ none: why }`, with a sentence for the page, or an answer:

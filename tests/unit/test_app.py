@@ -74,7 +74,7 @@ def site(tmp_path: Path) -> Iterator[Site]:
         yield site
 
 
-PAGES = ("/", "/ideas", "/research", "/backtest", "/forward-test")  # in the page bar
+PAGES = ("/", "/live", "/ideas", "/research", "/backtest", "/forward-test")  # in the page bar
 
 
 def test_every_page_has_the_page_bar_with_itself_marked(site: Site) -> None:

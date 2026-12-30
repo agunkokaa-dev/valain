@@ -46,6 +46,41 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 .group{flex-direction:row}.rail .end{margin:0 0 0 auto}.gap{width:1px;height:28px;margin:0 4px}
 .icon:hover::after,.icon:focus-visible::after,#help{display:none}}
 
+/* ---------- market briefing ---------- */
+.brief h2{font-size:15px;font-weight:600;color:var(--soft)}
+.brief .word{margin-top:6px}
+.brief .no{font-size:17px;font-weight:500;line-height:1.4;letter-spacing:0;color:var(--soft)}
+.brief .bad{color:var(--warn)}
+.brief .plain{margin-top:14px}
+.brief .plain+p{margin-top:8px}
+.brief summary{font-size:15px;font-weight:500}
+.brief figure{min-width:0;margin:0}
+.brief .lanes{margin:0}
+.brief .lanes h3{font-size:14px;font-weight:500;color:var(--soft)}
+.brief .plot .inside{left:auto;right:4px;padding:0 4px}
+.brief .tall{height:190px}
+.brief .square{height:260px}
+.brief .years{display:flex;justify-content:space-between;margin:10px 76px 0 0}
+.brief .years span{position:static}
+.brief .told{stroke:var(--text);stroke-width:1.75}
+.brief .trail{stroke:var(--soft);stroke-width:1.5}
+.brief .normal{stroke:var(--edge);stroke-width:1}
+.brief path.mid{stroke:var(--soft);stroke-width:1.25;stroke-dasharray:5 4}
+.brief .band{fill:#3a3548}
+.brief .waits{fill:#6a647d}
+.brief .largest{fill:#7a63ff}
+.brief .key i.band{background:#3a3548}
+.brief .key i.mid{height:0;border-radius:0;border-top:2px dashed var(--soft);background:none;vertical-align:4px}
+.brief .picked{width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid var(--buy);background:transparent}
+.corner{position:absolute;width:50%;height:50%;padding:8px 10px;display:grid;font-size:13px;color:var(--soft)}
+.corner.on{background:#1c1926;font-weight:600;color:var(--text)}
+.hours{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:4px 24px;border:1px solid var(--line);border-radius:4px;background:#000}
+.hours strong{min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
+/* This page is long, and it is the first one: its page bar stays in sight. */
+.brief+.rail .end{position:sticky;bottom:10px}
+/* Without an answer there is no picture. In two columns its place stays while one may still come, so the page doesn't jump with the connection. */
+.says:has(.no) figure{display:none}
+@media (min-width:1101px){.says:has(.wait,.bad) figure{display:block;visibility:hidden}}
 /* ---------- live market ---------- */
 .line{width:1px;height:28px;background:var(--line)}
 .seg{display:flex;gap:2px}
@@ -412,7 +447,7 @@ summary::before{content:"▸";width:22px}
 .laid{margin-top:10px}
 .twins .laid{height:180px;margin-top:28px}
 .laid+.years{margin-top:4px}
-.laid .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
+:is(.laid,.brief) .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
 #laid-years{margin-top:8px}
 .laid path{stroke-width:2.25}
 .laid path.lay1{stroke:var(--buy)}

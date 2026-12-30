@@ -11,10 +11,14 @@ export function brush(wide = 10) {
   return new Proxy(set, { get: (o, k) => k in o ? o[k] : does[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
 }
 
+/* One step of a selector: .class, #id, [name], [name=value] or a tag */
+const fits = (part, one) => one[0] === '.' ? part.className.split(' ').includes(one.slice(1)) : one[0] === '#' ? part.kept.id === one.slice(1) : one[0] !== '[' ? part.tag === one : one.includes('=') ? part.kept[one.slice(1, one.indexOf('='))] === one.slice(one.indexOf('=') + 1, -1) : one.slice(1, -1) in part.kept;
+
 export class Part {
   constructor(tag) { Object.assign(this, { tag, up: null, children: [], hidden: false, disabled: false, value: '', className: '', dataset: {}, kept: {}, style: { setProperty(k, v) { this[k] = v; } } }); }
   get textContent() { return this.children.map((c) => typeof c === 'string' ? c : c.textContent).join(''); }
   set textContent(said) { this.replaceChildren(...(said === '' ? [] : [String(said)])); }
+  get id() { return this.kept.id ?? ''; }
   get childElementCount() { return this.children.filter((c) => c instanceof Part).length; }
   get firstChild() { return this.children[0] ?? null; }
   get classList() { return { toggle: (name, on) => { const now = this.className.split(' ').filter((c) => c && c !== name); this.className = [...now, ...(on ? [name] : [])].join(' '); } }; }
@@ -25,9 +29,11 @@ export class Part {
   getAttribute(k) { return this.kept[k] ?? this[k] ?? null; }
   all() { return [this, ...this.children.flatMap((c) => c instanceof Part ? c.all() : [])]; }
   contains(part) { return this.all().includes(part); }
-  querySelector(asked) { return asked.split(' ').reduce((at, one) => at && (at.all().slice(1).find((c) => one[0] === '.' ? c.className.split(' ').includes(one.slice(1)) : one[0] === '[' ? c.kept[one.slice(1, one.indexOf('='))] === one.slice(one.indexOf('=') + 1, -1) : c.tag === one) ?? null), this); }
+  querySelectorAll(asked) { return asked.split(' ').reduce((at, one) => [...new Set(at.flatMap((p) => p.all().slice(1).filter((c) => fits(c, one))))], [this]); }
+  querySelector(asked) { return this.querySelectorAll(asked)[0] ?? null; }
+  addEventListener() {}
   /* As in a browser: what is hidden, switched off or takes no focus leaves it where it is */
-  focus() { for (let part = this; part; part = part.up) if (part.hidden) return; if (!this.disabled && (['button', 'input', 'select', 'summary'].includes(this.tag) || (this.tag === 'a' && this.getAttribute('href')) || this.getAttribute('tabindex') !== null)) document.activeElement = this; }
+  focus() { for (let part = this; part; part = part.up) if (part.hidden) return; if (!this.disabled && (['button', 'input', 'select', 'summary', 'textarea'].includes(this.tag) || (this.tag === 'a' && this.getAttribute('href')) || this.getAttribute('tabindex') !== null)) document.activeElement = this; }
   scrollIntoView() {}
   getContext() { return this.g ??= brush(); }
   setPointerCapture() {}
@@ -40,18 +46,21 @@ export function browser(folder, file, tmp, hash) {
   for (const [, end, tag, more, said] of text(file).replace(/<!.*?>/gs, '').matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
     if (said) { at.append(said); continue; }
     if (end) { assert.equal(at.tag, tag, file + ' closes ' + tag + ' inside ' + at.tag); at = at.up; continue; }
-    const part = new Part(tag); at.append(part); if (!['meta', 'link', 'input'].includes(tag)) at = part;
-    for (const [, k, v] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) if (k === 'hidden') part.hidden = true; else if (k === 'class') part.className = v; else { part.kept[k] = v; if (k.startsWith('data-')) part.dataset[k.slice(5)] = v; }
+    const part = new Part(tag); at.append(part); if (!['meta', 'link', 'input'].includes(tag) && !more.endsWith('/')) at = part;
+    for (const [, k, v] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) if (k === 'hidden') part.hidden = true; else if (k === 'class') part.className = v; else { if (k === 'value') part.value = v; part.kept[k] = v; if (k.startsWith('data-')) part.dataset[k.slice(5)] = v; }
   }
   const names = page.all().map((part) => part.kept.id).filter(Boolean); assert.equal(new Set(names).size, names.length, file + ' has a name twice');
   /* A name that isn't there is null, as in a browser. What is seen has nothing hidden around it. */
   const $ = (id) => page.all().find((part) => part.kept.id === id) ?? null, seen = (id) => { for (let part = $(id); part !== page; part = part.up) if (part.hidden) return false; return true; };
-  const asked = [], saved = new Map(), heard = {}, state = { answers: {}, poll: null, ticks: [] };
+  const hears = (name, does) => { const first = heard[name]; heard[name] = first ? (...e) => { first(...e); does(...e); } : does; };
+  const asked = [], saved = new Map(), session = new Map(), sockets = [], heard = {}, state = { answers: {}, poll: null, ticks: [] };
   Object.assign(globalThis, {
-    document: { getElementById: $, querySelector: (one) => page.querySelector(one), createElement: (tag) => new Part(tag), createElementNS: (_, tag) => new Part(tag), activeElement: null },
-    location: { now: hash, get hash() { return this.now; }, set hash(to) { const was = this.now; this.now = '#' + String(to).replace('#', ''); if (this.now !== was || !state.strict) queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: (name, does) => { const first = heard[name]; heard[name] = first ? (...e) => { first(...e); does(...e); } : does; }, CSS: { escape: String },
+    document: { getElementById: $, querySelector: (one) => page.querySelector(one), querySelectorAll: (one) => page.querySelectorAll(one), body: page.querySelector('body'), hidden: false, addEventListener: hears, createElement: (tag) => new Part(tag), createElementNS: (_, tag) => new Part(tag), activeElement: null },
+    location: { now: hash, get hash() { return this.now; }, set hash(to) { const was = this.now; this.now = '#' + String(to).replace('#', ''); if (this.now !== was || !state.strict) queueMicrotask(() => heard.hashchange?.()); } }, history: { replaceState(_, __, to) { location.now = to; } }, addEventListener: hears, CSS: { escape: String },
     matchMedia: () => ({ matches: true }), // no motion, so a view changes at once
     localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)) },
+    sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) },
+    WebSocket: class { constructor(url) { this.url = url; sockets.push(this); } close() { this.closed = true; } }, // it stays silent until a check says something to it
     setTimeout: (next) => { state.poll = next; }, setInterval: (does) => { state.ticks.push(does); return does; }, clearInterval: (does) => { state.ticks = state.ticks.filter((t) => t !== does); },
     fetch: async (url, sent) => { asked.push([url, sent]); const answer = structuredClone(state.answers[url]); if (!answer) throw new Error('no answer'); return { json: async () => answer }; },
   });
@@ -62,5 +71,5 @@ export function browser(folder, file, tmp, hash) {
     const scripts = page.all().filter((part) => part.tag === 'script'); assert.ok(scripts.length && scripts.every((part) => part.kept.type === 'module')); // a browser can't load them otherwise
     for (const part of scripts) import(pathToFileURL(join(tmp, part.kept.src))).catch((e) => { console.error(e); process.exit(1); }); // a page goes on asking, so it never ends
   };
-  return { page, $, seen, asked, saved, heard, state, start, said: (id) => $(id).textContent };
+  return { page, $, seen, asked, saved, session, sockets, heard, state, start, said: (id) => $(id).textContent };
 }

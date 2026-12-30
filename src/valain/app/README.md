@@ -20,6 +20,7 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 
 | Page | State |
 |---|---|
+| Market briefing (the first page) | Five questions about one coin, each with a sentence, a picture and a button (below) |
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
 | Work on an idea (from the Ideas page) | The rules, the Run button, the run as it goes, and its answer (below) |
@@ -28,7 +29,20 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 | Forward test | later |
 | Backup (link at the bottom of every page) | The folder for the copy of your record, and how the last copy went (below) |
 
+## Market briefing
+
+Five questions about BTC, ETH, SOL or WIF, always in the same order: which way over the last weeks, calm or wild, is one side too crowded, who is pushing now, and where could it jump. It explains the market. It gives no advice and no score, and nothing on it is a result. What each sentence means exactly is in [briefing.md](../../../docs/spec/briefing.md): `briefing.mjs` works it out, `briefing.js` shows it.
+
+- **The first three have no answer before 29 January 2027.** They need 28 days, and no hour from before 2027 is used, because those days are held back (D-036, D-045). The server refuses to ask for older ones (`FRESH` in `market.py`). The last two work at once.
+- **As of:** the first three are about the last full hour. The page asks for the new one 20 seconds after it is over, and again a minute after a failure. If one of the two sources fails, only its questions go blank, and they say why. An answer more than 65 minutes behind isn't shown.
+- **The last two are live**, with the feed of the Live market page, and are drawn anew every 5 seconds. Without a connection they show nothing, because an old number must not look like a live one.
+- **Hour:** the slider, or pointing at a picture, shows the same hour in every picture that has it. The sentences stay about now. Before the first three have an answer, the slider has only the hours of the fourth.
+- **"Make an idea from this"** opens the form of the Live market page with "What I saw" filled in and the data ticked. You write the rest, and nothing is saved until you press "Save idea" there. The button is off, with the reason under it, if there is no answer, no rule, or no test data for the coin or the question. So it is always off for the last two.
+- Both pages keep the same coin.
+
 ## Live market
+
+At `/live`.
 
 Candles of 5 seconds, 1 minute and 5 minutes, with two average prices (EMA 20 and EMA 50). Below: how much was traded in each candle, and how much more was bought than sold. Violet is up or bought, white is down or sold. Under the current price: how long until the candle ends.
 
@@ -47,7 +61,8 @@ Where the data comes from:
 | What | How |
 |---|---|
 | Live trades, orders, candles, funding, forced closes | Binance's public stream, straight to the page |
-| The last trades and candles, and the order book at the start | Through our server (`market.py`): four questions, four coins, nothing else |
+| The last trades and candles, and the order book at the start | Through our server (`market.py`): only the questions in `PATHS`, for four coins |
+| For the briefing: 1-hour candles and settled funding rates | The same way, only from 2027-01-01 on (`SINCE`) |
 
 It is public market data, asked for without a key. Nothing of it is saved, and it never becomes test data.
 
