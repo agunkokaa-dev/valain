@@ -35,9 +35,9 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Review by two fresh agents: 18 points, all fixed. The worst: a test could be stopped after its result was seen; the replay didn't look whether the data had the locked days; files that lay in the download folder before would have been frozen; a missing line end refused a lock without saying so; a lock took a market list without the coins, which would have shown only after 12 months
 - Found by the integration tests: on Linux Freqtrade couldn't open a snapshot of new days, because it kept the rights of a temporary folder. Every forward test on Linux or WSL would have failed at its replay. Fixed, and tested with the real Freqtrade
 - Not checked: **a real download.** No Docker runs on this PC now, and the days don't exist yet. The rehearsal is the first true one
-- Status: L.2, L.7, L.8 and L.9 Done. L.6 waits for the human, who has to choose the mark. Until then no real test can be locked
+- Status: Done, all five. The human chose the mark the same day: 2.5%, at least 30 trades, and one more full stop loss (`test_the_mark_is_the_one_that_the_human_chose`)
 - Decisions: D-046
-- Next: the human follows `docs/forward-steps.md` before 2027-02-01: choose the mark, choose the one value of slow_breakout, run its practice backtest, lock the rehearsal and push its fingerprint. L.10 comes in March 2027. P10.8 and P10.32 no longer wait for L.7 and L.8
+- Next: the human follows `docs/forward-steps.md` before 2027-02-01: choose the one value of slow_breakout, run its practice backtest, lock the rehearsal and push its fingerprint. L.10 comes in March 2027. P10.8 and P10.32 no longer wait for L.7 and L.8
 
 ## 2026-12-30: P10.29, put together with P10.26 to P10.28 and the Market briefing (Claude, cloud)
 - Did: took `main` into the branch of P10.29, with #80, #81 and #83 in it. Only PROGRESS, TASKS and DECISIONS clashed, because both sides had added their newest entry at the same place. All entries of both sides are kept, the decisions and tasks in the order of their numbers. No line of code was changed by hand

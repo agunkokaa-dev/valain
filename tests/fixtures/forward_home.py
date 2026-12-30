@@ -18,7 +18,7 @@ from valain.engine.base import Config, Result, Timerange, Trade
 from valain.registry import forward, trials
 from valain.registry.forward import Forward
 
-MARK = {"luck": 0.025, "trades": 30, "stop": True}  # only for tests: the human hasn't chosen one
+MARK = {"luck": 0.025, "trades": 30, "stop": True}  # that of D-046
 BEFORE, AFTER = datetime(2027, 1, 20, tzinfo=UTC), datetime(2028, 2, 1, tzinfo=UTC)
 DAYS = {"rehearsal": ["2027-02-01", "2027-03-02"], "real": ["2027-02-01", "2028-01-31"]}
 EDGE, NO_SKILL = 17, 1  # in at these hours. The prices are those of futures_data.evenings()

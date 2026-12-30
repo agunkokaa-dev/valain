@@ -667,6 +667,9 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - The replay is built before the first lock, or the locked version of Valain couldn't judge its own test.
   - The fingerprint has a random part. Without it, anybody could find the one tuned value of slow_breakout by trying 301 numbers.
   - No real test can be locked until the human has chosen the mark from the study.
+- **The mark** (human, 2026-12-30, from the study of L.6): a chance of luck of at most 2.5%, at least 30 trades, and the result must also pass if one more trade had lost its full stop.
+  - The plain 2.5% of answer 4 was too weak: a small target with a wide stop passes by luck in up to 97 of 100 tests.
+  - No mark is good enough in every case. This one holds in 51 of 54, and the worst lets 5.8% pass. It was chosen over the stricter "1%, 30 trades, one more stop": worst 3.2%, but a true yearly Sharpe ratio of 2 passes in 30% of the tests instead of 44%.
 - Consequences:
   - There is a second way to a PASS besides the verdict (CLAUDE.md §2, aim 1). The rule of the verdict doesn't change (Rule I7).
   - The end of the holdout (D-036) comes into the code. Every day of 2026 stays closed, and every tool that improves ideas still refuses 2027.

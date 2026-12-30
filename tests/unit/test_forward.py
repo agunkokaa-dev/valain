@@ -40,7 +40,7 @@ stoploss 5%
 CONFIG = {"pairs": ["BTCUSDT", "SOLUSDT"], "timeframe": "1h", "max_open_trades": 3}
 CONFIG |= {"stake_amount": 1000.0, "wallet": 10000.0}
 A, B, C = "a" * 64, "b" * 64, "c" * 64
-MARK = {"luck": 0.025, "trades": 50, "stop": True}  # only for these tests: nobody has chosen it
+MARK = {"luck": 0.025, "trades": 50, "stop": True}  # only for these tests
 EARLY = datetime(2027, 1, 20, 12, tzinfo=UTC)
 
 Body = dict[str, Any]
@@ -263,23 +263,15 @@ def test_at_most_two_real_tests_start_in_2027(log: Forward) -> None:
     log.lock(real(6, year=2028, made_up=True))
 
 
-def test_no_real_test_before_the_human_chose_the_mark(
-    log: Forward, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.undo()  # the mark in the code, whatever it is now
-    if forward.MARK is not None:
-        assert not forward._misfit(forward.MARK, forward.MARKS)
-    monkeypatch.setattr(forward, "MARK", None)
-    monkeypatch.setattr(trials, "now", lambda: EARLY)
-    for made_up in (False, True):
-        with pytest.raises(
-            ValueError, match="must first choose the mark of a PASS .*docs/spec/forward-rule.md"
-        ):
-            log.lock(real(made_up=made_up))
-    assert not log.path.exists()
-    log.lock(rehearsal())
-    # The version that a rehearsal was locked with has to replay it, also when a later version has
-    # locked real tests by then.
+def test_the_mark_is_the_one_that_the_human_chose() -> None:
+    """D-046, Rule I7: only the human changes it."""
+    assert forward.MARK == {"luck": 0.025, "trades": 30, "stop": True}
+    assert not forward._misfit(forward.MARK, forward.MARKS)
+
+
+def test_an_old_version_still_reads_what_a_later_one_locked(log: Forward) -> None:
+    """The version that a rehearsal was locked with has to replay it, also when a later version has
+    locked real tests by then."""
     later = by_hand(
         log.path,
         ("lock", rehearsal(), LOCKED),
@@ -692,7 +684,6 @@ def test_what_a_lock_is_refused_for(
     ):
         refused("has no finished practice backtest of fixed_", **change)
     refused("has no finished practice backtest of fixed_", "--made-up")  # that was on real data
-    refused("the human must first choose the mark of a PASS", kind="real", first="2027-04-01")
 
     file = home / "fixed.dsl"
     for source, why in (

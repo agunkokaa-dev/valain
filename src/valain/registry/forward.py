@@ -32,12 +32,8 @@ ROOT = Path(__file__).resolve().parents[3]
 DAY = timedelta(days=1)
 REHEARSAL = 30  # D-046: days. A real test has 12 months
 MOST = {"2027": 2}  # D-046: real tests that may start in a year. Other years have no decision yet
-MARK: dict[str, Any] | None = None  # L.6, D-046: the human hasn't chosen it yet
-LUCK = 0.025  # D-046: only to show how likely a PASS would be, for a rehearsal
-NO_MARK = (
-    "no real test can be locked yet: the human must first choose the mark of a PASS from the study "
-    "(docs/spec/forward-rule.md, D-046)"
-)
+# What a PASS needs (D-046). The human chose it from the study, docs/spec/forward-rule.md (Rule I7)
+MARK: dict[str, Any] = {"luck": 0.025, "trades": 30, "stop": True}
 OPENS = f"{HOLDOUT_END:%Y-%m-%d}"  # the first day that a forward test may use
 DECIDES = ("costs", "data_guard", "dsl", "engine", "registry", "validation")  # folders of the code
 FILES = ("src/valain/__init__.py", "freqtrade/docker-compose.yml", "uv.lock")  # and these
@@ -190,8 +186,6 @@ class Forward(Log):
         year = lock["days"][0][:4]
         if not lock["made_up"] and year not in MOST:
             return f"no real test can start in {year}: only {', '.join(MOST)} is decided (D-046)"
-        if MARK is None:
-            return NO_MARK
         return "" if lock["mark"] == MARK else f"the mark of a real test is {MARK}"
 
     def lock(self, body: Mapping[str, Any]) -> str:
@@ -418,7 +412,7 @@ def _hash(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def chance(sharpe: float, days: int, luck: float = LUCK) -> float:
+def chance(sharpe: float, days: int, luck: float = MARK["luck"]) -> float:
     """How likely a test of so many days has at most this chance of luck, if this Sharpe ratio per
     year is all skill."""
     return NORMAL.cdf(sharpe * math.sqrt(days / 365) - NORMAL.inv_cdf(1 - luck))
@@ -434,8 +428,6 @@ def _lock(args: argparse.Namespace) -> None:
     from valain.registry.backup import _put
 
     home, first = args.home, args.first
-    if args.kind == "real" and MARK is None:
-        raise ValueError(NO_MARK)
     s = parse(_text_of(args.file))
     markets, tiers = listing(home)
     # As for a job: a table with delisted coins isn't the engine's own (D-026).
@@ -623,7 +615,7 @@ def _summary(lock: Mapping[str, Any], found: tuple[str, Mapping[str, Any]] | Non
     ]
     if c["sharpe"] is None:
         return [*lines, f"It has no Sharpe ratio. {unknown}"]
-    luck = mark["luck"] if mark else LUCK
+    luck = (mark or MARK)["luck"]
     odds = f"{100 * chance(c['sharpe'], length, luck):.0f} of 100 tests of {length} days"
     return [
         *lines,
