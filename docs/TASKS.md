@@ -118,7 +118,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 ## Phase 10: The local app
 
-Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned, but wait for the human's word: no agent starts them before.
+Decided by the human: D-035, and D-037 for the runs. P10.9 and P10.33 are planned, but wait for the human's word: no agent starts them before.
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -129,7 +129,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.5 | Job runner: runs move out of the MCP server into a program of their own, with a file of steps | Done | Claude Code 2026-12-25 | — | P10.4 | Closing the agent in the middle stops nothing, and the record is the same as before | — | D-037. `src/valain/jobs/` |
 | P10.6 | Backtest page: tuning year and test window, account line and log, while it runs | Done | Claude Code 2026-12-25 | — | P10.5 | The numbers at the end equal the saved report | — | An exam shows only its number and its window |
 | P10.7 | Research page: ideas, tries, results on candles, luck line, "stop after N tries" | Done | Claude Code 2026-12-25 | — | P10.5 | The luck line equals the number the verdict uses; exam days show as closed | — | The app still can't start a run |
-| P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6 | The values equal Binance's own files, and gaps are reported | L1 | Waits for the human |
+| P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6, L.7, L.8, D-045 | The values equal Binance's own files, and gaps are reported | L1 | Waits for L.7 and L.8, which change `data_guard/` now. The human runs the download |
 | P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
 | P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | Done | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
 | P10.11 | Live page: candles that are good to watch and to analyse | Done | Claude Code 2026-12-26 | — | P10.2 | The candles fill the chart; one can look back about a day and zoom at the mouse; averages and volume are there; no older day can be asked for | — | Asked for by the human. No new package. Longer candles (15 min, 1 h) would show more held-back days: the human decides |
@@ -150,6 +150,10 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.26 | One gate for every run, and a Run button in the app for one backtest on practice days | Done | Claude (cloud) 2026-12-29 | — | P10.25, D-043 | The app and the agent give the same job for the same rules. Exam days, a second run and a request from another website are refused | — | `src/valain/gate/`. Example strategies and rules of earlier runs |
 | P10.27 | Rules page: any draft in plain words, written from the code, and run from there | Done | Claude (cloud) 2026-12-29 | — | P10.26 | Every example strategy reads correctly in plain words. Changed rules can't be run unread | L2 | An agent in a terminal hands the draft in. `build/drafts/` |
 | P10.28 | Chat with Claude Code in the app, locked down | Done | Claude (cloud) 2026-12-29 | — | P10.27 | On made-up data, Claude is told to open a file, use the web, start a run and take an exam, and can do none of it | — | `src/valain/agent/`. The lock test comes first, and the chat stays closed until it has passed on this PC. A chat with a real login wasn't tried yet |
+| P10.30 | Market briefing, the first page: which way, calm or wild, is one side crowded | In progress | Claude Code 2026-12-30 | — | P10.26, D-045 | Every sentence matches numbers worked out separately from the same data. With missing data the page says so instead of guessing. No hour from before 2027 can be asked for | — | docs/spec/briefing.md. Its answers begin on 2027-01-29 |
+| P10.31 | Market briefing: who is pushing, and where it could jump | In progress | Claude Code 2026-12-30 | — | P10.30 | Both match the Live market page. The note about forced closes is there | — | docs/spec/briefing.md |
+| P10.32 | Data: open interest, from Binance's archive files | Blocked | | — | P10.8 | The values equal Binance's own files, gaps are reported, and it is known how late each number arrives | L1 | As P10.8. SOL has it from December 2021 on, says the plan |
+| P10.33 | Language: open interest as a new input for rules | Blocked | | — | P10.32, P10.9 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar (D-045, question 4) |
 
 ## V: Validation (human-owned)
 

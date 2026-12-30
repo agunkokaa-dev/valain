@@ -603,3 +603,27 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - No new package. The format of the registry and the strategy language stay as they are.
   - Valain works without Claude: the Run button needs no agent, and no Claude Code needs to be there.
   - With an account of Claude, what is typed into the chat, the ideas and the results that Claude reads go to Anthropic, as they do from a terminal. Without the chat the app sends nothing of that anywhere; it only asks Binance for public prices, as before (D-035).
+
+## D-045: The market briefing is the first page, and it uses no hour from before 2027
+- Status: Proposed
+- Date: 2026-12-30
+- Task: P10.30 to P10.33, P10.8, P10.9
+- Context: The human's plan "Market briefing in Valain" (2026-12-30) puts one page in front of the app. It answers five questions about a coin, and each answer can become an idea. The human asked to review it, to make it fit Valain, and to build it. The plan names four questions that only the human can answer. The code follows the plan's advice on them, as in D-043. Merging it is the answer yes.
+
+| # | Question of the plan | Built as |
+|---|---|---|
+| 1 | May the app start practice backtests? | Not part of this. It is D-043, in the pull request of P10.26 |
+| 2 | A page of its own, or on top of Live market? | A page of its own at `/`, the first one. Live market moved to `/live` |
+| 3 | May Valain download open interest, and buyers minus sellers? | Yes, but not built here. P10.8 is free, and P10.32 is new. Both wait for the forward test (L.7, L.8), which changes the same module now. Only the human runs a download (Rule D2) |
+| 4 | May both become inputs in the rule language? | Open. The human decides after P10.8 and P10.32, when it is known how good the data is |
+
+- What the plan didn't see, and how it was changed:
+  - **"To see 28 days" would show held-back days.** On 2026-12-30 the last 28 days are all in the holdout (D-011, D-036), and until 2027-01-29 some of them are. D-036 accepts a few minutes or hours of watching live, not weeks. So questions 1 to 3 use no hour from before 2027-01-01, and the server refuses to ask for one. **They have no answer until 2027-01-29**, and the page says why. Questions 4 and 5 work at once.
+  - **Question 2 is measured in another way than in the drawing "Market state".** Its exponential average of 240 hours needs 1,200 hours of warm-up in our language, and the volume of one hour against its day says mostly what time it is. Now the last 24 hours stand against the last 28 days, for all questions that have room for it.
+  - **"Many sell orders wait 1% above" can't be known for BTC.** Binance tells the 1,000 nearest prices, about 0.3% for BTC. The page says how far it sees.
+  - Every sentence says the same as its rule, because both are worked out from the same definition (docs/spec/briefing.md).
+- Not built: ideas A and B were not run. Each is a try that counts (Rule I1), and the plan leaves the button to the human. Idea B needs a repair first: `funding_rate < 2 * usual` turns around when the usual rate is below 0, and then it refuses hours in which nobody is crowded. `funding_rate < max(2 * usual, 0.0001)` doesn't.
+- Consequences:
+  - The app may ask Binance two more questions: 1-hour candles and settled funding rates, both only from 2027-01-01 on. Without a key, and nothing is saved (D-035).
+  - Whoever wants the first three answers before 2027-01-29 has to open held-back days to watching. That is a new decision (D-011, D-036), and one constant in the code.
+  - No check, limit or cost of a verdict changes (Rule I7), and no run is started.
