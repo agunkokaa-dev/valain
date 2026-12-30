@@ -166,7 +166,7 @@ def test_the_forward_tests_are_copied_by_their_own_rules(registry: Path, folder:
     assert not problems and held["forward.jsonl"] == (1, Forward(log).verify()[0]["hash"])
     good = copy.read_bytes()
     assert good == log.read_bytes()
-    Forward(log).stop(1, "why")
+    by_hand(log, ("lock", rehearsal(), LOCKED), ("stop", {"number": 1, "reason": "why"}, OVER))
     longer = log.read_bytes()
     by_hand(log, ("lock", rehearsal(), LOCKED), ("answer", answer(), OVER))
     (problem,) = back_up(registry, folder)[1]

@@ -12,7 +12,9 @@ One strategy is locked, the days pass, and then it trades them once. Only this c
 | Download and freeze the new days | L.8 | `src/valain/data_guard/new_days.py` | the human (Rule D2) |
 | Replay and answer | L.9 | `src/valain/validation/forward.py` | the human |
 
-There is no MCP tool for any of this. An agent can't lock, stop, download or replay a test.
+The steps for the human, one after the other: [forward-steps.md](../forward-steps.md).
+
+No MCP tool can lock, stop, download or replay a test. An agent with a terminal could type these commands all the same, so the rule for agents is: don't.
 
 ## 1. Which days (L.7)
 
@@ -37,8 +39,10 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 |---|---|---|
 | `lock` | see below | its first day has begun when the line is written; the number isn't the next one; a real test too many |
 | `data` | `number`, `snapshot` | the last day isn't over; the test has data already, was stopped or has its answer |
-| `stop` | `number`, `reason` | the test was stopped or has its answer |
-| `answer` | `number`, `decides`, `code`, `snapshot`, `answer`, `reason`, and the figures (§4) | the test has no data or was stopped; it `decides` and there is one that does |
+| `stop` | `number`, `reason` | the test was stopped, has an answer, or has a finished run in a trial registry (its result may have been seen) |
+| `answer` | `number`, `decides`, `code`, `snapshot`, `answer`, `reason`, and the figures (§4) | the test has no data or was stopped; it `decides` and there is one that does; it is a PASS and its figures don't meet the mark |
+
+A line whose time is before that of the line above it is refused too.
 
 **The body of a `lock`:**
 
@@ -58,10 +62,10 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 | `author` | who wrote the idea: the human, or which AI model |
 | `salt` | 32 random hex digits |
 
-- **Fingerprint** = the `hash` of the `lock` line. The salt is in it, so nobody can find the rules by trying values. The human puts it on GitHub before the first day, in `docs/forward-tests.md`: the time of that push proves the date. Later the line itself can be shown, and anybody can work the hash out again.
+- **Fingerprint** = the `hash` of the `lock` line. The salt is in it, so nobody can find the rules by trying values. The human puts it on GitHub before the first day, in `docs/forward-tests.md`, with the commit that has the code: only the time of that push proves the date. The times in the file are those of this PC's clock. Later the line itself can be shown, and anybody can work the hash out again.
 - **A lock is refused** if a value is still open (`??`), if the strategy hasn't passed the bias gates and had one practice backtest with the same text, coins and money, if it needs candles from before 2027, or if there is a real test too many. The gates have to be passed before, because the look-ahead check needs more than 10 trades and a rehearsal has only about 5.
 - **How many:** at most two real tests on real data that start in 2027, stopped ones included (D-046). Other years have no decision yet, so they are refused. Rehearsals aren't limited.
-- **`code`** covers `src/valain/{costs,data_guard,dsl,engine,registry,validation}` (`.py` and `.json`), `freqtrade/docker-compose.yml` and `uv.lock`. If it differs at the replay, the result is written down with `decides: false`. Only the locked version decides; the commit that put the fingerprint on GitHub has it.
+- **`code`** covers `src/valain/{costs,data_guard,dsl,engine,registry,validation}` (`.py` and `.json`), `src/valain/__init__.py`, `freqtrade/docker-compose.yml` and `uv.lock`. If it differs at the replay, the result is written down with `decides: false`. Only the locked version decides. It is the commit beside the fingerprint in `docs/forward-tests.md`.
 
 **Details**
 
@@ -79,13 +83,14 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 | Command (after `uv run python -m valain.registry.forward`) | What it does |
 |---|---|
 | `lock FILE --kind rehearsal --coins BTCUSDT SOLUSDT --first 2027-02-01 --wallet 10000 --stake 1000 --open-trades 3 --author "…"` | Checks everything and shows what would be locked. Writes nothing |
-| the same with `--go` | Keeps a copy of the market list and the margin table in `registry/forward/`, writes the line, prints the fingerprint, adds a row to `docs/forward-tests.md`, and copies the record to the backup folder. Then the human commits that file and pushes it before the first day |
-| `stop NUMBER --why "…"` | Ends a test without an answer, for good |
+| the same with `--go` | Keeps a copy of the market list and the margin table in `registry/forward/`, writes the line, prints the fingerprint, adds a row to `docs/forward-tests.md`, and copies the record to the backup folder. Then the human commits that file and pushes it before the first day, with the three lines that it prints |
+| `stop NUMBER --why "…"` | Says what a stop means. Writes nothing |
+| the same with `--go` | Ends the test without an answer, for good |
 | `list` | Every test with its state (locked, has data, stopped, answered), its fingerprint and its answers. Also checks the whole file |
 
-- `FILE` holds the strategy text, letter by letter the one of the practice backtest, comments included. The saved practice result has it, in `strategy.source`.
-- **Only `lock` checks this**, because it can't be seen from the file later: the coins still trade on the first day and, for real data, were listed before 2024 (`data_guard/universe.json`); the compiled file passed the bias gates and had a finished backtest on practice days with the same coins (in the same order), candles, money and number of open trades; and git says that a commit has the code of `code` as it is now. Without such a commit nobody could get back to the version that decides.
-- **How likely a PASS is.** It takes the yearly Sharpe ratio after real costs from the newest practice result with the same text, coins and money, and shows `P(Z > z(1 - luck) - Sharpe * sqrt(days / 365))`: the share of such tests that would meet the chance of luck if all of that ratio were skill. It says "at most", because the number of trades, `stop` and the other checks aren't in it, and they only make a PASS harder. For a rehearsal it takes a luck of 0.025. A real test needs such a result. A rehearsal only says that it isn't known.
+- `FILE` is the saved practice result, `reports/practice/NAME.json`, which has the rules letter by letter in `strategy.source`. A text file in UTF-8 works too, but it must be the very same text, comments and line ends included.
+- **Only `lock` checks this**, because it can't be seen from the file later: the coins still trade on the first day and, for real data, were listed before 2024 (`data_guard/universe.json`); the compiled file passed the bias gates and had a finished backtest on practice days with the same coins (in the same order), candles, money, number of open trades, engine and market list; no run in that registry is later than now; `docs/forward-tests.md` has exactly the fingerprints of the record, so that no test can vanish from either; and git says that a commit has the code of `code` as it is now. Without such a commit nobody could get back to the version that decides. If the backtest was made with something else, the message says what differs.
+- **How likely a PASS is.** It takes the yearly Sharpe ratio after real costs from the newest practice result with the same text, coins and money, and shows `P(Z > z(1 - luck) - Sharpe * sqrt(days / 365))`: the share of such tests that would meet the chance of luck if all of that ratio were skill. It is a rough guide: it treats the daily results as normal, and the number of trades, `stop` and the other checks aren't in it. For a rehearsal it takes a luck of 0.025. A real test needs such a result. A rehearsal only says that it isn't known.
 - `--made-up` is for tests of Valain itself: it looks into `registry/dev/`, and coins may have any name. `--home` names another project folder.
 
 ## 3. New days (L.8)
@@ -116,7 +121,7 @@ One command for one test, after its last day: download `data_from` to the last d
 A shorter hole is a warning in the record, as in a research snapshot.
 
 **What to do then:**
-- **Run the same command again.** Freqtrade goes on after the last row of each file. It never fills a hole before that row. If the same days are missing again, delete `data/forward/<number>/` and run it once more.
+- **Run the same command again.** It empties `data/forward/<number>/` first and downloads everything once more. Freqtrade would only add rows to files that are there, wherever they came from.
 - **If a coin was delisted during the test,** Freqtrade can't download it any more (data-guard.md §3), so the test can have no answer. End it with `stop`. A stopped real test still counts as one of the two of its year.
 
 **Details**
@@ -146,7 +151,7 @@ The compiled file, the engine and the two tables must be the locked ones. The st
 
 **Details**
 
-- **It refuses** a number that isn't there, a test that was stopped, one whose last day isn't over (UTC), and one without a `data` line. Nothing has run then, and nothing is written.
+- **It refuses** a number that isn't there, a test that was stopped, one whose last day isn't over (UTC), one without a `data` line, and one whose snapshot doesn't have every coin from `data_from` to the last hour of the last day. It also refuses while a job runs, and no job starts while it runs (D-037). Nothing has run then, and nothing is written.
 - **Everything comes from the lock:** the text of the strategy, which is compiled again, the coins, the money, the days and the mark. The market list and the margin table are the copies that `lock --go` kept in `registry/forward/`, named by their hash. A file in `data/markets/` with the same content does as well. If one is missing, it says so. A new download is another file.
 - **Real or made up:** what the record of the snapshot says must agree with `made_up` in the lock.
 - **Which version decides:** the code that runs is compared with `code` in the lock.
@@ -158,7 +163,7 @@ The compiled file, the engine and the two tables must be the locked ones. The st
 | changed | the locked ones | it runs, and the answer has `decides: false` |
 | changed | another one | error, nothing runs: nothing could be compared |
 
-- **How to run the locked version:** in a git worktree at the commit that put the fingerprint on GitHub, with `uv sync --locked`, and with `--home` and the main project folder. Whenever the code has changed, the command shows these lines with the right numbers. The data, the registry, the strategy file and the report stay in the main folder. The code, the image of Freqtrade and the packages are those of the worktree.
+- **How to run the locked version:** in a git worktree at the commit beside the fingerprint in `docs/forward-tests.md`, with `uv sync --locked`, and with `--home` and the main project folder. Whenever the code has changed, the command shows these lines with the right numbers. The data, the registry, the strategy file and the report stay in the main folder. The code, the image of Freqtrade and the packages are those of the worktree.
 - **The days** go from 00:00 of the first day to 00:00 after the last. A trade that is still open then ends at the open of the last candle, as in every run (P3.6).
 - **The registry:** the replay is one trial with `forward`, the number of the test ([registry.md](registry.md) §3). A second run is another one.
 - **What decides,** in this order. A problem with the costs is a FAIL, because the money isn't known. So is a test without a trade. Then it is a FAIL if more than 5% of the trades are flagged, if there was no money after real costs, or if the chance of luck can't be worked out. After that it is NOT PROVEN if the chance of luck is above `mark.luck` or there are fewer than `mark.trades` trades. A value exactly at a limit meets it. `reason` names every check that decided.

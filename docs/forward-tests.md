@@ -21,7 +21,7 @@ text = json.dumps(line, sort_keys=True, separators=(",", ":"), ensure_ascii=Fals
 print(hashlib.sha256(text.encode("utf-8")).hexdigest())
 ```
 
-A rehearsal tests the program and not the idea, so it never has a PASS. No row here says that an idea earns money. What is in the line, and every rule: [spec/forward.md](spec/forward.md) §2.
+A rehearsal tests the program and not the idea, so it never has a PASS. No row here says that an idea earns money. What is in the line, and every rule: [spec/forward.md](spec/forward.md) §2. How to run a test: [forward-steps.md](forward-steps.md).
 
 | Number | Kind | First day | Last day | Fingerprint | Version of Valain |
 |---|---|---|---|---|---|

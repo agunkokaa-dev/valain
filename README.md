@@ -61,9 +61,13 @@ Run `make app`. It opens a page in your browser that only this PC can reach. Its
 
 Each backtest and each practice verdict saves a page in `reports/practice/`. It shows every trade on candles, what simply holding the same coins would have brought after fees and real funding, and how much could have been lost. `reports/practice/index.html` lists all results, newest first and without a ranking. [Here is one with made-up prices](docs/example-practice.html); download it and open it in a browser. How it works: [docs/spec/practice.md](docs/spec/practice.md). The pages stay on your PC. No check uses them.
 
+### Test an idea on days that don't exist yet
+
+A forward test locks one idea with all its numbers, puts a fingerprint of it on GitHub, waits, and then replays the days once. No bot runs. The first one is a rehearsal of 30 days that tests Valain itself. [The steps](docs/forward-steps.md), and [the public list of all tests](docs/forward-tests.md).
+
 ## Known limits
 
-- **No full verdict on real data is final yet.** The practice days in it may have been fitted, and we found no rule that judges the exam days alone well enough ([the study](docs/spec/exam-rule.md)). So an exam can only turn an idea down. Only days that nobody has seen yet could confirm one, and that part isn't built.
+- **No full verdict on real data is final yet.** The practice days in it may have been fitted, and we found no rule that judges the exam days alone well enough ([the study](docs/spec/exam-rule.md)). So an exam can only turn an idea down. Only days that nobody has seen yet can confirm one: that is a forward test, and none has been run yet.
 - **The exam days are only as fresh as you keep them.** Our own first verdict already used them once. Whoever knows the prices of 2024 and 2025, a person or an AI model, has seen them, and Valain can't tell.
 - Delisted coins need the last step of `make data` ([data-guard.md](docs/spec/data-guard.md#13-trading-delisted-pairs-p28), section 13). A verdict on real data without them names them as missing. What was open when a coin was delisted is settled at its last price in our data, which isn't exactly what Binance paid.
 - An idea that works equally well with every value it tunes nearly always fails the overfitting check, even with a strong edge. We saw it [on made-up prices](docs/spec/verdict-rule.md#5-can-it-recognise-a-real-edge-p75). Such an idea gets NOT PROVEN, like one that was only lucky. The verdict can't tell them apart.
