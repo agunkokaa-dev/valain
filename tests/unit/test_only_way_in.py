@@ -1,4 +1,5 @@
-"""P8.2: no backtest runs without a registry entry, and the MCP server is the only way in."""
+"""P8.2: no backtest runs without a registry entry, and the MCP server is the only way in. The one
+exception is the human's command that replays a locked forward test (L.9)."""
 
 import ast
 import asyncio
@@ -239,6 +240,24 @@ def test_nothing_else_can_start_the_engine() -> None:
         *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
         (runner, "_started", "Popen"),  # a type
     }
+
+
+def test_only_one_command_replays_a_forward_test() -> None:
+    """It takes nothing but the number of a locked test, and no tool, job or page reaches it."""
+    named, used = set(), set()
+    for file, tree in parsed():
+        for node, function in where(tree):
+            if isinstance(node, ast.Call) and ast.unparse(node.func).endswith(".run"):
+                # forward is the seventh argument of Engine.run(). ** could hide it.
+                hidden = any(k.arg in ("forward", None) for k in node.keywords)
+                if hidden or len(node.args) > 6:
+                    named.add((file, function))
+            if isinstance(node, ast.Import):
+                used |= {(file, a.name) for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                used |= {(file, f"{node.module}.{a.name}") for a in node.names}
+    assert named == {("validation/forward.py", "replay")}
+    assert not {file for file, name in used if name.startswith("valain.validation.forward")}
 
 
 def test_the_makefile_runs_backtests_on_made_up_data_only() -> None:
