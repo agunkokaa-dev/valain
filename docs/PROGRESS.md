@@ -15,6 +15,21 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-30: P10.29, the days in another order (Monte Carlo) (Claude Code)
+- Did: "Could you live with it?" on the Backtest page now also mixes the days of a run again, 500 times, and shows how far those accounts fell next to the human's limit. The arithmetic is in the new `orders.mjs`. In the app only `static/` changed: no new address, no package, no saved file
+- Proof, for each part of "Done when":
+  - The falls by hand, and the same accounts each time: `orders_check.mjs` takes 90 accounts apart into their days and works each fall out again
+  - The backtest's own fall equals the saved one: `backtest_check.mjs`, and on all 119 saved practice runs
+  - No run and no try: the page asks the app for nothing, also not while the accounts come one by one (`backtest_check.mjs`). An exam, a stopped run, a replay and one with a missing step show nothing of it
+  - 12 deliberate faults: 11 were caught at once, the last after a test was made stricter
+  - Chrome on a copy of the real record at 1,440 and 390 wide. Moving the slider takes 5 ms
+- Is the idea right? Pieces of 1 to 90 days give nearly the same answer (practice.md §5). 1 in 20 accounts fell about 1.8 times as far as the backtest did
+- On the way: the stand-in browser of the tests looks through a page faster now. The check of the Backtest page takes 10 seconds instead of 14, with more in it
+- Not checked: `test_a_run_that_was_killed_shows_as_stopped_and_counts` fails when Claude Code's desktop app starts it, because a job can't outlive that program. Neither that test nor the job runner was changed
+- Status: Done
+- Decisions: D-044 (Proposed). P10.26 to P10.28 and D-043 are in the open pull request #81
+- Next: the human merges #81 and this one. The second one needs its entries in PROGRESS, TASKS and DECISIONS put together by hand
+
 ## 2026-12-28: P10.25, movement, playing it again, and the way to 3D (Claude Code)
 - Did: the human missed four things of the prototype. The account can be played again day by day beside the chart (before, a replay went through the five steps of a backtest in half a second). Research says at its top whether the strategy has a 3D picture, and goes to one. Figures, bars, dots, scores, test windows and the 3D hills move, in the new `motion.mjs`. Backtest says whether a run goes on now, and goes to it. In the app only `static/` changed: no new address and no package
 - Proof, for each part of "Done when":

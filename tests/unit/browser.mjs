@@ -23,7 +23,7 @@ export class Part {
   after(part) { part.up = this.up; this.up.children.splice(this.up.children.indexOf(this) + 1, 0, part); }
   setAttribute(k, v) { this.kept[k] = v; }
   getAttribute(k) { return this.kept[k] ?? this[k] ?? null; }
-  all() { return [this, ...this.children.flatMap((c) => c instanceof Part ? c.all() : [])]; }
+  all(found = []) { found.push(this); for (const c of this.children) if (c instanceof Part) c.all(found); return found; } // one list for all levels: a page is searched thousands of times
   contains(part) { return this.all().includes(part); }
   querySelector(asked) { return asked.split(' ').reduce((at, one) => at && (at.all().slice(1).find((c) => one[0] === '.' ? c.className.split(' ').includes(one.slice(1)) : one[0] === '[' ? c.kept[one.slice(1, one.indexOf('='))] === one.slice(one.indexOf('=') + 1, -1) : c.tag === one) ?? null), this); }
   /* As in a browser: what is hidden, switched off or takes no focus leaves it where it is */

@@ -1,9 +1,10 @@
 /* The Backtest page (P10.6, P10.18): the run that goes on now, and the ended ones. The answer first, then the account, its falls and its trades on one time axis.
    It can ask a run to stop. It can't start one. */
-import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, totals, within } from '/static/account.mjs';
+import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, scale, totals, within } from '/static/account.mjs';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture, piles, say, show } from '/static/page.mjs';
 import { RANDOM, alike, yardstick } from '/static/chance.mjs';
 import { dropped, grown, move as moved, rise, rolled, still } from '/static/motion.mjs';
+import { DRAWN, LEAST, MANY, MOST, BLOCK, counted, deep, hit, mixed, pillars, way } from '/static/orders.mjs';
 import { candle, coins, count, day, length, money, random, read, some, span, tuned, values } from '/static/runs.mjs';
 import { live } from '/static/tries.mjs';
 
@@ -186,7 +187,35 @@ function living(run) {
     const box = make('span', hit === null ? '' : 'hit', make('b', '', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.slice(5, 7) - 1]), make('small', '', hit === null ? 'no' : some(hit, 'day', 'days'))); box.style.gridColumnStart = String(Number(d.slice(5, 7)) + 1);
     const first = d.slice(0, 4) !== year; year = d.slice(0, 4); return first ? [make('em', '', year), box] : [box];
   }));
+  orders();
 }
+
+/* The days of this run in another order, many times (P10.29): how far each account fell, next to the human's own limit. About the human only, as all of this card: no choice above changes it. */
+const COMING = 160, COME = 60; // 10 seconds until all are there
+let mix = null, coming = null; // mix: the mixed accounts of the run that is open. coming: the timer while they come one by one
+function halt() { clearInterval(coming); coming = null; if (mix) mix.seen = MANY; }
+function blend(n) {
+  const { falls, lines: all, own } = mixed(now.whole.days, job.wallet, n), { marks, y } = scale([...own, ...all.flat()]);
+  mix = { of: job.number + ' ' + job.time, n, seen: MANY, marks, y, falls, lines: all.map((l) => way(l, y)), own: way(own, y), high: 1.2 * Math.max(...counted(falls)), ...deep(falls) };
+}
+function orders() {
+  const a = now.whole, fit = now.over && job.state === 'done' && a && !now.run.missing, enough = fit && a.days.length >= LEAST; show('order', fit); show('mixed', enough); if (!fit) return;
+  say('order-said', enough ? 'A backtest is only one order of its days. Here its ' + count(a.days.length) + ' days are mixed again, ' + count(MANY) + ' times, in pieces of ' + BLOCK + ' days, so that bad days that came together stay together. Some pieces come twice, others not at all.' : 'With fewer than ' + LEAST + ' tested days there is too little to mix.'); if (!enough) return;
+  if (mix?.of !== job.number + ' ' + job.time) blend(1);
+  const mine = Math.round(100 * limit()), falls = mix.falls.slice(0, mix.seen), n = falls.filter((v) => hit(v, limit())).length, drawn = mix.lines.slice(0, mix.seen), of = (past) => drawn.filter((_, i) => hit(mix.falls[i], limit()) === past).join(''), found = counted(falls), real = Math.max(0, ...a.falls), budget = Math.max(0, Number($('budget').value) || 0);
+  say('past', (n ? count(n) : 'None') + ' of ' + some(falls.length, 'mixed account', 'mixed accounts') + ' hit your limit of ' + mine + '%'); say('come', coming ? 'Stop' : 'Watch them one by one');
+  say('orders-name', 'The backtest and ' + DRAWN + ' of the accounts over ' + count(a.days.length) + ' days, after real costs, USDT');
+  $('orders').replaceChildren(...marks(mix), picture('The backtest and ' + drawn.length + ' mixed accounts', [['calm', of(false)], ['past', of(true)], ['newest', coming && mix.seen <= DRAWN ? drawn.at(-1) : ''], ['real', mix.own]]));
+  const at = (v) => pc(Math.min(v, MOST + .5) / (MOST + 1)), post = (cls, text, v) => { const line = make('i', 'this ' + cls), word = make('span', 'this-word ' + cls, text); line.style.left = at(v); if (v > MOST / 2) word.style.right = pc(1 - Math.min(v, MOST + .5) / (MOST + 1)); else word.style.left = at(v); return [line, word]; };
+  $('deepest').replaceChildren(...[0, 10, 20, 30, 40].map((v) => label(v + '%' + (v === MOST ? '+' : ''), { left: at(v) }, 'under')), picture('Their largest falls: ' + n + ' at ' + mine + '% or more, ' + (falls.length - n) + ' at less', [['calm', pillars(found, mix.high, 0, mine)], ['past', pillars(found, mix.high, mine, MOST + 1)]]), ...post('bear', 'Your limit', mine), ...post('real', 'The backtest', 100 * real));
+  const middle = Math.round(100 * mix.middle), bad = Math.round(100 * mix.bad); // whole percents: another mix moves the 1 in 20 by about 2
+  fill($('depths'), [['The backtest fell', share(real), 'from its highest balance, at most'], ['The middle account fell', middle + '%', 'half of them fell less'], ['1 in 20 fell about', bad + '%', 'or more, from their highest balance'], ['Of your budget that is', count(Math.round(budget * bad / 100)), 'USDT of ' + count(budget) + ', for 1 in 20']], ([k, v, s]) => make('div', '', make('dt', '', k), make('dd', '', v, make('small', '', s))));
+}
+$('come').onclick = () => {
+  if (coming) { halt(); orders(); return; }
+  let tick = 0; mix.seen = 1; coming = setInterval(() => { tick += 1; mix.seen = Math.ceil(MANY * (tick / COMING) ** 3); if (tick >= COMING) halt(); orders(); }, COME); orders();
+};
+$('remix').onclick = () => { halt(); blend(mix.n + 1); orders(); };
 
 /* The random rules of P7.12 behind a backtest that had the same conditions (P10.21) */
 function yard(profit, trades) {
@@ -205,7 +234,7 @@ function opened() {
   [...$('wins').children].forEach((e, i) => { e.style.transformOrigin = 'left'; moved(e, [{ transform: 'scaleX(0)' }, { transform: 'none' }], 260, i * 45); }); dropped($('yard-piles'));
 }
 function draw(fresh = false) {
-  if (film) cut();
+  if (film) cut(); halt();
   show('lead', job); show('none', !list.length);
   for (const id of ['made', 'answer', 'figures', 'picture', 'ends', 'living', 'from', 'yard', 'all', 'terminal', 'playing', 'stopping', 'hiding', 'sure']) if (!job || id !== 'sure') show(id, false);
   if (!job) return;

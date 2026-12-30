@@ -104,6 +104,36 @@ An exam has neither key, and its page shows nothing of this. With fewer than 180
 
 So even an idea without skill can show 0.
 
+### The days in another order (P10.29, D-044)
+
+This is a Monte Carlo test of the account. A backtest is one order of its days. With the same days in another order the largest fall can be much deeper. Only the Backtest page of the app shows it, under "Could you live with it?": it isn't saved, and no report has it. The code is `orders.mjs`.
+
+1. An account starts with the full wallet and gets as many days as the run has, after real costs. The days come in **pieces of 10** that begin at any day by chance, so bad days that came together stay together. Some pieces come twice, others never. After the last day of the run comes the first, so every day has the same chance.
+2. What a day won or lost stays the same in USDT, because the money per trade is fixed. An account that has lost everything stays at 0.
+3. This is done 500 times. For each account the page takes the largest fall from its own highest balance, at the end of a day, by the rule of `worst_fall_share`. Exactly at the limit counts as hit.
+4. "The middle account" is the median. "1 in 20 fell about X or more" is the 95th percentile.
+
+**Always the same:** a run opens with mix number 1, which always gives the same 500 accounts. "Mix again" goes to the next number. Then the 1 in 20 moves by about 2 points, so the page shows whole percents.
+
+**When it isn't there:** with fewer than 180 tested days the page says that this is too little to mix. A run that failed, was stopped or has a missing step gets none, nor does a replay. Nothing is worked out for an exam.
+
+**Is 10 days a good length?** Checked on the 117 saved practice runs with 30 trades or more. The question: how often was the fall that really happened deeper than that of half the mixed accounts? If the mixing is fair, in about half of the runs.
+
+| Days that stay together | Real fall deeper than half of the accounts | Deeper than 95% of them | 1 in 20 against the real fall |
+|---|---|---|---|
+| 1 | 50% of the runs | none | 1.83 times |
+| 10 | 53% | none | 1.78 times |
+| 30 | 50% | none | 1.78 times |
+| 90 | 56% | none | 1.75 times |
+
+So the length hardly matters here. The runs share the same coins and years, so they are not 117 separate proofs.
+
+**What it can't say:**
+
+- **Whether the strategy works.** The mixed accounts have the same days as the backtest. If it was lucky, all of them are lucky too. That is why the page never says how many of them earned money.
+- What days would do that the run never had, such as a crash that is worse than any in it.
+- Bad stretches that last much longer than 10 days are taken apart. For a strategy whose losses come in months in a row, the falls can look too small.
+
 ## 6. The overview
 
 `reports/practice/index.html` lists every result of the folder, newest first: idea, days, coins, trades, result, the result of holding, and how many trials there were by then. It is written anew after each result. It has no ranking and no way to sort by profit: of many attempts, one always looks good by luck.
@@ -113,7 +143,7 @@ So even an idea without skill can show 0.
 - Holding is compared without market impact, which would make it a little worse. The idea pays it.
 - "The same money" goes by the wallet at the start. An idea that has earned something may have room for one more trade later.
 - A coin that was delisted and launched again is held as if it had traded on.
-- Account survival doesn't see falls within a day, so the real number of starts that hit a limit can be higher.
+- Account survival and the days in another order don't see falls within a day, so the real number of starts that hit a limit can be higher.
 - It goes by the wallet and the stake of the run. With a larger wallet and the same stake every fall looks smaller. A larger stake can't simply be multiplied, because market impact doesn't grow in proportion.
 - A trade that is open when an account starts counts in it from that day on. Its fees, market impact and funding count on the day it ends, also what it paid before the start ([cost-overlay.md](cost-overlay.md) §5).
 - A stop can be passed by a jump of the price, and the loss at all stops leaves out funding and market impact. So real losses can be larger, also those of single trades in the list.

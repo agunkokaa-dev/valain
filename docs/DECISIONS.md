@@ -577,3 +577,22 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - The answer and all figures are there at once. Movement only covers them for a moment, and nothing moves if the system asks for less motion.
   - 3D is still offered only where every height is the saved result of one try (D-041, answer 1).
   - The app still can't start a run (D-035). A live run is one that the agent started.
+
+## D-044: Monte Carlo on the Backtest page, for information only
+- Status: Proposed
+- Date: 2026-12-30
+- Task: P10.29
+- Context: The human drew a screen "How bad could it get? (Monte Carlo)" and asked for it, if it suits Valain. It does as a question about the person: how deep a fall must you be ready for? It would not as a question about the strategy: mixing the days of a lucky backtest gives 500 lucky accounts. D-043 belongs to P10.26.
+- Decision: the first half of the drawing is built, as a part of "Could you live with it?".
+
+| # | In the drawing | Built as | Why |
+|---|---|---|---|
+| 1 | A page of its own | A part of "Could you live with it?" | It is the same question, with the same limit and budget |
+| 2 | "During a forward test": is a paper account still normal? | Not built | It needs the forward-test registry (L.2), which waits for the go in V.8 |
+| 3 | Pieces of 10 days, 500 accounts, "Watch it one by one", "Mix again" | As drawn | Another length gives nearly the same (practice.md §5) |
+| 4 | The first and the last days of the run come up less often | Every day has the same chance | A bad start or end would have counted too little |
+
+- Consequences:
+  - No check, limit or answer of a verdict changes (Rule I7). No run is started and no try is counted (Rule I1). Nothing is saved, and nothing is worked out for an exam.
+  - The page never says how many of the accounts earned money, because that would read like a chance to win (Rule S3).
+  - Another length of the pieces, or a use of these numbers in a verdict, needs a new entry here.

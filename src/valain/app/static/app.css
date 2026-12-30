@@ -333,6 +333,25 @@ summary::before{content:"▸";width:22px}
 .going b{position:relative;width:10px;height:10px;border-radius:50%;background:var(--edge)}
 .going.on{color:var(--text)}
 .going.on b{background:var(--buy)}
+/* The days in another order (P10.29) */
+#order{grid-column:1/-1;padding-top:18px;border-top:1px solid var(--line)}
+.mixed{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px 40px;margin-top:14px}
+.mixed h5{margin:0;font-size:14px;font-weight:500;color:var(--soft)}
+.orders path.calm{stroke:#8f86ad;stroke-opacity:.38;stroke-width:1}
+.orders path.past{stroke:var(--warn);stroke-opacity:.8;stroke-width:1.2;stroke-dasharray:5 3}
+.orders path.newest{stroke:#fff}
+.orders path.real{stroke:#7a63ff;stroke-width:4}
+.deepest{margin:6px 16px 34px 0;border-bottom:1px solid var(--edge)}
+.deepest path{stroke:none;fill:#6f64a0}
+.deepest path.past,.key .past{fill:var(--warn);background:var(--warn)}
+.key .calm{background:#6f64a0}
+.this.bear{border-color:var(--warn)}
+.this-word.bear{color:var(--warn)}
+/* The words of one line are never cut by the other: the second line begins below the words of the first, and its own words cover it */
+.this.real{top:22px;border-color:var(--buy)}
+.this-word.real{top:22px;margin:0 2px;padding:0 6px;background:#000;color:var(--buy)}
+#order .sums{margin:16px 0 14px;padding:0}
+@media (max-width:1100px){.mixed{grid-template-columns:minmax(0,1fr)}}
 /* The account day by day: what comes later is covered (P10.25) */
 .film .plot svg{clip-path:inset(-20px var(--cut) -20px -20px);animation:none}
 .film .ring{display:none}
@@ -444,7 +463,7 @@ summary::before{content:"▸";width:22px}
 #turns{flex-wrap:wrap;margin:8px 0}
 #ways{align-self:end}
 .heap{height:130px;margin:14px 16px 0;border-bottom:1px solid var(--edge)}
-.heap .under{position:absolute;top:100%;transform:translateX(-50%);padding-top:6px;font-size:13px;color:var(--soft)}
+:is(.heap,.deepest) .under{position:absolute;top:100%;transform:translateX(-50%);padding-top:6px;font-size:13px;color:var(--soft)}
 .heap+.soft{margin-top:34px}
 :is(.heap,.by) path{stroke-width:9;stroke-linecap:round}
 :is(.heap,.by) path.plus{stroke:#7a63ff}
