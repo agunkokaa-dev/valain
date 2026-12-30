@@ -37,13 +37,13 @@ test-integration: ft-smoke
 
 # Raw download for the data audit (P1.2). Writes data/raw only. Delisted pairs are skipped
 # silently by Freqtrade (docs/spec/data-guard.md §3), so always check coverage after it. It adds the
-# newest days on every call, so it needs `uncut`.
+# newest days on every call, so it needs `uncut`. Days from 2027 on are for forward tests only (D-036).
 # The container has a user of its own, and `delisted` writes here as well: both must be able to.
 ft-download: uncut
 	mkdir -p data/raw/binance/futures
 	chmod a+rwx data/raw/binance data/raw/binance/futures
 	$(COMPOSE) download --config /ft/config/binance-futures.json \
-		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h
+		--datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901-20270101 -t 1m 5m 1h
 
 # Save Binance's futures market list (P3.5): tick sizes, order limits, listed pairs. The engine reads
 # only the saved file, never Binance. An existing file is kept.
@@ -97,7 +97,8 @@ snapshot:
 
 # The market list and the margin table once more, with the delisted pairs in them, so that Freqtrade can
 # trade those too (P2.8, D-026). Their tick sizes come from the newest snapshot, or from SNAPSHOT=DIR.
-SNAPSHOT ?= $(shell ls -td data/snapshots/*/ 2>/dev/null | head -1)
+# Never from one of a forward test: its record has the key "forward".
+SNAPSHOT ?= $(basename $(shell ls -t data/snapshots/*.json 2>/dev/null | xargs -r grep -L '"forward":' | head -1))
 listing:
 	$(UV) run python -m valain.data_guard.listing --snapshot $(SNAPSHOT) --markets data/markets
 

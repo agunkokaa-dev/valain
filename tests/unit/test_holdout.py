@@ -6,11 +6,16 @@ import pytest
 from futures_data import clean
 
 from valain.data_guard import audit, delisted, funding, quality
-from valain.data_guard.holdout import HOLDOUT_START, check_no_holdout, split_folder
+from valain.data_guard.holdout import (
+    HOLDOUT_END,
+    HOLDOUT_START,
+    check_no_holdout,
+    split_folder,
+)
 from valain.data_guard.snapshot import freeze
 
 M = 60_000
-START = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp() * 1000)
+START, END = (int(datetime(y, 1, 1, tzinfo=UTC).timestamp() * 1000) for y in (2026, 2027))
 F = Path("futures") / "X_USDT_USDT-1m-futures.feather"
 
 
@@ -22,8 +27,10 @@ def write(path: Path, times: list[int | None]) -> pl.DataFrame:
     return df
 
 
-def test_split_date_is_the_one_the_human_set() -> None:
-    assert HOLDOUT_START == datetime(2026, 1, 1, tzinfo=UTC)  # D-011: change only with the human
+def test_the_dates_are_those_the_human_set() -> None:
+    """D-011 and D-036: change them only with the human."""
+    assert HOLDOUT_START == datetime(2026, 1, 1, tzinfo=UTC)
+    assert HOLDOUT_END == datetime(2027, 1, 1, tzinfo=UTC)
 
 
 def test_split_cuts_exactly_at_the_date_and_loses_nothing(tmp_path: Path) -> None:
@@ -38,11 +45,51 @@ def test_split_cuts_exactly_at_the_date_and_loses_nothing(tmp_path: Path) -> Non
     assert sorted(p.name for p in tmp_path.iterdir()) == ["holdout", "raw", "research"]
 
 
+def test_days_from_2027_on_are_in_neither_half(tmp_path: Path) -> None:
+    times = [START - M, START, END - M, END, END + M]
+    write(tmp_path / "all" / F, times)
+    write(tmp_path / "year" / F, times[:3])
+    for raw in ("all", "year"):
+        split_folder(tmp_path / raw, tmp_path / f"{raw}-r", tmp_path / f"{raw}-h")
+    assert pl.read_ipc(tmp_path / "all-r" / F)["close"].to_list() == [0.0]
+    assert pl.read_ipc(tmp_path / "all-h" / F)["close"].to_list() == [1.0, 2.0]
+    for half in ("r", "h"):  # and they change no byte of either
+        a, b = ((tmp_path / f"{raw}-{half}" / F).read_bytes() for raw in ("all", "year"))
+        assert a == b
+
+
+@pytest.mark.parametrize(
+    ("time", "refused"), [(START - M, False), (START, True), (END - M, True), (END, False)]
+)
+def test_every_minute_of_2026_is_refused(tmp_path: Path, time: int, refused: bool) -> None:
+    write(tmp_path / F, [time])
+    if not refused:
+        return check_no_holdout(tmp_path)
+    with pytest.raises(
+        ValueError, match="1 rows in the holdout period, from 2026-01-01 until 2027"
+    ):
+        check_no_holdout(tmp_path)
+
+
+def test_days_from_before_and_after_the_holdout_are_never_together(tmp_path: Path) -> None:
+    write(tmp_path / "one" / F, [START - M, END])
+    write(tmp_path / "two" / "a.feather", [START - M])
+    write(tmp_path / "two" / "b.feather", [END, END + M])
+    write(tmp_path / "two" / "c.feather", [START - M])
+    for folder, files in (("one", (F.name, F.name)), ("two", ("c.feather", "b.feather"))):
+        why = "{} has days from before the holdout, and .*{} has days from 2027-01-01 on"
+        with pytest.raises(ValueError, match=why.format(*files)):
+            check_no_holdout(tmp_path / folder)
+    write(tmp_path / "two" / "d.feather", [START])  # and with a day of 2026 as well
+    with pytest.raises(ValueError, match="d.feather: 1 rows in the holdout period"):
+        check_no_holdout(tmp_path / "two")
+
+
 def test_check_finds_a_single_leaked_row(tmp_path: Path) -> None:
     write(tmp_path / "ok.feather", [START - M])
     check_no_holdout(tmp_path)
     write(tmp_path / "sub" / "leak.feather", [START - M, START])
-    with pytest.raises(ValueError, match="leak.feather: 1 rows on or after 2026-01-01"):
+    with pytest.raises(ValueError, match="leak.feather: 1 rows in the holdout period"):
         check_no_holdout(tmp_path)
 
 

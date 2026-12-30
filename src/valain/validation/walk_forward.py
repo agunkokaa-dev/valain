@@ -30,7 +30,7 @@ def windows(period: Timerange, train: timedelta, test: timedelta) -> tuple[Windo
     if any((HOLDOUT_START - t) % DAY for t in (period.start, period.end)):
         raise ValueError(f"{period} must start and end at midnight UTC")
     if period.end > HOLDOUT_START:
-        raise ValueError(f"{period} reaches into the holdout ({HOLDOUT_START})")
+        raise ValueError(f"{period} reaches into the holdout ({HOLDOUT_START}) or beyond it")
     found, start = [], period.start + train
     while start < period.end:
         end = min(start + test, period.end)

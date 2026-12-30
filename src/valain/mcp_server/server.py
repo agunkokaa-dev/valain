@@ -257,8 +257,8 @@ def create(home: Path = ROOT, start_job: Callable[[Path, int], bool] = start_run
         ) as e:  # the coins and days are worth knowing anyway
             taken = f"can't be counted, {e!r}"
         lines = [
-            f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are a holdout, off "
-            "limits):"
+            f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are off limits: "
+            "first the holdout, then days for forward tests only):"
         ]
         for name, record in found.items():
             made_up = " (made-up data, never gives a PASS)" if record.get("made_up") else ""
@@ -549,7 +549,10 @@ def _days(first: str, last: str) -> Timerange:
     except ValueError as e:
         raise ToolError(f"dates look like 2024-01-31: {e}") from e
     if b >= HOLDOUT_START:
-        raise ToolError(f"days from {HOLDOUT_START:%Y-%m-%d} on are the holdout: off limits")
+        raise ToolError(
+            f"days from {HOLDOUT_START:%Y-%m-%d} on are off limits: first the holdout, then days "
+            "for forward tests only"
+        )
     if b < a:
         raise ToolError(f"the last day {last} is before the first day {first}")
     return Timerange(a, b + DAY)
@@ -581,7 +584,7 @@ def _covered(config: Config, days: Timerange) -> None:
 
 
 def _snapshots(home: Path) -> dict[str, dict[str, Any]]:
-    """The records of all frozen snapshots, newest first."""
+    """The records of all frozen snapshots, newest first. Never one of a forward test (L.7)."""
     files = sorted(
         (home / "data" / "snapshots").glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True
     )
@@ -592,7 +595,7 @@ def _snapshots(home: Path) -> dict[str, dict[str, Any]]:
             found[f.stem]["pairs"]
         except (ValueError, TypeError, KeyError) as e:
             raise ToolError(f"{f} is not the record of a snapshot: {e!r}") from e
-    return found
+    return {name: record for name, record in found.items() if "forward" not in record}
 
 
 if __name__ == "__main__":

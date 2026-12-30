@@ -70,6 +70,15 @@ def test_practice_never_counts() -> None:
     assert count_exams(entries(practice + walk()), []) == 1
 
 
+def test_a_forward_test_is_no_exam() -> None:
+    look = ("backtest", "2027-01-02", "2027-02-01")
+    forward = entries([look], snapshot="new", forward=1)
+    assert count_exams(entries([look], snapshot="new"), []) == 1  # what it would be without it
+    assert count_exams(forward * 3, []) == 0
+    old = entries(walk())
+    assert count_exams([*forward, *old[:40], *forward, *old[40:], *forward], []) == 1
+
+
 def test_an_exam_counts_from_its_first_entry_on() -> None:
     old = entries(walk())
     first = entries([("bias-check", "2019-12-24", "2020-12-23")], exam="a")

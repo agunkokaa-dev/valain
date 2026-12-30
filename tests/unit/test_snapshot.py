@@ -94,6 +94,19 @@ def test_holdout_cut_matches_the_hash_recorded_at_the_freeze(tmp_path: Path, raw
         freeze(raw, ["XYZUSDT"], tmp_path / "snapshots", cut_holdout=tmp_path / "vault")
 
 
+def test_days_from_2027_on_in_the_download_change_nothing(tmp_path: Path, raw: Path) -> None:
+    snap = freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
+    record = snap.with_name(f"{snap.name}.json")
+    before = record.read_bytes()
+    record.unlink()  # so that it is written again
+    later = clean(tmp_path / "later", P, days=2, start=START + 365 * 24 * H)
+    for file in later.iterdir():
+        path = raw / "futures" / file.name
+        write(path, pl.concat([read(path), read(file)]))
+    assert freeze(raw, ["XYZUSDT"], tmp_path / "snapshots") == snap
+    assert record.read_bytes() == before  # with the hash of the holdout in it
+
+
 def test_raw_data_changed_after_the_freeze_is_refused(tmp_path: Path, raw: Path) -> None:
     freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
     path = raw / "futures" / f"{P}-1m-futures.feather"
