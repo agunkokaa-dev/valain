@@ -114,6 +114,8 @@ def test_the_days_of_a_test_are_downloaded_cut_and_frozen(
     assert get(home) == 0
     (snapshot,) = (p for p in (home / "data" / "snapshots").iterdir() if p.is_dir())
     verify_snapshot(snapshot)
+    for folder in (snapshot, snapshot / "futures"):  # on Linux the engine is another user
+        assert folder.stat().st_mode & 0o055 == 0o055
     assert {p.name for p in (snapshot / "futures").iterdir()} == {
         f"{coin}_USDT_USDT-{kind}.feather" for coin in ("BTC", "SOL") for kind in KINDS
     }

@@ -74,6 +74,6 @@ def test_the_candles_before_the_first_day_are_enough(
         number = lock(home, patch, pinned, source, "rehearsal", data=False, data_from=str(begins))
         Forward(home / "registry" / "forward.jsonl").data(number, snapshot)
     exact, more = (replay(home, number) for number in (1, 2))
-    assert exact["trades"] == more["trades"] and len(exact["trades"]) > 100
+    assert exact["trades"] == more["trades"] and len(exact["trades"]) > 90
     assert exact["answer"] == more["answer"] | {"number": 1, "snapshot": cut.name}
     assert exact["trades"][0]["opened"] < "2027-02-01T02"

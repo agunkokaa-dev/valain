@@ -76,8 +76,11 @@ def freeze_days(
     a, b = (int(t.timestamp()) * 1000 for t in (start, stop + timedelta(days=1)))
     problems, issues = [], {}
     with tempfile.TemporaryDirectory() as tmp:
-        cut = Path(tmp) / "futures"
-        cut.mkdir()
+        # Only its owner may open tmp itself, and a copy of it would keep that. Freqtrade is another
+        # user in its container, so on Linux it would find no data.
+        days = Path(tmp) / "days"
+        cut = days / "futures"
+        cut.mkdir(parents=True)
         for coin in sorted(coins):
             pair = coin.removesuffix("USDT") + "_USDT_USDT"
             files = {f"{pair}-{kind}.feather": kind for kind in KINDS}
@@ -96,14 +99,14 @@ def freeze_days(
         if problems:
             raise ValueError("\n- ".join([WRONG, *problems]) + "\n" + ADVICE.rstrip())
         doc = {
-            "snapshot": dataset_hash(Path(tmp)),
+            "snapshot": dataset_hash(days),
             "hash_scheme": SCHEME,
             "pairs": dict.fromkeys(issues, fmt(a)),
             "warnings": warnings(issues),
             "forward": True,
             **({"made_up": True} if made_up else {}),
         }
-        return store(Path(tmp), snapshots, doc)
+        return store(days, snapshots, doc)
 
 
 def new_days(home: Path, number: int) -> Path:
