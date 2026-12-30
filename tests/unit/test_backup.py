@@ -6,11 +6,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from test_forward import LOCKED, OVER, answer, by_hand, rehearsal
 
 from valain.jobs.__main__ import _told as told
 from valain.jobs.files import RUNNING
 from valain.registry import backup
 from valain.registry.backup import COPY, back_up, back_up_results
+from valain.registry.forward import Forward
 from valain.registry.ideas import Ideas
 from valain.registry.limits import ALL, limit, limits
 from valain.registry.trials import Registry, locked
@@ -154,6 +156,26 @@ def test_a_ceiling_is_copied_without_any_idea(registry: Path, folder: Path) -> N
     assert back_up(registry, folder)[1] == [] and limits(folder / COPY) == {ALL: 5, 1: 70}
     (registry / "ideas.jsonl").unlink()  # now its limit would belong to no idea
     assert len(back_up(registry, folder)[1]) == 2
+
+
+def test_the_forward_tests_are_copied_by_their_own_rules(registry: Path, folder: Path) -> None:
+    """L.2. A file with a good chain that breaks them isn't copied, and is told if it is gone."""
+    log, copy = registry / "forward.jsonl", folder / COPY / "forward.jsonl"
+    by_hand(log, ("lock", rehearsal(), LOCKED))
+    held, problems = back_up(registry, folder)
+    assert not problems and held["forward.jsonl"] == (1, Forward(log).verify()[0]["hash"])
+    good = copy.read_bytes()
+    assert good == log.read_bytes()
+    Forward(log).stop(1, "why")
+    longer = log.read_bytes()
+    by_hand(log, ("lock", rehearsal(), LOCKED), ("answer", answer(), OVER))
+    (problem,) = back_up(registry, folder)[1]
+    assert f"{log}, line 2: forward test 1 has no data yet. It was not copied." in problem
+    log.unlink()
+    (problem,) = back_up(registry, folder)[1]
+    assert "(0 lines) is shorter than its copy" in problem and copy.read_bytes() == good
+    log.write_bytes(longer)
+    assert back_up(registry, folder)[1] == [] and copy.read_bytes() == longer
 
 
 def test_a_write_that_fails_leaves_the_old_copy(
@@ -334,12 +356,15 @@ def copied(home: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], list[s
 
 RESULTS = (
     "build/jobs/000001.jsonl",
+    "reports/forward/1.json",
+    "reports/forward/1.md",
     "reports/practice/a.json",
     "reports/rounds/01.md",
     "reports/verdicts/b.json",
     "reports/verdicts/b.md",
 )
 COUNTS = {"build/jobs": 1, "reports/practice": 1, "reports/rounds": 1, "reports/verdicts": 2}
+COUNTS |= {"reports/forward": 2}
 
 
 def test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy(
@@ -354,7 +379,7 @@ def test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy(
         m.setattr(backup.os, "replace", lambda *_: pytest.fail("written again"))
         assert copied(home, folder) == (held, [])
 
-    for name in ("reports/practice/a.json", "reports/verdicts/b.json", "reports/verdicts/b.md"):
+    for name in (n for n in RESULTS if n.split("/")[1] in ("forward", "practice", "verdicts")):
         for change in (b"", good[name] + b"more", good[name].replace(b"r", b"R")):
             (home / name).write_bytes(change)
             held, (problem,) = copied(home, folder)
@@ -398,7 +423,7 @@ def test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy(
 def test_no_result_is_copied_while_a_run_may_be_writing_it(home: Path, folder: Path) -> None:
     with locked(home / RUNNING):
         assert back_up_results(home, folder) is None and not files(folder)
-    assert len(copied(home, folder)[0]) == 4
+    assert len(copied(home, folder)[0]) == len(COUNTS)
 
 
 def test_the_page_hears_of_a_result_and_of_one_that_waits(home: Path, folder: Path) -> None:
@@ -461,7 +486,7 @@ def test_many_results_with_one_fault_are_one_problem(
     with monkeypatch.context() as m:
         m.setattr(backup.os, "fsync", full)
         held, problems = copied(home, folder)
-    assert not held and len(problems) == 4 and not files(folder)  # one for each kind
+    assert not held and len(problems) == len(COUNTS) and not files(folder)  # one per kind
     assert "0.json could not be written: No space left on device. It is tried again" in problems[1]
     assert copied(home, folder)[1] == []
     for n in range(5):
