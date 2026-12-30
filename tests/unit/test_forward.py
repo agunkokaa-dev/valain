@@ -449,7 +449,40 @@ def test_how_likely_a_pass_is() -> None:
     assert chance(0, 365, 0.01) == pytest.approx(0.01)
 
 
+def test_code_that_no_commit_has_is_found(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        who = ("-c", "user.name=a test", "-c", "user.email=test@example.com")
+        subprocess.run(["git", "-C", str(tmp_path), *who, *args], check=True, capture_output=True)
+
+    with pytest.raises(ValueError, match="git can't say whether the code in .* is committed"):
+        UNCOMMITTED(tmp_path)
+    code = tmp_path / "src" / "valain"
+    for name in (*forward.DECIDES, "app"):
+        (code / name).mkdir(parents=True)
+        (code / name / "x.py").write_text("x = 1\n")
+    git("init")
+    git("add", "-A")
+    git("commit", "-m", "all")
+    (code / "app" / "x.py").write_text("x = 2\n")  # it doesn't decide
+    assert UNCOMMITTED(tmp_path) == ""
+    (code / "costs" / "x.py").write_text("x = 2\n")
+    (code / "dsl" / "new.py").write_text("x = 2\n")
+    assert UNCOMMITTED(tmp_path).split() == [
+        *("M", "src/valain/costs/x.py"),
+        *("??", "src/valain/dsl/new.py"),
+    ]
+
+
 # The commands
+
+
+UNCOMMITTED = forward._uncommitted
+
+
+@pytest.fixture(autouse=True)
+def committed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """While somebody works on the code, these tests must pass all the same."""
+    monkeypatch.setattr(forward, "_uncommitted", lambda _: "")
 
 
 @pytest.fixture
@@ -551,6 +584,9 @@ def test_go_writes_the_line_the_row_and_the_backup(
     assert lock["markets"] == hashlib.sha256(b"{}").hexdigest()
     assert lock["tiers"] == hashlib.sha256(b"{ }").hexdigest()
     assert lock["markets"] in lock["engine"] and "freqtrade:" in lock["engine"]
+    for place in (home / "registry", stick / COPY):  # whatever happens to data/markets
+        kept = {p.name: p.read_bytes() for p in (place / "forward").iterdir()}
+        assert kept == {f"{lock['markets']}.json": b"{}", f"{lock['tiers']}.json": b"{ }"}
     assert (lock["author"], lock["made_up"], lock["data_from"]) == ("Claude", False, "2027-01-31")
 
     page.write_text(page.read_text("utf-8") + "\n\n", "utf-8")  # it must stay one table
@@ -644,6 +680,17 @@ def test_the_gates_and_a_practice_backtest_come_first(
     if "findings" not in more:  # once it is there, the same command works
         practised(home, other)
         assert ask(home) == 0
+
+
+def test_the_code_must_be_in_a_commit(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(forward, "_uncommitted", lambda root: f"M {root.name}/x.py")
+    for go in ((), ("--go",)):
+        assert ask(home, *go) == 1
+        out = capsys.readouterr().out
+        assert "no commit has the code as it is now" in out and f"M {ROOT.name}/x.py" in out
+    assert not (home / "registry" / "forward.jsonl").exists()
 
 
 def test_the_gates_must_have_passed(home: Path, capsys: pytest.CaptureFixture[str]) -> None:

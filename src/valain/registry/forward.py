@@ -11,6 +11,7 @@ import json
 import math
 import re
 import secrets
+import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -37,6 +38,7 @@ NO_MARK = (
 )
 OPENS = f"{HOLDOUT_END:%Y-%m-%d}"  # the first day that a forward test may use
 DECIDES = ("costs", "data_guard", "dsl", "engine", "registry", "validation")  # folders of the code
+TABLES = Path("registry", "forward")  # a copy of each locked market list and margin table
 ANSWERS = ("REHEARSAL", "PASS", "NOT PROVEN", "FAIL")
 NORMAL = NormalDist()
 
@@ -357,6 +359,18 @@ def code_hash(root: Path) -> str:
     return _hash(trials._canonical(hashes))
 
 
+def _uncommitted(root: Path) -> str:
+    """The files of the code that decides that no commit has as they are now."""
+    paths = [f"src/valain/{name}" for name in DECIDES]
+    command = ["git", "-C", str(root), "status", "--porcelain", "--", *paths]
+    command += ["freqtrade/docker-compose.yml", "uv.lock"]
+    try:
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        why = (getattr(e, "stderr", "") or str(e)).strip()
+        raise ValueError(f"git can't say whether the code in {root} is committed: {why}") from e
+
+
 def _hash(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
@@ -374,6 +388,7 @@ def chance(sharpe: float, days: int, luck: float = LUCK) -> float:
 def _lock(args: argparse.Namespace) -> None:
     from valain import engine
     from valain.jobs.work import listing
+    from valain.registry.backup import _put
 
     home, first = args.home, args.first
     if args.kind == "real" and MARK is None:
@@ -422,10 +437,18 @@ def _lock(args: argparse.Namespace) -> None:
             "these coins and this money, so nobody could say how likely a PASS is. Run the "
             "practice backtest again"
         )
+    if changed := _uncommitted(ROOT):
+        raise ValueError(
+            "no commit has the code as it is now, so nobody could get back to the version that "
+            f"decides. Commit these files first, or undo the changes:\n{changed}"
+        )
     print("\n".join(_summary(body, found)))
     if not args.go:
         print("\nNothing was written. To lock it, run the same command again with --go at the end.")
         return
+    for table in (markets, tiers):  # `make margin-tiers` writes over its file
+        raw = table.read_bytes()
+        _put(raw, home / TABLES / f"{_hash(raw)}.json")
     fingerprint = log.lock(body)
     print(f"\nLocked. The fingerprint is {fingerprint}")
     _publish(home, body, fingerprint)

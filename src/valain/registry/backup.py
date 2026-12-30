@@ -43,6 +43,7 @@ RESULTS = {
     ROUNDS: ("*.md",),
     "reports/verdicts": ("*.json", "*.md"),
     "reports/forward": ("*.json", "*.md"),
+    "registry/forward": ("*.json",),  # the market lists and margin tables of the locks
 }
 NAMED = 3  # files that a problem names, of all that have it
 RUNS = "a copy is still running. Try again in 10 minutes. If that doesn't help, start Valain again"

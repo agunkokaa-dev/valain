@@ -356,6 +356,7 @@ def copied(home: Path, folder: Path) -> tuple[dict[str, tuple[int, str]], list[s
 
 RESULTS = (
     "build/jobs/000001.jsonl",
+    "registry/forward/abc.json",
     "reports/forward/1.json",
     "reports/forward/1.md",
     "reports/practice/a.json",
@@ -364,7 +365,7 @@ RESULTS = (
     "reports/verdicts/b.md",
 )
 COUNTS = {"build/jobs": 1, "reports/practice": 1, "reports/rounds": 1, "reports/verdicts": 2}
-COUNTS |= {"reports/forward": 2}
+COUNTS |= {"reports/forward": 2, "registry/forward": 1}
 
 
 def test_the_results_are_copied_and_a_changed_one_never_replaces_its_copy(
@@ -427,7 +428,7 @@ def test_no_result_is_copied_while_a_run_may_be_writing_it(home: Path, folder: P
 
 
 def test_the_page_hears_of_a_result_and_of_one_that_waits(home: Path, folder: Path) -> None:
-    (home / "registry").mkdir()
+    (home / "registry").mkdir(exist_ok=True)
     here = backup.Backup(home)
 
     def state() -> tuple[list[str], bool, str]:

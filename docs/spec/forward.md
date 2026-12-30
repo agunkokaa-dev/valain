@@ -79,12 +79,12 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 | Command (after `uv run python -m valain.registry.forward`) | What it does |
 |---|---|
 | `lock FILE --kind rehearsal --coins BTCUSDT SOLUSDT --first 2027-02-01 --wallet 10000 --stake 1000 --open-trades 3 --author "…"` | Checks everything and shows what would be locked. Writes nothing |
-| the same with `--go` | Writes the line, prints the fingerprint, adds a row to `docs/forward-tests.md`, and copies the record to the backup folder. Then the human commits that file and pushes it before the first day |
+| the same with `--go` | Keeps a copy of the market list and the margin table in `registry/forward/`, writes the line, prints the fingerprint, adds a row to `docs/forward-tests.md`, and copies the record to the backup folder. Then the human commits that file and pushes it before the first day |
 | `stop NUMBER --why "…"` | Ends a test without an answer, for good |
 | `list` | Every test with its state (locked, has data, stopped, answered), its fingerprint and its answers. Also checks the whole file |
 
 - `FILE` holds the strategy text, letter by letter the one of the practice backtest, comments included. The saved practice result has it, in `strategy.source`.
-- **Only `lock` checks this**, because it can't be seen from the file later: the coins still trade on the first day and, for real data, were listed before 2024 (`data_guard/universe.json`); the compiled file passed the bias gates and had a finished backtest on practice days with the same coins (in the same order), candles, money and number of open trades.
+- **Only `lock` checks this**, because it can't be seen from the file later: the coins still trade on the first day and, for real data, were listed before 2024 (`data_guard/universe.json`); the compiled file passed the bias gates and had a finished backtest on practice days with the same coins (in the same order), candles, money and number of open trades; and git says that a commit has the code of `code` as it is now. Without such a commit nobody could get back to the version that decides.
 - **How likely a PASS is.** It takes the yearly Sharpe ratio after real costs from the newest practice result with the same text, coins and money, and shows `P(Z > z(1 - luck) - Sharpe * sqrt(days / 365))`: the share of such tests that would meet the chance of luck if all of that ratio were skill. It says "at most", because the number of trades, `stop` and the other checks aren't in it, and they only make a PASS harder. For a rehearsal it takes a luck of 0.025. A real test needs such a result. A rehearsal only says that it isn't known.
 - `--made-up` is for tests of Valain itself: it looks into `registry/dev/`, and coins may have any name. `--home` names another project folder.
 
@@ -147,7 +147,7 @@ The compiled file, the engine and the two tables must be the locked ones. The st
 **Details**
 
 - **It refuses** a number that isn't there, a test that was stopped, one whose last day isn't over (UTC), and one without a `data` line. Nothing has run then, and nothing is written.
-- **Everything comes from the lock:** the text of the strategy, which is compiled again, the coins, the money, the days and the mark. The market list and the margin table are looked up in `data/markets/` by their hash, whatever their names. If one is missing, it says so. A new download is another file, so keep them.
+- **Everything comes from the lock:** the text of the strategy, which is compiled again, the coins, the money, the days and the mark. The market list and the margin table are the copies that `lock --go` kept in `registry/forward/`, named by their hash. A file in `data/markets/` with the same content does as well. If one is missing, it says so. A new download is another file.
 - **Real or made up:** what the record of the snapshot says must agree with `made_up` in the lock.
 - **Which version decides:** the code that runs is compared with `code` in the lock.
 

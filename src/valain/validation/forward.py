@@ -21,6 +21,7 @@ from valain.registry import trials
 from valain.registry.forward import (
     DAY,
     ROOT,
+    TABLES,
     Forward,
     ForwardTest,
     _back_up,
@@ -280,14 +281,15 @@ def _ready(tests: Sequence[ForwardTest], number: int) -> ForwardTest:
 
 
 def _table(home: Path, what: str, sha256: str) -> Path:
-    """Found by its content: a later download may be newer, or have the same name."""
-    folder = home / "data" / "markets"
-    for path in sorted(folder.glob("*.json")):
-        if _hash(path.read_bytes()) == sha256:
+    """The copy that the lock kept, or a file with the same content. A later download is newer, or
+    has the same name."""
+    kept, folder = home / TABLES, home / "data" / "markets"
+    for path in (kept / f"{sha256}.json", *sorted(folder.glob("*.json"))):
+        if path.is_file() and _hash(path.read_bytes()) == sha256:
             return path
     raise ValueError(
-        f"the {what} of the lock is missing: no file in {folder} has the SHA-256 {sha256}. Put "
-        "that file back. A new download is another file"
+        f"the {what} of the lock is missing: no file in {kept} or {folder} has the SHA-256 "
+        f"{sha256}. Put that file back, for example from the backup. A new download is another file"
     )
 
 
