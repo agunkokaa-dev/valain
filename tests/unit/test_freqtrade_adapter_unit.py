@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from futures_data import clean
 
+from valain import engine
 from valain.data_guard.snapshot import freeze
 from valain.data_guard.universe import Period
 from valain.engine import freqtrade_adapter
@@ -306,3 +307,27 @@ def test_says_so_if_docker_is_missing_or_not_running(
     monkeypatch.setattr(subprocess, "Popen", missing)
     with pytest.raises(RuntimeError, match="Docker isn't installed"):
         engine.run(strategy, config, timerange, registry)
+
+
+def test_it_knows_if_docker_is_there_without_starting_anything(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[list[str]] = []
+
+    def says(answer: int | Exception, error: bytes = b"") -> str:
+        def run(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[bytes]:
+            asked.append(cmd)
+            if isinstance(answer, Exception):
+                raise answer
+            return subprocess.CompletedProcess(cmd, answer, b"", error)
+
+        monkeypatch.setattr(subprocess, "run", run)
+        return engine.ready()
+
+    assert says(0) == ""
+    assert "Open Docker Desktop" in says(1)
+    assert "permission denied" in says(1, b"Permission denied while trying to connect")
+    assert "Install Docker Desktop" in says(FileNotFoundError(2, "no docker"))
+    assert "Open Docker Desktop" in says(subprocess.TimeoutExpired("docker", 20))
+    assert "Open Docker Desktop" in says(PermissionError(13, "no"))
+    assert {tuple(cmd[:2]) for cmd in asked} == {("docker", "version")}

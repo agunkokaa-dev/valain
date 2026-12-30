@@ -268,7 +268,7 @@ $('slider').oninput({ target: { value: String(judged.job.steps.length) } }); $('
 /* Whether a run goes on now, and the way to it. It is not told while one looks at that very run. */
 {
   const [on, exam] = [{ ...backtest.job, number: 900, state: 'running' }, { number: 901, state: 'running', exam: 2, strategy: 'secret' }].map(({ steps, ...j }) => j), told_now = async (first) => { await open(backtest.job, backtest.result); state.answers['/api/jobs'].jobs.unshift(...first); await tick(6); return [seen('going'), seen('see'), said('going-said')]; };
-  const [there, see, idle] = await told_now([]); assert.deepEqual([there, see], [true, false]); assert.ok(idle.startsWith('Nothing is running now. Your agent starts the runs') && idle.endsWith('Each run is a try and counts.'));
+  const [there, see, idle] = await told_now([]); assert.deepEqual([there, see], [true, false]); assert.ok(idle.startsWith('Nothing is running now. While a run goes, you can watch it here live.') && idle.endsWith('Each run is a try and counts.'));
   assert.deepEqual(await told_now([exam]), [true, true, 'Exam 2 is going on now.']); assert.deepEqual(await told_now([on]), [true, true, 'Run 900, ' + on.strategy + ', is going on now.']);
   state.answers['/api/jobs/900?after=0'] = { ...on, time: new Date().toISOString(), steps: [] }; $('see').onclick(); await rest(); await tick(6); assert.deepEqual([said('title'), seen('going')], ['Live: ' + on.strategy, false]);
 }

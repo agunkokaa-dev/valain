@@ -152,7 +152,7 @@ export function gone(numbers) {
 /* For an idea without a run to show. What it used is in the registry, with or without a file. */
 export function nothing(idea) {
   const used = [idea?.tries && some(idea.tries, 'try', 'tries') + (idea.exams ? ' (those of exams too)' : ''), idea?.made_up && some(idea.made_up, 'try', 'tries') + ' on made-up data'].filter(Boolean);
-  if (!used.length) return 'No run yet. Your agent starts them.';
+  if (!used.length) return 'No run yet.';
   return 'There is no practice run to show, but the record keeps ' + used.join(' and ') + '. ' + (idea.exams ? 'Exams aren’t shown here, and the files of any other runs are gone or can’t be read.' : 'The files of those runs are gone or can’t be read.');
 }
 

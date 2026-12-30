@@ -1,6 +1,7 @@
 """The app's small server (P10.1): it serves the pages to the browser on this PC, and nobody else.
 
-It can't start a run of any kind, and takes no key (D-035, Rule S1). How it works: README.md here.
+It can start one kind of run, a backtest on practice days, and only through the gate (D-043). It
+takes no key (Rule S1). How it works: README.md here.
 Run: python -m valain.app [--home DIR] [--port N] [--no-browser]
 --home: another project folder, e.g. one with made-up data.
 """
@@ -12,7 +13,7 @@ import mimetypes
 import socket
 import threading
 import webbrowser
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from pathlib import Path
 
@@ -27,8 +28,12 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from valain.app import research, runs, saved
+from valain.agent.chat import Chat
+from valain.agent.claude import Closed
+from valain.app import research, runs, saved, work
 from valain.app.market import COINS, Binance
+from valain.data_guard.universe import universe
+from valain.gate.gate import Gate
 from valain.registry.backup import Backup
 from valain.registry.ideas import Ideas, overview
 from valain.registry.limits import limit
@@ -128,13 +133,27 @@ def _later(request: Request) -> HTMLResponse:
     return HTMLResponse(page.replace("{title}", title).replace("{text}", text))
 
 
-def create(home: Path, port: int) -> ASGIApp:
-    """home: the project folder. port: the one it listens on, which every request must name."""
+def _gate(home: Path) -> Gate:
+    return Gate(home, universe())
+
+
+def create(
+    home: Path,
+    port: int,
+    door: Callable[[Path], Gate] = _gate,
+    agent: Callable[[Path], Chat] = Chat,
+) -> ASGIApp:
+    """home: the project folder. port: the one it listens on, which every request must name. door:
+    makes the gate, through which a run starts. agent: makes the chat. Tests have their own."""
 
     binance, registry, backup = Binance(), home / "registry", Backup(home)
+    gate, chat = door(home), agent(home)
+
+    def briefing(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("briefing.html", "/"))
 
     def live(_: Request) -> HTMLResponse:
-        return HTMLResponse(_page("live.html", "/"))
+        return HTMLResponse(_page("live.html", "/live"))
 
     def ideas(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("ideas.html", "/ideas"))
@@ -186,6 +205,37 @@ def create(home: Path, port: int) -> ASGIApp:
         except (OSError, ValueError) as e:
             return JSONResponse({"error": str(e)}, 400)
 
+    def working(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("work.html", "/ideas"))  # the bar shows the page it belongs to
+
+    def offered(_: Request) -> JSONResponse:
+        try:
+            return JSONResponse(work.state(home))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": f"The record can't be read: {e}"}, 500)
+
+    def drafted(_: Request) -> JSONResponse:
+        return JSONResponse(work.handed_in(home))
+
+    def written(request: Request) -> JSONResponse:
+        try:
+            return JSONResponse(work.rules(home, **request.path_params))
+        except (OSError, ValueError) as e:
+            return JSONResponse({"error": f"These rules can't be shown: {e}"}, 400)
+
+    async def start(request: Request) -> JSONResponse:
+        status, answer = await run_in_threadpool(work.run, gate, await _sent(request))
+        return JSONResponse(answer, status)
+
+    def talk(request: Request) -> JSONResponse:
+        """What the chat of this idea shows. 0: of none."""
+        return JSONResponse(chat.state(request.path_params["idea"] or None))
+
+    async def told(request: Request) -> JSONResponse:
+        """Something for the chat to do: send a message, stop, begin anew, or test its locks."""
+        idea, sent = request.path_params["idea"] or None, await _sent(request)
+        return await run_in_threadpool(_tell, chat, request.path_params["what"], idea, sent)
+
     def tried(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("research.html", "/research"))
 
@@ -219,7 +269,8 @@ def create(home: Path, port: int) -> ASGIApp:
         return Response(body, status, media_type="application/json")
 
     routes = [
-        Route("/", live),
+        Route("/", briefing),
+        Route("/live", live),
         Route("/ideas", ideas),
         Route("/api/ideas", noted, methods=["GET"]),
         Route("/api/ideas", save, methods=["POST"]),
@@ -232,6 +283,13 @@ def create(home: Path, port: int) -> ASGIApp:
         Route("/api/jobs/{number:int}/stop", job, methods=["POST"]),
         Route("/api/runs/{number:int}", result, methods=["GET"]),
         Route("/api/runs/{number:int}/candles", result, methods=["GET"]),
+        Route("/work", working),
+        Route("/api/work", offered, methods=["GET"]),
+        Route("/api/drafts", drafted, methods=["GET"]),
+        Route("/api/rules/{place}/{name}", written, methods=["GET"]),
+        Route("/api/run", start, methods=["POST"]),
+        Route("/api/chat/{idea:int}", talk, methods=["GET"]),
+        Route("/api/chat/{idea:int}/{what}", told, methods=["POST"]),
         Route("/research", tried),
         Route("/api/research", found, methods=["GET"]),
         Route("/api/limit", most, methods=["POST"]),
@@ -255,6 +313,25 @@ async def _sent(request: Request) -> bytes:
         if len(sent) > LONGEST:
             raise HTTPException(413, "This is too long.")
     return sent
+
+
+def _tell(chat: Chat, what: str, idea: int | None, sent: bytes) -> JSONResponse:
+    try:
+        given = json.loads(sent) if what == "send" else {}
+        if what == "send" and not (isinstance(given, dict) and isinstance(given.get("text"), str)):
+            raise Closed("A message is a text.")
+        does: dict[str, Callable[[], None]] = {
+            "send": lambda: chat.send(idea, given["text"]),
+            "stop": chat.stop,
+            "anew": lambda: chat.anew(idea),
+            "test": chat.test,
+        }
+        if what not in does:
+            return JSONResponse({"error": f"The chat can't {what}."}, 404)
+        does[what]()
+    except (Closed, OSError, ValueError, RecursionError) as e:
+        return JSONResponse({"error": str(e)}, 409)
+    return JSONResponse(chat.state(idea))
 
 
 def _choose(backup: Backup, sent: bytes) -> JSONResponse:

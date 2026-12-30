@@ -39,7 +39,7 @@ from valain.validation.dsr import daily_changes, track
 ROOT = Path(__file__).resolve().parents[2]
 START = datetime(2025, 9, 1, tzinfo=UTC)
 TOOLS = {
-    *("list_data", "list_ideas", "strategy_language", "compile_strategy"),
+    *("list_data", "list_ideas", "strategy_language", "compile_strategy", "hand_in_draft"),
     *("start_backtest", "start_hyperopt", "start_verdict", "get_result", "list_jobs"),
 }
 RUN: dict[str, Any] = {"source": STRATEGY.source, "pairs": ["AUSDT"]}

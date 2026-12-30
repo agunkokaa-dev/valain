@@ -13,3 +13,10 @@ def default(markets: Path, tiers: Path | None = None) -> Engine:
     from valain.engine.freqtrade_adapter import Freqtrade
 
     return Freqtrade(markets, tiers)
+
+
+def ready() -> str:
+    """What the human has to do before the engine can run, or "" if it could run now (P10.26)."""
+    from valain.engine import freqtrade_adapter
+
+    return freqtrade_adapter.ready()
