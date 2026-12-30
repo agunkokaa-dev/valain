@@ -96,6 +96,36 @@ One command for one test, after its last day: download `data_from` to the last d
 - It never reads or writes `data/raw/` or `data/holdout/`.
 - The record of the snapshot has `"forward": true`. No tool of the MCP server lists or takes such a snapshot. It names no test, because two tests with the same coins and days share one snapshot: the `data` line of a test says which one is its own.
 
+**The command:** `uv run python -m valain.data_guard.new_days NUMBER`. `--home` names another project folder.
+
+| Step | What it does |
+|---|---|
+| 1. Look up | It refuses, before any download: no such test, stopped, has data already, the last day isn't over (UTC), or a test on made-up data |
+| 2. Download | The engine adapter starts the compose service `new-days`: 1m, 5m and 1h candles, mark price and funding, for the coins and days of the `lock` line. That service can only run `download-data`, and sees only the settings and the folder of this one test |
+| 3. Cut | Every file is cut to `data_from` 00:00 until 00:00 after the last day, before anything else looks at it. Freqtrade downloads whole blocks, so it may bring a few rows more |
+| 4. Check | See below. Every problem is listed with coin, file and days |
+| 5. Freeze | As `data/snapshots/<hash>/`, with the same code as research snapshots (data-guard.md §11). If that snapshot is there already, it is only checked |
+| 6. Write down | The `data` line, and then the backup |
+
+**It stops, and freezes nothing, if:**
+- one of the five files of a coin is missing or broken;
+- a day (UTC) has no row in one of the five files, funding included;
+- candles or mark price don't begin at `data_from` 00:00, or don't reach the last candle of the last day;
+- the quality checks report an ERROR (data-guard.md §7), such as a day or more without any trade.
+
+A shorter hole is a warning in the record, as in a research snapshot.
+
+**What to do then:**
+- **Run the same command again.** Freqtrade goes on after the last row of each file. It never fills a hole before that row. If the same days are missing again, delete `data/forward/<number>/` and run it once more.
+- **If a coin was delisted during the test,** Freqtrade can't download it any more (data-guard.md §3), so the test can have no answer. End it with `stop`. A stopped real test still counts as one of the two of its year.
+
+**Details**
+- **If the command dies at any point, run it again.** A snapshot that was frozen before the crash is found by its hash.
+- **The record** has `snapshot`, `hash_scheme`, `pairs` (the start of each coin), `warnings` and `"forward": true`, and nothing about a holdout. For made-up data it also has `"made_up": true`.
+- **For tests of Valain itself**, `freeze_days(raw, coins, first, last, snapshots, made_up=True)` does steps 3 to 5 with made-up files. A `--made-up` test gets its `data` line with `Forward.data()`.
+- **Each file is written in one piece.** polars keeps the pieces in which a long file was read, and other pieces give other bytes. Without this, two tests with the same days would get two hashes.
+- `data/forward/` holds prices of days that a test waits for, so agents never open it (D-044).
+
 ## 4. Replay and answer (L.9)
 
 The compiled file, the engine and the two tables must be the locked ones. The strategy trades the locked days once, at normal and at double fees, and the cost overlay re-prices the trades as in every verdict.

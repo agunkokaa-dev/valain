@@ -33,3 +33,11 @@ services:
     volumes:
       - ./config:/ft/config:ro
       - ../data/raw:/ft/raw
+
+  # For download-data only, like the one above: the days of one forward test (L.8). The engine adapter
+  # mounts the folder of that test itself, data/forward/<number>, so this service never sees another one.
+  new-days:
+    image: *freqtrade-image
+    entrypoint: ["freqtrade", "download-data"]
+    volumes:
+      - ./config:/ft/config:ro
