@@ -151,8 +151,7 @@ def download_days(coins: Sequence[str], first: date, last: date, folder: Path) -
     if done.returncode != 0:
         raise RuntimeError(
             "the download failed, see the messages above. Check that Docker is running and that "
-            "Binance can be reached, and run the same command again. If a file is broken, delete "
-            f"{folder} first"
+            "Binance can be reached, and run the same command again"
         )
 
 

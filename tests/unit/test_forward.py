@@ -17,10 +17,12 @@ from test_jobs import order
 from test_mcp_server import project
 from test_verdict import Scripted
 
-from valain.dsl.codegen import generate, write
+from valain import engine
+from valain.dsl.codegen import class_name, generate, write
 from valain.dsl.parser import parse
 from valain.engine.base import Config, Result, Timerange
 from valain.jobs.__main__ import run
+from valain.jobs.work import listing
 from valain.registry import forward, trials
 from valain.registry.backup import COPY, Backup
 from valain.registry.forward import Forward, chance, code_hash, main
@@ -102,6 +104,7 @@ def by_hand(path: Path, *lines: tuple[str, Any, Any]) -> Forward:
     return Forward(path)
 
 
+GOOD = {"answer": "PASS", "trades": 50, "profit": 0.01, "luck": 0.025}  # it just meets MARK
 LOCKED = "2027-01-20T12:00:00Z"
 OVER = "2027-03-03T00:00:00Z"  # the first moment after the last day
 
@@ -130,7 +133,7 @@ def test_the_public_page_explains_the_check(
     exec(re.findall(r"```python\n(.*?)```", page, re.S)[0], {})
     assert capsys.readouterr().out.strip() == fingerprint
     # A row is added at the end, so the table must stay the last thing on the page.
-    assert page.endswith("|\n") and "| Number | Kind | First day | Last day | Fingerprint |" in page
+    assert page.endswith("|\n") and "| Last day | Fingerprint | Version of Valain |" in page
 
 
 def test_a_test_from_the_lock_to_the_answer(log: Forward, clock: Callable[..., None]) -> None:
@@ -348,6 +351,10 @@ STOP, DATA = ("stop", {"number": 1, "reason": "x"}, OVER), ("data", {"number": 1
         (rehearsal(), without(answer(), "luck"), "the body must have the keys"),
         (real(), answer(), "a real test can't have the answer REHEARSAL"),
         (real(made_up=True), answer(answer="PASS"), "made-up data can never have a PASS"),
+        *(
+            (real(), answer(**GOOD | {key: value}), "a PASS must meet its mark")
+            for key, value in (("profit", 0), ("trades", 49), ("luck", 0.0251), ("luck", None))
+        ),
     ],
 )
 def test_a_wrong_answer_is_refused(
@@ -382,10 +389,38 @@ def test_a_test_ends_only_once(log: Forward) -> None:
     for number in (1, 2):  # real tests on real data may have any of the other answers
         for word in ("PASS", "NOT PROVEN", "FAIL"):
             over = "2028-04-01T00:00:00Z"
-            line = ("answer", answer(answer=word, number=number), over)
+            line = ("answer", answer(**GOOD | {"answer": word}, number=number), over)
             data = ("data", {"number": number, "snapshot": B}, over)
             locks = [("lock", real(n + 1), LOCKED) for n in range(number)]
             by_hand(log.path, *locks, data, line).verify()
+
+
+@pytest.mark.parametrize("kind", ["main", "dev"])
+def test_a_test_that_traded_cant_be_stopped(log: Forward, kind: str) -> None:
+    """The replay may have died before it wrote the answer, and somebody may have seen it."""
+    log.lock(rehearsal())
+    log.lock(rehearsal(number=2))
+    runs = Registry(log.path.parent / kind / "trials.jsonl")
+    trial = {"kind": "backtest", "strategy": {"name": "x"}, "config": {}, "snapshot": B}
+    trial |= {"timerange": ["2027-02-01T00:00:00Z", OVER], "forward": 1}
+    runs.finish(runs.start(trial), "failed", {"error": "no Docker"})  # it has no result to see
+    broken = runs.start(trial)
+    before = log.path.read_bytes()
+    runs.finish(broken, "ok", {})
+    with pytest.raises(ValueError, match="forward test 1 has traded its days already"):
+        log.stop(1, "I don't like it")
+    assert log.path.read_bytes() == before
+    log.stop(2, "a mistake")
+
+
+def test_time_only_goes_forward(log: Forward, clock: Callable[..., None]) -> None:
+    log.lock(rehearsal())
+    clock(EARLY - timedelta(seconds=1))
+    with pytest.raises(ValueError, match="is before the last line, .* Is the clock right"):
+        log.lock(rehearsal(number=2))
+    lines = ("lock", rehearsal(), LOCKED), ("lock", rehearsal(number=2), "2027-01-20T11:59:59Z")
+    with pytest.raises(ValueError, match="line 2: .* is before the last line"):
+        by_hand(log.path, *lines).verify()
 
 
 def test_a_tampered_line_is_found(log: Forward) -> None:
@@ -418,7 +453,8 @@ def test_a_tampered_line_is_found(log: Forward) -> None:
 def test_the_hash_of_the_code(tmp_path: Path) -> None:
     """Worked out by hand, as docs/spec/forward.md §2 says."""
     names = [f"src/valain/{d}/a.py" for d in forward.DECIDES]
-    names += ["src/valain/dsl/deep/b.json", "freqtrade/docker-compose.yml", "uv.lock"]
+    names += ["src/valain/dsl/deep/b.json", "src/valain/__init__.py"]
+    names += ["freqtrade/docker-compose.yml", "uv.lock"]
     for name in (*names, "src/valain/app/a.py", "src/valain/dsl/README.md", "src/valain/dsl/a.pyc"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_bytes(f"{name}\nend\n".encode())
@@ -450,12 +486,13 @@ def test_how_likely_a_pass_is() -> None:
 
 
 def test_code_that_no_commit_has_is_found(tmp_path: Path) -> None:
-    def git(*args: str) -> None:
+    def git(*args: str) -> str:
         who = ("-c", "user.name=a test", "-c", "user.email=test@example.com")
-        subprocess.run(["git", "-C", str(tmp_path), *who, *args], check=True, capture_output=True)
+        command = ["git", "-C", str(tmp_path), *who, *args]
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
 
     with pytest.raises(ValueError, match="git can't say whether the code in .* is committed"):
-        UNCOMMITTED(tmp_path)
+        COMMIT(tmp_path)
     code = tmp_path / "src" / "valain"
     for name in (*forward.DECIDES, "app"):
         (code / name).mkdir(parents=True)
@@ -464,29 +501,29 @@ def test_code_that_no_commit_has_is_found(tmp_path: Path) -> None:
     git("add", "-A")
     git("commit", "-m", "all")
     (code / "app" / "x.py").write_text("x = 2\n")  # it doesn't decide
-    assert UNCOMMITTED(tmp_path) == ""
+    assert COMMIT(tmp_path) == git("rev-parse", "HEAD")
     (code / "costs" / "x.py").write_text("x = 2\n")
     (code / "dsl" / "new.py").write_text("x = 2\n")
-    assert UNCOMMITTED(tmp_path).split() == [
-        *("M", "src/valain/costs/x.py"),
-        *("??", "src/valain/dsl/new.py"),
-    ]
+    with pytest.raises(ValueError, match="no commit has the code as it is now") as e:
+        COMMIT(tmp_path)
+    changed = ["M src/valain/costs/x.py", "?? src/valain/dsl/new.py"]
+    assert [line.strip() for line in str(e.value).splitlines()[1:]] == changed
 
 
 # The commands
 
 
-UNCOMMITTED = forward._uncommitted
+COMMIT = forward._commit
 
 
 @pytest.fixture(autouse=True)
 def committed(monkeypatch: pytest.MonkeyPatch) -> None:
     """While somebody works on the code, these tests must pass all the same."""
-    monkeypatch.setattr(forward, "_uncommitted", lambda _: "")
+    monkeypatch.setattr(forward, "_commit", lambda _: "c" * 40)
 
 
 @pytest.fixture
-def home(tmp_path: Path, clock: object) -> Path:
+def home(tmp_path: Path, clock: Callable[..., None]) -> Path:
     """A project folder in which SOURCE had its practice backtest, on real data."""
     (tmp_path / "data" / "markets").mkdir(parents=True)
     (tmp_path / "data" / "markets" / "binance-2026-12-01.json").write_text("{}")
@@ -495,7 +532,9 @@ def home(tmp_path: Path, clock: object) -> Path:
     page = (ROOT / "docs" / "forward-tests.md").read_bytes()
     (tmp_path / "docs" / "forward-tests.md").write_bytes(page)
     (tmp_path / "fixed.dsl").write_text(SOURCE, "utf-8")
+    clock(EARLY - timedelta(days=30))
     practised(tmp_path)
+    clock(EARLY)
     return tmp_path
 
 
@@ -503,7 +542,9 @@ def practised(home: Path, source: str = SOURCE, **more: Any) -> None:
     given = {"status": "ok", "findings": [], "config": CONFIG, "end": "2024-01-01T00:00:00Z"}
     given |= {"sharpe": 0.62, "saved": "2026-12-30T10:00:00Z"} | more
     file = hashlib.sha256(generate(parse(source)).encode("utf-8")).hexdigest()
-    trial = {"kind": "backtest", "strategy": {"name": "x", "sha256": file}, "snapshot": A}
+    (markets,) = (home / "data" / "markets").glob("binance-*.json")
+    trial = {"kind": "backtest", "strategy": {"name": class_name(parse(source)), "sha256": file}}
+    trial |= {"engine": given.get("engine", engine.default(markets).name()), "snapshot": A}
     trial |= {"config": given["config"], "timerange": ["2020-10-01T00:00:00Z", given["end"]]}
     checks = Registry(home / "registry" / "main" / "bias.jsonl")
     checks.finish(checks.start(trial), "ok", {"findings": given["findings"]})
@@ -527,7 +568,7 @@ def ask(home: Path, *more: str, **change: str) -> int:
     """`lock` with these arguments. change: other values."""
     given = {"kind": "rehearsal", "coins": "BTCUSDT SOLUSDT", "first": "2027-02-01"}
     given |= {"wallet": "10000", "stake": "1000", "open_trades": "3", "author": "Claude"}
-    args = ["lock", str(home / "fixed.dsl"), "--home", str(home)]
+    args = ["lock", str(home / change.pop("file", "fixed.dsl")), "--home", str(home)]
     for name, value in (given | change).items():
         words = value.split() if name == "coins" else [value]
         args += [f"--{name.replace('_', '-')}", *words]
@@ -552,7 +593,7 @@ def test_without_go_nothing_is_written(home: Path, capsys: pytest.CaptureFixture
         "    let n = 20  # größer\n",
         "Mark: none. A rehearsal tests Valain, not the strategy, and is never a PASS.\n",
         "Practice: r0, 2020-10-01 to 2023-12-31: 123 trades, 456.70 USDT after real costs.\n",
-        "Its Sharpe ratio is 0.62 per year. If all of that were skill, at most about 4 of 100 ",
+        "Its Sharpe ratio is 0.62 per year. If all of that were skill, about 4 of 100 tests ",
         "Nothing was written.",
     ):
         assert said in out, out
@@ -570,9 +611,11 @@ def test_go_writes_the_line_the_row_and_the_backup(
     out = capsys.readouterr().out
     (test,) = forward.tests(home / "registry")
     assert f"Locked. The fingerprint is {test.hash}\n" in out
-    row = f"| 1 | rehearsal | 2027-02-01 | 2027-03-02 | `{test.hash}` |"
+    row = f"| 1 | rehearsal | 2027-02-01 | 2027-03-02 | `{test.hash}` | `{'c' * 40}` |"
     assert out.count(row) == 1 and page.read_text("utf-8") == f"{before}{row}\n"
-    assert "push it to GitHub before 2027-02-01, 00:00 UTC" in out and "Backup: done\n" in out
+    assert "put it on GitHub before 2027-02-01, 00:00 UTC (2027-0" in out
+    assert "    git add docs/forward-tests.md\n" in out and "    git push\n" in out
+    assert "Backup: done\n" in out
     copy = stick / COPY / "forward.jsonl"
     assert copy.read_bytes() == (home / "registry" / "forward.jsonl").read_bytes()
 
@@ -592,7 +635,7 @@ def test_go_writes_the_line_the_row_and_the_backup(
     page.write_text(page.read_text("utf-8") + "\n\n", "utf-8")  # it must stay one table
     assert ask(home, "--go", first="2027-05-01") == 0
     second = forward.tests(home / "registry")[1]
-    row_2 = f"| 2 | rehearsal | 2027-05-01 | 2027-05-30 | `{second.hash}` |"
+    row_2 = f"| 2 | rehearsal | 2027-05-01 | 2027-05-30 | `{second.hash}` | `{'c' * 40}` |"
     assert page.read_text("utf-8") == f"{before}{row}\n{row_2}\n"
     assert second.lock["salt"] != lock["salt"]
     capsys.readouterr()
@@ -602,15 +645,18 @@ def test_go_writes_the_line_the_row_and_the_backup(
     out = capsys.readouterr().out
     assert "Add this row at the end of" in out and "Backup: done" in out and not page.exists()
 
-    assert main(["stop", "1", "--why", "a typing mistake", "--home", str(home)]) == 0
+    stop = ["stop", "1", "--why", "a typing mistake", "--home", str(home)]
+    assert main(stop) == 0 and "Nothing was written." in capsys.readouterr().out
+    assert forward.tests(home / "registry")[0].state == "locked"
+    assert main([*stop, "--go"]) == 0
     assert "Backup: done" in capsys.readouterr().out
     assert copy.read_bytes() == (home / "registry" / "forward.jsonl").read_bytes()
-    assert main(["stop", "1", "--why", "again", "--home", str(home)]) == 1
+    assert main(["stop", "1", "--why", "again", "--home", str(home), "--go"]) == 1
     assert "ERROR: forward test 1 was stopped" in capsys.readouterr().out
     assert main(["list", "--home", str(home)]) == 0
     out = capsys.readouterr().out
     assert "1. rehearsal of fixed, 2027-02-01 to 2027-03-02: stopped\n" in out
-    assert f"fingerprint {test.hash}\n   Stopped: a typing mistake\n2. " in out
+    assert f"fingerprint {test.hash}\n   Stopped {LOCKED}: a typing mistake\n2. " in out
     assert "OK: 3 forward tests\n" in out
 
 
@@ -627,6 +673,8 @@ def test_what_a_lock_is_refused_for(
 
     refused("its first day, 2027-01-20, has begun", first="2027-01-20")
     refused("its first day, 2026-12-30, has begun", first="2026-12-30")
+    clock(datetime(2026, 12, 20, tzinfo=UTC))
+    refused("it is 2026-12-20T00:00:00Z, and the last run was at 2026-12-21T12:00:00Z. Set the")
     clock(datetime(2026, 12, 30, tzinfo=UTC))
     refused("The first day can be 2027-01-02 at the earliest", first="2027-01-01")
     refused("SXPUSDT doesn't trade on 2027-02-01", coins="BTCUSDT SXPUSDT")
@@ -649,7 +697,8 @@ def test_what_a_lock_is_refused_for(
     file = home / "fixed.dsl"
     for source, why in (
         (OPEN, "the value of n is still open"),
-        (SOURCE.replace("# größer", ""), "exactly this text, also in the comments"),
+        (SOURCE.replace("# größer", ""), "tried with: another text, perhaps only in a comment or"),
+        (SOURCE.rstrip(), "or give the saved result in reports/practice as the file"),
         (SOURCE.replace("sma(close, n)", "sma(close, 900)", 1), "days before 2027-01-01 are"),
         ("import os", "this looks like Python"),
     ):
@@ -666,6 +715,10 @@ def test_what_a_lock_is_refused_for(
     [
         ({"status": "failed"}, "has no finished practice backtest"),
         ({"end": "2024-01-02T00:00:00Z"}, "has no finished practice backtest"),  # an exam day
+        (
+            {"engine": "freqtrade, older list"},
+            "- it was tried with: engine freqtrade, older list\n",
+        ),
         ({"findings": ["looks ahead"]}, "is blocked by the bias gates: looks ahead"),
     ],
 )
@@ -685,12 +738,54 @@ def test_the_gates_and_a_practice_backtest_come_first(
 def test_the_code_must_be_in_a_commit(
     home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(forward, "_uncommitted", lambda root: f"M {root.name}/x.py")
+    def dirty(root: Path) -> str:
+        raise ValueError(f"no commit has the code as it is now: M {root.name}/x.py")
+
+    monkeypatch.setattr(forward, "_commit", dirty)
     for go in ((), ("--go",)):
         assert ask(home, *go) == 1
         out = capsys.readouterr().out
         assert "no commit has the code as it is now" in out and f"M {ROOT.name}/x.py" in out
     assert not (home / "registry" / "forward.jsonl").exists()
+
+
+def test_the_saved_result_is_the_surest_text(
+    home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A text easily loses or gains a line end on its way, and then it is another one."""
+    bare = SOURCE.rstrip()
+    practised(home, bare)
+    (home / "bare.dsl").write_text(f"{bare}\n\n", "utf-8")
+    assert ask(home, file="bare.dsl") == 1
+    assert "perhaps only in a comment or at a line end" in capsys.readouterr().out
+    assert ask(home, "--go", file="reports/practice/r1.json") == 0
+    assert forward.tests(home / "registry")[0].lock["strategy"]["source"] == bare
+    capsys.readouterr()
+    (home / "odd.dsl").write_text(SOURCE, "utf-16")  # as PowerShell 5 writes it with >
+    (home / "odd.json").write_text("[]")
+    for name in ("odd.dsl", "odd.json"):
+        assert ask(home, file=name) == 1
+        assert f"{name} has no rules that can be read" in capsys.readouterr().out
+
+
+def test_the_public_page_must_have_the_same_tests(
+    home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A test that was taken out of the record, or that nobody published, shows here."""
+    page, record = home / "docs" / "forward-tests.md", home / "registry" / "forward.jsonl"
+    empty = page.read_bytes()
+    assert ask(home, "--go") == 0
+    full = page.read_bytes()
+    record.rename(record.with_suffix(".away"))
+    assert ask(home, "--go", first="2027-03-01") == 1
+    out = capsys.readouterr().out
+    assert "doesn't have the same fingerprints as the record, which has none." in out
+    assert not record.exists()
+    record.with_suffix(".away").rename(record)
+    page.write_bytes(empty)
+    assert ask(home, "--go", first="2027-03-01") == 1
+    page.write_bytes(full)
+    assert ask(home, "--go", first="2027-03-01") == 0
 
 
 def test_the_gates_must_have_passed(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -712,7 +807,7 @@ def test_a_real_test_needs_its_mark_and_a_practice_result(
     assert "Days: 2027-04-01 to 2028-03-31, 366 days (UTC)" in out
     assert "a chance of luck of at most 2.5%, at least 50 trades, and at most 5% of them" in out
     assert "It must also pass if one more trade had lost its full stop.\n" in out
-    assert "Practice: r1, " in out and "at most about 17 of 100 tests of 366 days would" in out
+    assert "Practice: r1, " in out and " about 17 of 100 tests of 366 days would" in out
 
     folder = home / "reports" / "practice"
     for path in folder.iterdir():
@@ -744,7 +839,10 @@ class Fixed(Scripted):
 
 
 def test_after_a_true_backtest_on_made_up_data(
-    tmp_path: Path, clock: object, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    clock: object,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The record and the practice result as a job really leaves them."""
     home = project(tmp_path / "home", "A")
@@ -753,7 +851,9 @@ def test_after_a_true_backtest_on_made_up_data(
     assert ask(home, "--made-up", **asked) == 1
     assert "has no finished practice backtest" in capsys.readouterr().out
     number = order(home, "backtest", source=SOURCE, days=["2025-09-02", "2025-10-20"])
-    run(home, number, lambda: None, Fixed())
+    tool = Fixed()
+    monkeypatch.setattr(tool, "_name", engine.default(*listing(home)[:1]).name)
+    run(home, number, lambda: None, tool)
     assert ask(home, "--made-up", "--go", **asked) == 0
     out = capsys.readouterr().out
     assert "rehearsal on made-up data of fixed" in out and ": 49 trades, " in out
@@ -765,17 +865,19 @@ def test_after_a_true_backtest_on_made_up_data(
 
 def test_it_runs_as_a_program(home: Path) -> None:
     """The backup, which a command calls at its end, reads this very module."""
-    by_hand(home / "registry" / "forward.jsonl", ("lock", rehearsal(), LOCKED))
+    earlier = "2026-12-01T12:00:00Z"  # a program has the true clock
+    by_hand(home / "registry" / "forward.jsonl", ("lock", rehearsal(), earlier))
 
     def program(*args: str) -> subprocess.CompletedProcess[str]:
         command = [sys.executable, "-m", "valain.registry.forward", *args, "--home", str(home)]
-        env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONIOENCODING": "cp1252"}
         return subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
 
-    done = program("stop", "1", "--why", "a test")
+    done = program("stop", "1", "--why", "a test ≥ 1", "--go")
     assert done.returncode == 0 and "Backup: none, no folder is chosen" in done.stdout, done
     assert not done.stderr and "stopped" in program("list").stdout
-    assert program("stop", "2", "--why", "a test").returncode == 1
+    assert ": a test ? 1\n" in program("list").stdout  # this pipe doesn't know the sign
+    assert program("stop", "2", "--why", "a test", "--go").returncode == 1
     assert main(["list", "--home", str(home / "gone")]) == 1
 
 

@@ -7,11 +7,13 @@ Run: python -m valain.registry.forward lock FILE ... | stop NUMBER --why TEXT | 
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import re
 import secrets
 import subprocess
+import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -38,6 +40,8 @@ NO_MARK = (
 )
 OPENS = f"{HOLDOUT_END:%Y-%m-%d}"  # the first day that a forward test may use
 DECIDES = ("costs", "data_guard", "dsl", "engine", "registry", "validation")  # folders of the code
+FILES = ("src/valain/__init__.py", "freqtrade/docker-compose.yml", "uv.lock")  # and these
+PAGE = Path("docs", "forward-tests.md")  # the public table of the fingerprints
 TABLES = Path("registry", "forward")  # a copy of each locked market list and margin table
 ANSWERS = ("REHEARSAL", "PASS", "NOT PROVEN", "FAIL")
 NORMAL = NormalDist()
@@ -144,6 +148,7 @@ class ForwardTest:
     data: Mapping[str, Any] | None = None
     stop: Mapping[str, Any] | None = None
     answers: list[Mapping[str, Any]] = field(default_factory=list)
+    stopped: str = ""  # the time of its stop line
 
     @property
     def state(self) -> str:
@@ -166,6 +171,8 @@ class Forward(Log):
 
     def _follow(self, entry: Mapping[str, Any], running: set[int]) -> str:
         problem = _problem(entry, _tests(self._before))
+        if not problem and self._before and entry["time"] < (last := self._before[-1]["time"]):
+            problem = f"{entry['time']} is before the last line, {last}. Is the clock right?"
         self._before.append(entry)
         return problem
 
@@ -197,6 +204,13 @@ class Forward(Log):
         self._append("data", lambda _: {"number": number, "snapshot": snapshot})
 
     def stop(self, number: int, reason: str) -> None:
+        for kind in ("main", "dev"):
+            log = Registry(self.path.parent / kind / "trials.jsonl").verify()
+            if any(log[seq]["body"].get("forward") == number for seq in _done(log)):
+                raise ValueError(
+                    f"forward test {number} has traded its days already, so it can't be stopped "
+                    "any more. Run the replay again to get its answer"
+                )
         self._append("stop", lambda _: {"number": number, "reason": reason})
 
     def answer(self, body: Mapping[str, Any]) -> None:
@@ -219,7 +233,7 @@ def _tests(entries: Iterable[Mapping[str, Any]]) -> list[ForwardTest]:
         if event == "data":
             test.data = body
         elif event == "stop":
-            test.stop = body
+            test.stop, test.stopped = body, e["time"]
         else:
             test.answers.append(body)
     return found
@@ -325,11 +339,22 @@ def _answered(body: Mapping[str, Any], test: ForwardTest) -> str:
         return f"a {lock['kind']} test can't have the answer {body['answer']}"
     if body["answer"] == "PASS" and lock["made_up"]:
         return "made-up data can never have a PASS (Rule I2)"
+    if body["answer"] == "PASS":
+        mark, chance = lock["mark"], body["luck"]
+        good = body["profit"] > 0 and body["trades"] >= mark["trades"] and chance is not None
+        if not good or chance > mark["luck"]:
+            return "a PASS must meet its mark, and these figures don't"
     if body["decides"] and any(a["decides"] for a in test.answers):
         return f"forward test {number} has its answer already"
     if body["decides"] and body["code"] != lock["code"]:
         return "only the locked version of the code decides"
     return ""
+
+
+def _done(log: Sequence[Mapping[str, Any]]) -> set[int]:
+    """The runs of a trial registry that have a result."""
+    ends = [e["body"] for e in log if e["event"] == "finish"]
+    return {b["trial"] for b in ends if b["status"] == "ok"}
 
 
 def _midnight(day: str) -> datetime:
@@ -346,7 +371,7 @@ def _last(kind: str, first: date) -> date:
 def code_hash(root: Path) -> str:
     """Hash of the code that decides, in this project folder. Windows and Linux end their lines in
     different ways, so that doesn't count."""
-    files = [root / "freqtrade" / "docker-compose.yml", root / "uv.lock"]
+    files = [root / name for name in FILES]
     for name in DECIDES:
         folder = root / "src" / "valain" / name
         found = [p for p in folder.rglob("*") if p.suffix in (".py", ".json")]
@@ -359,16 +384,34 @@ def code_hash(root: Path) -> str:
     return _hash(trials._canonical(hashes))
 
 
-def _uncommitted(root: Path) -> str:
-    """The files of the code that decides that no commit has as they are now."""
+def _commit(root: Path) -> str:
+    """The commit that has the code that decides as it is now, or ValueError if there is none."""
+
+    def git(*args: str) -> str:
+        command = ["git", "-C", str(root), *args]
+        try:
+            ran = subprocess.run(command, capture_output=True, text=True, check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            why = (getattr(e, "stderr", "") or str(e)).strip()
+            raise ValueError(f"git can't say whether the code in {root} is committed: {why}") from e
+        return ran.stdout.strip()
+
     paths = [f"src/valain/{name}" for name in DECIDES]
-    command = ["git", "-C", str(root), "status", "--porcelain", "--", *paths]
-    command += ["freqtrade/docker-compose.yml", "uv.lock"]
+    if changed := git("status", "--porcelain", "--", *paths, *FILES):
+        raise ValueError(
+            "no commit has the code as it is now, so nobody could get back to the version that "
+            f"decides. Commit these files first, or undo the changes:\n{changed}"
+        )
+    return git("rev-parse", "HEAD")
+
+
+def _published(home: Path) -> dict[str, str] | None:
+    """The fingerprints on the public page and the commit beside each, or None without a page."""
     try:
-        return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as e:
-        why = (getattr(e, "stderr", "") or str(e)).strip()
-        raise ValueError(f"git can't say whether the code in {root} is committed: {why}") from e
+        text = (home / PAGE).read_text("utf-8")
+    except FileNotFoundError:
+        return None
+    return dict(re.findall(r"^\|.*\| `([0-9a-f]{64})` \| `([0-9a-f]{40})` \|$", text, re.M))
 
 
 def _hash(raw: bytes) -> str:
@@ -393,7 +436,7 @@ def _lock(args: argparse.Namespace) -> None:
     home, first = args.home, args.first
     if args.kind == "real" and MARK is None:
         raise ValueError(NO_MARK)
-    s = parse(args.file.read_text("utf-8-sig"))
+    s = parse(_text_of(args.file))
     markets, tiers = listing(home)
     # As for a job: a table with delisted coins isn't the engine's own (D-026).
     run = engine.default(markets, tiers if tiers.name != "margin-tiers.json" else None)
@@ -437,11 +480,14 @@ def _lock(args: argparse.Namespace) -> None:
             "these coins and this money, so nobody could say how likely a PASS is. Run the "
             "practice backtest again"
         )
-    if changed := _uncommitted(ROOT):
+    shown, locked = _published(home), [t.hash for t in tests(home / "registry")]
+    if shown is not None and [*shown] != locked:
         raise ValueError(
-            "no commit has the code as it is now, so nobody could get back to the version that "
-            f"decides. Commit these files first, or undo the changes:\n{changed}"
+            f"{home / PAGE} doesn't have the same fingerprints as the record, which has "
+            f"{', '.join(locked) or 'none'}. Get the newest version of the page, or add the row "
+            "that is missing. If the record lost a line, put its copy back from the backup"
         )
+    commit = _commit(ROOT)
     print("\n".join(_summary(body, found)))
     if not args.go:
         print("\nNothing was written. To lock it, run the same command again with --go at the end.")
@@ -451,8 +497,21 @@ def _lock(args: argparse.Namespace) -> None:
         _put(raw, home / TABLES / f"{_hash(raw)}.json")
     fingerprint = log.lock(body)
     print(f"\nLocked. The fingerprint is {fingerprint}")
-    _publish(home, body, fingerprint)
+    _publish(home, body, fingerprint, commit)
     _back_up(home)
+
+
+def _text_of(file: Path) -> str:
+    """The rules in a text file, or those of a saved practice result: there they are letter by
+    letter the ones that were tried."""
+    try:
+        text = file.read_text("utf-8-sig")
+        return str(json.loads(text)["strategy"]["source"]) if file.suffix == ".json" else text
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as e:
+        raise ValueError(
+            f"{file} has no rules that can be read ({e!r}). Give a saved practice result, "
+            "reports/practice/NAME.json, or a text file in UTF-8"
+        ) from e
 
 
 def _check_coins(coins: Sequence[str], first: datetime, made_up: bool) -> None:
@@ -480,19 +539,29 @@ def _check_practised(home: Path, name: str, lock: Mapping[str, Any]) -> None:
     folder = home / "registry" / ("dev" if lock["made_up"] else "main")
     file, config = lock["strategy"]["file"], lock["config"]
     log = Registry(folder / "trials.jsonl").verify()
-    same = {
-        e["seq"]
-        for e in log
-        if e["event"] == "start"
-        and (b := e["body"])["kind"] == "backtest"
-        and (b["strategy"].get("sha256"), b["config"]) == (file, config)
-        and (lock["made_up"] or b["timerange"][1] <= f"{EXAM_START:%Y-%m-%dT%H:%M:%SZ}")
-    }
-    ends = [e["body"] for e in log if e["event"] == "finish"]
-    if not any(b["trial"] in same and b["status"] == "ok" for b in ends):
+    if log and log[-1]["time"] > (now := f"{trials.now():%Y-%m-%dT%H:%M:%SZ}"):
+        raise ValueError(f"it is {now}, and the last run was at {log[-1]['time']}. Set the clock")
+    done = _done(log)
+    # The engine has the hash of the market list in its name: the coins have worked with that one.
+    wanted, others = {"file": file, "engine": lock["engine"], **config}, set()
+    for e in log:
+        if e["seq"] not in done or (b := e["body"])["kind"] != "backtest":
+            continue
+        if not lock["made_up"] and b["timerange"][1] > f"{EXAM_START:%Y-%m-%dT%H:%M:%SZ}":
+            continue
+        had = {"file": b["strategy"].get("sha256"), "engine": b.get("engine"), **b["config"]}
+        if had == wanted:
+            break
+        if b["strategy"].get("name") == name:
+            text = "another text, perhaps only in a comment or at a line end"
+            different = [k for k in wanted if had.get(k) != wanted[k]]
+            others.add(", ".join(text if k == "file" else f"{k} {had.get(k)}" for k in different))
+    else:
+        tried = "".join(f"\n- it was tried with: {x}" for x in sorted(others))
         raise ValueError(
             f"{folder / 'trials.jsonl'} has no finished practice backtest of {name} with exactly "
-            f"this text, also in the comments, and {json.dumps(config)}. Run one first"
+            f"this text, these coins in this order, this money and this market list.{tried}\nRun "
+            "one first, or give the saved result in reports/practice as the file"
         )
     trial = {"strategy": {"name": name, "sha256": file}, "config": config}
     _check_gates(Registry(folder / "bias.jsonl"), trial, must_pass=True)
@@ -558,9 +627,9 @@ def _summary(lock: Mapping[str, Any], found: tuple[str, Mapping[str, Any]] | Non
     odds = f"{100 * chance(c['sharpe'], length, luck):.0f} of 100 tests of {length} days"
     return [
         *lines,
-        f"Its Sharpe ratio is {c['sharpe']:.2f} per year. If all of that were skill, at most about "
-        f"{odds} would pass, with {luck:.1%} luck allowed. Practice results look better than they "
-        "are, so expect fewer.",
+        f"Its Sharpe ratio is {c['sharpe']:.2f} per year. If all of that were skill, about {odds} "
+        f"would pass, with {luck:.1%} luck allowed. Practice results look better than they are, so "
+        "expect fewer.",
     ]
 
 
@@ -569,11 +638,11 @@ def _kind(lock: Mapping[str, Any]) -> str:
     return f"{kind} on made-up data" if lock["made_up"] else kind
 
 
-def _publish(home: Path, lock: Mapping[str, Any], fingerprint: str) -> None:
+def _publish(home: Path, lock: Mapping[str, Any], fingerprint: str, commit: str) -> None:
     """The row for the page on GitHub. The line is written, so nothing here may look like a "no"."""
     first, last = lock["days"]
-    row = f"| {lock['number']} | {_kind(lock)} | {first} | {last} | `{fingerprint}` |"
-    page = home / "docs" / "forward-tests.md"
+    row = f"| {lock['number']} | {_kind(lock)} | {first} | {last} | `{fingerprint}` | `{commit}` |"
+    page = home / PAGE
     print(row)
     try:
         text = page.read_text("utf-8").rstrip()  # an empty line would end the table
@@ -581,9 +650,14 @@ def _publish(home: Path, lock: Mapping[str, Any], fingerprint: str) -> None:
         print(f"This row was added to {page}.")
     except (OSError, ValueError) as e:
         print(f"Add this row at the end of {page} yourself. It could not be done here: {e}")
+    here = f"{_midnight(first).astimezone():%Y-%m-%d %H:%M}"
     print(
-        f"Commit that file and push it to GitHub before {first}, 00:00 UTC. Only the time of that "
-        "push proves that the rules are older than the days."
+        f"Now put it on GitHub before {first}, 00:00 UTC ({here} on the clock of this "
+        "PC). Only the time of that push proves that the rules are older "
+        f"than the days. From {home}:\n\n"
+        f"    git add {PAGE.as_posix()}\n"
+        f'    git commit -m "Forward test {lock["number"]}"\n'
+        "    git push\n"
     )
 
 
@@ -598,6 +672,12 @@ def _back_up(home: Path) -> None:
 
 
 def _stop(args: argparse.Namespace) -> None:
+    if not args.go:
+        print(
+            f"Nothing was written. Forward test {args.number} would be stopped for good, and a "
+            "real one keeps its place in its year. To do that, add --go at the end."
+        )
+        return
     Forward(args.home / "registry" / "forward.jsonl").stop(args.number, args.why)
     print(f"Forward test {args.number} is stopped for good. It stays in the list.")
     _back_up(args.home)
@@ -610,7 +690,7 @@ def _list(args: argparse.Namespace) -> None:
         print(f"{t.lock['number']}. {name}, {' to '.join(t.lock['days'])}: {t.state}")
         print(f"   Locked {t.time}, fingerprint {t.hash}")
         if t.stop:
-            print(f"   Stopped: {t.stop['reason']}")
+            print(f"   Stopped {t.stopped}: {t.stop['reason']}")
         for a in t.answers:
             print(f"   {a['answer']}{'' if a['decides'] else ' (does not decide)'}: {a['reason']}")
     print(f"OK: {len(_tests(entries))} forward tests")
@@ -621,7 +701,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Forward tests: lock one, stop one, or list them.")
     ways = ap.add_subparsers(required=True)
     lock = ways.add_parser("lock", help="show what would be locked; with --go, lock it")
-    lock.add_argument("file", type=Path, help="the strategy text, without any ??")
+    lock.add_argument("file", type=Path, help="reports/practice/NAME.json, or the rules as text")
     lock.add_argument("--kind", choices=("rehearsal", "real"), required=True)
     lock.add_argument("--coins", nargs="+", required=True, metavar="COIN", help="e.g. BTCUSDT")
     lock.add_argument("--first", type=date.fromisoformat, required=True, help="e.g. 2027-02-01")
@@ -635,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stop = ways.add_parser("stop", help="end a test without an answer")
     stop.add_argument("number", type=int)
     stop.add_argument("--why", required=True)
+    stop.add_argument("--go", action="store_true", help="write it down. It can't be undone")
     stop.set_defaults(do=_stop)
     every = ways.add_parser("list", help="every test, stopped ones too")
     every.set_defaults(do=_list)
@@ -653,4 +734,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for out in (sys.stdout, sys.stderr):
+        if isinstance(out, io.TextIOWrapper):  # a file or a pipe on Windows may not know "≥"
+            out.reconfigure(errors="replace")
     raise SystemExit(main())

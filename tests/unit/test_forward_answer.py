@@ -24,6 +24,7 @@ from valain.costs import equity, funding, impact
 from valain.dsl.codegen import generate
 from valain.dsl.parser import parse
 from valain.engine.base import Engine, Trade
+from valain.jobs.files import RUNNING
 from valain.registry import forward as locks
 from valain.registry import trials
 from valain.registry.backup import Backup
@@ -239,7 +240,7 @@ def test_what_it_refuses(home: Path, patch: Patch, capsys: pytest.CaptureFixture
     patch(trials, "now", lambda: datetime(2027, 3, 2, 23, 59, 59, tzinfo=UTC))
     refused(1, "the last day of forward test 1, 2027-03-02, isn't over (UTC)")
     lock(home, patch, "fake 1", six_hours(EDGE), "rehearsal")
-    log.stop(2, "a mistake")
+    Forward(log.path).stop(2, "a mistake")
     refused(2, "forward test 2 was stopped")
 
     # Real data under a lock for made-up data, or the other way round.
@@ -263,12 +264,14 @@ def test_what_it_refuses(home: Path, patch: Patch, capsys: pytest.CaptureFixture
 
 
 def test_the_first_moment_after_the_last_day(home: Path, patch: Patch) -> None:
-    number = lock(home, patch, "fake 1", six_hours(EDGE), "rehearsal")
+    number = lock(home, patch, "fake 1", six_hours(EDGE), "rehearsal", data=False)
     end = datetime(2027, 3, 3, tzinfo=UTC)
     patch(trials, "now", lambda: end - timedelta(seconds=1))
     with pytest.raises(ValueError, match="isn't over"):
         replay(home, number, SixHours())
     patch(trials, "now", lambda: end)
+    snapshot = next((home / "data" / "snapshots").glob("*.json")).stem
+    Forward(home / "registry" / "forward.jsonl").data(number, snapshot)
     engine = SixHours()
     replay(home, number, engine)
     ((_, _, days), _) = engine.calls  # from midnight to midnight, at normal and at double fees
@@ -331,18 +334,25 @@ def test_only_the_locked_version_decides(
     fingerprint = locks.tests(home / "registry")[0].hash
     locked = forward.code_hash(ROOT)
     patch(forward, "code_hash", lambda _: OTHER)
-    for _ in range(2):  # as often as one likes
+    page = home / "docs" / "forward-tests.md"
+    page.parent.mkdir()
+    for commit in ("COMMIT", "d" * 40):  # as often as one likes
+        if commit != "COMMIT":
+            page.write_text(f"| 1 | rehearsal | a | b | `{fingerprint}` | `{commit}` |\n")
         assert main(["1", "--home", str(home)], SixHours()) == 0
         out = capsys.readouterr().out
         for said in (
             "This run doesn't decide. Only the locked version of Valain decides.",
-            f"git log --format=%h -S{fingerprint} -- docs/forward-tests.md\n",
-            "git worktree add ../valain-test-1 COMMIT\n",
+            "Forward test 1: REHEARSAL (does not decide)\n",
+            f"git worktree add ../valain-test-1 {commit}\n",
             "uv sync --locked\n",
             f'uv run python -m valain.validation.forward 1 --home "{home}"\n',
         ):
             assert said in out, out
-    (path, _) = sorted((home / "reports" / "forward").glob("*.md"))
+    path, shown = sorted((home / "reports" / "forward").glob("*.md"))
+    missing = "And it isn't in docs/forward-tests.md here"
+    assert missing in path.read_text("utf-8") and missing not in shown.read_text("utf-8")
+    assert ": REHEARSAL (does not decide)\n" in path.read_text("utf-8")
     assert "**This run doesn't decide.**" in path.read_text("utf-8")
     assert "`: not the locked one |" in path.read_text("utf-8")
     assert [(a["decides"], a["code"]) for a in answers(home)] == [(False, OTHER)] * 2
@@ -396,6 +406,37 @@ def test_the_engine_itself_is_that_of_the_lock(home: Path, patch: Patch) -> None
         lock(home, patch, name, six_hours(EDGE), "rehearsal")
         assert main([str(number), "--home", str(home)]) == 1
     assert asked == [None, tiers.read_bytes()]
+
+
+def test_the_data_must_cover_the_locked_days(home: Path, patch: Patch) -> None:
+    """A data line can name any snapshot, and Freqtrade trades fewer days without a word."""
+    lock(home, patch, "fake 1", six_hours(EDGE), days=["2027-02-02", "2028-02-01"], data=False)
+    patch(trials, "now", lambda: datetime(2028, 2, 2, tzinfo=UTC))
+    snapshot = next((home / "data" / "snapshots").glob("*.json")).stem
+    Forward(home / "registry" / "forward.jsonl").data(1, snapshot)
+    engine = SixHours()
+    with pytest.raises(ValueError, match="BTCUSDT only from .* to 2028-01-31 23:00, and .* needs"):
+        replay(home, 1, engine)
+    assert engine.calls == [] and answers(home) == []
+
+
+def test_it_waits_for_no_run_and_none_starts_beside_it(home: Path, patch: Patch) -> None:
+    """D-037: one run at a time."""
+    lock(home, patch, "fake 1", six_hours(EDGE), "rehearsal")
+    held = home / RUNNING
+    held.parent.mkdir(exist_ok=True)
+    engine = SixHours()
+    with trials.locked(held), pytest.raises(ValueError, match="a run is going on now"):
+        replay(home, 1, engine)
+    assert engine.calls == []
+
+    class Asks(SixHours):
+        def _run(self, *args: Any) -> Any:
+            assert trials.busy(held)
+            return super()._run(*args)
+
+    replay(home, 1, Asks())
+    assert not trials.busy(held)
 
 
 def test_a_crash_before_the_line_costs_nothing(home: Path, patch: Patch) -> None:

@@ -229,8 +229,7 @@ def test_nothing_else_can_start_the_engine() -> None:
     days = "download_days"  # it can only download (L.8), see the last test
     claude = "agent/claude.py"
     assert inner == {
-        ("registry/forward.py", "_uncommitted", "run"),
-        ("registry/forward.py", "_uncommitted", "CalledProcessError"),
+        *(("registry/forward.py", "git", name) for name in ("run", "CalledProcessError")),
         (base, "run", "_run"),
         (base, "hyperopt", "_hyperopt"),
         (base, "check_bias", "_check_bias"),

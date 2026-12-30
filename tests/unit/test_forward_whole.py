@@ -32,7 +32,7 @@ def test_from_the_lock_to_the_answer(
         clean(files, f"{coin}_USDT_USDT", 33, START - DAY, sigma=0.0005)
     docker = Docker(files)
     monkeypatch.setattr(subprocess, "run", docker)
-    monkeypatch.setattr(locks, "_uncommitted", lambda _: "")
+    monkeypatch.setattr(locks, "_commit", lambda _: "c" * 40)
     markets, source = home / "data" / "markets", six_hours(EDGE)
     markets.mkdir(parents=True)
     (markets / "binance-2027-01-01.json").write_text("{}")

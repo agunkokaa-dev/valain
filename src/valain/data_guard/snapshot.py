@@ -83,7 +83,9 @@ def store(data: Path, snapshots: Path, doc: Mapping[str, Any]) -> Path:
             raise OSError(f"{part} was not copied correctly")
         part.rename(target)
     verify_snapshot(target)
-    record.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    new = snapshots / f"{name}.json.part"  # half a record would stop every later command
+    new.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    new.replace(record)
     return target
 
 

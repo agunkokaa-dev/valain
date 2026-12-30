@@ -6,6 +6,8 @@ The table below is the public part of it. It gets one row for each test, stopped
 
 **The fingerprint** is a SHA-256 hash of one line of text that holds all of the above. It says nothing about the rules, and nobody can find them by trying, because the line also has 32 random digits. But if one letter of the line changes, the fingerprint is another one.
 
+**The version** is the commit with the code that gives the answer. A later version may run the test too, but its answer doesn't decide.
+
 **The date** is proved by the time at which GitHub got the row, which its owner can't choose. The date inside a commit is no proof, because anybody can set that one.
 
 **To check a test,** you need its line, which its owner can show when the test is over. Save it as `line.json` and run this. It must print the fingerprint of the table, and the line must say what the owner says about the test.
@@ -21,5 +23,5 @@ print(hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 A rehearsal tests the program and not the idea, so it never has a PASS. No row here says that an idea earns money. What is in the line, and every rule: [spec/forward.md](spec/forward.md) §2.
 
-| Number | Kind | First day | Last day | Fingerprint |
-|---|---|---|---|---|
+| Number | Kind | First day | Last day | Fingerprint | Version of Valain |
+|---|---|---|---|---|---|

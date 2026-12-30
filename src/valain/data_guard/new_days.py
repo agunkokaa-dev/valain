@@ -7,6 +7,9 @@ Run: python -m valain.data_guard.new_days NUMBER
 """
 
 import argparse
+import io
+import shutil
+import sys
 import tempfile
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -25,11 +28,10 @@ from valain.registry.forward import ROOT, Forward, _back_up, _problem, tests
 
 WRONG = "the data isn't complete, or it is wrong. Nothing was frozen."
 ADVICE = """\
-Run the same command again: Freqtrade goes on after the last row of each file.
-It never fills a hole before that. If the same days are missing again, delete the folder {folder}
-and run it once more.
+Run the same command again: it downloads everything once more.
 If a coin was delisted during the test, nobody can download its days any more, and the test can have
-no answer. Then end it: uv run python -m valain.registry.forward stop NUMBER --why "..." """
+no answer. Then end it: uv run python -m valain.registry.forward stop NUMBER --why "..." --go
+"""
 
 
 def _cut(source: Path, target: Path, kind: str, start: int, end: int) -> list[str]:
@@ -92,7 +94,7 @@ def freeze_days(
                 if i.severity == "ERROR"
             ]
         if problems:
-            raise ValueError("\n- ".join([WRONG, *problems]) + "\n" + ADVICE.format(folder=raw))
+            raise ValueError("\n- ".join([WRONG, *problems]) + "\n" + ADVICE.rstrip())
         doc = {
             "snapshot": dataset_hash(Path(tmp)),
             "hash_scheme": SCHEME,
@@ -119,6 +121,8 @@ def new_days(home: Path, number: int) -> Path:
     coins = lock["config"]["pairs"]
     first, last = (date.fromisoformat(d) for d in (lock["data_from"], lock["days"][1]))
     folder = home / "data" / "forward" / str(number)
+    if folder.exists():  # Freqtrade would only add to what lies there, wherever that came from
+        shutil.rmtree(folder)
     print(f"Downloading {', '.join(coins)}, {first} to {last}, into {folder}", flush=True)
     engine.download_days(coins, first, last, folder)
     snapshot = freeze_days(folder, coins, first, last, home / "data" / "snapshots")
@@ -148,4 +152,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for out in (sys.stdout, sys.stderr):
+        if isinstance(out, io.TextIOWrapper):  # a file or a pipe on Windows may not know "≥"
+            out.reconfigure(errors="replace")
     raise SystemExit(main())

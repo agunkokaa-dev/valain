@@ -302,6 +302,7 @@ def test_two_tests_can_share_one_snapshot(
     at(monkeypatch, datetime(2027, 1, 20, tzinfo=UTC))
     log = Forward(home / "registry" / "forward.jsonl")
     log.lock(rehearsal(number=2, config=CONFIG | {"pairs": COINS[::-1]}))
+    log.lock(rehearsal(number=3))
     at(monkeypatch, OVER)
     assert get(home) == 0
     folder = home / "data" / "snapshots"
@@ -309,19 +310,30 @@ def test_two_tests_can_share_one_snapshot(
     # The second download brings other rows around the days.
     docker.wrong = {"": without(-DAY, 0)}
     assert get(home, 2) == 0
-    one, two = forward.tests(home / "registry")
+    one, two, _ = forward.tests(home / "registry")
     assert one.data and two.data and one.data["snapshot"] == two.data["snapshot"]
     assert files(folder) == before and len(list(folder.iterdir())) == 2
     assert {p.name for p in (home / "data" / "forward").iterdir()} == {"1", "2"}
 
     # One that was changed since is not taken.
-    at(monkeypatch, datetime(2027, 1, 20, tzinfo=UTC))
-    log.lock(rehearsal(number=3))
-    at(monkeypatch, OVER)
     path = folder / one.data["snapshot"] / "futures" / "BTC_USDT_USDT-1h-mark.feather"
     write(path, read(path)[:-1])
     assert get(home, 3) == 1
     assert forward.tests(home / "registry")[2].data is None
+
+
+def test_a_file_that_lay_there_before_is_never_frozen(
+    home: Path, docker: Docker, whole: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Freqtrade only adds to a file that is there, wherever it came from."""
+    folder, name = home / "data" / "forward" / "1" / "futures", "SOL_USDT_USDT-1h-mark.feather"
+    folder.mkdir(parents=True)
+    (folder / name).write_bytes((whole / name).read_bytes())
+    docker.wrong = {"SOL_USDT_USDT-1h-mark": lambda rows: rows.select()}  # the download misses it
+    assert get(home) == 1
+    assert "SOL" in capsys.readouterr().out and not (home / "data" / "snapshots").exists()
+    docker.wrong = {}
+    assert get(home) == 0
 
 
 @pytest.mark.parametrize("place", [(Path, "write_text"), (Path, "rename"), (Forward, "data")])

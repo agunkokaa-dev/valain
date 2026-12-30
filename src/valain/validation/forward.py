@@ -6,17 +6,21 @@ docs/spec/forward.md §4. Run: python -m valain.validation.forward NUMBER [--hom
 """
 
 import argparse
+import io
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from valain import engine
+from valain.costs.data import read
 from valain.costs.fragility import score
 from valain.dsl.codegen import write
 from valain.dsl.parser import parse
 from valain.engine.base import Config, Engine, Result, Timerange, is_real, log_folder
+from valain.jobs.files import RUNNING
 from valain.registry import trials
 from valain.registry.forward import (
     DAY,
@@ -28,10 +32,11 @@ from valain.registry.forward import (
     _hash,
     _kind,
     _midnight,
+    _published,
     _tests,
     code_hash,
 )
-from valain.registry.trials import Registry
+from valain.registry.trials import Registry, busy, locked
 from valain.validation.dsr import deflated_sharpe, track
 from valain.validation.honest import full_stop
 from valain.validation.verdict import (
@@ -153,7 +158,8 @@ def replay(home: Path, number: int, tool: Engine | None = None) -> dict[str, Any
     lock, code = test.lock, code_hash(ROOT)
     assert test.data is not None
     decides = code == lock["code"]
-    how = _how(home, test)
+    public = _published(home) or {}
+    how = _how(home, test, public.get(test.hash, "COMMIT"))
 
     def same(what: str, here: str, locked: str) -> None:
         if here == locked:
@@ -196,8 +202,20 @@ def replay(home: Path, number: int, tool: Engine | None = None) -> dict[str, Any
 
     first, last = map(_midnight, lock["days"])
     days = Timerange(first, last + DAY)
+    for pair in config.pairs:
+        hours = read(config, pair, "1h-futures", [])["time"]
+        a, b = (datetime.fromtimestamp(hours[i] / 1000, UTC) for i in (0, -1))
+        if a > _midnight(lock["data_from"]) or b < days.end - timedelta(hours=1):
+            raise ValueError(
+                f"snapshot {config.snapshot.name} has {pair} only from {a:%Y-%m-%d %H:%M} to "
+                f"{b:%Y-%m-%d %H:%M}, and forward test {number} needs {lock['data_from']} to "
+                f"{lock['days'][1]}"
+            )
+    if busy(home / RUNNING):
+        raise ValueError("a run is going on now. Wait for its end, and try again (D-037)")
     print(f"Forward test {number} trades its days now, at normal and at double fees.", flush=True)
-    runs = run.run(path, config, days, home / "registry", forward=number)
+    with locked(home / RUNNING):  # so that no job starts beside it
+        runs = run.run(path, config, days, home / "registry", forward=number)
     problems: list[str] = []
 
     def priced(result: Result) -> Priced:
@@ -242,6 +260,7 @@ def replay(home: Path, number: int, tool: Engine | None = None) -> dict[str, Any
         "answer": body,
         "repeated": before is not None,  # the same answer was there already
         "how_to_decide": "" if decides else how,
+        "published": test.hash in public,  # on the page in this folder: it can't see GitHub
         "problems": problems,
         "chances": {
             "plain": plain,
@@ -293,18 +312,21 @@ def _table(home: Path, what: str, sha256: str) -> Path:
     )
 
 
-def _how(home: Path, test: ForwardTest) -> str:
-    """How to run the version that decides."""
+COMMIT = """
+COMMIT is the version beside the fingerprint of this test in docs/forward-tests.md on GitHub.
+"""
+
+
+def _how(home: Path, test: ForwardTest, commit: str) -> str:
+    """How to run the version that decides. commit: the one beside its fingerprint."""
     number = test.lock["number"]
     return f"""Only the locked version of Valain decides. This is how you run it, from {home}:
 
-    git log --format=%h -S{test.hash} -- docs/forward-tests.md
-    git worktree add ../valain-test-{number} COMMIT
+    git worktree add ../valain-test-{number} {commit}
     cd ../valain-test-{number}
     uv sync --locked
     {COMMAND} {number} --home "{home}"
-
-The first line shows the commit that put the fingerprint on GitHub. Write it in place of COMMIT."""
+{COMMIT if commit == "COMMIT" else ""}"""
 
 
 def report(doc: Mapping[str, Any]) -> str:
@@ -317,7 +339,8 @@ def report(doc: Mapping[str, Any]) -> str:
     def shown(x: float | None, form: Callable[[float], str] = _percent) -> str:
         return "can't be worked out" if x is None else form(x)
 
-    lines = [f"# Forward test {lock['number']} of {lock['strategy']['name']}: {a['answer']}", ""]
+    title = f"{a['answer']}{'' if a['decides'] else ' (does not decide)'}"
+    lines = [f"# Forward test {lock['number']} of {lock['strategy']['name']}: {title}", ""]
     lines += [f"{a['reason']} {NOT_PROVEN}" if a["answer"] == "NOT PROVEN" else a["reason"], ""]
     if not a["decides"]:
         lines += [f"**This run doesn't decide.** {doc['how_to_decide']}", ""]
@@ -339,6 +362,10 @@ def report(doc: Mapping[str, Any]) -> str:
     lines += [
         "This says how the locked rules did on days that nobody had seen when they were locked. It "
         "says nothing about what they will earn.",
+        "",
+        "**What proves the date:** only the time at which GitHub got the fingerprint, not the "
+        "clock of this PC."
+        + ("" if doc["published"] else " And it isn't in docs/forward-tests.md here, so look."),
         "",
         f"- Days: {first} to {last}, {length} days (UTC).",
         f"- Coins: {', '.join(lock['config']['pairs'])}, {lock['config']['timeframe']} candles. "
@@ -419,7 +446,8 @@ def main(argv: Sequence[str] | None = None, tool: Engine | None = None) -> int:
     try:
         doc = replay(home, args.number, tool)
         a = doc["answer"]
-        print(f"\nForward test {args.number}: {a['answer']}\n{a['reason']}")
+        sure = "" if a["decides"] else " (does not decide)"
+        print(f"\nForward test {args.number}: {a['answer']}{sure}\n{a['reason']}")
         if doc["repeated"]:
             print("It had this answer already, and every figure is the same. No line was added.")
         if not a["decides"]:
@@ -433,4 +461,7 @@ def main(argv: Sequence[str] | None = None, tool: Engine | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for out in (sys.stdout, sys.stderr):
+        if isinstance(out, io.TextIOWrapper):  # a file or a pipe on Windows may not know "≥"
+            out.reconfigure(errors="replace")
     raise SystemExit(main())

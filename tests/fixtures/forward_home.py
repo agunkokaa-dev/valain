@@ -78,7 +78,9 @@ def lock(
     data: bool = True,
     **more: object,
 ) -> int:
-    """Lock a test on 2027-01-20, and give it its data on 2028-02-01. patch: monkeypatch.setattr"""
+    """Lock a test on 2027-01-20, and give it its data on 2028-02-01. patch: monkeypatch.setattr
+
+    What the record has from after that January is written again behind the new lock."""
     s = parse(source)
     markets, tiers = (
         hashlib.sha256((home / "data" / "markets" / name).read_bytes()).hexdigest()
@@ -105,10 +107,18 @@ def lock(
         "author": "a test",
         "salt": f"{number:032}",
     }
-    log = Forward(home / "registry" / "forward.jsonl")
+    path = home / "registry" / "forward.jsonl"
+    old = path.read_text("utf-8").splitlines(keepends=True) if path.exists() else []
+    later = [e for e in map(json.loads, old) if e["event"] != "lock"]
+    if old:
+        path.write_text("".join(old[: len(old) - len(later)]), "utf-8", newline="\n")
+    log = Forward(path)
     patch(forward, "MARK", mark)
     patch(trials, "now", lambda: BEFORE)
     log.lock({**body, **more})
+    for e in later:
+        patch(trials, "now", lambda e=e: datetime.fromisoformat(e["time"]))
+        log._append(e["event"], lambda _, e=e: e["body"])
     patch(trials, "now", lambda: AFTER)
     if data:
         log.data(number, next((home / "data" / "snapshots").glob("*.json")).stem)
