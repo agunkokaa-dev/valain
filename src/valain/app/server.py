@@ -149,8 +149,11 @@ def create(
     binance, registry, backup = Binance(), home / "registry", Backup(home)
     gate, chat = door(home), agent(home)
 
+    def briefing(_: Request) -> HTMLResponse:
+        return HTMLResponse(_page("briefing.html", "/"))
+
     def live(_: Request) -> HTMLResponse:
-        return HTMLResponse(_page("live.html", "/"))
+        return HTMLResponse(_page("live.html", "/live"))
 
     def ideas(_: Request) -> HTMLResponse:
         return HTMLResponse(_page("ideas.html", "/ideas"))
@@ -266,7 +269,8 @@ def create(
         return Response(body, status, media_type="application/json")
 
     routes = [
-        Route("/", live),
+        Route("/", briefing),
+        Route("/live", live),
         Route("/ideas", ideas),
         Route("/api/ideas", noted, methods=["GET"]),
         Route("/api/ideas", save, methods=["POST"]),

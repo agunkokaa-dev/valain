@@ -1,7 +1,7 @@
 /* The Live market page (P10.2): draws the market of feed.mjs and handles the controls. */
 import { COINS, LiveFeed, Market, S5 } from '/static/feed.mjs';
 import { look } from '/static/backup.js';
-import { FIELDS, along, badge, left, missing, reason, room } from '/static/words.mjs';
+import { DATA, FIELDS, along, badge, left, missing, reason, room } from '/static/words.mjs';
 import { AHEAD, digits, ema, ladder, lastMinute, money, near, scale, span, stop, visible } from '/static/scale.mjs';
 
 const $ = (id) => document.getElementById(id), all = (s) => [...document.querySelectorAll(s)];
@@ -292,7 +292,17 @@ cv.onkeydown = (e) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) live.feed.check(); side(); });
 addEventListener('resize', () => { soon(); side(); });
 
+/* What a button of the Market briefing hands over (P10.30): read once. Anything else that may stand there does nothing. */
+function handed() {
+  try {
+    const text = sessionStorage.getItem('valain-from'); sessionStorage.removeItem('valain-from'); const { coin, saw, data } = JSON.parse(text), is = (list, name) => Object.keys(list).includes(name);
+    return is(COINS, coin) && typeof saw === 'string' && Array.isArray(data) && data.every((d) => is(DATA, d)) ? { coin, saw, data } : null;
+  } catch { return null; }
+}
+const given = handed();
+if (given) { ui.coin = given.coin; ui.shut.idea = false; $('saw').value = given.saw; for (const e of boxes) e.checked = given.data.includes(e.value); }
+
 let queued = false; function soon() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
-start(ui.coin); controls();
+start(ui.coin); controls(); if (given) fields.find((e) => !e.value)?.focus();
 setInterval(() => { if (M.bookOk && M.base) M.sample(M.now()); }, 1000);
 let n = 0; setInterval(() => { if (document.hidden || ui.state === 'none') return; soon(); if (++n % 2 === 0) side(); }, 125);

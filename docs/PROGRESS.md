@@ -15,6 +15,28 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-30: P10.30 and P10.31, the Market briefing (Claude Code)
+- Did: goals 2 and 3 of the human's plan "Market briefing in Valain". One page, the first of the app, answers five questions about a coin: a sentence, a picture, and a button that opens the idea form with the sentence, its rule and its data filled in
+  - `docs/spec/briefing.md` says what each sentence means. `static/briefing.mjs` works it out, `briefing.html` and `briefing.js` show it. Live market moved to `/live`
+  - `market.py` lets two more questions through, 1-hour candles and settled funding rates, and only with a start from 2027-01-01 on
+- Found by the review of the plan, and changed (D-045):
+  - The last 28 days are held-back days. So the first three questions have no answer before 2027-01-29, and the page says why. The last two work at once
+  - Question 2 stands on whole days against 28 days, not on the averages of the drawing. For BTC the order book is known to about 0.3%, not to 1%
+  - Idea B of the plan turns around when the usual funding rate is below 0. A repair is in D-045. Neither idea was run: each run is a try that counts
+- Proof, for each line of "Done when":
+  - P10.30, every sentence matches numbers worked out separately: `test_briefing.py`. A second agent wrote the calculation again in Python from the contract alone, without the page's code, over 163 made-up markets. Its rules are evaluated with the reference of the language, and each is true at the hour of its sentence. It found four real differences at the edges, all fixed
+  - P10.30, missing data: the same test (gaps, too few hours, no payment, a changed interval), and `briefing_page_check.mjs` (one source down, hours that are too old, a PC that slept, a late answer about another coin)
+  - P10.30, no hour from before 2027: `test_market.py` with 19 forms of a wrong start for each question, and the running app, which refused one millisecond too early
+  - P10.31, both match the Live market page: on the real live feed, for all four coins, the waiting orders within 0.1% and what was bought and sold in the last hour are the same as in the functions of that page. `test_waiting_orders_add_up_to_those_of_the_live_page`. The note about forced closes always stands there
+  - In a browser at 1,440, 768 and 390 wide: nothing past the edge, no message in the console, and the button carried coin, sentence, rule and data into the form
+  - All unit tests: 698 passed, 2 skipped. Ruff and mypy are clean. The integration tests weren't run here: nothing that Freqtrade runs has changed
+- Review by a fresh agent: no hole in the fence, and 8 points, all fixed. The worst: the rule in the form didn't say that it is for 1-hour candles, and on 5-minute candles 672 of them are 56 hours; question 3 ranks days while its rule compares with an average, so "more than on 25 of 27 days" could stand beside a rule with "below"; with the clock of the PC two hours ahead the page answered for an hour still to come; after a crash with more than 2,000 forced closes it counted too few. Its other point: 15 planted faults went unnoticed, mostly in the pictures. Now 21 planted faults are caught, these among them
+- Not checked: the first three answers with real days, because there are none before 2027. They were seen with made-up days and a clock set to February 2027
+- Noticed: `test_a_run_that_was_killed_shows_as_stopped_and_counts` fails when the tests are started from Git Bash on Windows, also without this change. Git Bash doesn't let a program outlive its session, and the test expects that it does. From PowerShell it passes
+- Status: Done
+- Decisions: D-045 (Proposed): the four questions of the plan. Merging it is the answer yes
+- Next: the human merges the pull request of P10.26 to P10.28 first, then this one. P10.8 and P10.32, the new test data, wait for L.7 and L.8. P10.9 and P10.33 wait for the human's word. Two other branches both use the number D-044 (L.2 and P10.29): one of them needs a new one
+
 ## 2026-12-29: P10.26 to P10.28, the Run button, the Rules page and Claude Code in the app (Claude, cloud)
 - Did: goals 1 to 3 of the human's plan "Claude Code and the Run button in Valain", one commit each. They are in one pull request, because each needs the one before
   - P10.26: the checks of a run moved out of the MCP server into `gate/`, first and with every test unchanged. Then the page "Work on an idea" with Run, watch and answer, for examples and the rules of earlier runs. It sends no rules, only where they are and their fingerprint
