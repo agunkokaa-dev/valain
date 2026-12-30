@@ -27,7 +27,7 @@ export class Part {
   after(part) { part.up = this.up; this.up.children.splice(this.up.children.indexOf(this) + 1, 0, part); }
   setAttribute(k, v) { this.kept[k] = v; }
   getAttribute(k) { return this.kept[k] ?? this[k] ?? null; }
-  all() { return [this, ...this.children.flatMap((c) => c instanceof Part ? c.all() : [])]; }
+  all(found = []) { found.push(this); for (const c of this.children) if (c instanceof Part) c.all(found); return found; } // one list for all levels: a page is searched thousands of times
   contains(part) { return this.all().includes(part); }
   querySelectorAll(asked) { return asked.split(' ').reduce((at, one) => [...new Set(at.flatMap((p) => p.all().slice(1).filter((c) => fits(c, one))))], [this]); }
   querySelector(asked) { return this.querySelectorAll(asked)[0] ?? null; }
