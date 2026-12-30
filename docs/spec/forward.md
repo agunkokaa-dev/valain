@@ -82,5 +82,6 @@ The compiled file, the engine and the two tables must be the locked ones. The st
 | FAIL | everything else, and everything on made-up data (Rule I2) |
 
 - **Chance of luck:** how likely so good a Sharpe ratio is if the true one is 0. The formula of the DSR with one trial, as in [exam-rule.md](exam-rule.md) §1. The number of practice trials doesn't matter here, because none of them saw these days.
+- **One more stop loss** (`mark.stop`): the chance of luck is worked out a second time, with one more day on which one more trade lost its full stop, and the worse of the two counts. Without that, a small target with a wide stop passes by luck in up to 97 of 100 tests ([forward-rule.md](forward-rule.md) §3). The size of that loss is the largest that a full stop would have meant for any of the trades: the way to the stop and both fees, as `all_stops` in `validation/honest.py` works it out for one trade.
 - **One look.** It refuses before the last day is over. A second run must give the same answer, or it stops with an error.
 - The report goes to `reports/forward/`, and the backup copies it.
