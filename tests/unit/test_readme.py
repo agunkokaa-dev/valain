@@ -95,7 +95,11 @@ def test_make_data_with_stand_ins(tmp_path: Path) -> None:
         code, ran = make(target)
         assert code != 0 and ran == []
     code, ran = make("ft-download", "HOLDOUT_CUT=yes")
-    assert code == 0 and len(ran) == 1
+    assert code == 0 and len(ran) == 1 and "--timerange 20190901-20270101 " in ran[0]
+    # The newest snapshot, but never one of a forward test (L.7).
+    (tmp_path / "data" / "snapshots" / "def.json").write_text('{\n  "forward": 1\n}\n')
+    code, ran = make("listing")
+    assert code == 0 and "--snapshot data/snapshots/abc --markets" in ran[0]
 
 
 def test_the_examples_are_those_of_the_language_description() -> None:

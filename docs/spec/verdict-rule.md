@@ -24,7 +24,7 @@ Parameters that were tuned on some days always look good on those days. So they 
 | Last test | Takes what is left, so it can be shorter. No day is dropped, least of all the latest ones |
 | Training | Always the same length, and ends exactly where its test starts |
 | Borders | Midnight UTC, whole days, as in the equity curve |
-| Holdout | A period that reaches into it is refused before anything runs |
+| Holdout | A period that reaches into it, or beyond it, is refused before anything runs |
 | Lengths | 365 days of training and 90 days of test for all strategies (D-023). The run passes them in (P7.4) |
 
 **Why there is no gap between training and test.** A gap is needed when a result from the training reaches into the test. Here none does: the engine closes every open trade at the open of the last candle of the training. Tried in the pinned Freqtrade: a training gives the same trades and scores whether or not the data after it exists (`test_training_is_the_same_without_the_days_after_it`). The test does load candles from before its start, to warm up its averages. That is the past, so it isn't a leak.

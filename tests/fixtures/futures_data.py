@@ -1,10 +1,14 @@
 """Synthetic futures data in Freqtrade's Feather layout, for tests only (Rules D5, I2)."""
 
+import json
 import math
 import random
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
+
+from valain.data_guard.dataset_hash import dataset_hash
 
 M, H = 60_000, 3_600_000
 
@@ -79,3 +83,16 @@ def lively(folder: Path, pair: str, days: int, start: int) -> Path:
         column = df.columns[-1]  # funding_rate or volume
         write(path, df.with_columns(pl.Series(column, [new(x) for x in df[column]])))
     return folder
+
+
+def forward_snapshot(
+    snapshots: Path, coin: str, days: int, number: int, made_up: bool = True
+) -> Path:
+    """The snapshot of a forward test: days from 2027-01-01 on, and its number in the record."""
+    start = datetime(2027, 1, 1, tzinfo=UTC)
+    clean(snapshots / "part" / "futures", f"{coin}_USDT_USDT", days, int(start.timestamp() * 1000))
+    name = dataset_hash(snapshots / "part")
+    doc = {"snapshot": name, "pairs": {f"{coin}USDT": f"{start:%Y-%m-%d %H:%M}"}, "forward": number}
+    doc |= {"made_up": True} if made_up else {}
+    (snapshots / f"{name}.json").write_text(json.dumps(doc, indent=2))
+    return (snapshots / "part").rename(snapshots / name)

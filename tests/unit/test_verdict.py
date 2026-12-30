@@ -812,3 +812,18 @@ def test_tuned_changes_the_defaults_and_nothing_else() -> None:
         tuned(STRATEGY, {"p_n": 41, "p_k": 0})
     with pytest.raises(KeyError):
         tuned(STRATEGY, {"p_n": 5})
+
+
+@pytest.mark.parametrize("made_up", [True, False])
+def test_days_after_the_holdout_are_never_in_a_verdict(
+    config: Config, tiers: Path, made_up: bool
+) -> None:
+    """They are for forward tests only (D-036)."""
+    snapshots, engine = tiers.parent / "data" / "snapshots", Scripted()
+    snapshot = futures_data.forward_snapshot(snapshots, "A", 3, 1, made_up)
+    alone = replace(config, snapshot=snapshot, pairs=("AUSDT",))
+    given = {} if made_up else {"train": module.TRAIN, "test": module.TEST}
+    given |= {} if made_up else {"epochs": module.EPOCHS, "seed": module.SEED}
+    with pytest.raises(ValueError, match=r"no practice days for AUSDT \(starts 2027-01-01\)"):
+        judge(engine, alone, tiers, **given)
+    assert engine.calls == [] and not (tiers.parent / "registry").exists()
