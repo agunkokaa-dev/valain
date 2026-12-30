@@ -113,7 +113,7 @@ This is a Monte Carlo test of the account. A backtest is one order of its days. 
 3. This is done 500 times. For each account the page takes the largest fall from its own highest balance, at the end of a day, by the rule of `worst_fall_share`. Exactly at the limit counts as hit.
 4. "The middle account" is the median. "1 in 20 fell about X or more" is the 95th percentile.
 
-**Always the same:** a run opens with mix number 1, which always gives the same 500 accounts. "Mix again" goes to the next number. Then the 1 in 20 moves by about 2 points, so the page shows whole percents.
+**Always the same:** a run opens with mix number 1, which always gives the same 500 accounts. "Mix again" goes to the next number. Then the 1 in 20 moves by about 2 points, so the page shows whole percents. The number of accounts that hit the limit moves by about 10, and seldom by more than 20: over 300 mixes of one run it was 212 ± 10, and 210 ± 11 with the random numbers of the browser.
 
 **When it isn't there:** with fewer than 180 tested days the page says that this is too little to mix. A run that failed, was stopped or has a missing step gets none, nor does a replay. Nothing is worked out for an exam.
 
