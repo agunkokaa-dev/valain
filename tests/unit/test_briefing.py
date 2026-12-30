@@ -1,4 +1,4 @@
-"""P10.30 and P10.31: every number and sentence of the market briefing, worked out a second time.
+"""P10.30, P10.31, P10.34: every number and sentence of the market briefing, worked out again.
 
 Written from docs/spec/briefing.md alone, without reading briefing.mjs. If the two differ, the spec
 decides which one is wrong. A question without an answer is None here. "shown": the numbers in the
@@ -84,12 +84,13 @@ def trend(case: Case) -> dict[str, Any] | None:
         "change": change,
         "mark": mark,
         "line": line,
+        "short": f"{way} by {size}" if change else "The same price",
         "say": f"{way} than 28 days ago, by {size}."
         if change
         else "At the same price as 28 days ago.",
         "rule": f"close {'>' if change > 0 else '<'} ago(close, 672)" if change else None,
         "shown": {
-            "more": [mark, closes[-1]],
+            "more": [28, mark, closes[-1]],
             "saw": [max(abs(change), 0.001), 28] if change else [28],
         },
     }
@@ -114,6 +115,7 @@ def mood(case: Case) -> dict[str, Any] | None:
     size = "abs(close / ago(close, 1) - 1)"
     return now | {
         "line": line,
+        "short": f"{'Wild' if wild else 'Calm'} and {'busy' if busy else 'quiet'}",
         "say": f"{'Wild' if wild else 'Calm'} and {'busy' if busy else 'quiet'}.",
         "rule": f"sma({size}, 24) {'>=' if wild else '<'} sma({size}, 672)"
         f" and sma(volume, 24) {'>=' if busy else '<'} sma(volume, 672)",
@@ -158,6 +160,7 @@ def crowd(case: Case) -> dict[str, Any] | None:
     }
     if not rate:
         return answer | {
+            "short": "Neither side",
             "say": "Neither side pays the other.",
             "shown": dict.fromkeys(("more", "saw"), [28, normal]),
         }
@@ -167,7 +170,8 @@ def crowd(case: Case) -> dict[str, Any] | None:
     say += f", more than on {less} of the 27 days before{tie}."
     facts = [max(abs(rate), 1e-6), every, less, 27, *([same] if same else [])]
     shown = {"more": [28, normal], "saw": [*facts, 28, normal]}
-    return answer | {"less": less, "same": same, "say": say, "shown": shown}
+    short = "Longs pay" if rate > 0 else "Shorts pay"
+    return answer | {"less": less, "same": same, "short": short, "say": say, "shown": shown}
 
 
 def push(case: Case) -> dict[str, Any] | None:
@@ -190,11 +194,10 @@ def push(case: Case) -> dict[str, Any] | None:
     even, flat = abs(nets[-1]) <= usual_net / 2, abs(moves[-1]) <= usual_move / 2
     side = 0 if even else 1 if nets[-1] > 0 else -1
     way = 0 if flat else 1 if moves[-1] > 0 else -1
-    traded = math.fsum(r[3] + r[4] for r in rows)
-    line, sums = [], 0.0
-    for t, _, close, bought, sold in rows:
-        sums += bought - sold
-        line.append({"t": t, "move": close / rows[0][1] - 1, "sum": sums / traded if traded else 0})
+    line = [
+        {"t": t, "move": close / rows[0][1] - 1, "bought": bought, "sold": sold}
+        for t, _, close, bought, sold in rows
+    ]
     who = {
         1: "More bought than sold",
         -1: "More sold than bought",
@@ -210,7 +213,19 @@ def push(case: Case) -> dict[str, Any] | None:
         "usualMove": usual_move,
         "bought": bought,
         "sold": sold,
+        "blocks": [
+            {
+                "from": b[0][0] - M5,
+                "to": b[-1][0],
+                "bought": math.fsum(r[3] for r in b),
+                "sold": math.fsum(r[4] for r in b),
+                "net": n,
+                "move": m,
+            }
+            for b, n, m in zip(blocks, nets, moves, strict=True)
+        ],
         "line": line,
+        "short": {1: "Buyers", -1: "Sellers", 0: "Neither side"}[side],
         "say": f"{who[side]} in the last hour, {'and' if side == way else 'but'} {price}.",
         "rule": None,
         "shown": {"more": [bought, sold, moves[-1], usual_move], "saw": [bought, sold]},
@@ -247,13 +262,14 @@ def jump(case: Case) -> dict[str, Any] | None:
 
     above, below = ([within(s, k + 1) - within(s, k) for k in range(10)] for s in (asks, bids))
     usual, most = median(above + below), max(above + below)
-    out = None
+    out, short = None, "No place stands out"
     say = f"No price stands out within {number(1000 * step)}% above and below."
     if most >= 3 * usual:
         side, orders, sums = ("above", "sell", above) if most in above else ("below", "buy", below)
         k = sums.index(most)
         out = {"side": side, "k": k}
         near, far = number(100 * step * k), number(100 * step * (k + 1))
+        short = f"{f'{near}%' if k else 'Right'} {side}"
         say = f"Many {orders} orders wait {near}% to {far}% {side} the price."
     return {
         "step": step,
@@ -261,6 +277,7 @@ def jump(case: Case) -> dict[str, Any] | None:
         "below": below,
         "usual": usual,
         "out": out,
+        "short": short,
         "say": say,
         "rule": None,
         "shown": {"more": [most, usual, step], "saw": [most]},
@@ -679,6 +696,16 @@ def test_every_number_and_sentence_is_what_the_spec_says(
                 if not shows(answer[text], facts)
             ]
     assert not wrong, f"{len(wrong)} differences\n" + "\n".join(wrong[:40])
+
+
+def test_the_days_until_the_first_answers(told: list[dict[str, Any]]) -> None:
+    """How many of the 28 days are over, and in how many days the answers can come"""
+    day = 24 * H
+    first = FRESH + 673 * H  # 673 closed hours of 2027
+    for case, its in zip(CASES, told, strict=True):
+        over = min(28, max(0, (case.now - FRESH) // day))
+        left = max(0, math.ceil((first - case.now) / day))
+        assert its["opens"] == {"over": over, "left": left}, case.name
 
 
 def test_the_reason_for_no_answer_is_true(told: list[dict[str, Any]]) -> None:

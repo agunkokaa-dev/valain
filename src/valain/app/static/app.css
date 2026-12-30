@@ -47,40 +47,129 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 .icon:hover::after,.icon:focus-visible::after,#help{display:none}}
 
 /* ---------- market briefing ---------- */
-.brief h2{font-size:15px;font-weight:600;color:var(--soft)}
-.brief .word{margin-top:6px}
-.brief .no{font-size:17px;font-weight:500;line-height:1.4;letter-spacing:0;color:var(--soft)}
-.brief .bad{color:var(--warn)}
-.brief .plain{margin-top:14px}
-.brief .plain+p{margin-top:8px}
-.brief summary{font-size:15px;font-weight:500}
-.brief figure{min-width:0;margin:0}
-.brief .lanes{margin:0}
-.brief .lanes h3{font-size:14px;font-weight:500;color:var(--soft)}
-.brief .plot .inside{left:auto;right:4px;padding:0 4px}
-.brief .tall{height:190px}
-.brief .square{height:260px}
-.brief .years{display:flex;justify-content:space-between;margin:10px 76px 0 0}
-.brief .years span{position:static}
-.brief .told{stroke:var(--text);stroke-width:1.75}
-.brief .trail{stroke:var(--soft);stroke-width:1.5}
-.brief .normal{stroke:var(--edge);stroke-width:1}
-.brief path.mid{stroke:var(--soft);stroke-width:1.25;stroke-dasharray:5 4}
-.brief .band{fill:#3a3548}
-.brief .waits{fill:#6a647d}
-.brief .largest{fill:#7a63ff}
-.brief .key i.band{background:#3a3548}
-.brief .key i.mid{height:0;border-radius:0;border-top:2px dashed var(--soft);background:none;vertical-align:4px}
-.brief .picked{width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid var(--buy);background:transparent}
+/* Two groups of pictures: the three questions about 28 days, and the two about today. In a wide window the parts of one group stand in rows: answers, pictures, what to do next. */
+.brief{gap:26px;padding-top:20px}
+.brief h2{font-size:15px;font-weight:500;line-height:1.3;color:var(--soft)}
+.brief .big{margin-top:2px;font-size:clamp(30px,3.1vw,44px);font-weight:700;line-height:1.08;letter-spacing:-.03em}
+.brief .tells{margin-top:6px;font-size:16px;line-height:1.4}
+.brief p:empty{display:none}
+.brief .read{min-height:42px;margin:0;color:var(--soft)}
+.views .read{display:flex;align-items:center;flex:1 1 200px}
+.asked{--gap:56px;display:grid;gap:14px var(--gap)}
+.ask{display:contents}
+.ask figure{margin:0;min-width:0}
+.head,.feet{min-width:0}
+.feet{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.feet .small{font-size:13px}
+.feet .plain:not(:disabled){border-color:var(--buy)}
+.feet .plain:hover:not(:disabled){background:var(--on)}
+.feet summary{font-size:14px;font-weight:500;color:var(--soft)}
+.feet details p+p{margin-top:6px}
+.asked .plot{height:100%;margin:0}
+.asked .years{display:flex;justify-content:space-between;height:20px;margin:6px 0 0}
+.asked .years span{position:static}
+.asked .touch{inset:0}
+.stage28,.stage24{position:relative}
+.stage28{height:250px;margin-right:64px}
+.stage24{height:380px}
+@media (min-width:1101px){
+#weeks{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1.25fr)}
+#today{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.head{grid-row:1}.ask figure{grid-row:2}#hours{grid-row:3}.feet{grid-row:4}
+:is(#trend,#push)>*{grid-column:1}:is(#mood,#jump)>*{grid-column:2}#crowd>*{grid-column:3}#hours{grid-column:1/-1}
+}
+.asked .inside{position:absolute;right:0;transform:translateY(-100%);padding:0 4px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
+.asked .told{stroke:var(--text);stroke-width:2}
+.asked .over{fill:rgb(122 99 255/.28);stroke:none}
+.asked .under{fill:rgb(244 242 251/.16);stroke:none}
+.asked .end,.asked .here,.asked .now{width:14px;height:14px;margin:-7px 0 0 -7px;background:#fff;box-shadow:0 0 0 3px #000,0 0 0 5px var(--buy)}
+.asked .cloud{stroke:#7d76a0;stroke-opacity:.5;stroke-width:4;stroke-linecap:round}
+.asked .trail{stroke:var(--text);stroke-width:2}
+.asked .normal{stroke:var(--edge);stroke-width:1}
+.asked .band{fill:#211e2d}
+.asked .mid{stroke:var(--edge);stroke-width:1}
+#crowd .told{stroke:#8d86a8;stroke-width:1.5}
+.asked .level{stroke:var(--text);stroke-width:1.5;stroke-dasharray:6 4}
+.asked .day{stroke:#8d86a8;stroke-width:9;stroke-linecap:round}
+.asked .less{stroke:var(--buy);stroke-width:9;stroke-linecap:round}
+.asked .picked{width:20px;height:20px;margin:-10px 0 0 -10px;border:2px solid var(--buy);background:transparent}
 .corner{position:absolute;width:50%;height:50%;padding:8px 10px;display:grid;font-size:13px;color:var(--soft)}
-.corner.on{background:#1c1926;font-weight:600;color:var(--text)}
-.hours{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:4px 24px;border:1px solid var(--line);border-radius:4px;background:#000}
-.hours strong{min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
-/* This page is long, and it is the first one: its page bar stays in sight. */
+.corner.on{background:#1f1a3a;font-weight:600;color:var(--text)}
+/* Who pushes: from below violet, from above white, each strongest where it meets the price */
+.push{position:absolute;border-radius:4px;opacity:.72}
+.push.bought{background:linear-gradient(to top,rgb(122 99 255/.22),#8f7bff)}
+.push.sold{background:linear-gradient(to bottom,rgb(244 242 251/.18),#e4e0f0)}
+.push.on{opacity:1}
+.column{position:absolute;top:0;bottom:0;background:#15121f;border-radius:4px}
+#lane-push{margin-left:42px}
+#pic-push .mark{left:auto;right:100%;padding:0 8px 0 0}
+#pic-push .told{stroke-width:2.5}
+#pic-push .when{position:absolute;bottom:0;font-size:12px;color:var(--soft)}
+#pic-push .last{transform:translateX(-50%)}
+.fan{position:absolute;left:88%;right:calc(-1*var(--gap));top:0;bottom:0}
+.fan svg{width:100%;height:100%;display:block}
+.fan .wedge{fill:rgb(122 99 255/.14)}
+.trades{position:absolute;left:88%;right:0;top:0;bottom:0;pointer-events:none}
+.trades i{position:absolute;top:var(--now);margin:-6px 0 0 -6px;border-radius:50%}
+.trades .bought{background:#9682ff}
+.trades .sold{background:var(--text)}
+.views{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;min-height:44px;margin-bottom:8px}
+.tug{margin-top:12px;max-width:520px}
+.tug .vals{font-size:14px;font-variant-numeric:tabular-nums}
+.rope{position:relative;display:flex;gap:2px;height:10px;margin-top:5px}
+.rope i{display:block;border-radius:5px 0 0 5px;background:#7a63ff}
+.rope .sold{flex:1;border-radius:0 5px 5px 0;background:var(--text)}
+.rope b{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#000;box-shadow:0 0 0 1px var(--soft)}
+.key .bought{background:#7a63ff}
+.key .sold{background:var(--text)}
+/* The waiting orders: a ceiling of sell orders, a floor of buy orders, and the price between them */
+.asked .walls,#ends-jump{margin-right:56px}
+#weeks .years{margin-right:64px}
+.walls:focus-visible{outline:3px solid var(--buy);outline-offset:4px}
+.wall{position:absolute;left:0;height:3.6%;min-width:2px;border-radius:0 4px 4px 0}
+.wall.bought{background:#5546c9}
+.wall.sold{background:#8f8aa1}
+.wall.bought.most{background:#8f7bff}
+.wall.sold.most{background:#fff}
+.wall.on{outline:2px solid #fff;outline-offset:1px}
+.walls .usual{position:absolute;top:0;bottom:0;border-left:1.5px dashed var(--soft)}
+.walls .now{left:0;top:50%}
+.walls .cost{position:absolute;left:16px;top:50%;transform:translateY(-50%);padding:0 8px;background:#000;font-weight:700;font-variant-numeric:tabular-nums}
+.walls .much{position:absolute;padding-left:8px;font-size:12px;line-height:1.1;font-weight:600;white-space:nowrap}
+.walls .much.within{padding:0 8px 0 0;text-align:right;color:#000}
+.walls .who{position:absolute;right:0;bottom:0;font-size:12px;color:var(--soft)}
+.walls .who.up{top:0;bottom:auto}
+/* One hour after the other */
+.scrub{display:flex;align-items:center;gap:0 12px;min-height:44px}
+.scrub input{flex:1 1 180px}
+.scrub strong{min-width:12.5em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.play{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--edge);border-radius:50%;background:transparent;font-size:14px;line-height:1}
+.play:hover{border-color:var(--buy);background:var(--on)}
+#blocks{flex-wrap:wrap;margin-top:4px}
+#weeks:not([hidden])+#today{padding-top:24px;border-top:1px solid var(--line)}
+#blocks .controls{flex:none}
+.film #pic-trend svg,.film #pic-crowd svg,.film #pic-push svg{clip-path:inset(-20px var(--cut) -20px -20px);animation:none}
+.film .end,.film .level{visibility:hidden}
+/* Before there are 28 days */
+.soon{display:grid;grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr);align-items:center;gap:12px 32px;padding:12px 20px;border:1px solid var(--line);border-radius:6px;background:#07060b}
+.soon .big{margin:0;font-size:32px;white-space:nowrap}
+.soon h2{font-size:16px;color:var(--text)}
+.soon ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.soon li{display:flex;align-items:center;gap:10px}
+.soon li svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--buy);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.days28{display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:3px;margin-top:8px}
+.days28 i{height:12px;border-radius:2px;background:#221f2c}
+.days28 .on{background:#7a63ff}
+@media (max-width:900px){.soon{grid-template-columns:minmax(0,1fr)}}
+/* Without an answer: why, in place of the big word */
+.no .tells{font-size:17px;color:var(--soft)}
+.bad .tells{color:var(--warn)}
+.no :is(figure,.feet){visibility:hidden}
+.bad :is(figure,.feet){display:none}
+@media (max-width:1100px){.no :is(figure,.feet),.fan{display:none}.ask .feet{padding-bottom:22px;margin-bottom:10px;border-bottom:1px solid var(--line)}}
+@media (max-width:600px){.stage24{height:320px}.stage28{height:220px}}
+/* This page is the first one: its page bar stays in sight. */
 .brief+.rail .end{position:sticky;bottom:10px}
-/* Without an answer there is no picture. In two columns its place stays while one may still come, so the page doesn't jump with the connection. */
-.says:has(.no) figure{display:none}
-@media (min-width:1101px){.says:has(.wait,.bad) figure{display:block;visibility:hidden}}
 /* ---------- live market ---------- */
 .line{width:1px;height:28px;background:var(--line)}
 .seg{display:flex;gap:2px}
@@ -466,7 +555,7 @@ summary::before{content:"▸";width:22px}
 .laid{margin-top:10px}
 .twins .laid{height:180px;margin-top:28px}
 .laid+.years{margin-top:4px}
-:is(.laid,.brief) .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
+.laid .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
 #laid-years{margin-top:8px}
 .laid path{stroke-width:2.25}
 .laid path.lay1{stroke:var(--buy)}

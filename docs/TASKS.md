@@ -155,6 +155,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.9 and P10.33 are planne
 | P10.31 | Market briefing: who is pushing, and where it could jump | Done | Claude Code 2026-12-30 | — | P10.30 | Both match the Live market page. The note about forced closes is there | — | docs/spec/briefing.md |
 | P10.32 | Data: open interest, from Binance's archive files | Blocked | | — | P10.8 | The values equal Binance's own files, gaps are reported, and it is known how late each number arrives | L1 | As P10.8. SOL has it from December 2021 on, says the plan |
 | P10.33 | Language: open interest as a new input for rules | Blocked | | — | P10.32, P10.9 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar (D-045, question 4) |
+| P10.34 | Market briefing, redesigned: one short answer for each question, two pictures instead of five cards, and play | Done | Claude (cloud) 2026-12-30 | — | P10.31 | Every new number matches one worked out separately. Every point and bar stands where its number says. Playing goes through each hour once and leaves the page as it was | — | docs/spec/briefing.md §6, D-045. Before 2027-01-29 it opens with questions 4 and 5 |
 
 ## V: Validation (human-owned)
 

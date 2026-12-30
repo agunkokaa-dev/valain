@@ -15,109 +15,142 @@
 <div aria-hidden="true" class="line"></div>
 <div role="group" aria-label="Coin" class="seg" id="coins"></div>
 <div aria-hidden="true" class="line"></div>
-<span class="soft" id="asof"></span>
+<div class="numbers">
+<div class="price" id="last">–</div>
+<dl><dt>24 hours</dt><dd id="chg">–</dd></dl>
+</div>
 <div class="status end" role="status"><span class="dot" aria-hidden="true"></span><span id="status">Connecting</span></div>
 </header>
 <main class="body">
 <div class="box middle page brief">
-<div class="lead"><p>Five questions about one coin, always in the same order. The page explains the market. It gives no advice, and nothing on it is a result.</p></div>
-<div class="hours" id="hours" hidden><label for="hour">Hour</label><input type="range" id="hour" min="0" max="672" step="1" value="672" autocomplete="off"><strong id="when"></strong></div>
-<section class="card says" id="trend" aria-labelledby="ask-trend">
-<div>
+<div class="asked" id="weeks">
+<section class="ask" id="trend" aria-labelledby="ask-trend">
+<div class="head">
 <h2 id="ask-trend">Which way over the last weeks?</h2>
-<p class="word" id="say-trend"></p>
-<p class="soft" id="more-trend"></p>
-<button type="button" class="plain" id="use-trend" aria-describedby="ask-trend" disabled>Make an idea from this</button>
-<p class="soft" id="off-trend"></p>
-<details><summary>How this is measured</summary><p class="soft">The price at the end of the last full hour, against the price 28 days before it. What happened in between doesn’t count.</p></details>
+<p class="big" id="short-trend"></p>
+<p class="tells" id="say-trend"></p>
 </div>
 <figure>
-<div class="lanes">
-<div class="plot tall" id="pic-trend"></div>
-<div class="plot years" id="ends-trend" aria-hidden="true"></div>
+<div class="stage28">
+<div class="plot" id="pic-trend"></div>
 <div class="touch" id="over-trend"><i class="cross" id="cross-trend" hidden></i></div>
 </div>
-<p class="soft" id="read-trend"></p>
+<div class="plot years" id="ends-trend" aria-hidden="true"></div>
+<p class="read" id="read-trend"></p>
 </figure>
+<div class="feet">
+<button type="button" class="plain" id="use-trend" aria-describedby="ask-trend" disabled>Make an idea from this</button>
+<p class="soft" id="off-trend"></p>
+<details><summary>How it is measured</summary><p class="soft">The price at the end of the last full hour, against the price 28 days before it. What happened in between doesn’t count.</p></details>
+</div>
 </section>
-<section class="card says" id="mood" aria-labelledby="ask-mood">
-<div>
+<section class="ask" id="mood" aria-labelledby="ask-mood">
+<div class="head">
 <h2 id="ask-mood">Calm or wild? Quiet or busy?</h2>
-<p class="word" id="say-mood"></p>
-<p class="soft" id="more-mood"></p>
+<p class="big" id="short-mood"></p>
+<p class="tells" id="say-mood"></p>
+</div>
+<figure>
+<div class="stage28"><div class="plot" id="pic-mood"></div></div>
+<div class="plot years" id="ends-mood" aria-hidden="true"></div>
+<p class="read" id="read-mood"></p>
+</figure>
+<div class="feet">
 <button type="button" class="plain" id="use-mood" aria-describedby="ask-mood" disabled>Make an idea from this</button>
 <p class="soft" id="off-mood"></p>
-<details><summary>How this is measured</summary><p class="soft">The last 24 hours against the average of 28 days: how far the price moves in an hour, and how many coins are traded. Normal is only these 28 days, so after four wild weeks wild is normal.</p></details>
+<details><summary>Numbers, and how it is measured</summary><p class="soft" id="more-mood"></p><p class="soft">The last 24 hours against the average of 28 days: how far the price moves in an hour, and how many coins are traded. Normal is only these 28 days, so after four wild weeks wild is normal.</p></details>
 </div>
-<figure>
-<div class="lanes">
-<div class="plot square" id="pic-mood"></div>
-<div class="plot years" id="ends-mood" aria-hidden="true"></div>
-</div>
-<p class="soft" id="read-mood"></p>
-</figure>
 </section>
-<section class="card says" id="crowd" aria-labelledby="ask-crowd">
-<div>
+<section class="ask" id="crowd" aria-labelledby="ask-crowd">
+<div class="head">
 <h2 id="ask-crowd">Is one side too crowded?</h2>
-<p class="word" id="say-crowd"></p>
-<p class="soft" id="more-crowd"></p>
-<button type="button" class="plain" id="use-crowd" aria-describedby="ask-crowd" disabled>Make an idea from this</button>
-<p class="soft" id="off-crowd"></p>
-<details><summary>How this is measured</summary><p class="soft">Every few hours one side pays the other, which keeps the price of the contract near the price of the coin. This is the average rate of the last 24 hours, against the same on each of the 27 days before.</p></details>
+<p class="big" id="short-crowd"></p>
+<p class="tells" id="say-crowd"></p>
 </div>
 <figure>
-<div class="lanes">
-<div class="plot tall" id="pic-crowd"></div>
-<div class="plot years" id="ends-crowd" aria-hidden="true"></div>
+<div class="stage28">
+<div class="plot" id="pic-crowd"></div>
 <div class="touch" id="over-crowd"><i class="cross" id="cross-crowd" hidden></i></div>
 </div>
-<p class="soft" id="read-crowd"></p>
-<p class="key"><span><i class="band"></i>Half of these hours lie in this band</span><span><i class="mid"></i>The middle of all hours</span></p>
-<p class="soft">Above 0 longs pay shorts, below 0 shorts pay longs.</p>
+<div class="plot years" id="ends-crowd" aria-hidden="true"></div>
+<p class="read" id="read-crowd"></p>
 </figure>
+<div class="feet">
+<button type="button" class="plain" id="use-crowd" aria-describedby="ask-crowd" disabled>Make an idea from this</button>
+<p class="soft" id="off-crowd"></p>
+<details><summary>Numbers, and how it is measured</summary><p class="soft" id="more-crowd"></p><p class="soft">Every few hours one side pays the other, which keeps the price of the contract near the price of the coin. This is the average rate of the last 24 hours, against the same on each of the 27 days before: the dots. Half of all hours lie in the grey band, and the line in it is their middle.</p></details>
+</div>
 </section>
-<section class="card says" id="push" aria-labelledby="ask-push">
-<div>
+<div class="scrub" id="hours" hidden>
+<button type="button" class="play" id="play-hours" aria-label="Play the 28 days"></button>
+<input type="range" id="hour" min="0" max="672" step="1" value="672" autocomplete="off" aria-label="Hour">
+<strong id="when"></strong>
+</div>
+</div>
+<div class="asked today" id="today">
+<section class="ask" id="push" aria-labelledby="ask-push">
+<div class="head">
 <h2 id="ask-push">Who is pushing now?</h2>
-<p class="word" id="say-push"></p>
-<p class="soft" id="more-push"></p>
-<button type="button" class="plain" id="use-push" aria-describedby="ask-push" disabled>Make an idea from this</button>
-<p class="soft" id="off-push"></p>
-<details><summary>How this is measured</summary><p class="soft">Bought means that a buyer took an order that was already waiting, sold that a seller did. A usual hour is the middle one of the 23 before, and up to half as much as in that one counts as even, or as flat.</p></details>
+<p class="big" id="short-push"></p>
+<p class="tells" id="say-push"></p>
+<div class="tug" id="tug" aria-hidden="true"></div>
 </div>
-<figure>
-<div class="lanes">
-<h3>Price</h3>
+<figure id="fig-push">
+<div class="views"><p class="read" id="read-push"></p></div>
+<div class="stage24" id="lane-push">
+<div class="fan" id="fan" aria-hidden="true"></div>
 <div class="plot" id="pic-push"></div>
-<h3>Buyers minus sellers, added up</h3>
-<div class="plot" id="pic-sum"></div>
-<div class="plot years" id="ends-push" aria-hidden="true"></div>
-<div class="touch" id="over-push"><i class="cross" id="cross-push" hidden></i></div>
+<div class="trades" id="trades" aria-hidden="true"></div>
+<div class="touch" id="over-push"></div>
 </div>
-<p class="soft" id="read-push"></p>
+<div class="scrub" id="blocks">
+<button type="button" class="play" id="play-blocks" aria-label="Play the 24 hours"></button>
+<input type="range" id="block" min="0" max="23" step="1" value="23" autocomplete="off" aria-label="Hour">
+</div>
+<p class="key"><span><i class="bought"></i>Buyers push from below</span><span><i class="sold"></i>Sellers push from above</span><span>The longer, the more one side leads</span></p>
 </figure>
+<div class="feet">
+<a class="plain" href="/live">Watch it on Live market</a>
+<p class="soft" id="off-push"></p>
+<details><summary>Numbers, and how it is measured</summary><p class="soft" id="more-push"></p><p class="soft">Bought means that a buyer took an order that was already waiting, sold that a seller did. A usual hour is the middle one of the 23 before, and up to half as much as in that one counts as even, or as flat.</p></details>
+</div>
 </section>
-<section class="card says" id="jump" aria-labelledby="ask-jump">
-<div>
+<section class="ask" id="jump" aria-labelledby="ask-jump">
+<div class="head">
 <h2 id="ask-jump">Where could it jump?</h2>
-<p class="word" id="say-jump"></p>
-<p class="soft" id="more-jump"></p>
-<p class="soft" id="closes"></p>
-<p class="soft">Binance reports at most one forced close per second and coin, so a crash looks smaller than it was. Waiting orders can be taken back at any time.</p>
-<button type="button" class="plain" id="use-jump" aria-describedby="ask-jump" disabled>Make an idea from this</button>
-<p class="soft" id="off-jump"></p>
-<details><summary>How this is measured</summary><p class="soft">All waiting orders are added up in ten steps to each side of the price. A step stands out if it holds at least three times as much as the middle one of the 20. Binance tells only the 1,000 nearest prices to each side, so the page can’t see farther.</p></details>
+<p class="big" id="short-jump"></p>
+<p class="tells" id="say-jump"></p>
 </div>
 <figure>
-<div class="lanes">
-<div class="plot square" id="pic-jump"></div>
-<div class="plot years" id="ends-jump" aria-hidden="true"></div>
+<div class="views"><p class="read" id="read-jump"></p></div>
+<div class="stage24">
+<div class="plot walls" id="pic-jump" tabindex="0"></div>
 </div>
-<p class="soft" id="read-jump"></p>
+<div class="plot years" id="ends-jump" aria-hidden="true"></div>
 </figure>
+<div class="feet">
+<a class="plain" href="/live">Watch it on Live market</a>
+<p class="soft" id="off-jump"></p>
+<p class="soft" id="closes"></p>
+<p class="soft small">Binance reports at most one forced close per second and coin, so a crash looks smaller than it was. Waiting orders can be taken back at any time.</p>
+<details><summary>Numbers, and how it is measured</summary><p class="soft" id="more-jump"></p><p class="soft">All waiting orders are added up in ten steps to each side of the price. A step stands out if it holds at least three times as much as the middle one of the 20. Binance tells only the 1,000 nearest prices to each side, so the page can’t see farther.</p></details>
+</div>
 </section>
-<p class="soft" id="total"></p>
+</div>
+<section class="soon" id="soon" aria-labelledby="soon-name" hidden>
+<p class="big" id="soon-left"></p>
+<div>
+<h2 id="soon-name"></h2>
+<p class="soft" id="soon-why"></p>
+<div class="days28" id="soon-days" role="img"></div>
+</div>
+<ul>
+<li><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M2.500 15.500l5-5 4 3 8-8.500M2.500 18.500h17"/></svg>Which way over the last weeks?</li>
+<li><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M3 3h16v16H3zM11 3v16M3 11h16"/><circle cx="15" cy="7" r="1.600"/></svg>Calm or wild? Quiet or busy?</li>
+<li><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M11 3v16M4 6h7M6 10h5M11 8h4M11 13h8M8 16h3"/></svg>Is one side too crowded?</li>
+</ul>
+</section>
+<p class="soft">The page explains the market. It gives no advice, and nothing on it is a result. <span id="total"></span></p>
 </div>
 <div class="box rail right">
 <!--bar-->

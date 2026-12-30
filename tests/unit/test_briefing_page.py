@@ -1,4 +1,4 @@
-"""P10.30, P10.31: the page of the Market briefing, and what its buttons hand to the live page."""
+"""P10.30, P10.31, P10.34: the page of the Market briefing, and what its buttons hand on."""
 
 import os
 import shutil

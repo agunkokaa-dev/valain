@@ -20,7 +20,7 @@ for (const { coin, now, c, klines, funding, five, book, changes, lost } of JSON.
   if (lost) m.bookOk = false;
   const bars = briefing.hours(klines), events = briefing.rates(funding);
   const answers = { trend: () => briefing.trend(bars, now), mood: () => briefing.mood(bars, now), crowd: () => briefing.crowd(events, c), push: () => briefing.push(m.m5, now), jump: () => briefing.jump(m) };
-  out.push({ hours: bars, rates: events, end: bars.length ? briefing.end(bars) : null, from: briefing.from(now), paidFrom: briefing.paidFrom(now), near: near(m),
+  out.push({ hours: bars, rates: events, end: bars.length ? briefing.end(bars) : null, from: briefing.from(now), paidFrom: briefing.paidFrom(now), opens: briefing.opens(now), near: near(m),
     ...Object.fromEntries(Object.entries(answers).map(([name, does]) => [name, attempt(() => { const a = does(); return a.saw ? { ...a, saw: a.saw(coin) } : a; })])) });
 }
 /* JSON would write NaN as null, and null has a meaning here. */
