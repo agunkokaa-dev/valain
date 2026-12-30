@@ -212,11 +212,12 @@ def test_the_badge_knows_which_coins_have_practice_days() -> None:
 
 
 @pytest.mark.skipif(not shutil.which("node") and "CI" not in os.environ, reason="needs node")
-@pytest.mark.parametrize("name", ["feed", "words", "motion"])
+@pytest.mark.parametrize("name", ["feed", "words", "motion", "orders"])
 def test_the_scripts_of_the_pages(name: str) -> None:
     """feed: full minutes, missing trades, a broken order book, a cut, silence, old news, scales.
     words: what can be saved, and what the pages say.
-    motion: figures, bars and dots on their way."""
+    motion: figures, bars and dots on their way.
+    orders: the days of a run mixed again (P10.29)."""
     check = Path(__file__).with_name(f"{name}_check.mjs")
     ran = subprocess.run(
         ["node", str(check), str(APP / "static" / f"{name}.mjs")],

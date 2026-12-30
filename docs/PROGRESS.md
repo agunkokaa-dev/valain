@@ -15,6 +15,13 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-30: P10.29, put together with P10.26 to P10.28 and the Market briefing (Claude, cloud)
+- Did: took `main` into the branch of P10.29, with #80, #81 and #83 in it. Only PROGRESS, TASKS and DECISIONS clashed, because both sides had added their newest entry at the same place. All entries of both sides are kept, the decisions and tasks in the order of their numbers. No line of code was changed by hand
+- Proof: on the result, ruff and mypy are clean and all unit tests pass: 700 passed, 1 skipped. Among them are the checks of the Backtest page of both sides
+- Status: Done
+- Decisions: none new. D-043, D-044 and D-045 are Proposed. D-044 stays with P10.29. If L.2 also uses that number in a branch on the PC, it takes the next free one, D-046
+- Next: the human merges this one. What the entries below say about the order of merging is over then
+
 ## 2026-12-30: P10.30 and P10.31, the Market briefing (Claude Code)
 - Did: goals 2 and 3 of the human's plan "Market briefing in Valain". One page, the first of the app, answers five questions about a coin: a sentence, a picture, and a button that opens the idea form with the sentence, its rule and its data filled in
   - `docs/spec/briefing.md` says what each sentence means. `static/briefing.mjs` works it out, `briefing.html` and `briefing.js` show it. Live market moved to `/live`
@@ -36,6 +43,21 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Status: Done
 - Decisions: D-045 (Proposed): the four questions of the plan. Merging it is the answer yes
 - Next: the human merges the pull request of P10.26 to P10.28 first, then this one. P10.8 and P10.32, the new test data, wait for L.7 and L.8. P10.9 and P10.33 wait for the human's word. Two other branches both use the number D-044 (L.2 and P10.29): one of them needs a new one
+
+## 2026-12-30: P10.29, the days in another order (Monte Carlo) (Claude Code)
+- Did: "Could you live with it?" on the Backtest page now also mixes the days of a run again, 500 times, and shows how far those accounts fell next to the human's limit. The arithmetic is in the new `orders.mjs`. In the app only `static/` changed: no new address, no package, no saved file
+- Proof, for each part of "Done when":
+  - The falls by hand, and the same accounts each time: `orders_check.mjs` takes 90 accounts apart into their days and works each fall out again
+  - The backtest's own fall equals the saved one: `backtest_check.mjs`, and on all 119 saved practice runs
+  - No run and no try: the page asks the app for nothing, also not while the accounts come one by one (`backtest_check.mjs`). An exam, a stopped run, a replay and one with a missing step show nothing of it
+  - 12 deliberate faults: 11 were caught at once, the last after a test was made stricter
+  - Chrome on a copy of the real record at 1,440 and 390 wide. Moving the slider takes 5 ms
+- Is the idea right? Pieces of 1 to 90 days give nearly the same answer (practice.md §5). 1 in 20 accounts fell about 1.8 times as far as the backtest did
+- On the way: the stand-in browser of the tests looks through a page faster now. The check of the Backtest page takes 10 seconds instead of 14, with more in it
+- Not checked: `test_a_run_that_was_killed_shows_as_stopped_and_counts` fails when Claude Code's desktop app starts it, because a job can't outlive that program. Neither that test nor the job runner was changed
+- Status: Done
+- Decisions: D-044 (Proposed). P10.26 to P10.28 and D-043 are in the open pull request #81
+- Next: the human merges #81 and this one. The second one needs its entries in PROGRESS, TASKS and DECISIONS put together by hand
 
 ## 2026-12-29: P10.26 to P10.28, the Run button, the Rules page and Claude Code in the app (Claude, cloud)
 - Did: goals 1 to 3 of the human's plan "Claude Code and the Run button in Valain", one commit each. They are in one pull request, because each needs the one before
