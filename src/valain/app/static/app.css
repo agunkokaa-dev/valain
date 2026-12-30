@@ -46,6 +46,41 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 .group{flex-direction:row}.rail .end{margin:0 0 0 auto}.gap{width:1px;height:28px;margin:0 4px}
 .icon:hover::after,.icon:focus-visible::after,#help{display:none}}
 
+/* ---------- market briefing ---------- */
+.brief h2{font-size:15px;font-weight:600;color:var(--soft)}
+.brief .word{margin-top:6px}
+.brief .no{font-size:17px;font-weight:500;line-height:1.4;letter-spacing:0;color:var(--soft)}
+.brief .bad{color:var(--warn)}
+.brief .plain{margin-top:14px}
+.brief .plain+p{margin-top:8px}
+.brief summary{font-size:15px;font-weight:500}
+.brief figure{min-width:0;margin:0}
+.brief .lanes{margin:0}
+.brief .lanes h3{font-size:14px;font-weight:500;color:var(--soft)}
+.brief .plot .inside{left:auto;right:4px;padding:0 4px}
+.brief .tall{height:190px}
+.brief .square{height:260px}
+.brief .years{display:flex;justify-content:space-between;margin:10px 76px 0 0}
+.brief .years span{position:static}
+.brief .told{stroke:var(--text);stroke-width:1.75}
+.brief .trail{stroke:var(--soft);stroke-width:1.5}
+.brief .normal{stroke:var(--edge);stroke-width:1}
+.brief path.mid{stroke:var(--soft);stroke-width:1.25;stroke-dasharray:5 4}
+.brief .band{fill:#3a3548}
+.brief .waits{fill:#6a647d}
+.brief .largest{fill:#7a63ff}
+.brief .key i.band{background:#3a3548}
+.brief .key i.mid{height:0;border-radius:0;border-top:2px dashed var(--soft);background:none;vertical-align:4px}
+.brief .picked{width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid var(--buy);background:transparent}
+.corner{position:absolute;width:50%;height:50%;padding:8px 10px;display:grid;font-size:13px;color:var(--soft)}
+.corner.on{background:#1c1926;font-weight:600;color:var(--text)}
+.hours{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:4px 24px;border:1px solid var(--line);border-radius:4px;background:#000}
+.hours strong{min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
+/* This page is long, and it is the first one: its page bar stays in sight. */
+.brief+.rail .end{position:sticky;bottom:10px}
+/* Without an answer there is no picture. In two columns its place stays while one may still come, so the page doesn't jump with the connection. */
+.says:has(.no) figure{display:none}
+@media (min-width:1101px){.says:has(.wait,.bad) figure{display:block;visibility:hidden}}
 /* ---------- live market ---------- */
 .line{width:1px;height:28px;background:var(--line)}
 .seg{display:flex;gap:2px}
@@ -197,6 +232,7 @@ select{font:inherit;min-height:44px;max-width:min(70vw,420px);padding:0 10px;bor
 .controls .main{min-width:92px}
 .plain{min-height:44px;min-width:44px;padding:0 16px;border:1px solid var(--edge);border-radius:3px;background:transparent;font-weight:500}
 .plain:disabled{opacity:.55;cursor:default}
+a.plain{display:inline-flex;align-items:center;color:var(--text);text-decoration:none}
 input[type=range]{flex:1 1 180px;min-width:0;height:44px;margin:0;accent-color:#7a63ff}
 .sure{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;border:1px solid var(--warn);border-radius:4px}
 .sure p{flex:1 1 320px}
@@ -411,7 +447,7 @@ summary::before{content:"▸";width:22px}
 .laid{margin-top:10px}
 .twins .laid{height:180px;margin-top:28px}
 .laid+.years{margin-top:4px}
-.laid .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
+:is(.laid,.brief) .inside{position:absolute;left:0;transform:translateY(-100%);padding-right:8px;background:rgb(0 0 0/.7);font-size:12px;color:var(--soft)}
 #laid-years{margin-top:8px}
 .laid path{stroke-width:2.25}
 .laid path.lay1{stroke:var(--buy)}
@@ -479,3 +515,77 @@ summary::before{content:"▸";width:22px}
 
 @media (max-width:900px){.line{display:none}.side{width:100%}.stage{flex:none;height:580px}.stage canvas{top:20px;height:560px}.left .icon{width:40px}.status{margin-left:0}
 .foot .end{margin-left:8px}}
+/* ---------- work on an idea ---------- */
+.agent{flex:none;width:clamp(300px,27vw,380px);align-self:flex-start;position:sticky;top:4px;max-height:calc(100vh - 8px);display:flex;flex-direction:column;gap:12px;padding:16px;overflow-y:auto;scrollbar-width:thin}
+.agent h2{font-size:17px;font-weight:600}
+.agent .plain{min-height:36px;padding:0 12px;font-size:14px}
+#closed{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.checks{margin:0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
+.checks:empty{display:none}
+.checks li{padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.checks .bad{color:var(--warn)}
+.talk{flex:1 1 auto;min-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.talk p{min-width:0;padding:9px 12px;border-radius:4px;background:#14121c;overflow-wrap:anywhere}
+.talk span{white-space:pre-wrap}
+.talk strong{display:block;font-size:13px;color:var(--soft);font-weight:500}
+.talk .you{background:var(--on)}
+.talk .you strong{color:var(--onink)}
+.talk .app{background:transparent;padding-inline:0;color:var(--soft);font-size:14px}
+#write label{font-size:14px;color:var(--soft)}
+#write textarea{margin-top:4px}
+#write .main{margin-top:8px;width:100%}
+@media (max-width:900px){.agent{order:2;width:100%;position:static;max-height:none}.talk{max-height:420px}}
+.step{display:flex;flex-direction:column;gap:20px}
+.work .name{flex:none}
+.work .name h2{font-size:28px}
+.work .name h2:focus{outline:none}
+.work .which{flex-wrap:wrap}
+#whose{overflow-wrap:anywhere}
+.seg button:disabled{opacity:.45;cursor:default}
+.words{table-layout:fixed}
+.words :is(th,td){padding:10px 14px 10px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400}
+.words thead th{font-size:13px;color:var(--soft)}
+.words thead th:first-child{width:clamp(92px,22%,190px)}
+.words tbody th{font-weight:600}
+.words .join{color:var(--soft);font-weight:400}
+.words :is(.by,thead th:last-child){display:none;width:52px;padding-right:0}
+.words.drafted :is(.by,thead th:last-child){display:table-cell}
+.words .added td{color:var(--warn)}
+#meaning summary{font-size:15px;color:var(--buy)}
+#terms{margin:6px 0 0;padding-left:18px}
+#none .controls{margin-top:14px}
+.code pre{margin:0 0 6px;overflow-x:auto;font:14px/1.6 "IBM Plex Mono",ui-monospace,monospace;color:#d9d6e6}
+.code summary{font-size:15px;color:var(--buy)}
+.takes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 40px;margin-top:12px}
+.takes>:is(div,fieldset){min-width:0}
+.takes fieldset{margin:0;padding:0;border:0}
+.takes :is(legend,#days-name,label){padding:0;font-weight:500}
+.takes .tick{margin-right:16px;font-weight:400}
+.takes :is(input[type=date],input[type=number]){min-height:44px;padding:0 10px;border:1px solid var(--edge);border-radius:3px;background:#0c0a12;font:inherit;color:inherit}
+.takes select{display:block;margin-top:4px;max-width:100%}
+.takes .controls{flex-wrap:wrap;margin-top:4px}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.money input{display:block;width:100%;margin-top:4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 40px;margin-top:14px}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.facts dt{color:var(--soft)}
+.facts dd{text-align:right;font-weight:600}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.go .main{min-height:48px;font-size:17px}
+.go p{flex:1 1 260px}
+.stages{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px}
+.stages li{padding:9px 12px;border-radius:4px;background:#14121c;color:var(--soft)}
+.stages .done{background:var(--on);color:#d3ccff}
+.stages .now{background:var(--fill);color:#fff}
+.stages :is(strong,span){display:block}
+.stages span{font-size:13px}
+.work .sums{padding:0}
+.work .sums dl{margin:0}
+.low{height:72px}
+.short{height:156px;margin:0}
+.short div{white-space:pre;overflow-wrap:normal}
+#date{min-width:7.5em;text-align:right;font-variant-numeric:tabular-nums}
+.then{border-top:1px solid var(--line);padding-top:18px}
+.then .controls{flex-wrap:wrap;margin-top:14px}
+.then .link{display:inline-flex;align-items:center;padding:0 12px}
+.then #left{margin-top:12px}

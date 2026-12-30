@@ -15,7 +15,7 @@
 <main class="body">
 <div class="box middle page">
 <p class="warn" id="problem" role="alert"></p>
-<p id="none" hidden>No ideas and no runs yet. Save an idea on the <a href="/">Live market</a> page, and let your agent try it.</p>
+<p id="none" hidden>No ideas and no runs yet. Save an idea on the <a href="/live">Live market</a> page, and let your agent try it.</p>
 <div id="idea" class="page inner" hidden>
 <div class="name"><h2 id="title"></h2><p class="soft" id="seen"></p><p id="reason"></p>
 <p class="going" id="way" hidden><span id="why-3d"></span><button type="button" class="plain" id="see-3d" hidden></button></p></div>
@@ -39,7 +39,7 @@
 <p class="read" id="over-read"></p>
 <div class="lanes"><div class="plot high laid fresh" id="laid"></div><div class="plot years" id="laid-years" aria-hidden="true"></div>
 <div class="touch" id="laid-touch" tabindex="0" role="group" aria-label="The accounts of the ticked runs. The left and right arrow keys read them day by day, with Shift month by month."><i class="cross" id="laid-cross" hidden></i></div></div></div>
-<p id="norun">No run yet. Your agent starts them.</p>
+<p id="norun">No run yet.</p>
 <p class="soft" id="gone"></p>
 <p>A good practice result is not proof. Only new days can give that.</p>
 </section>
@@ -93,7 +93,7 @@
 <div class="two">
 <section class="card half" id="limit" aria-labelledby="limit-name">
 <h3 id="limit-name">Most tries for this idea</h3>
-<p class="soft">Your agent’s next run is refused if it would go past this. It changes no result.</p>
+<p class="soft">The next run is refused if it would go past this, yours and your agent’s. It changes no result.</p>
 <p class="soft">A backtest takes 1 try. A search takes as many as it has combinations. A practice verdict on BTC and SOL takes up to 1,343.</p>
 <form id="limit-form"><label for="most">Most tries</label><input id="most" type="number" min="0" max="1000000" step="1" inputmode="numeric">
 <div class="controls"><button type="submit" class="main">Save</button><button type="button" class="plain" id="free">No limit</button></div></form>
@@ -124,7 +124,7 @@
 </section>
 <section class="card half" aria-labelledby="ceiling-name">
 <h3 id="ceiling-name">Ceiling for all tries</h3>
-<p class="soft">For all runs on real data together, with an idea or without. A run of your agent that would go past it is refused. It changes no result. Look at what you have before you raise it.</p>
+<p class="soft">For all runs on real data together, with an idea or without. A run that would go past it is refused, yours and your agent’s. It changes no result. Look at what you have before you raise it.</p>
 <form id="ceiling-form"><label for="most-all">Most tries of all runs</label><input id="most-all" type="number" min="0" max="1000000" step="1" inputmode="numeric">
 <div class="controls"><button type="submit" class="main">Save</button><button type="button" class="plain" id="free-all">No ceiling</button></div></form>
 <p class="warn" id="refused-all" role="alert"></p>

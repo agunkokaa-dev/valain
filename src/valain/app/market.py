@@ -1,7 +1,7 @@
-"""Past market data for the live page (P10.2): the few questions it needs, asked of Binance.
+"""Past market data for the live page (P10.2) and the briefing (P10.30), asked of Binance.
 
-Only the paths and coins below, only reading, and never with a key (D-035, Rule S1). Nothing is
-saved: live prices never become test data. If Binance moves its addresses, change them here, in
+Only the questions and coins below, only reading, and never with a key (D-035, Rule S1). Nothing
+is saved: live prices never become test data. If Binance moves its addresses, change them here, in
 STREAM of server.py and in static/feed.mjs.
 """
 
@@ -12,6 +12,7 @@ import ssl
 import time
 import urllib.parse
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 HOST = "fapi.binance.com"
 COINS = ("BTC", "ETH", "SOL", "WIF")
@@ -21,7 +22,12 @@ PATHS = {  # what may be asked, and with which values
     "/fapi/v1/klines": {"interval": "1m|5m", "limit": "300|1000"},
     "/fapi/v1/ticker/24hr": {},
 }
-LARGEST = 5_000_000  # bytes; the longest real answer is about 150,000
+FRESH = datetime(2027, 1, 1, tzinfo=UTC)  # D-036: the first day after the holdout
+SINCE = {  # what reaches back for weeks: only as a whole, and only with a startTime from FRESH on
+    "/fapi/v1/klines": {"interval": "1h", "limit": "1500"},
+    "/fapi/v1/fundingRate": {"limit": "1000"},
+}
+LARGEST = 5_000_000  # bytes; the longest real answer, 1,500 candles, is far shorter
 PAUSE = 60.0  # seconds of silence if Binance says "too many requests" without saying how long
 
 
@@ -34,13 +40,19 @@ class Binance:
     def ask(self, path: str, query: Sequence[tuple[str, str]]) -> tuple[int, bytes]:
         """The status and the JSON of the answer. ValueError: the page may not ask this."""
         given = dict(query)
-        allowed = PATHS.get(path)
-        if allowed is None or len(given) < len(query):
+        twice, start = len(given) < len(query), given.pop("startTime", None)
+        allowed = PATHS.get(path) if start is None else SINCE.get(path)
+        if allowed is None or twice:
             raise ValueError("this question isn't allowed")
         if given.pop("symbol", None) not in {f"{coin}USDT" for coin in COINS}:
             raise ValueError(f"only {', '.join(COINS)}")
         if not all(k in allowed and re.fullmatch(allowed[k], v) for k, v in given.items()):
             raise ValueError("this question isn't allowed")
+        if start is not None:
+            if len(given) < len(allowed):
+                raise ValueError("this question isn't allowed")
+            if not re.fullmatch("[0-9]{13}", start) or int(start) < FRESH.timestamp() * 1000:
+                raise ValueError(f"no hour from before {FRESH:%Y-%m-%d}")
         if time.monotonic() < self._quiet_until:  # who goes on asking is locked out for longer
             return 503, b'{"msg":"Binance asked for a pause"}'
         try:

@@ -1,5 +1,5 @@
 /* The Backtest page (P10.6, P10.18): the run that goes on now, and the ended ones. The answer first, then the account, its falls and its trades on one time axis.
-   It can ask a run to stop. It can't start one. */
+   It can ask a run to stop. Runs are started on the page "Work on an idea", or by the agent. */
 import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, totals, within } from '/static/account.mjs';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture, piles, say, show } from '/static/page.mjs';
 import { RANDOM, alike, yardstick } from '/static/chance.mjs';
@@ -210,6 +210,7 @@ function draw(fresh = false) {
   for (const id of ['made', 'answer', 'figures', 'picture', 'ends', 'living', 'from', 'yard', 'all', 'terminal', 'playing', 'stopping', 'hiding', 'sure']) if (!job || id !== 'sure') show(id, false);
   if (!job) return;
   const going = job.state === 'running'; show('answer', true); show('stopping', going); show('sure', going && sure); $('stop').disabled = job.stopping; say('stop', job.stopping ? 'Stopping…' : 'Stop this run');
+  show('rerun', !job.exam); $('take').href = '/work#run-' + job.number;
   say('cost', 'What it tried so far stays in the record and counts, and it can’t go on later.' + (job.exam ? ' The exam counts as taken.' : ''));
   if (job.exam) {
     say('title', 'Exam ' + job.exam); say('about', ''); say('word', (job.window ? 'Window ' + job.window + ' of ' + job.of : 'Starting') + (going ? '' : ', ' + STATES[job.state]));
@@ -250,7 +251,7 @@ function menu() {
   const named = (r) => r.number + '. ' + (r.error ? 'can’t be read' : r.exam ? 'Exam ' + r.exam + ', ' + STATES[r.state] : r.strategy + (r.idea ? ', idea ' + r.idea : '') + (r.made_up ? ', made-up data' : '') + (r.state === 'failed' || r.state === 'stopped' ? ', ' + STATES[r.state] : ''));
   fill($('which'), groups(known).map(([name, runs]) => [name, runs.map((r) => [r.number, named(r), r.number === n])]), ([name, runs]) => { const g = make('optgroup', '', ...runs.map(([value, text, on]) => { const o = make('option', '', text); o.value = value; o.selected = on; return o; })); g.label = name; return g; });
   const on = list.find((r) => r.state === 'running'); show('going', list.length && on?.number !== n); show('see', on); $('going').classList.toggle('on', Boolean(on)); $('see').onclick = () => { location.hash = on.number; $('lead').scrollIntoView(); };
-  say('going-said', on ? (on.exam ? 'Exam ' + on.exam : 'Run ' + on.number + ', ' + on.strategy + ',') + ' is going on now.' : 'Nothing is running now. Your agent starts the runs, and while one goes you can watch it here live. Each run is a try and counts.');
+  say('going-said', on ? (on.exam ? 'Exam ' + on.exam : 'Run ' + on.number + ', ' + on.strategy + ',') + ' is going on now.' : 'Nothing is running now. While a run goes, you can watch it here live. Each run is a try and counts.');
   for (const [id, to] of [['older', there + 1], ['newer', there - 1]]) { const r = there < 0 ? null : list[to]; $(id).disabled = !r; $(id).onclick = () => { location.hash = r.number; }; }
   if (had && $(had).disabled) $(had === 'older' ? 'newer' : 'older').focus();
 }

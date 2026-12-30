@@ -15,6 +15,43 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-30: P10.30 and P10.31, the Market briefing (Claude Code)
+- Did: goals 2 and 3 of the human's plan "Market briefing in Valain". One page, the first of the app, answers five questions about a coin: a sentence, a picture, and a button that opens the idea form with the sentence, its rule and its data filled in
+  - `docs/spec/briefing.md` says what each sentence means. `static/briefing.mjs` works it out, `briefing.html` and `briefing.js` show it. Live market moved to `/live`
+  - `market.py` lets two more questions through, 1-hour candles and settled funding rates, and only with a start from 2027-01-01 on
+- Found by the review of the plan, and changed (D-045):
+  - The last 28 days are held-back days. So the first three questions have no answer before 2027-01-29, and the page says why. The last two work at once
+  - Question 2 stands on whole days against 28 days, not on the averages of the drawing. For BTC the order book is known to about 0.3%, not to 1%
+  - Idea B of the plan turns around when the usual funding rate is below 0. A repair is in D-045. Neither idea was run: each run is a try that counts
+- Proof, for each line of "Done when":
+  - P10.30, every sentence matches numbers worked out separately: `test_briefing.py`. A second agent wrote the calculation again in Python from the contract alone, without the page's code, over 163 made-up markets. Its rules are evaluated with the reference of the language, and each is true at the hour of its sentence. It found four real differences at the edges, all fixed
+  - P10.30, missing data: the same test (gaps, too few hours, no payment, a changed interval), and `briefing_page_check.mjs` (one source down, hours that are too old, a PC that slept, a late answer about another coin)
+  - P10.30, no hour from before 2027: `test_market.py` with 19 forms of a wrong start for each question, and the running app, which refused one millisecond too early
+  - P10.31, both match the Live market page: on the real live feed, for all four coins, the waiting orders within 0.1% and what was bought and sold in the last hour are the same as in the functions of that page. `test_waiting_orders_add_up_to_those_of_the_live_page`. The note about forced closes always stands there
+  - In a browser at 1,440, 768 and 390 wide: nothing past the edge, no message in the console, and the button carried coin, sentence, rule and data into the form
+  - All unit tests: 698 passed, 2 skipped. Ruff and mypy are clean. The integration tests weren't run here: nothing that Freqtrade runs has changed
+- Review by a fresh agent: no hole in the fence, and 8 points, all fixed. The worst: the rule in the form didn't say that it is for 1-hour candles, and on 5-minute candles 672 of them are 56 hours; question 3 ranks days while its rule compares with an average, so "more than on 25 of 27 days" could stand beside a rule with "below"; with the clock of the PC two hours ahead the page answered for an hour still to come; after a crash with more than 2,000 forced closes it counted too few. Its other point: 15 planted faults went unnoticed, mostly in the pictures. Now 21 planted faults are caught, these among them
+- Not checked: the first three answers with real days, because there are none before 2027. They were seen with made-up days and a clock set to February 2027
+- Noticed: `test_a_run_that_was_killed_shows_as_stopped_and_counts` fails when the tests are started from Git Bash on Windows, also without this change. Git Bash doesn't let a program outlive its session, and the test expects that it does. From PowerShell it passes
+- Status: Done
+- Decisions: D-045 (Proposed): the four questions of the plan. Merging it is the answer yes
+- Next: the human merges the pull request of P10.26 to P10.28 first, then this one. P10.8 and P10.32, the new test data, wait for L.7 and L.8. P10.9 and P10.33 wait for the human's word. Two other branches both use the number D-044 (L.2 and P10.29): one of them needs a new one
+
+## 2026-12-29: P10.26 to P10.28, the Run button, the Rules page and Claude Code in the app (Claude, cloud)
+- Did: goals 1 to 3 of the human's plan "Claude Code and the Run button in Valain", one commit each. They are in one pull request, because each needs the one before
+  - P10.26: the checks of a run moved out of the MCP server into `gate/`, first and with every test unchanged. Then the page "Work on an idea" with Run, watch and answer, for examples and the rules of earlier runs. It sends no rules, only where they are and their fingerprint
+  - P10.27: `dsl/words.py` says any rules in plain words, written from the code. An agent hands rules in with the new tool `hand_in_draft`, and the page marks what the agent says it added
+  - P10.28: `agent/`, the only place that starts Claude Code, with a lock test. The chat stays closed until that test has passed on the PC
+- Proof, for each line of "Done when":
+  - The same job for the same rules: `test_the_app_and_the_agent_start_the_same_job`. Refused: `test_exam_days_and_the_holdout_are_refused`, `test_one_run_at_a_time`, `test_two_presses_are_one_run`, `test_another_website_cannot_press_run`
+  - Every example in plain words: `test_every_example_reads_correctly`. And 1,200 random rules, each with small changes: the same words always mean the same signals (`test_the_words_say_what_the_rules_do`). Unread: `test_changed_rules_cannot_be_run_unread`, `test_a_draft_that_was_replaced_cannot_be_run_unread`, `test_new_rules_also_replace_an_earlier_run_and_an_example`
+  - The locks: all 9 checks held with the real Claude Code 2.1.358 on Linux, with a stand-in for the model. With the locks taken off the test noticed (`test_the_real_claude_code_is_locked_in`). A stand-in breaks one lock at a time (`test_the_lock_test_notices_every_open_lock`)
+- Review by a fresh agent: 21 problems, all fixed or written down. The worst: two parts of the page had the same name, so a finished run broke the chat; after "Change one thing" a new draft wasn't noticed, so the old rules could still be run; with an API key a message could go out before it was stopped; and "1 hour earlier" was said where the rule means 5 minutes
+- Not checked: a chat with a real login, Windows, and a look in a real browser. The page was driven in the stand-in for the browser, and its layout was looked at as pictures at 1,280 and 390 wide, on made-up data
+- Status: Done
+- Decisions: D-043 (Proposed): the four questions of the plan, built as the plan advises. One line of D-035 changes with it
+- Next: the human answers D-043, presses "Test the locks" on the PC and tries the chat. Goal 4 of the plan, building rules without an agent, comes later
+
 ## 2026-12-28: P10.25, movement, playing it again, and the way to 3D (Claude Code)
 - Did: the human missed four things of the prototype. The account can be played again day by day beside the chart (before, a replay went through the five steps of a backtest in half a second). Research says at its top whether the strategy has a 3D picture, and goes to one. Figures, bars, dots, scores, test windows and the 3D hills move, in the new `motion.mjs`. Backtest says whether a run goes on now, and goes to it. In the app only `static/` changed: no new address and no package
 - Proof, for each part of "Done when":

@@ -451,7 +451,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
 - Consequences: the verdict rule, its limits and "not final" stay as they are (D-005, D-027, D-033). The MCP server tells the agents that no exam is taken for now. The second study of option A waits for an idea that is worth it
 
 ## D-035: A local app, with starlette and uvicorn as our own packages
-- Status: Accepted (human, 2026-12-25)
+- Status: Accepted (human, 2026-12-25). D-043 (Proposed) changes one line of it: the app may start a practice backtest
 - Date: 2026-12-25
 - Task: P10.1 to P10.4
 - Context: So far only an AI agent can use Valain. The human has no screen to watch the market on, and no place to write an idea down before it is tested.
@@ -577,3 +577,53 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - The answer and all figures are there at once. Movement only covers them for a moment, and nothing moves if the system asks for less motion.
   - 3D is still offered only where every height is the saved result of one try (D-041, answer 1).
   - The app still can't start a run (D-035). A live run is one that the agent started.
+
+## D-043: The app may start a practice backtest, and Claude Code for a chat
+- Status: Proposed
+- Date: 2026-12-29
+- Task: P10.26 to P10.28
+- Context: The app shows runs, but only an agent in a terminal can start one, and Claude Code lives outside the app. The human's plan "Claude Code and the Run button in Valain" (2026-12-29) puts both into the app, and names four questions that only the human can answer. The code follows the plan's advice on them. Merging it is the answer yes; each part can be left out by itself.
+
+| # | Question | Built as | If no |
+|---|---|---|---|
+| 1 | May the app start backtests on practice days? This changes D-035 | Yes. Only this kind, only by a press on Run, and only through the gate, which the agent's runs go through too | Take out `/api/run`; the page still shows rules |
+| 2 | May the app start Claude Code on this PC? | Yes, but only after the lock test has passed on this PC with this version of Claude Code | Take out `src/valain/agent/` and the chat panel |
+| 3 | May an agent in a terminal still start runs? | Yes, as before | Its three `start_` tools would go |
+| 4 | Should the button also start a search for values and a verdict? | Not yet. To be looked at again once the Rules page has been used | Nothing to change |
+
+- Decision:
+  - One gate for every run, `src/valain/gate/`, with the code that was in the MCP server. Whoever asks gets the same checks, so the same rules give the same job.
+  - The Run button names a place where rules are (an example, an earlier run, a draft) and the fingerprint of what the page showed. It can't send rules of its own. If the rules changed since, nothing starts and the page shows the new ones.
+  - An agent hands rules in as a draft, a file in `build/drafts/` that is never changed. The page says them in plain words, written from the code itself and not by the agent. What the agent added by itself is marked.
+  - Claude Code in the app has only Valain's tools, and of those only the ones that read, check rules and hand a draft in. It has no files, no terminal, no web, and no tool that starts a run or takes an exam. `src/valain/agent/` is the only place that starts it.
+  - The human signs in to Claude Code themselves. Valain never asks for the login, never sees it and stores nothing of it.
+- Consequences:
+  - Exam days, held-back days, orders and keys: nothing changes (D-033, D-034, D-036, Rule S1). The app refuses them in the same place as the MCP server.
+  - A run from the app is a try like any other (Rule I1), and the limits of the human hold for it.
+  - No new package. The format of the registry and the strategy language stay as they are.
+  - Valain works without Claude: the Run button needs no agent, and no Claude Code needs to be there.
+  - With an account of Claude, what is typed into the chat, the ideas and the results that Claude reads go to Anthropic, as they do from a terminal. Without the chat the app sends nothing of that anywhere; it only asks Binance for public prices, as before (D-035).
+
+## D-045: The market briefing is the first page, and it uses no hour from before 2027
+- Status: Proposed
+- Date: 2026-12-30
+- Task: P10.30 to P10.33, P10.8, P10.9
+- Context: The human's plan "Market briefing in Valain" (2026-12-30) puts one page in front of the app. It answers five questions about a coin, and each answer can become an idea. The human asked to review it, to make it fit Valain, and to build it. The plan names four questions that only the human can answer. The code follows the plan's advice on them, as in D-043. Merging it is the answer yes.
+
+| # | Question of the plan | Built as |
+|---|---|---|
+| 1 | May the app start practice backtests? | Not part of this. It is D-043, in the pull request of P10.26 |
+| 2 | A page of its own, or on top of Live market? | A page of its own at `/`, the first one. Live market moved to `/live` |
+| 3 | May Valain download open interest, and buyers minus sellers? | Yes, but not built here. P10.8 is free, and P10.32 is new. Both wait for the forward test (L.7, L.8), which changes the same module now. Only the human runs a download (Rule D2) |
+| 4 | May both become inputs in the rule language? | Open. The human decides after P10.8 and P10.32, when it is known how good the data is |
+
+- What the plan didn't see, and how it was changed:
+  - **"To see 28 days" would show held-back days.** On 2026-12-30 the last 28 days are all in the holdout (D-011, D-036), and until 2027-01-29 some of them are. D-036 accepts a few minutes or hours of watching live, not weeks. So questions 1 to 3 use no hour from before 2027-01-01, and the server refuses to ask for one. **They have no answer until 2027-01-29**, and the page says why. Questions 4 and 5 work at once.
+  - **Question 2 is measured in another way than in the drawing "Market state".** Its exponential average of 240 hours needs 1,200 hours of warm-up in our language, and the volume of one hour against its day says mostly what time it is. Now the last 24 hours stand against the last 28 days, for all questions that have room for it.
+  - **"Many sell orders wait 1% above" can't be known for BTC.** Binance tells the 1,000 nearest prices, about 0.3% for BTC. The page says how far it sees.
+  - The text that a button hands over always holds what its rule says, because both are worked out from the same definition (docs/spec/briefing.md).
+- Not built: ideas A and B were not run. Each is a try that counts (Rule I1), and the plan leaves the button to the human. Idea B needs a repair first: `funding_rate < 2 * usual` turns around when the usual rate is below 0, and then it refuses hours in which nobody is crowded. `funding_rate < max(2 * usual, 0.0001)` doesn't.
+- Consequences:
+  - The app may ask Binance two more questions: 1-hour candles and settled funding rates, both only from 2027-01-01 on. Without a key, and nothing is saved (D-035).
+  - Whoever wants the first three answers before 2027-01-29 has to open held-back days to watching. That is a new decision (D-011, D-036), and one date in the code (`FRESH`, in `market.py` and in `briefing.mjs`), with the sentence that names it.
+  - No check, limit or cost of a verdict changes (Rule I7), and no run is started.
