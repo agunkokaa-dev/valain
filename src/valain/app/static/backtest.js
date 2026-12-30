@@ -1,10 +1,10 @@
 /* The Backtest page (P10.6, P10.18): the run that goes on now, and the ended ones. The answer first, then the account, its falls and its trades on one time axis.
    It can ask a run to stop. It can't start one. */
-import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, scale, totals, within } from '/static/account.mjs';
+import { PARTS, account, around, date, groups, joined, lanes, lucky, months, move, nearest, number, only, paid, parts, periods, placed, totals, within } from '/static/account.mjs';
 import { $, ask, bars, button, clock, ended, figures, fill, lines, make, pc, picture, piles, say, show } from '/static/page.mjs';
 import { RANDOM, alike, yardstick } from '/static/chance.mjs';
 import { dropped, grown, move as moved, rise, rolled, still } from '/static/motion.mjs';
-import { DRAWN, LEAST, MANY, MOST, BLOCK, counted, deep, hit, mixed, pillars, way } from '/static/orders.mjs';
+import { BLOCK, DRAWN, LEAST, MANY, MOST, counted, hit, mixed, pillars, view } from '/static/orders.mjs';
 import { candle, coins, count, day, length, money, random, read, some, span, tuned, values } from '/static/runs.mjs';
 import { live } from '/static/tries.mjs';
 
@@ -194,10 +194,7 @@ function living(run) {
 const COMING = 160, COME = 60; // 10 seconds until all are there
 let mix = null, coming = null; // mix: the mixed accounts of the run that is open. coming: the timer while they come one by one
 function halt() { clearInterval(coming); coming = null; if (mix) mix.seen = MANY; }
-function blend(n) {
-  const { falls, lines: all, own } = mixed(now.whole.days, job.wallet, n), { marks, y } = scale([...own, ...all.flat()]);
-  mix = { of: job.number + ' ' + job.time, n, seen: MANY, marks, y, falls, lines: all.map((l) => way(l, y)), own: way(own, y), high: 1.2 * Math.max(...counted(falls)), ...deep(falls) };
-}
+function blend(n) { mix = { of: job.number + ' ' + job.time, n, seen: MANY, ...view(mixed(now.whole.days, job.wallet, n)) }; }
 function orders() {
   const a = now.whole, fit = now.over && job.state === 'done' && a && !now.run.missing, enough = fit && a.days.length >= LEAST; show('order', fit); show('mixed', enough); if (!fit) return;
   say('order-said', enough ? 'A backtest is only one order of its days. Here its ' + count(a.days.length) + ' days are mixed again, ' + count(MANY) + ' times, in pieces of ' + BLOCK + ' days, so that bad days that came together stay together. Some pieces come twice, others not at all.' : 'With fewer than ' + LEAST + ' tested days there is too little to mix.'); if (!enough) return;

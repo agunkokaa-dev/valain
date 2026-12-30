@@ -1,4 +1,6 @@
 /* The days of a run in another order, many times (P10.29): how far the account could have fallen. For information only (D-044). Nothing here touches a page, so node can test it. */
+import { scale } from './account.mjs';
+
 export const MANY = 500, BLOCK = 10, DRAWN = 90, LEAST = 180, MOST = 40; // BLOCK: days that stay together. LEAST: fewer tested days aren't mixed. MOST: the largest limit on the slider, in percent
 const POINTS = 150, PRIME = 2147483647; // POINTS: of a line in the picture
 
@@ -33,5 +35,9 @@ export function counted(falls) {
 /* What an account had won or lost, as a line that begins at 0, in a picture of 1000 by 1000. y: the place of a value, as scale() gives it */
 const p = (v) => (v * 1000).toFixed(1);
 export const way = (line, y) => 'M0 ' + p(y(0)) + line.map((v, i) => 'L' + p((i + 1) / line.length) + ' ' + p(y(v))).join('');
+/* What the page needs of a mix: its lines on one scale with the backtest, the height of the picture with the bars, so that it stays the same while the accounts come one by one, and the two falls */
+export function view({ falls, lines, own }) {
+  const { marks, y } = scale([...own, ...lines.flat()]); return { marks, y, falls, lines: lines.map((l) => way(l, y)), own: way(own, y), high: 1.2 * Math.max(...counted(falls)), ...deep(falls) };
+}
 /* The bars from `from` to before `to`, in a picture of 1000 by 1000 where `high` accounts fill the height */
 export const pillars = (found, high, from, to) => found.slice(from, to).map((n, i) => n ? 'M' + p((from + i + .1) / found.length) + ' 1000V' + p(1 - n / high) + 'h' + p(.8 / found.length) + 'V1000Z' : '').join('');

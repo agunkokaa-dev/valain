@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-const { BLOCK, DRAWN, MANY, MOST, counted, deep, hit, mixed, pillars, way } = await import(pathToFileURL(process.argv[2]));
+const { BLOCK, DRAWN, MANY, MOST, counted, deep, hit, mixed, pillars, view, way } = await import(pathToFileURL(process.argv[2]));
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' is not ' + b);
 
 /* 35 days, each with a result of its own, so that a day can be known by it. So few that the picture has every day. */
@@ -34,4 +34,5 @@ for (const falls of [a.falls, gone.falls, hundred, hundred.map((v) => v - 1e-12)
 /* The shapes, by hand */
 assert.equal(way([5, -5], (v) => (10 - v) / 20), 'M0 500.0L500.0 250.0L1000.0 750.0');
 assert.deepEqual([pillars([0, 5, 10, 0], 10, 0, 2), pillars([0, 5, 10, 0], 10, 2, 4)], ['M275.0 1000V500.0h200.0V1000Z', 'M525.0 1000V0.0h200.0V1000Z']);
+{ const v = view(a), y = (line) => line.split('L').slice(1).map((s) => Number(s.split(' ')[1])); assert.deepEqual([v.lines.length, v.falls, v.middle, v.bad], [DRAWN, a.falls, deep(a.falls).middle, deep(a.falls).bad]); assert.ok([v.own, ...v.lines].every((l) => y(l).every((at) => at >= 0 && at <= 1000))); assert.ok(1000 * v.y(a.own.at(-1)) - y(v.own).at(-1) < .1 && counted(a.falls).every((n) => n < v.high)); } // nothing sticks out
 console.log('OK');
