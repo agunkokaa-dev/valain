@@ -50,7 +50,7 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 | `config` | `pairs`, `timeframe`, `max_open_trades`, `stake_amount`, `wallet` |
 | `days` | first and last day, both included |
 | `data_from` | the first day of candles that it needs before its first trade. Never before 2027-01-01 |
-| `mark` | `null` for a rehearsal. For a real test: `luck` (0.025) and `trades` (the fewest that count) |
+| `mark` | `null` for a rehearsal. For a real test: `luck` (the most chance of luck, between 0 and 1), `trades` (the fewest that count) and `stop` (`true`: the result must also pass if one more trade had lost its full stop). The human chooses it: [forward-rule.md](forward-rule.md) |
 | `engine` | name and version of the engine, with the hashes of the market list and the margin table |
 | `markets`, `tiers` | SHA-256 of these two files, to find them again |
 | `code` | hash of the code that decides (below) |
@@ -61,6 +61,31 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 - **A lock is refused** if a value is still open (`??`), if the strategy hasn't passed the bias gates and had one practice backtest with the same text, coins and money, if it needs candles from before 2027, or if there is a real test too many. The gates have to be passed before, because the look-ahead check needs more than 10 trades and a rehearsal has only about 5.
 - **How many:** at most two real tests on real data that start in 2027, stopped ones included (D-044). Other years have no decision yet, so they are refused. Rehearsals aren't limited.
 - **`code`** covers `src/valain/{costs,data_guard,dsl,engine,registry,validation}` (`.py` and `.json`), `freqtrade/docker-compose.yml` and `uv.lock`. If it differs at the replay, the result is written down with `decides: false`. Only the locked version decides; the commit that put the fingerprint on GitHub has it.
+
+**Details**
+
+- **`code` is worked out** as the SHA-256 of the canonical JSON `{path: SHA-256 of the file}`, over all these files. The paths start at the project folder and have forward slashes. CRLF is read as LF, so Windows and Linux agree. It is the code that runs, whatever `--home` says.
+- **`data_from`** is the day (UTC) that holds the first day minus the longest of three times: `startup_candle_count` candles of the strategy; its warm-up and the hours until its 1h values and funding rates are there; and 24 hours for the market impact (`lead()` in `dsl/codegen.py`).
+- **Days:** a rehearsal has 30. A real test ends the day before the same date of the next year, such as 2027-04-01 to 2028-03-31.
+- **The decisions in the code:** `REHEARSAL` (days), `MOST` (how many real tests may start in each year) and `MARK` (the whole `mark` of a real test). `MARK` is `None` until the human has chosen it from the study (L.6), and no real test can be locked before that. After it, a new real test gets exactly `MARK`.
+- **The body of an `answer`:** `number`, `decides`, `code`, `snapshot`, `answer` (`REHEARSAL`, `PASS`, `NOT PROVEN` or `FAIL`), `reason`, `trades`, `profit` and `double_fees` (USDT after real costs, at normal and at double fees), `luck` and `flagged` (0 to 1, or `null` if it can't be worked out).
+- **An answer is also refused** if its snapshot isn't that of the `data` line, if it `decides` with other `code` than the locked one, if a rehearsal has anything but REHEARSAL or a real test has that, and if made-up data has a PASS.
+- **An answer that doesn't decide** leaves the test open for the one that does. But the test can't be stopped any more, because its result was seen.
+- **`verify()` checks all of this in every line**, so a file that was made by hand with a good chain is refused too. Two things are only compared when a lock is written: that its year has a decision, and that its mark is today's `MARK`. For older lines `verify()` checks the form of the mark. The reason: a later decision may change both for new tests, and the version of the code that a test was locked with must still read this file then.
+
+**The commands.** They are for the human. No tool of the MCP server does any of this.
+
+| Command (after `uv run python -m valain.registry.forward`) | What it does |
+|---|---|
+| `lock FILE --kind rehearsal --coins BTCUSDT SOLUSDT --first 2027-02-01 --wallet 10000 --stake 1000 --open-trades 3 --author "…"` | Checks everything and shows what would be locked. Writes nothing |
+| the same with `--go` | Writes the line, prints the fingerprint, adds a row to `docs/forward-tests.md`, and copies the record to the backup folder. Then the human commits that file and pushes it before the first day |
+| `stop NUMBER --why "…"` | Ends a test without an answer, for good |
+| `list` | Every test with its state (locked, has data, stopped, answered), its fingerprint and its answers. Also checks the whole file |
+
+- `FILE` holds the strategy text, letter by letter the one of the practice backtest, comments included. The saved practice result has it, in `strategy.source`.
+- **Only `lock` checks this**, because it can't be seen from the file later: the coins still trade on the first day and, for real data, were listed before 2024 (`data_guard/universe.json`); the compiled file passed the bias gates and had a finished backtest on practice days with the same coins (in the same order), candles, money and number of open trades.
+- **How likely a PASS is.** It takes the yearly Sharpe ratio after real costs from the newest practice result with the same text, coins and money, and shows `P(Z > z(1 - luck) - Sharpe * sqrt(days / 365))`: the share of such tests that would meet the chance of luck if all of that ratio were skill. It says "at most", because the number of trades, `stop` and the other checks aren't in it, and they only make a PASS harder. For a rehearsal it takes a luck of 0.025. A real test needs such a result. A rehearsal only says that it isn't known.
+- `--made-up` is for tests of Valain itself: it looks into `registry/dev/`, and coins may have any name. `--home` names another project folder.
 
 ## 3. New days (L.8)
 

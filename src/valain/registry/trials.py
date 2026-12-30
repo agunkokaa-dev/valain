@@ -24,6 +24,11 @@ KEYS = {"scheme", "seq", "time", "event", "body", "prev", "hash"}
 START_KEYS = {"kind", "strategy", "config", "snapshot", "timerange"}
 
 
+def now() -> datetime:
+    """The time that a line gets. Tests replace it."""
+    return datetime.now(UTC)
+
+
 def _canonical(doc: Mapping[str, Any]) -> bytes:
     text = json.dumps(
         doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
@@ -147,7 +152,7 @@ class Log:
             entry = {
                 "scheme": self.scheme,
                 "seq": len(entries),
-                "time": f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}",
+                "time": f"{now():%Y-%m-%dT%H:%M:%SZ}",
                 "event": event,
                 "body": make(len(entries)),
                 "prev": entries[-1]["hash"] if entries else GENESIS,

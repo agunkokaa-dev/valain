@@ -10,6 +10,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from valain.dsl.parser import MAX_WARMUP, WINDOWS, DslError, Expr, Strategy, par
 
 FUNDING_HOURS = 8  # the longest time between two funding events
 CANDLES = ("open", "high", "low", "close", "volume")
+MINUTES = {"5m": 5, "1h": 60}
 
 HELPERS = '''\
 def load(strategy, metadata, **kind):
@@ -260,7 +262,20 @@ def is_compiled(path: Path) -> bool:
         return False
 
 
-def generate(s: Strategy) -> str:
+def lead(s: Strategy) -> timedelta:
+    """How long before its first day a strategy needs candles: for the engine, for its own values
+    as in ENDS, and for the market impact, which looks at the 24 hours before a trade (P6.1)."""
+    code, _ = _translated(s)
+    candle = timedelta(minutes=MINUTES[s.timeframe])
+    return max(
+        candle * _startup(s, code),
+        candle * s.warmup[s.timeframe] + timedelta(hours=_slow(s, code)),
+        timedelta(hours=24),
+    )
+
+
+def _translated(s: Strategy) -> tuple[_Code, list[str]]:
+    """The values and rules in Python, and the lines of the tunable parameters."""
     code, params = _Code(s), []
     for name, tree in s.lets:
         if isinstance(tree, tuple) and tree[0] == "??":
@@ -282,6 +297,11 @@ def generate(s: Strategy) -> str:
     for rule, tree in s.rules.items():
         text = code.on_base(*code.value(tree))
         code.lines.append(f"{_column(rule)} = {text}")
+    return code, params
+
+
+def generate(s: Strategy) -> str:
+    code, params = _translated(s)
     signals = []
     for side, other in (("long", "short"), ("short", "long")):
         if side in s.rules:
@@ -290,7 +310,7 @@ def generate(s: Strategy) -> str:
         if f"exit {side}" in s.rules:
             signals.append(f'df["exit_{side}"] = signal({_column(f"exit {side}")})')
 
-    minutes = {"5m": 5, "1h": 60}[s.timeframe]
+    minutes = MINUTES[s.timeframe]
     data = [f'{c} = df["{c}"].to_numpy(float)' for c in CANDLES]
     data += [f'closed = df["date"] + Timedelta(minutes={minutes})']
     data += ["hour = closed.dt.hour.to_numpy(float)"]

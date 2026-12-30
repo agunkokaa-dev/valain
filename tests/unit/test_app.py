@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 import uvicorn
+from test_forward import LOCKED, by_hand, rehearsal
 
 from valain.app import server
 from valain.registry.backup import COPY, Backup, back_up
@@ -496,3 +497,21 @@ def test_the_app_can_not_start_a_run() -> None:
     loaded = ran.stdout.split()
     assert "valain.jobs.files" in loaded and "valain.app.server" in loaded, ran.stderr
     assert all(m in ("valain", "valain.jobs") or m.startswith(allowed) for m in loaded), loaded
+
+
+def test_copying_the_forward_tests_loads_nothing_that_runs_or_judges(tmp_path: Path) -> None:
+    """D-035, L.2. Their record needs the strategy language and the closed days, no more."""
+    log = by_hand(tmp_path / "registry" / "forward.jsonl", ("lock", rehearsal(), LOCKED))
+    code = (
+        "import sys, valain.app.server; from pathlib import Path; "
+        "from valain.registry.backup import back_up; "
+        "held, problems = back_up(*map(Path, sys.argv[1:])); assert not problems, problems; "
+        "assert held['forward.jsonl'][0] == 1; print(*(m for m in sys.modules if 'valain' in m))"
+    )
+    args = [sys.executable, "-c", code, str(log.path.parent), str(tmp_path)]
+    ran = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    loaded = {m for m in ran.stdout.split() if m.count(".") > 1}
+    assert "valain.registry.forward" in loaded, ran.stderr
+    allowed = ("valain.app.", "valain.registry.", "valain.jobs.files", "valain.dsl.")
+    dates = {f"valain.data_guard.{m}" for m in ("holdout", "universe", "dataset_hash")}
+    assert all(m.startswith(allowed) for m in loaded - dates), loaded
