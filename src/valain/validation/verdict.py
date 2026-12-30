@@ -731,29 +731,41 @@ def report(v: Verdict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def trade_row(t: Paid) -> dict[str, object]:
+    """As in the saved results."""
+    r, o = t.trade, t.trade.trade
+    return {
+        "window": t.window,
+        "pair": o.pair,
+        "side": "short" if o.is_short else "long",
+        "opened": _time(o.open_time),
+        "closed": _time(r.closed),
+        "amount": o.amount,
+        "open_price": o.open_price,
+        "close_price": o.close_price,
+        "engine_profit": o.profit,
+        "before_costs": t.before,
+        "fees": t.fees,
+        "funding": t.funding,
+        "impact": t.impact,
+        "liquidation": t.liquidation,
+        "profit": r.profit,
+        "flag": r.change,
+    }
+
+
+def day_rows(
+    start: datetime, normal: Sequence[float], double: Sequence[float]
+) -> list[dict[str, object]]:
+    """What each day changed, at normal and at double fees. The second run can break off earlier."""
+    return [
+        {"day": _day(start + i * DAY), "normal": a, "double": b}
+        for i, (a, b) in enumerate(zip_longest(normal, double))
+    ]
+
+
 def results(v: Verdict) -> dict[str, object]:
     """Everything behind the report, so that it can be worked out again: verdict-rule.md §4."""
-
-    def costs(t: Paid) -> dict[str, object]:
-        r, o = t.trade, t.trade.trade
-        return {
-            "window": t.window,
-            "pair": o.pair,
-            "side": "short" if o.is_short else "long",
-            "opened": _time(o.open_time),
-            "closed": _time(r.closed),
-            "amount": o.amount,
-            "open_price": o.open_price,
-            "close_price": o.close_price,
-            "engine_profit": o.profit,
-            "before_costs": t.before,
-            "fees": t.fees,
-            "funding": t.funding,
-            "impact": t.impact,
-            "liquidation": t.liquidation,
-            "profit": r.profit,
-            "flag": r.change,
-        }
 
     answer, why = v.decision()
     return {
@@ -803,11 +815,8 @@ def results(v: Verdict) -> dict[str, object]:
             for s in v.steps
         ],
         "tested": [_day(v.tested.start), _day(v.tested.end - DAY)],
-        "days": [
-            {"day": _day(v.tested.start + i * DAY), "normal": a, "double": b}
-            for i, (a, b) in enumerate(zip_longest(*v.changes))
-        ],
-        "trades": [costs(t) for t in v.trades],
+        "days": day_rows(v.tested.start, *v.changes),
+        "trades": [trade_row(t) for t in v.trades],
         "configurations": [
             {"params": json.loads(k), "profit": math.fsum(t), "days": list(t)}
             for k, t in v.tries.items()

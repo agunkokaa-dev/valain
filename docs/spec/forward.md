@@ -141,3 +141,31 @@ The compiled file, the engine and the two tables must be the locked ones. The st
 - **One more stop loss** (`mark.stop`): the chance of luck is worked out a second time, with one more day on which one more trade lost its full stop, and the worse of the two counts. Without that, a small target with a wide stop passes by luck in up to 97 of 100 tests ([forward-rule.md](forward-rule.md) §3). The size of that loss is the largest that a full stop would have meant for any of the trades: the way to the stop and both fees, as `all_stops` in `validation/honest.py` works it out for one trade.
 - **One look.** It refuses before the last day is over. A second run must give the same answer, or it stops with an error.
 - The report goes to `reports/forward/`, and the backup copies it.
+
+**The command,** for the human: `uv run python -m valain.validation.forward NUMBER`. `--home DIR` names another project folder. It writes the `answer` line, saves the report, and copies the record to the backup folder.
+
+**Details**
+
+- **It refuses** a number that isn't there, a test that was stopped, one whose last day isn't over (UTC), and one without a `data` line. Nothing has run then, and nothing is written.
+- **Everything comes from the lock:** the text of the strategy, which is compiled again, the coins, the money, the days and the mark. The market list and the margin table are looked up in `data/markets/` by their hash, whatever their names. If one is missing, it says so. A new download is another file, so keep them.
+- **Real or made up:** what the record of the snapshot says must agree with `made_up` in the lock.
+- **Which version decides:** the code that runs is compared with `code` in the lock.
+
+| Code | Compiled file and engine | What happens |
+|---|---|---|
+| the locked one | the locked ones | the answer decides |
+| the locked one | another one | error, nothing runs |
+| changed | the locked ones | it runs, and the answer has `decides: false` |
+| changed | another one | error, nothing runs: nothing could be compared |
+
+- **How to run the locked version:** in a git worktree at the commit that put the fingerprint on GitHub, with `uv sync --locked`, and with `--home` and the main project folder. Whenever the code has changed, the command shows these lines with the right numbers. The data, the registry, the strategy file and the report stay in the main folder. The code, the image of Freqtrade and the packages are those of the worktree.
+- **The days** go from 00:00 of the first day to 00:00 after the last. A trade that is still open then ends at the open of the last candle, as in every run (P3.6).
+- **The registry:** the replay is one trial with `forward`, the number of the test ([registry.md](registry.md) §3). A second run is another one.
+- **What decides,** in this order. A problem with the costs is a FAIL, because the money isn't known. So is a test without a trade. Then it is a FAIL if more than 5% of the trades are flagged, if there was no money after real costs, or if the chance of luck can't be worked out. After that it is NOT PROVEN if the chance of luck is above `mark.luck` or there are fewer than `mark.trades` trades. A value exactly at a limit meets it. `reason` names every check that decided.
+- **On made-up data** the answer of a real test is a FAIL in any case. Its reason still says whether every check was met, or which one was missed.
+- **`luck` in the answer** is the one that counts: with `mark.stop` the worse of the two. A rehearsal has no mark, so it gets the plain one. `luck` and `flagged` are `null` without a trade.
+- **If the costs can't be worked out,** such as for a coin that isn't in the margin table, the run has happened all the same. The answer is a FAIL as in a verdict, or REHEARSAL. `profit` and `double_fees` are 0 then, which means "not known". The reason says so, and the report leaves the figures out. If the engine itself fails, there is no answer, and the command can be run again.
+- **A second run** of the locked version compares the whole body of the answer, to the last digit. If it is the same, no line is added, but a report is saved. If not, the error shows both values of everything that differs. A run that doesn't decide adds its line every time.
+- **A crash** before the line is written costs nothing: run it again.
+- **The report** is `<number>-<name>-<time>.md`, for reading. The `.json` beside it has everything: the lock line with its hash, the data line, the answer, both chances of luck and the added loss, the three kinds of costs, every day, every trade with its costs and its flag, and the last hash of the registry. Every report says that hand-picked coins which survived are no fair sample (D-044), and that of a real test also what no mark can see (forward-rule.md §3).
+- **Proof:** `tests/unit/test_forward_answer.py` with a made-up engine, and `tests/integration/test_forward.py` with the pinned one. On the same made-up days a strategy that trades the hours with a planted rise meets every check, and one that trades other hours loses its costs.
