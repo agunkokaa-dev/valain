@@ -320,7 +320,7 @@ def test_no_day_from_2026_on_without_a_forward_test(
 ) -> None:
     """Each border of the holdout, in every kind of run. Made-up data obeys the same rule."""
     old = config if made_up else real
-    snapshot = forward_snapshot(old.snapshot.parent, "XYZ", 3, 1, made_up)
+    snapshot = forward_snapshot(old.snapshot.parent, "XYZ", 3, made_up)
     strategy = write(parse(EXAMPLES["ema_cross"]), tmp_path)
     engine, registry, minute = FakeEngine(TRADE), tmp_path / "registry", timedelta(minutes=1)
     kinds = (engine.run, engine.check_bias, partial(engine.hyperopt, epochs=1, seed=1))
@@ -335,7 +335,7 @@ def test_no_day_from_2026_on_without_a_forward_test(
         for start in (D, first):
             for given in (old, replace(old, snapshot=snapshot)):
                 refused(given, Timerange(start, first + minute), "the holdout .* or beyond it")
-    refused(replace(old, snapshot=snapshot), RANGE, "frozen with forward=1.* has forward=None")
+    refused(replace(old, snapshot=snapshot), RANGE, "is one of forward tests.* has forward=None")
     assert engine.calls == [] and not registry.exists()
     last = Timerange(D, datetime(2026, 1, 1, tzinfo=UTC))  # up to 2025-12-31 23:59
     assert engine.check_bias(strategy, old, last, registry, EXAM) == ()
@@ -346,7 +346,7 @@ def test_no_day_from_2026_on_without_a_forward_test(
 def test_a_forward_test_has_only_its_own_days_and_snapshot(
     config: Config, strategy: Path, tmp_path: Path
 ) -> None:
-    later = replace(config, snapshot=forward_snapshot(config.snapshot.parent, "XYZ", 3, 1))
+    later = replace(config, snapshot=forward_snapshot(config.snapshot.parent, "XYZ", 3))
     engine, registry, minute = FakeEngine(), tmp_path / "registry", timedelta(minutes=1)
     days = Timerange(LATER, LATER + DAY)
     for given, at, number, exam, match in [
@@ -356,8 +356,7 @@ def test_a_forward_test_has_only_its_own_days_and_snapshot(
         ),
         (later, Timerange(LATER, LATER), 1, None, "is empty"),
         (config, RANGE, 1, None, "starts before 2027-01-01"),  # research days
-        (config, days, 1, None, "frozen with forward=None.* has forward=1"),
-        (later, days, 2, None, "frozen with forward=1.* has forward=2"),
+        (config, days, 1, None, "is not one of forward tests.* has forward=1"),
         (later, days, 1, EXAM, "to an exam and to a forward test"),
     ]:
         with pytest.raises(ValueError, match=match):
@@ -374,7 +373,7 @@ def test_a_forward_test_has_only_its_own_days_and_snapshot(
 def test_a_forward_test_on_real_data_needs_the_compiler_and_the_gates(
     real: Config, tmp_path: Path
 ) -> None:
-    snapshot = forward_snapshot(real.snapshot.parent, "XYZ", 3, 7, made_up=False)
+    snapshot = forward_snapshot(real.snapshot.parent, "XYZ", 3, made_up=False)
     strategy = write(parse(EXAMPLES["ema_cross"]), tmp_path)
     engine, registry = FakeEngine(), tmp_path / "registry"
     given = (strategy, replace(real, snapshot=snapshot), Timerange(LATER, LATER + DAY), registry)

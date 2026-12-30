@@ -172,7 +172,7 @@ class Engine(ABC):
         data are refused (D-033).
         idea: the number of the saved idea that it tries, if any (P10.3). Only for the record.
         forward: the number of the forward test that this run belongs to. Only with it, days after
-        the holdout are allowed, and then only those, on the snapshot frozen for that test (L.7).
+        the holdout are allowed, and then only those, on a snapshot frozen for forward tests (L.7).
         """
         log, trial = _checked_input(
             "backtest", self._name(), strategy, config, timerange, registry, exam, idea, forward
@@ -342,10 +342,10 @@ def _checked_input(
     verify_snapshot(config.snapshot)
     check_config(config)
     record = _record(config.snapshot.with_name(f"{config.snapshot.name}.json"))
-    if (frozen_for := record.get("forward")) != forward:
+    if ("forward" in record) != (forward is not None):
         raise ValueError(
-            f"snapshot {config.snapshot.name} was frozen with forward={frozen_for}, and this run "
-            f"has forward={forward}: a forward test and its snapshot belong together"
+            f"snapshot {config.snapshot.name} is {'' if 'forward' in record else 'not '}one of "
+            f"forward tests, and this run has forward={forward}"
         )
     starts, end = record["pairs"], f"{timerange.end:%Y-%m-%d %H:%M}"
     if late := [f"{p} (starts {starts[p]})" for p in config.pairs if starts[p] >= end]:

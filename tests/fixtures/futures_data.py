@@ -85,14 +85,12 @@ def lively(folder: Path, pair: str, days: int, start: int) -> Path:
     return folder
 
 
-def forward_snapshot(
-    snapshots: Path, coin: str, days: int, number: int, made_up: bool = True
-) -> Path:
-    """The snapshot of a forward test: days from 2027-01-01 on, and its number in the record."""
+def forward_snapshot(snapshots: Path, coin: str, days: int, made_up: bool = True) -> Path:
+    """A snapshot for forward tests: days from 2027-01-01 on, and its record says so."""
     start = datetime(2027, 1, 1, tzinfo=UTC)
     clean(snapshots / "part" / "futures", f"{coin}_USDT_USDT", days, int(start.timestamp() * 1000))
     name = dataset_hash(snapshots / "part")
-    doc = {"snapshot": name, "pairs": {f"{coin}USDT": f"{start:%Y-%m-%d %H:%M}"}, "forward": number}
+    doc = {"snapshot": name, "pairs": {f"{coin}USDT": f"{start:%Y-%m-%d %H:%M}"}, "forward": True}
     doc |= {"made_up": True} if made_up else {}
     (snapshots / f"{name}.json").write_text(json.dumps(doc, indent=2))
     return (snapshots / "part").rename(snapshots / name)

@@ -728,7 +728,7 @@ def test_the_snapshot_of_a_forward_test_is_never_listed_or_taken(tmp_path: Path)
     project(tmp_path, "A")
     folder = tmp_path / "data" / "snapshots"
     (old,) = (p.stem for p in folder.glob("*.json"))
-    new = forward_snapshot(folder, "A", 3, 1).name
+    new = forward_snapshot(folder, "A", 3).name
 
     async def script(call: Call) -> None:
         ok, text = await call("list_data")

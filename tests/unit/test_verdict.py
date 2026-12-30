@@ -820,7 +820,7 @@ def test_days_after_the_holdout_are_never_in_a_verdict(
 ) -> None:
     """They are for forward tests only (D-036)."""
     snapshots, engine = tiers.parent / "data" / "snapshots", Scripted()
-    snapshot = futures_data.forward_snapshot(snapshots, "A", 3, 1, made_up)
+    snapshot = futures_data.forward_snapshot(snapshots, "A", 3, made_up)
     alone = replace(config, snapshot=snapshot, pairs=("AUSDT",))
     given = {} if made_up else {"train": module.TRAIN, "test": module.TEST}
     given |= {} if made_up else {"epochs": module.EPOCHS, "seed": module.SEED}

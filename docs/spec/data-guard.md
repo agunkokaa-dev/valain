@@ -246,7 +246,7 @@ Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all
 - Only the engine adapter hands it to Freqtrade, mounted read-only for one run. The compose service for tests doesn't have it, and the one for downloads only runs `download-data`. So no command in this repo starts a backtest on real data that is missing from the registry (P8.2).
 - **The record** `data/snapshots/<hash>.json` sits next to the folder: the snapshot and holdout hashes, holdout date, hash scheme, each pair's start, and the quality warnings.
 - **Made-up data** is frozen with `freeze(..., made_up=True)`, which writes `"made_up": true` into the record. Every other snapshot counts as real, wherever it lies, so its runs go to `registry/main/` of the project folder that holds it (P7.4, D-028).
-- **The snapshot of a forward test** has only days from 2027 on, and `"forward": N` in its record, the number of the test ([forward.md](forward.md) §3). The engine takes it only for a run of that test. `make snapshot` never makes one, `make listing` never takes one, and the MCP server neither lists nor takes one.
+- **The snapshot of a forward test** has only days from 2027 on, and `"forward": true` in its record ([forward.md](forward.md) §3). The engine takes it only for the run of a forward test. `make snapshot` never makes one, `make listing` never takes one, and the MCP server neither lists nor takes one.
 - **Freezing again** from the same download gives the same hash and changes nothing. `verify_snapshot()` recomputes the hash and checks for holdout rows. The engine adapter (P3.1) must call it before every run and accept no other `--datadir`.
 - The funding-events table (§8) isn't stored; the cost overlay builds it from the snapshot's funding file.
 

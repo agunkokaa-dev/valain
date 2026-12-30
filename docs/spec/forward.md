@@ -26,6 +26,7 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 - `HOLDOUT_START` is 2026-01-01 and `HOLDOUT_END` is 2027-01-01, the first day after it. Both are constants.
 - A frozen snapshot may never hold a row of 2026. It may not hold days from before and from after the holdout together either.
 - `Engine.run()` takes `forward=N`, the number of a forward test. Only with it, days from `HOLDOUT_END` on are allowed, and then only those. Without it everything stays as it was: no day from 2026-01-01 on. A hyperopt and a verdict can't name a forward test at all.
+- An exam can't be a forward test. The snapshot's record must say that it is for forward tests (§3), and such a snapshot is refused in every other run.
 - A run with `forward` has the key `forward` in its `start` line (registry.md §3). It is a trial like any other (Rule I1), but never an exam.
 
 ## 2. The record (L.2)
@@ -68,7 +69,7 @@ One command for one test, after its last day: download `data_from` to the last d
 
 - A missing coin or a missing day stops it, and nothing is frozen. Then it can be run again.
 - It never reads or writes `data/raw/` or `data/holdout/`.
-- The record of the snapshot has `"forward": number`. No tool of the MCP server lists or takes such a snapshot.
+- The record of the snapshot has `"forward": true`. No tool of the MCP server lists or takes such a snapshot. It names no test, because two tests with the same coins and days share one snapshot: the `data` line of a test says which one is its own.
 
 ## 4. Replay and answer (L.9)
 
