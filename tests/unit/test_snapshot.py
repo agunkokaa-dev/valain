@@ -41,6 +41,25 @@ def test_freeze_trims_splits_and_names_the_folder_by_its_hash(tmp_path: Path, ra
     assert len(list((tmp_path / "snapshots").iterdir())) == 2
 
 
+def test_the_record_is_written_letter_by_letter(tmp_path: Path, raw: Path) -> None:
+    """The forward tests share this code (L.8), and must not change what is written here."""
+    path = raw / "futures" / f"{P}-5m-futures.feather"
+    write(path, read(path).filter(pl.col("date") != FIRST + 20 * H))
+    for made_up, more in ((False, ""), (True, ',\n  "made_up": true')):
+        snap = freeze(
+            raw, ["XYZUSDT"], tmp_path / str(made_up), tmp_path / f"cut{made_up}", made_up
+        )
+        late = dataset_hash(tmp_path / f"cut{made_up}" / snap.name)
+        assert snap.with_name(f"{snap.name}.json").read_bytes().decode() == (
+            f'{{\n  "snapshot": "{snap.name}",\n  "holdout": "{late}",\n'
+            '  "holdout_start": "2026-01-01 00:00",\n  "hash_scheme": "valain-dataset-v1",\n'
+            '  "pairs": {\n    "XYZUSDT": "2025-12-30 09:00"\n  },\n'
+            '  "warnings": {\n    "XYZUSDT": [\n      {\n        "dataset": "candles 5m",\n'
+            '        "check": "gap (missing candles)",\n        "rows": 1\n      }\n    ]\n  }'
+            f"{more}\n}}\n"
+        )
+
+
 def test_an_interrupted_freeze_can_be_repeated(
     tmp_path: Path, raw: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

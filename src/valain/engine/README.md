@@ -35,6 +35,12 @@ Runs on real data go to `<registry>/main/trials.jsonl`, those on made-up data to
 interrupted runs are logged too. Input refused before the engine starts isn't a trial. The log holds a hash
 of the trades, not the trades: the caller gets those in `Result`.
 
+## New days (L.8)
+
+`download_days(coins, first, last, folder)` downloads the days of a forward test into `folder/futures`. It is no run: it uses
+a compose service that can only run `download-data` and sees only that folder. Only `data_guard/new_days.py` calls it.
+Freqtrade ends without an error if a coin or a day is missing, so the caller checks the files (`docs/spec/forward.md` §3).
+
 ## Double fees (P5.2)
 
 `run()` does every backtest twice: at the engine's own fees, then at double the fee it charged. It returns both results.

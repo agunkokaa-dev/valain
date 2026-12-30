@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+import re
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -12,6 +13,7 @@ from valain.data_guard.holdout import (
     check_no_holdout,
     split_folder,
 )
+from valain.data_guard.new_days import freeze_days
 from valain.data_guard.snapshot import freeze
 
 M = 60_000
@@ -121,8 +123,8 @@ def test_split_never_overwrites_or_nests(tmp_path: Path) -> None:
 def test_freqtrade_never_mounts_the_holdout_or_any_real_data() -> None:
     """The container can only use a --datadir that is mounted, so this covers every one of them."""
     text = (Path(__file__).parents[2] / "freqtrade" / "docker-compose.yml").read_text("utf-8")
-    services = text.split("\nservices:\n")[1].split("\n  download:\n")
-    freqtrade, download = (
+    services = re.split("\n  (?:download|new-days):\n", text.split("\nservices:\n")[1])
+    freqtrade, download, new_days = (
         {ln.strip()[2:].split(":")[0] for ln in s.splitlines() if ln.strip().startswith("- ")}
         for s in services
     )
@@ -133,6 +135,7 @@ def test_freqtrade_never_mounts_the_holdout_or_any_real_data() -> None:
         "../tests/fixtures",
     }
     assert download == {"./config", "../data/raw"}
+    assert new_days == {"./config"}  # and data/forward/<number>, from the adapter
 
 
 def test_no_data_tool_opens_the_holdout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -146,5 +149,8 @@ def test_no_data_tool_opens_the_holdout(tmp_path: Path, capsys: pytest.CaptureFi
             tool.main([*args, "--out", str(tmp_path / out), "XYZUSDT"])
     with pytest.raises(ValueError, match="refusing to read the holdout"):
         freeze(raw.parent, ["XYZUSDT"], tmp_path / "snapshots")
+    with pytest.raises(ValueError, match="refusing to read the holdout"):
+        day = date(2027, 1, 1)
+        freeze_days(raw.parent, ["XYZUSDT"], day, day, tmp_path / "snapshots")
     assert delisted.main(["--vision", str(tmp_path), "--raw", str(raw.parent)]) == 1
     assert "refusing to read the holdout" in capsys.readouterr().out

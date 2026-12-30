@@ -213,7 +213,7 @@ def test_nothing_else_can_start_the_engine() -> None:
                     sdk.add(file)
         for node, function in where(tree):
             if isinstance(node, ast.Attribute) and (
-                node.attr in ("_run", "_hyperopt", "_check_bias", "_started")
+                node.attr in ("_run", "_hyperopt", "_check_bias", "_started", "download_days")
                 or ast.unparse(node.value) == "subprocess"
             ):
                 inner.add((file, function, node.attr))
@@ -222,6 +222,7 @@ def test_nothing_else_can_start_the_engine() -> None:
     assert adapters == {"engine/__init__.py"}
     assert sdk == {"mcp_server/server.py"}
     base, adapter, runner = "engine/base.py", "engine/freqtrade_adapter.py", "jobs/start.py"
+    days = "download_days"  # it can only download (L.8), see the last test
     assert inner == {
         (base, "run", "_run"),
         (base, "hyperopt", "_hyperopt"),
@@ -233,6 +234,9 @@ def test_nothing_else_can_start_the_engine() -> None:
         (adapter, "_started", "run"),  # removes the container
         *((adapter, "_started", constant) for constant in ("PIPE", "STDOUT", "DEVNULL")),
         (adapter, "<module>", "Popen"),  # the type of a field
+        *((adapter, days, name) for name in ("run", "DEVNULL")),
+        ("engine/__init__.py", days, days),
+        ("data_guard/new_days.py", "new_days", days),  # the command of the human, and no other
         *((runner, "start", name) for name in ("run", "DEVNULL")),
         (runner, "<module>", "CREATE_NO_WINDOW"),
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
@@ -248,6 +252,16 @@ def test_the_makefile_runs_backtests_on_made_up_data_only() -> None:
     compose = (ROOT / "freqtrade" / "docker-compose.yml").read_text("utf-8")
     lines = [ln.split(" #")[0].strip() for ln in compose.splitlines()]
     assert [ln for ln in lines if "../data" in ln and ln[0] != "#"] == ["- ../data/raw:/ft/raw"]
-    # The service that sees data/raw must do nothing else.
-    only = lines[lines.index("download:") :]
-    assert 'entrypoint: ["freqtrade", "download-data"]' in only
+    # The two services that see real prices up to today must do nothing else.
+    found: dict[str, list[str]] = {}
+    for ln in compose.split("\nservices:\n")[1].splitlines():
+        if re.fullmatch(r"  [\w-]+:", ln):
+            name = ln.strip(" :")
+        elif ln.strip() and not ln.strip().startswith("#"):
+            found.setdefault(name, []).append(ln.strip())
+    assert set(found) == {"freqtrade", "offline", "download", "new-days"}
+    only = ["image: *freqtrade-image", 'entrypoint: ["freqtrade", "download-data"]', "volumes:"]
+    only += ["- ./config:/ft/config:ro"]
+    assert found["download"] == [*only, "- ../data/raw:/ft/raw"]
+    # The adapter adds one folder of data/forward, and nothing else (test_new_days.py).
+    assert found["new-days"] == only
