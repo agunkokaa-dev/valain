@@ -18,7 +18,7 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 ## 2. Aims and non-aims
 
 **Aims**
-1. A strategy gets its answer, **PASS**, **NOT PROVEN** or **FAIL** (D-031), only through one auditable path: frozen data → DSL → bias gates → backtest → cost overlay → walk-forward → DSR + PBO → verdict.
+1. A strategy gets its answer, **PASS**, **NOT PROVEN** or **FAIL** (D-031), only through one auditable path: frozen data → DSL → bias gates → backtest → cost overlay → walk-forward → DSR + PBO → verdict. A **forward test** is the second path (D-044): locked before its days exist, replayed once, judged by the mark in its lock.
 2. **Every trial counts.** Each backtest run and each hyperopt epoch is logged in a hash-chained registry, and that count feeds the Deflated Sharpe Ratio.
 3. The AI agent **never writes Python.** It writes DSL. The compiler writes the strategy.
 4. **Reuse Freqtrade**, don't rebuild it. Build only what Freqtrade lacks.
@@ -88,7 +88,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── DECISIONS.md          # decision records (D-001, D-002, …)
 │   ├── demo.md               # one idea, from the question to the verdict
 │   ├── examples/             # example strategies in the DSL
-│   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, registry.md, ideas.md, verdict-rule.md
+│   └── spec/                 # dsl.md, data-guard.md, cost-overlay.md, registry.md, ideas.md, verdict-rule.md, forward.md
 ├── src/valain/               # Python package (named in P0.1)
 │   ├── data_guard/           # L1
 │   ├── dsl/                  # L2: grammar, parser, type checker, codegen
@@ -109,6 +109,7 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── raw/                  # freqtrade download-data output
 │   ├── snapshots/<hash>/     # frozen snapshots, the only --datadir Freqtrade sees
 │   ├── markets/              # Binance's market list and margin table: `make markets`, `make margin-tiers`, `make listing`
+│   ├── forward/              # new days of forward tests, NEVER read by agents (Rule D2)
 │   └── holdout/              # NEVER read by agents (see Rule D2)
 ├── registry/                 # gitignored: main/ and dev/ trial logs, ideas.jsonl
 └── reports/                  # gitignored: audit and verdict reports
@@ -126,7 +127,7 @@ Breaking any of these is a bug, even if the tests pass.
 
 **Data and holdout**
 - **D1.** Freqtrade reads only frozen snapshots (`--datadir data/snapshots/<hash>/`), never `data/raw/`.
-- **D2.** **Never read, list, load, sample or summarise `data/holdout/` or `data/raw/`.** No code may touch `data/holdout/` except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it. `data/raw/` holds the same days (D-029): only the L1 tools may touch it, and only the human runs them.
+- **D2.** **Never read, list, load, sample or summarise `data/holdout/` or `data/raw/`.** No code may touch `data/holdout/` except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it. `data/raw/` holds the same days (D-029): only the L1 tools may touch it, and only the human runs them. The same goes for `data/forward/`, the new days of forward tests (D-044).
 - **D3.** A snapshot is immutable once hashed. A changed snapshot is a new snapshot with a new hash.
 - **D4.** Keep delisted pairs in the universe (no survivorship bias). Use real funding events, never a flat `futures_funding_rate` guess, for any result that feeds a verdict.
 - **D5.** Binance Vision archives are downloaded by each user for personal use, never redistributed, because they are licensed non-commercial (CC BY-NC-SA 4.0). They serve the audit (P1.3) and the delisted pairs that Freqtrade can't download (P2.2, D-009). Never ship, host or redistribute that data. Hosted certification needs licensed data (V.6).
@@ -233,7 +234,7 @@ P2.7 releases the L1 data guard early (week 4) so that test 3 has time to count.
 - **Snapshot:** frozen, hashed copy of cleaned data. The only thing Freqtrade reads.
 - **Practice days:** real data up to 2023-12-31. Ideas are improved on them; a verdict on them is titled PRACTICE and is never a PASS (D-033).
 - **Exam:** a full verdict that was asked for with `open_exam`. Only exams use the exam days, 2024-01-01 to 2025-12-31, and each one is counted (D-033).
-- **Holdout:** the last stretch of data, split off before any research and opened once at the end. 2026-01-01 to 2026-12-31 (D-011, D-036); the code still refuses every later day too.
+- **Holdout:** the last stretch of data, split off before any research and opened once at the end. 2026-01-01 to 2026-12-31 (D-011, D-036). Later days are only for forward tests.
 - **Idea:** what the human saw in the market and why it should work, saved before any test (`docs/spec/ideas.md`). Runs can name its number.
 - **DSL:** our typed, causal-only strategy language. `??` marks a tunable parameter.
 - **Bias gates:** Freqtrade's `lookahead-analysis` and `recursive-analysis`, run on every compiled strategy.
@@ -243,4 +244,4 @@ P2.7 releases the L1 data guard early (week 4) so that test 3 has time to count.
 - **DSR:** Deflated Sharpe Ratio; corrects the Sharpe for the number of trials.
 - **PBO:** Probability of Backtest Overfitting, via CSCV (combinatorially symmetric cross-validation).
 - **CPCV:** combinatorial purged cross-validation (later, may need a faster engine, L.5).
-- **Forward test:** live paper test registered before it starts (L.2).
+- **Forward test:** one strategy with fixed values is locked before its first day, and replayed once after its last (L.2, D-044, `docs/spec/forward.md`). No bot runs. A **rehearsal** takes 30 days and is never a PASS; a **real** one takes 12 months.
