@@ -5,9 +5,10 @@ import { move, still } from '/static/motion.mjs';
 import { $, ask, button, clock, lines, make, pc, picture, say, show } from '/static/page.mjs';
 import { some } from '/static/runs.mjs';
 import { digits, money } from '/static/scale.mjs';
+import { city } from '/static/towers.mjs';
 import { badge, total } from '/static/words.mjs';
 
-const OLD = H + 300e3, KEPT = 'valain-coin';   /* live.js keeps its coin under the same name */
+const OLD = H + 300e3, KEPT = 'valain-coin', VIEW = 'valain-day';   /* live.js keeps its coin under the same name */
 const DAY = [.02, .03, .05, .1, .2, .5, 1];   /* the scales of a day's price */
 const LAST = 23, FIRST = WINDOW - LAST;   /* the 24 hours of question 4 are the last 24 places of the 28 days */
 const NOW = .88, TALL = .31, PUSH = .17, GAP = .02;   /* in the picture of question 4: where now is, and how much of its height the price and a push may take to each side */
@@ -67,6 +68,7 @@ const DRAW = {
     /* The same price, much closer: from here the picture opens to the steps of question 5 */
     $('fan').replaceChildren(picture('', [['wedge', 'M0 ' + (tip * 1000).toFixed(1) + 'L1000 0V1000Z']])); $('trades').style.setProperty('--now', pc(tip));
     $('tug').replaceChildren(make('div', 'vals', make('span', '', money(a.bought) + ' bought'), make('span', '', money(a.sold) + ' sold')), make('div', 'rope', put(make('i', 'bought'), { width: a.bought / (a.bought + a.sold || 1) }), make('i', 'sold'), make('b', '')));
+    if (solid) day.show(a.line, [['last hour', 1 - .5 / 24], ['6 hours ago', 18 / 24], ['12 hours ago', .5], ['24 hours ago', .5 / 24]], fresh);
   },
   /* Ten steps above the price and ten below it, the farthest outside. The length of the bars has a fixed scale too: 2, 5 or 10 and zeros. */
   jump(a, fresh) {
@@ -93,7 +95,7 @@ function row(k, a) {
   if (can && $('short-' + k).textContent !== a.short) move($('short-' + k), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360);
   $(k).className = 'ask' + (can ? '' : a.bad ? ' no bad' : a.wait ? ' no wait' : ' no'); say('short-' + k, can ? a.short : ''); say('say-' + k, a.none ?? (k === 'trend' ? a.more : a.text ?? a.say)); if ($('more-' + k)) say('more-' + k, can ? a.more : '');   /* what the big word has said isn't said again */
   if (use) { use.disabled = off !== ''; say('off-' + k, off); } else say('off-' + k, can ? 'No idea can be made from this yet: ' + (can.state === 'later' ? 'the test data doesn’t have it so far.' : 'there is no test data about it.') : '');
-  if (can) { if (!(film && k === 'push')) { DRAW[k](a, !shown.has(k)); shown.add(k); } } else { for (const id of ['pic-' + k, ...(k === 'push' ? ['fan', 'tug'] : ['ends-' + k])]) $(id).replaceChildren(); say('read-' + k, ''); if (k === 'push') cut(); }
+  if (can) { if (!(film && k === 'push')) { DRAW[k](a, !shown.has(k)); shown.add(k); } } else { for (const id of ['pic-' + k, ...(k === 'push' ? ['fan', 'tug'] : ['ends-' + k])]) $(id).replaceChildren(); say('read-' + k, ''); if (k === 'push') { cut(); day.clear(); } }
 }
 /* Questions 1 to 3. An answer that is too old is none: it would look like now. Before there can be any, one line says so for all three. */
 function weeks() {
@@ -135,7 +137,7 @@ function hour() {
   const then = got.mood.line?.[at]; if (ring) { ring.hidden = !then || at === WINDOW; if (then) put(ring, spot(then)); }
   if (got.push.none === undefined) {
     const b = got.push.blocks[k], text = hm(b.from) + ' to ' + hm(b.to); say('read-push', text + ': ' + money(b.bought) + ' bought, ' + money(b.sold) + ' sold, price ' + signed(b.move) + '.'); $('block').setAttribute('aria-valuetext', text);
-    const parts = $('pic-push').querySelectorAll('.push'); parts.forEach((e, i) => e.classList.toggle('on', i === k)); const column = $('pic-push').querySelector('.column'); if (column) put(column, { left: k / 24 * NOW });
+    const parts = $('pic-push').querySelectorAll('.push'); parts.forEach((e, i) => e.classList.toggle('on', i === k)); const column = $('pic-push').querySelector('.column'); if (column) put(column, { left: k / 24 * NOW }); day.light(k);
   }
 }
 
@@ -193,6 +195,14 @@ function start(k) {
 }
 
 /* ---------- controls ---------- */
+/* Flat or 3D, kept for the next time */
+let solid = false; try { solid = localStorage.getItem(VIEW) === '3D'; } catch {}
+const day = city($('city'), $('towers'), [...$('turns').querySelectorAll('button')], (t) => { if (got.push.none !== undefined) return; pointed = t ? FIRST + t.hour : null; hour(); if (t) say('read-push', hm(t.t - 300e3) + ' to ' + hm(t.t) + ': ' + money(t.bought) + ' bought, ' + money(t.sold) + ' sold.'); });
+function view(to, again) {
+  solid = to; $('key').replaceChildren(...(to ? [['bought', 'More bought in these 5 minutes'], ['sold', 'More sold'], ['', 'The higher, the more was traded']] : [['bought', 'Buyers push from below'], ['sold', 'Sellers push from above'], ['', 'The longer, the more one side leads']]).map(([cls, text]) => make('span', '', ...(cls ? [make('i', cls)] : []), text))); show('lane-push', !to); show('city', to); show('turns', to); $('flat').setAttribute('aria-pressed', String(!to)); $('solid').setAttribute('aria-pressed', String(to));
+  if (again) { try { localStorage.setItem(VIEW, to ? '3D' : 'flat'); } catch {} if (film) cut(); if (got.push.none === undefined) { DRAW.push(got.push, true); hour(); } }
+}
+$('flat').onclick = () => view(false, true); $('solid').onclick = () => view(true, true);
 for (const k of WEEKS) $('use-' + k).onclick = () => { sessionStorage.setItem('valain-from', JSON.stringify({ coin, saw: new Date(c).toISOString().slice(0, 16).replace('T', ' ') + ' UTC, ' + got[k].saw(coin), data: got[k].data })); location.href = '/live'; };
 const slid = (to) => { if (film) { cut(); live(); } chosen = to; hour(); };
 $('hour').oninput = () => slid(Number($('hour').value)); $('block').oninput = () => slid(FIRST + Number($('block').value));
@@ -205,10 +215,10 @@ for (const [k, place] of [['trend', (x) => Math.round(x * WINDOW)], ['crowd', (x
   box.onkeydown = (e) => { const by = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!by) return; e.preventDefault(); to(step === null ? (by < 0 ? 9 : 10) : held(step + by, 0, 19)); }; }
 $('coins').append(...Object.keys(COINS).map((k) => button('', k, () => { if (k !== coin) start(k); })));
 /* Back from another tab, or the PC has slept: is it still live, and is there a new hour? */
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { feed.check(); tick(); live(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { feed.check(); tick(); live(); } }); addEventListener('resize', () => day.paint());
 setInterval(tick, 30e3); setInterval(() => { if (state === 'live' && !document.hidden) live(); }, 5000); setInterval(() => { if (!document.hidden) { ticker(); trades(); } }, 400);
 
-say('play-hours', '▶'); say('play-blocks', '▶');
+view(solid); say('play-hours', '▶'); say('play-blocks', '▶');
 let first = null; try { first = localStorage.getItem(KEPT); } catch {}
 start(Object.keys(COINS).includes(first) ? first : 'BTC');
 const j = await ask('/api/ideas'); say('total', j.error ?? total(j) + ' Each test of an idea adds at least one try.'); if (j.error) $('total').className = 'warn';

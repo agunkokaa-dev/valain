@@ -2,7 +2,7 @@
 
 One page, the first one of the app. It answers five questions about one coin, always in the same order, each with a short answer, one sentence, one picture and one next step. It explains the market. It never says buy or sell, gives no score, and nothing on it is a result (Rule S3). The decision behind it: D-045.
 
-**This page is the contract between the parts.** `static/briefing.mjs` does the arithmetic and the words and touches no page. `static/briefing.html` and `briefing.js` show them. `app/market.py` is the fence to Binance.
+**This page is the contract between the parts.** `static/briefing.mjs` does the arithmetic and the words and touches no page. `static/briefing.html` and `briefing.js` show them, and `towers.mjs` draws the last 24 hours in 3D. `app/market.py` is the fence to Binance.
 
 ## 1. Which days
 
@@ -145,6 +145,7 @@ Each of the five gives `{ none: why }`, with a sentence for the page, or an answ
 
 - **Hour:** pointing at a picture, or moving a slider, shows that hour in every picture that has it, with its numbers in words. The answers stay about now. An hour of question 4 is one of its blocks, and the other pictures then show the full hour that ended in it. In the picture of question 5 one points at a step, or goes there with the arrow keys.
 - **Play** goes through the hours of its group once. What comes later is covered. Then the page is as it was.
+- **3D:** question 4 can also show the 24 hours as towers, one for every five minutes, twelve side by side for each hour, the last hour in front. The height is what was traded, in dollars, and nothing is smoothed. Violet if more was bought, white if more was sold, the stronger the more one side leads. It is a second view of the same numbers. The page remembers which one was open.
 - **Trades of this moment** fly to the price, from below if a buyer took an order, from above if a seller did. They are only for the eye, and nothing moves if the system asks for less motion (D-042).
 - Violet is bought or up, and white is sold or down, as on the Live market page.
 - Scales don't zoom by themselves. They are the smallest fixed one that holds everything: ±10, 20, 50, 100, 200, 500% for the price of question 1, ±0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5% for funding, ±2, 3, 5, 10, 20, 50, 100% for the price of question 4, 10, 20, 50, 100% for its longest bar, and 2, 5 or 10 and zeros for the dollars of question 5. The map goes from a third to three times normal, and what is outside stands at its edge.

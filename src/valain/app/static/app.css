@@ -72,6 +72,7 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 .stage28,.stage24{position:relative}
 .stage28{height:250px;margin-right:64px}
 .stage24{height:380px}
+#city{height:440px;margin:0}
 @media (min-width:1101px){
 #weeks{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1.25fr)}
 #today{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
@@ -114,6 +115,7 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 .trades .bought{background:#9682ff}
 .trades .sold{background:var(--text)}
 .views{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;min-height:44px;margin-bottom:8px}
+.views .seg button{min-width:48px;min-height:36px;font-size:14px}
 .tug{margin-top:12px;max-width:520px}
 .tug .vals{font-size:14px;font-variant-numeric:tabular-nums}
 .rope{position:relative;display:flex;gap:2px;height:10px;margin-top:5px}
@@ -167,7 +169,7 @@ line-height:1.4;white-space:nowrap;pointer-events:none}
 .no :is(figure,.feet){visibility:hidden}
 .bad :is(figure,.feet){display:none}
 @media (max-width:1100px){.no :is(figure,.feet),.fan{display:none}.ask .feet{padding-bottom:22px;margin-bottom:10px;border-bottom:1px solid var(--line)}}
-@media (max-width:600px){.stage24{height:320px}.stage28{height:220px}}
+@media (max-width:600px){:is(.stage24,#city){height:320px}.stage28{height:220px}}
 /* This page is the first one: its page bar stays in sight. */
 .brief+.rail .end{position:sticky;bottom:10px}
 /* ---------- live market ---------- */

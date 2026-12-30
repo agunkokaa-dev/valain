@@ -96,18 +96,23 @@
 <div class="tug" id="tug" aria-hidden="true"></div>
 </div>
 <figure id="fig-push">
-<div class="views"><p class="read" id="read-push"></p></div>
+<div class="views">
+<p class="read" id="read-push"></p>
+<div role="group" aria-label="Picture" class="seg" id="ways"><button type="button" id="flat" aria-pressed="true">Flat</button><button type="button" id="solid" aria-pressed="false">3D</button></div>
+</div>
 <div class="stage24" id="lane-push">
 <div class="fan" id="fan" aria-hidden="true"></div>
 <div class="plot" id="pic-push"></div>
 <div class="trades" id="trades" aria-hidden="true"></div>
 <div class="touch" id="over-push"></div>
 </div>
+<div class="stage24 space" id="city" tabindex="0" role="img" aria-label="The last 24 hours in 3D: one tower for every five minutes, twelve side by side for each hour, the last hour in front. The higher, the more was traded. The arrow keys turn it." hidden><canvas id="towers"></canvas></div>
 <div class="scrub" id="blocks">
 <button type="button" class="play" id="play-blocks" aria-label="Play the 24 hours"></button>
 <input type="range" id="block" min="0" max="23" step="1" value="23" autocomplete="off" aria-label="Hour">
+<div class="controls" id="turns" role="group" aria-label="Turn the picture" hidden><button type="button" class="plain" data-turn="left" aria-label="Turn left">←</button><button type="button" class="plain" data-turn="right" aria-label="Turn right">→</button><button type="button" class="plain" data-turn="above">Above</button><button type="button" class="plain" data-turn="start">Start</button></div>
 </div>
-<p class="key"><span><i class="bought"></i>Buyers push from below</span><span><i class="sold"></i>Sellers push from above</span><span>The longer, the more one side leads</span></p>
+<p class="key" id="key"></p>
 </figure>
 <div class="feet">
 <a class="plain" href="/live">Watch it on Live market</a>
