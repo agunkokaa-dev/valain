@@ -11,6 +11,7 @@ import json
 import math
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -38,6 +39,33 @@ NEVER = 4_102_444_800_000  # the year 2100, in ms
 NO_DOCKER = (
     "Docker isn't installed, or this program can't find it: install Docker, start it and try again"
 )
+ANSWERS = 20.0  # seconds that Docker gets to say that it is there
+
+
+def ready() -> str:
+    """Whether Docker answers. Starts no container. "" if it does, else what the human has to do."""
+    if sys.platform == "win32":
+        hidden = subprocess.CREATE_NO_WINDOW
+    else:
+        hidden = 0
+    try:
+        ran = subprocess.run(
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=ANSWERS,
+            creationflags=hidden,
+        )
+    except FileNotFoundError:
+        return "Docker isn't installed, or this program can't find it. Install Docker Desktop"
+    except OSError, subprocess.TimeoutExpired:
+        return "Docker doesn't answer. Open Docker Desktop, or start it again"
+    if ran.returncode and b"permission denied" in ran.stderr.lower():
+        return (
+            "Docker refuses this program: permission denied. Open Docker Desktop, or on Linux add "
+            "yourself to the group docker"
+        )
+    return "Docker is closed. Open Docker Desktop" if ran.returncode else ""
 
 
 def _pair(symbol: str) -> str:

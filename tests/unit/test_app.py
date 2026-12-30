@@ -53,29 +53,38 @@ class Site:
         return found
 
 
-@pytest.fixture
-def site(tmp_path: Path) -> Iterator[Site]:
+@contextlib.contextmanager
+def served(home: Path, **own: Any) -> Iterator[Site]:
     listening = socket.create_server((server.HOST, 0))
     port = listening.getsockname()[1]
-    running = uvicorn.Server(server.config(server.create(tmp_path, port)))
+    running = uvicorn.Server(server.config(server.create(home, port, **own)))
     thread = threading.Thread(target=running.run, kwargs={"sockets": [listening]})
     thread.start()
     while not running.started:
         time.sleep(0.01)
-    yield Site(tmp_path, port)
-    running.should_exit = True
-    thread.join(10)
+    try:
+        yield Site(home, port)
+    finally:
+        running.should_exit = True
+        thread.join(10)
 
 
-PAGES = ("/", "/ideas", "/research", "/backtest", "/forward-test")  # in the page bar
+@pytest.fixture
+def site(tmp_path: Path) -> Iterator[Site]:
+    with served(tmp_path) as site:
+        yield site
+
+
+PAGES = ("/", "/live", "/ideas", "/research", "/backtest", "/forward-test")  # in the page bar
 
 
 def test_every_page_has_the_page_bar_with_itself_marked(site: Site) -> None:
-    for page in (*PAGES, "/backup"):
+    for page in (*PAGES, "/backup", "/work"):
         status, _, text = site.ask(page)
         assert status == 200 and '<script type="module" src="/static/backup.js"></script>' in text
         links = re.findall(r'<a href="([^"]+)"( aria-current="page")? class="icon"', text)
-        assert links == [(p, ' aria-current="page"' if p == page else "") for p in PAGES]
+        marked = "/ideas" if page == "/work" else page  # it belongs to that page
+        assert links == [(p, ' aria-current="page"' if p == marked else "") for p in PAGES]
         for file in re.findall(r'(?:src|href)="(/static/[^"]+)"', text):
             assert site.ask(file)[0] == 200, file
 
@@ -470,11 +479,17 @@ def test_a_second_start_opens_the_running_app(
         assert server.main(["--home", str(site.home), "--port", port]) == 1
 
 
-def test_the_app_can_not_start_a_run() -> None:
-    """D-035: it imports nothing that runs, judges or tunes, and no other module imports the app.
-    Of the job runner it knows only the files (P10.6)."""
-    allowed = ("valain.app", "valain.registry", "valain.jobs.files")
+def test_the_app_starts_a_run_only_through_the_gate() -> None:
+    """D-043: it imports nothing that runs, judges or tunes, and asks the gate for one thing only, a
+    backtest on practice days. No other module imports the app."""
+    allowed = {
+        *("valain.registry", "valain.jobs.files", "valain.gate", "valain.dsl.words"),
+        *("valain.data_guard.universe", "valain.data_guard.holdout", "valain.engine.base"),
+        *("valain.validation.walk_forward.DAY", "valain.agent.chat.Chat"),
+        "valain.agent.claude.Closed",
+    }
     starters = ("subprocess", "importlib", "runpy", "multiprocessing", "ctypes")
+    asked, made = set(), set()
     for path in (APP.parent).rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text("utf-8"))):
             names = []
@@ -485,33 +500,37 @@ def test_the_app_can_not_start_a_run() -> None:
                 names = [f"{node.module}.{a.name}" for a in node.names]
             elif isinstance(node, ast.Name) and APP in path.parents:
                 assert node.id not in ("__import__", "exec", "eval"), path
+            elif isinstance(node, ast.Attribute) and APP in path.parents:
+                if ast.unparse(node.value) == "gate":
+                    asked.add(node.attr)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "Gate":
+                made.add(path.relative_to(APP.parent).as_posix())
             for name in names:
                 if APP in path.parents:
-                    assert not name.startswith("valain") or name.startswith(allowed), (path, name)
+                    known = name.startswith("valain.app") or any(
+                        name == a or name.startswith(f"{a}.") for a in allowed
+                    )
+                    assert not name.startswith("valain") or known, (path, name)
                     assert not name.startswith(starters), (path, name)
                 else:
                     assert not name.startswith("valain.app"), (path, name)
-    # Nor does anything that it imports: this is all of Valain that is loaded with it.
-    code = "import sys, valain.app.server; print(*(m for m in sys.modules if 'valain' in m))"
-    ran = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
-    loaded = ran.stdout.split()
-    assert "valain.jobs.files" in loaded and "valain.app.server" in loaded, ran.stderr
-    assert all(m in ("valain", "valain.jobs") or m.startswith(allowed) for m in loaded), loaded
+    assert asked == {"home", "backtest"}
+    assert made == {"app/server.py", "mcp_server/server.py"}
 
 
 def test_copying_the_forward_tests_loads_nothing_that_runs_or_judges(tmp_path: Path) -> None:
     """D-035, L.2. Their record needs the strategy language and the closed days, no more."""
     log = by_hand(tmp_path / "registry" / "forward.jsonl", ("lock", rehearsal(), LOCKED))
     code = (
-        "import sys, valain.app.server; from pathlib import Path; "
+        "import sys, valain.app.server; from pathlib import Path; before = {*sys.modules}; "
         "from valain.registry.backup import back_up; "
         "held, problems = back_up(*map(Path, sys.argv[1:])); assert not problems, problems; "
-        "assert held['forward.jsonl'][0] == 1; print(*(m for m in sys.modules if 'valain' in m))"
+        "assert held['forward.jsonl'][0] == 1; "
+        "print(*(m for m in {*sys.modules} - before if 'valain.' in m))"
     )
     args = [sys.executable, "-c", code, str(log.path.parent), str(tmp_path)]
     ran = subprocess.run(args, capture_output=True, text=True, timeout=60)
-    loaded = {m for m in ran.stdout.split() if m.count(".") > 1}
+    loaded = {*ran.stdout.split()}
     assert "valain.registry.forward" in loaded, ran.stderr
-    allowed = ("valain.app.", "valain.registry.", "valain.jobs.files", "valain.dsl.")
-    dates = {f"valain.data_guard.{m}" for m in ("holdout", "universe", "dataset_hash")}
-    assert all(m.startswith(allowed) for m in loaded - dates), loaded
+    rest = {m for m in loaded if not m.startswith(("valain.registry", "valain.dsl"))}
+    assert rest <= {f"valain.data_guard.{m}" for m in ("holdout", "universe", "dataset_hash")}

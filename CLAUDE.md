@@ -18,7 +18,7 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 ## 2. Aims and non-aims
 
 **Aims**
-1. A strategy gets its answer, **PASS**, **NOT PROVEN** or **FAIL** (D-031), only through one auditable path: frozen data → DSL → bias gates → backtest → cost overlay → walk-forward → DSR + PBO → verdict. A **forward test** is the second path (D-044): locked before its days exist, replayed once, judged by the mark in its lock.
+1. A strategy gets its answer, **PASS**, **NOT PROVEN** or **FAIL** (D-031), only through one auditable path: frozen data → DSL → bias gates → backtest → cost overlay → walk-forward → DSR + PBO → verdict. A **forward test** is the second path (D-046): locked before its days exist, replayed once, judged by the mark in its lock.
 2. **Every trial counts.** Each backtest run and each hyperopt epoch is logged in a hash-chained registry, and that count feeds the Deflated Sharpe Ratio.
 3. The AI agent **never writes Python.** It writes DSL. The compiler writes the strategy.
 4. **Reuse Freqtrade**, don't rebuild it. Build only what Freqtrade lacks.
@@ -39,17 +39,19 @@ An AI agent (Claude Code, Cursor) proposes strategy ideas through an **MCP serve
 | **L3 Execution & cost** | Freqtrade base costs (fees, 1-candle delay, `--timeframe-detail`) + our overlay: square-root impact, real funding, mark-price liquidation + fees, 2× fee re-run | Freqtrade + **ours** | `costs/` | P5.2, P6.x |
 | **L4 Validation** | Freqtrade backtesting/hyperopt + bias gates + our walk-forward, DSR, PBO, decision rule | Freqtrade + **ours** | `engine/`, `validation/` | P3.1–P3.2, P5.1, P7.x |
 | **L5 Audit integrity** | Trial registry, dataset hashes, holdout vault, forward-test registry, certificate | **ours** | `registry/` | P3.3, P4.4, P8.2, L.1–L.3 |
-| Entry point | MCP server: the only way in | **ours** | `mcp_server/` | P8.x |
+| Gate | The only way to a run: checks it, writes the job down and starts the runner. The MCP server and the app both go through it (D-043) | **ours** | `gate/` | P10.26 |
+| Entry point | MCP server: the way in for agents | **ours** | `mcp_server/` | P8.x |
 | Job runner | Runs every backtest, hyperopt and verdict in a program of its own, one at a time (D-037) | **ours** | `jobs/` | P10.5 |
-| Screen | Local app: watch the market, save an idea, watch a run. It can't start one (D-035) | **ours** | `app/` | P10.x |
+| Screen | Local app: watch the market, save an idea, read its rules, start a backtest on practice days, watch it (D-035, D-043). It starts no other run | **ours** | `app/` | P10.x |
+| Chat | Claude Code in the app, with Valain's tools only and none that starts a run. Closed until its lock test has passed (D-043) | **ours** | `agent/` | P10.28 |
 
 ## 4. Pipeline
 
 ```
- You / AI agent (Claude Code, Cursor)
+ You, in the app / AI agent (Claude Code, Cursor), through the MCP server
         │  DSL strategy (never Python)
         ▼
- MCP server ───── every call logged as a trial ─────►  Trial registry (L5, hash-chained)
+ Gate ─────────── every run logged as a trial ──────►  Trial registry (L5, hash-chained)
         │                                                     ▲
         ▼                                                     │ trial count
  DSL compiler (L2) → generated Freqtrade strategy class       │
@@ -96,8 +98,10 @@ P0.1 and P0.4 create this. Keep to it. Ask before adding a top-level folder.
 │   ├── engine/               # adapter interface + freqtrade_adapter.py
 │   ├── validation/           # L4: walk-forward, dsr.py, pbo.py, verdict.py
 │   ├── registry/             # L5: trial registry, hashing
+│   ├── gate/                 # the only way to a run (D-043)
 │   ├── mcp_server/
 │   ├── jobs/                 # runs every job in a program of its own (D-037)
+│   ├── agent/                # starts Claude Code for the app's chat, locked in (D-043)
 │   └── app/                  # local web app, for this PC only (D-035)
 ├── freqtrade/                # docker-compose.yml with the pinned version, config templates
 ├── tests/
@@ -127,7 +131,7 @@ Breaking any of these is a bug, even if the tests pass.
 
 **Data and holdout**
 - **D1.** Freqtrade reads only frozen snapshots (`--datadir data/snapshots/<hash>/`), never `data/raw/`.
-- **D2.** **Never read, list, load, sample or summarise `data/holdout/` or `data/raw/`.** No code may touch `data/holdout/` except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it. `data/raw/` holds the same days (D-029): only the L1 tools may touch it, and only the human runs them. The same goes for `data/forward/`, the new days of forward tests (D-044).
+- **D2.** **Never read, list, load, sample or summarise `data/holdout/` or `data/raw/`.** No code may touch `data/holdout/` except the holdout vault (L.1), which the human runs with `--go`. Until L.1 exists, only the human opens it. `data/raw/` holds the same days (D-029): only the L1 tools may touch it, and only the human runs them. The same goes for `data/forward/`, the new days of forward tests (D-046).
 - **D3.** A snapshot is immutable once hashed. A changed snapshot is a new snapshot with a new hash.
 - **D4.** Keep delisted pairs in the universe (no survivorship bias). Use real funding events, never a flat `futures_funding_rate` guess, for any result that feeds a verdict.
 - **D5.** Binance Vision archives are downloaded by each user for personal use, never redistributed, because they are licensed non-commercial (CC BY-NC-SA 4.0). They serve the audit (P1.3) and the delisted pairs that Freqtrade can't download (P2.2, D-009). Never ship, host or redistribute that data. Hosted certification needs licensed data (V.6).
@@ -244,4 +248,4 @@ P2.7 releases the L1 data guard early (week 4) so that test 3 has time to count.
 - **DSR:** Deflated Sharpe Ratio; corrects the Sharpe for the number of trials.
 - **PBO:** Probability of Backtest Overfitting, via CSCV (combinatorially symmetric cross-validation).
 - **CPCV:** combinatorial purged cross-validation (later, may need a faster engine, L.5).
-- **Forward test:** one strategy with fixed values is locked before its first day, and replayed once after its last (L.2, D-044, `docs/spec/forward.md`). No bot runs. A **rehearsal** takes 30 days and is never a PASS; a **real** one takes 12 months.
+- **Forward test:** one strategy with fixed values is locked before its first day, and replayed once after its last (L.2, D-046, `docs/spec/forward.md`). No bot runs. A **rehearsal** takes 30 days and is never a PASS; a **real** one takes 12 months.

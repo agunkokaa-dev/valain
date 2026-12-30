@@ -11,7 +11,7 @@ Every backtest, hyperopt and verdict is a job, and each job is done by a program
 
 ## How a job goes
 
-1. The [MCP server](../mcp_server/README.md) checks what is asked for, writes the job into `build/jobs/` and starts the runner. Nothing else starts one.
+1. The [gate](../gate/README.md) checks what is asked for, by your agent or by you in the app, writes the job into `build/jobs/` and starts the runner. Nothing else starts one.
 2. The runner writes every step into the file of the job. `get_result` and `list_jobs` read it, also after a restart of the server.
 3. At the end it writes the result for the agent, and copies the record to your backup folder, if you chose one in the app.
 

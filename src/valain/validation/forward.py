@@ -1,7 +1,7 @@
 """The replay of a forward test and its answer (L.9). When its last day is over, the locked strategy
 trades the locked days once, and the locked mark decides.
 
-Only the human runs this (D-044). Costs and scores are those of the verdict. Rules and limits:
+Only the human runs this (D-046). Costs and scores are those of the verdict. Rules and limits:
 docs/spec/forward.md §4. Run: python -m valain.validation.forward NUMBER [--home DIR]
 """
 
@@ -343,7 +343,7 @@ def report(doc: Mapping[str, Any]) -> str:
         f"- Days: {first} to {last}, {length} days (UTC).",
         f"- Coins: {', '.join(lock['config']['pairs'])}, {lock['config']['timeframe']} candles. "
         "Chosen by hand, and still traded at the lock: coins that survived are no fair sample "
-        "(D-044).",
+        "(D-046).",
         f"- Money: {lock['config']['wallet']:,.10g} USDT in the wallet, "
         f"{lock['config']['stake_amount']:,.10g} USDT per trade.",
         "",

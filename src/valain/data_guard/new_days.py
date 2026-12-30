@@ -2,7 +2,7 @@
 
 Freqtrade downloads them into data/forward/<number>/, a folder of their own. A missing coin or day
 stops the command, and then nothing is frozen. It never reads or writes data/raw or data/holdout.
-Only the human runs it (Rule D2, D-044). Rules: docs/spec/forward.md §3.
+Only the human runs it (Rule D2, D-046). Rules: docs/spec/forward.md §3.
 Run: python -m valain.data_guard.new_days NUMBER
 """
 

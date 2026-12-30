@@ -162,7 +162,7 @@ def test_every_tool_that_runs_something_logs_it_first(
     asyncio.run(main())
     assert ran == {
         **dict.fromkeys(("list_data", "list_ideas", "strategy_language"), []),
-        **dict.fromkeys(("compile_strategy", "get_result", "list_jobs"), []),
+        **dict.fromkeys(("compile_strategy", "hand_in_draft", "get_result", "list_jobs"), []),
         "start_backtest": ["bias-check", "backtest", "backtest"],  # the second at double fees
         "start_hyperopt": ["bias-check", "hyperopt"],
         "start_verdict": [
@@ -191,8 +191,9 @@ def where(node: ast.AST, function: str = "<module>") -> Iterator[tuple[ast.AST, 
 
 def test_nothing_else_can_start_the_engine() -> None:
     """Only the adapter starts programs, and only the interface, which logs, calls the adapter.
-    Two other places start one: the runner, which does the jobs (P10.5), and the lock of a forward
-    test, which asks git whether the code is committed (L.2)."""
+    Three other places start one: the runner, which does the jobs (P10.5), Claude Code in the app's
+    chat, which can start nothing itself (P10.28), and the lock of a forward test, which asks git
+    whether the code is committed (L.2)."""
     programs, adapters, inner, sdk = set(), set(), set(), set()
     for file, tree in parsed():
         for node in ast.walk(tree):
@@ -219,12 +220,14 @@ def test_nothing_else_can_start_the_engine() -> None:
                 or ast.unparse(node.value) == "subprocess"
             ):
                 inner.add((file, function, node.attr))
-    assert programs == {"engine/freqtrade_adapter.py", "jobs/start.py", "registry/forward.py"}
+    others = {"jobs/start.py", "agent/claude.py", "registry/forward.py"}
+    assert programs == {"engine/freqtrade_adapter.py", *others}
     assert PROGRAM == [sys.executable, "-m", "valain.jobs"]
     assert adapters == {"engine/__init__.py"}
     assert sdk == {"mcp_server/server.py"}
     base, adapter, runner = "engine/base.py", "engine/freqtrade_adapter.py", "jobs/start.py"
     days = "download_days"  # it can only download (L.8), see the last test
+    claude = "agent/claude.py"
     assert inner == {
         ("registry/forward.py", "_uncommitted", "run"),
         ("registry/forward.py", "_uncommitted", "CalledProcessError"),
@@ -241,11 +244,18 @@ def test_nothing_else_can_start_the_engine() -> None:
         *((adapter, days, name) for name in ("run", "DEVNULL")),
         ("engine/__init__.py", days, days),
         ("data_guard/new_days.py", "new_days", days),  # the command of the human, and no other
+        # Asks Docker if it is there, and starts no container (P10.26)
+        *((adapter, "ready", n) for n in ("run", "DEVNULL", "CREATE_NO_WINDOW", "TimeoutExpired")),
         *((runner, "start", name) for name in ("run", "DEVNULL")),
         (runner, "<module>", "CREATE_NO_WINDOW"),
         *((runner, "_started", f"CREATE_{flag}") for flag in FLAGS),
         *((runner, "popen", name) for name in ("Popen", "DEVNULL")),
         (runner, "_started", "Popen"),  # a type
+        *((claude, name, "TimeoutExpired") for name in ("version", "signed_in", "events")),
+        *((claude, "_asked", name) for name in ("run", "DEVNULL")),  # about itself
+        *((claude, "__init__", name) for name in ("Popen", "PIPE")),
+        (claude, "_end", "run"),  # ends it on Windows
+        (claude, "_hidden", "CREATE_NO_WINDOW"),
     }
 
 

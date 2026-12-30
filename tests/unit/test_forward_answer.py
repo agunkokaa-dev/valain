@@ -466,7 +466,7 @@ def test_all_three_answers_on_real_data(home: Path, patch: Patch) -> None:
         assert text.startswith(f"# Forward test {number} of six_hours: {answer}\n\nThis is ")
         assert ("no PASS and no reason to trade" in text) == (answer == "NOT PROVEN")
         assert "made-up data" not in text and "says nothing about what they will earn" in text
-        assert "are no fair sample (D-044)" in text and "Whether the market itself did" in text
+        assert "are no fair sample (D-046)" in text and "Whether the market itself did" in text
     log = Registry(home / "registry" / "main" / "trials.jsonl").verify()
     assert [e["body"].get("forward") for e in log[::2]] == [1, 2]
     assert not (home / "registry" / "dev").exists()
@@ -517,7 +517,7 @@ def test_the_report_of_a_rehearsal(home: Path, patch: Patch) -> None:
     assert text.startswith("# Forward test 1 of six_hours: REHEARSAL\n\nThis is a REHEARSAL, so it")
     assert "30 days are far too few, so the figures below mean nothing" in text
     assert "| Trades | 30 |\n" in text and "Needed for a PASS" not in text
-    assert "With one more full stop" not in text and "are no fair sample (D-044)" in text
+    assert "With one more full stop" not in text and "are no fair sample (D-046)" in text
 
 
 def test_it_runs_as_a_program_for_another_folder(home: Path, patch: Patch) -> None:

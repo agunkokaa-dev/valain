@@ -1,6 +1,6 @@
 # Forward test (L.2, L.6 to L.10)
 
-One strategy is locked, the days pass, and then it trades them once. Only this can make a result final (D-034), because the rules were fixed before the days existed. The human's plan and the five decisions behind it: D-044.
+One strategy is locked, the days pass, and then it trades them once. Only this can make a result final (D-034), because the rules were fixed before the days existed. The human's plan and the five decisions behind it: D-046.
 
 **This page is the contract between the parts.** Each part has its own section with the details.
 
@@ -60,7 +60,7 @@ There is no MCP tool for any of this. An agent can't lock, stop, download or rep
 
 - **Fingerprint** = the `hash` of the `lock` line. The salt is in it, so nobody can find the rules by trying values. The human puts it on GitHub before the first day, in `docs/forward-tests.md`: the time of that push proves the date. Later the line itself can be shown, and anybody can work the hash out again.
 - **A lock is refused** if a value is still open (`??`), if the strategy hasn't passed the bias gates and had one practice backtest with the same text, coins and money, if it needs candles from before 2027, or if there is a real test too many. The gates have to be passed before, because the look-ahead check needs more than 10 trades and a rehearsal has only about 5.
-- **How many:** at most two real tests on real data that start in 2027, stopped ones included (D-044). Other years have no decision yet, so they are refused. Rehearsals aren't limited.
+- **How many:** at most two real tests on real data that start in 2027, stopped ones included (D-046). Other years have no decision yet, so they are refused. Rehearsals aren't limited.
 - **`code`** covers `src/valain/{costs,data_guard,dsl,engine,registry,validation}` (`.py` and `.json`), `freqtrade/docker-compose.yml` and `uv.lock`. If it differs at the replay, the result is written down with `decides: false`. Only the locked version decides; the commit that put the fingerprint on GitHub has it.
 
 **Details**
@@ -124,7 +124,7 @@ A shorter hole is a warning in the record, as in a research snapshot.
 - **The record** has `snapshot`, `hash_scheme`, `pairs` (the start of each coin), `warnings` and `"forward": true`, and nothing about a holdout. For made-up data it also has `"made_up": true`.
 - **For tests of Valain itself**, `freeze_days(raw, coins, first, last, snapshots, made_up=True)` does steps 3 to 5 with made-up files. A `--made-up` test gets its `data` line with `Forward.data()`.
 - **Each file is written in one piece.** polars keeps the pieces in which a long file was read, and other pieces give other bytes. Without this, two tests with the same days would get two hashes.
-- `data/forward/` holds prices of days that a test waits for, so agents never open it (D-044).
+- `data/forward/` holds prices of days that a test waits for, so agents never open it (D-046).
 
 ## 4. Replay and answer (L.9)
 
@@ -167,5 +167,5 @@ The compiled file, the engine and the two tables must be the locked ones. The st
 - **If the costs can't be worked out,** such as for a coin that isn't in the margin table, the run has happened all the same. The answer is a FAIL as in a verdict, or REHEARSAL. `profit` and `double_fees` are 0 then, which means "not known". The reason says so, and the report leaves the figures out. If the engine itself fails, there is no answer, and the command can be run again.
 - **A second run** of the locked version compares the whole body of the answer, to the last digit. If it is the same, no line is added, but a report is saved. If not, the error shows both values of everything that differs. A run that doesn't decide adds its line every time.
 - **A crash** before the line is written costs nothing: run it again.
-- **The report** is `<number>-<name>-<time>.md`, for reading. The `.json` beside it has everything: the lock line with its hash, the data line, the answer, both chances of luck and the added loss, the three kinds of costs, every day, every trade with its costs and its flag, and the last hash of the registry. Every report says that hand-picked coins which survived are no fair sample (D-044), and that of a real test also what no mark can see (forward-rule.md §3).
+- **The report** is `<number>-<name>-<time>.md`, for reading. The `.json` beside it has everything: the lock line with its hash, the data line, the answer, both chances of luck and the added loss, the three kinds of costs, every day, every trade with its costs and its flag, and the last hash of the registry. Every report says that hand-picked coins which survived are no fair sample (D-046), and that of a real test also what no mark can see (forward-rule.md §3).
 - **Proof:** `tests/unit/test_forward_answer.py` with a made-up engine, and `tests/integration/test_forward.py` with the pinned one. On the same made-up days a strategy that trades the hours with a planted rise meets every check, and one that trades other hours loses its costs.

@@ -1,7 +1,7 @@
 """Forward tests (L.2): one strategy is locked before its days exist, and then it trades them once.
 
 Same chain as the trial registry, in a file of its own: registry/forward.jsonl. Lines are only ever
-added. Only the human runs these commands (D-044). Format and rules: docs/spec/forward.md §2.
+added. Only the human runs these commands (D-046). Format and rules: docs/spec/forward.md §2.
 Run: python -m valain.registry.forward lock FILE ... | stop NUMBER --why TEXT | list
 """
 
@@ -28,13 +28,13 @@ from valain.registry.trials import GENESIS, Log, Registry
 
 ROOT = Path(__file__).resolve().parents[3]
 DAY = timedelta(days=1)
-REHEARSAL = 30  # D-044: days. A real test has 12 months
-MOST = {"2027": 2}  # D-044: real tests that may start in a year. Other years have no decision yet
-MARK: dict[str, Any] | None = None  # L.6, D-044: the human hasn't chosen it yet
-LUCK = 0.025  # D-044: only to show how likely a PASS would be, for a rehearsal
+REHEARSAL = 30  # D-046: days. A real test has 12 months
+MOST = {"2027": 2}  # D-046: real tests that may start in a year. Other years have no decision yet
+MARK: dict[str, Any] | None = None  # L.6, D-046: the human hasn't chosen it yet
+LUCK = 0.025  # D-046: only to show how likely a PASS would be, for a rehearsal
 NO_MARK = (
     "no real test can be locked yet: the human must first choose the mark of a PASS from the study "
-    "(docs/spec/forward-rule.md, D-044)"
+    "(docs/spec/forward-rule.md, D-046)"
 )
 OPENS = f"{HOLDOUT_END:%Y-%m-%d}"  # the first day that a forward test may use
 DECIDES = ("costs", "data_guard", "dsl", "engine", "registry", "validation")  # folders of the code
@@ -182,7 +182,7 @@ class Forward(Log):
             return problem
         year = lock["days"][0][:4]
         if not lock["made_up"] and year not in MOST:
-            return f"no real test can start in {year}: only {', '.join(MOST)} is decided (D-044)"
+            return f"no real test can start in {year}: only {', '.join(MOST)} is decided (D-046)"
         if MARK is None:
             return NO_MARK
         return "" if lock["mark"] == MARK else f"the mark of a real test is {MARK}"
@@ -299,7 +299,7 @@ def _locked(lock: Mapping[str, Any], time: datetime, before: Sequence[ForwardTes
         if sum(r["days"][0][:4] == year for r in real) >= MOST.get(year, math.inf):
             return (
                 f"there are {MOST[year]} real tests that start in {year}, and no more are allowed "
-                "(D-044). A stopped one counts too"
+                "(D-046). A stopped one counts too"
             )
     if last != str(_last(kind, date.fromisoformat(first))):
         return f"a {kind} test from {first} on can't end on {last}"

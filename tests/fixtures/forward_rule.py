@@ -23,7 +23,7 @@ from valain.validation.dsr import NORMAL
 
 DAYS = 365
 TESTS = 40_000  # per case
-LEVEL = 0.025  # the luck that the human accepted for each of the two tests (D-044)
+LEVEL = 0.025  # the luck that the human accepted for each of the two tests (D-046)
 KEPT = 0.80  # of the good strategies that pass the plain mark, so many must still pass
 STOP = 3.0  # a full stop loss in the cases made of days, whose standard deviation is 1
 SKEWED_STOP = 19 / math.sqrt(19.25)  # that case has a large loss of its own

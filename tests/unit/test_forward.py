@@ -1,5 +1,5 @@
 """L.2: a forward test is locked before its days exist, and nothing that breaks the rules gets into
-its record (docs/spec/forward.md §2, D-044)."""
+its record (docs/spec/forward.md §2, D-046)."""
 
 import hashlib
 import json
@@ -442,7 +442,7 @@ def test_the_hash_of_the_code(tmp_path: Path) -> None:
 
 
 def test_how_likely_a_pass_is() -> None:
-    """D-044: a yearly Sharpe ratio of 0.62 passes in about 9% of the cases."""
+    """D-046: a yearly Sharpe ratio of 0.62 passes in about 9% of the cases."""
     assert chance(0.62, 365) == pytest.approx(0.0901, abs=1e-4)  # 1 - Phi(1.95996 - 0.62)
     assert chance(0, 365) == pytest.approx(0.025) and chance(1.959964, 365) == pytest.approx(0.5)
     assert chance(1.0, 4 * 365) == pytest.approx(chance(2.0, 365))

@@ -2,7 +2,7 @@
 
 Status: **finished**, 2026-12-30. The human hasn't chosen a mark yet. The design (§1) was written and committed before any result (commit `568684b`) and hasn't changed since. §2 has the results, §3 what they mean and a recommendation. **No mark is good enough in every case.** The best one is a chance of luck of at most 2.5%, at least 30 trades, and a result that also passes with one more full stop loss.
 
-**Question.** A real forward test takes 12 months, and there are at most two of them (D-044). The human accepted 2.5% as the chance of luck allowed for each, unless this study shows that another mark is needed. What should the mark be? It has two numbers: `luck`, the largest chance of luck, and `trades`, the fewest trades that count ([forward.md](forward.md) §2).
+**Question.** A real forward test takes 12 months, and there are at most two of them (D-046). The human accepted 2.5% as the chance of luck allowed for each, unless this study shows that another mark is needed. What should the mark be? It has two numbers: `luck`, the largest chance of luck, and `trades`, the fewest trades that count ([forward.md](forward.md) §2).
 
 **Method.** Simulation only: made-up results, no Freqtrade, no market data, nothing in a registry. Code: `tests/fixtures/forward_rule.py`, checked by `tests/unit/test_forward_rule.py`. It uses the cases and the formula of the earlier study on exams ([exam-rule.md](exam-rule.md)).
 
@@ -218,7 +218,7 @@ One run on 2026-12-30 with the code of the design commit `568684b`: 2.24 million
 - **The stricter choice** is "1%, 30, stop". It misses only one case (3.2%), but a true ratio of 2 then passes in 30% instead of 44%. It doesn't meet (b).
 - The study used one size of stop for all trades of a test. A real test needs a rule for that size, fixed in the lock. Our proposal: the largest loss that a full stop would have meant for any of its trades, with fees.
 
-The human chooses (D-044).
+The human chooses (D-046).
 
 ### What no mark can see
 

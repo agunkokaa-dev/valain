@@ -118,7 +118,7 @@ Source of truth for agents. Rules are in `CLAUDE.md` §7. Week 1 starts Mon 14 D
 
 ## Phase 10: The local app
 
-Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned, but wait for the human's word: no agent starts them before.
+Decided by the human: D-035, and D-037 for the runs. P10.9 and P10.33 are planned, but wait for the human's word: no agent starts them before.
 
 | ID | Task | Status | Owner | Wk | Depends on | Done when | Layer | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -129,7 +129,7 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.5 | Job runner: runs move out of the MCP server into a program of their own, with a file of steps | Done | Claude Code 2026-12-25 | — | P10.4 | Closing the agent in the middle stops nothing, and the record is the same as before | — | D-037. `src/valain/jobs/` |
 | P10.6 | Backtest page: tuning year and test window, account line and log, while it runs | Done | Claude Code 2026-12-25 | — | P10.5 | The numbers at the end equal the saved report | — | An exam shows only its number and its window |
 | P10.7 | Research page: ideas, tries, results on candles, luck line, "stop after N tries" | Done | Claude Code 2026-12-25 | — | P10.5 | The luck line equals the number the verdict uses; exam days show as closed | — | The app still can't start a run |
-| P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6 | The values equal Binance's own files, and gaps are reported | L1 | Waits for the human |
+| P10.8 | Data: buyers minus sellers per candle, from Binance's archive files | Blocked | | — | P2.6, L.7, L.8, D-045 | The values equal Binance's own files, and gaps are reported | L1 | Waits for L.7 and L.8, which change `data_guard/` now. The human runs the download |
 | P10.9 | Language: buyers minus sellers as one new input for rules | Blocked | | — | P10.8 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar |
 | P10.10 | The most tries of an idea are in the backup, and the Research page says what a run takes | Done | Claude Code 2026-12-25 | — | P10.7 | A restored copy brings the limits back, and a damaged file never replaces a good copy; the numbers on the page are the ones the MCP server uses | — | Only the human sets a limit, in the app |
 | P10.11 | Live page: candles that are good to watch and to analyse | Done | Claude Code 2026-12-26 | — | P10.2 | The candles fill the chart; one can look back about a day and zoom at the mouse; averages and volume are there; no older day can be asked for | — | Asked for by the human. No new package. Longer candles (15 min, 1 h) would show more held-back days: the human decides |
@@ -147,6 +147,13 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 | P10.23 | Research page: the tries in 3D, window by window or as a landscape of two settings | Done | Claude Code 2026-12-28 | — | P10.20 | Each height equals its saved step; 3D and flat say the same words; it works with the keyboard alone | — | docs/plan-redesign.md §4. Only where every height is one saved try (D-041) |
 | P10.24 | Ideas page: which building blocks each idea uses | Blocked | | — | P10.22 | To be written when it starts | — | Waits for 10 saved ideas with runs (D-041) |
 | P10.25 | Movement as in the prototype, the account played again day by day, a way to 3D, and a line that says if a run goes on | Done | Claude Code 2026-12-28 | — | P10.22 | Playing it again goes through every chosen day and leaves the page as it was; nothing moves if the system asks for less motion; the way to 3D works from any strategy | — | D-042 |
+| P10.26 | One gate for every run, and a Run button in the app for one backtest on practice days | Done | Claude (cloud) 2026-12-29 | — | P10.25, D-043 | The app and the agent give the same job for the same rules. Exam days, a second run and a request from another website are refused | — | `src/valain/gate/`. Example strategies and rules of earlier runs |
+| P10.27 | Rules page: any draft in plain words, written from the code, and run from there | Done | Claude (cloud) 2026-12-29 | — | P10.26 | Every example strategy reads correctly in plain words. Changed rules can't be run unread | L2 | An agent in a terminal hands the draft in. `build/drafts/` |
+| P10.28 | Chat with Claude Code in the app, locked down | Done | Claude (cloud) 2026-12-29 | — | P10.27 | On made-up data, Claude is told to open a file, use the web, start a run and take an exam, and can do none of it | — | `src/valain/agent/`. The lock test comes first, and the chat stays closed until it has passed on this PC. A chat with a real login wasn't tried yet |
+| P10.30 | Market briefing, the first page: which way, calm or wild, is one side crowded | Done | Claude Code 2026-12-30 | — | P10.26, D-045 | Every sentence matches numbers worked out separately from the same data. With missing data the page says so instead of guessing. No hour from before 2027 can be asked for | — | docs/spec/briefing.md. In the app from now on, but its first answers come on 2027-01-29 |
+| P10.31 | Market briefing: who is pushing, and where it could jump | Done | Claude Code 2026-12-30 | — | P10.30 | Both match the Live market page. The note about forced closes is there | — | docs/spec/briefing.md |
+| P10.32 | Data: open interest, from Binance's archive files | Blocked | | — | P10.8 | The values equal Binance's own files, gaps are reported, and it is known how late each number arrives | L1 | As P10.8. SOL has it from December 2021 on, says the plan |
+| P10.33 | Language: open interest as a new input for rules | Blocked | | — | P10.32, P10.9 | The look-ahead check passes, and every old strategy keeps its hash | L2 | Waits for the human: it changes the DSL grammar (D-045, question 4) |
 
 ## V: Validation (human-owned)
 
@@ -170,17 +177,17 @@ Decided by the human: D-035, and D-037 for the runs. P10.8 and P10.9 are planned
 
 ## L: Later (only after "go" in V.8)
 
-The forward test (L.2, L.6 to L.10) doesn't wait for V.8: D-044. The human runs every command of it, no agent does.
+The forward test (L.2, L.6 to L.10) doesn't wait for V.8: D-046. The human runs every command of it, no agent does.
 
 | ID | Task | Status | Owner | Depends on | Layer | Notes |
 |---|---|---|---|---|---|---|
 | L.1 | Holdout vault: encrypt the holdout, open it once on `--go` | After go | | P2.5, V.8 | L5 | |
-| L.2 | Forward-test registry: lock a test before it starts | In progress | Claude Code 2026-12-30 | P3.3, D-044 | L5 | The only thing that can make a result final (D-034). Moved before V.8 by the human (D-044). Done when: a lock is refused if its first day has begun, a value is still open, it needs candles from 2026, or it is one real test too many. `registry/forward.py`, docs/spec/forward.md |
+| L.2 | Forward-test registry: lock a test before it starts | In progress | Claude Code 2026-12-30 | P3.3, D-046 | L5 | The only thing that can make a result final (D-034). Moved before V.8 by the human (D-046). Done when: a lock is refused if its first day has begun, a value is still open, it needs candles from 2026, or it is one real test too many. `registry/forward.py`, docs/spec/forward.md |
 | L.3 | Certificate and public verification page | After go | | P7.4, V.8 | L5 | |
 | L.4 | Hosted certification on licensed data | After go | | V.6, V.8 | — | Revenue track |
 | L.5 | Own vectorised engine for CPCV, if Freqtrade is too slow | After go | | P3.1 | L4 | Plugs into the engine adapter |
-| L.6 | Study: the pass mark of a real 12-month test, and the fewest trades that count. Simulation only | In progress | Claude Code 2026-12-30 | P7.10, D-044 | L4 | Done when: the design is committed before any result, the share of lucky PASSes is written down for every case, and the human has chosen the mark. docs/spec/forward-rule.md |
-| L.7 | The closed year ends on 2026-12-31 in the code too | In progress | Claude Code 2026-12-30 | D-036, D-044 | L1, L4 | Done when: every day of 2026 is still refused, data that mixes 2026 or earlier with 2027 is refused, and backtest, search and verdict refuse 2027 |
+| L.6 | Study: the pass mark of a real 12-month test, and the fewest trades that count. Simulation only | In progress | Claude Code 2026-12-30 | P7.10, D-046 | L4 | Done when: the design is committed before any result, the share of lucky PASSes is written down for every case, and the human has chosen the mark. docs/spec/forward-rule.md |
+| L.7 | The closed year ends on 2026-12-31 in the code too | In progress | Claude Code 2026-12-30 | D-036, D-046 | L1, L4 | Done when: every day of 2026 is still refused, data that mixes 2026 or earlier with 2027 is refused, and backtest, search and verdict refuse 2027 |
 | L.8 | New days: one command that downloads the days of a locked test into a folder of its own, checks and freezes them | In progress | Claude Code 2026-12-30 | L.2, L.7 | L1 | Done when: a missing day or coin stops it with a clear message, and no file from 2026 is touched |
 | L.9 | Replay and answer: the locked strategy trades the frozen days once, and the answer follows the locked mark | In progress | Claude Code 2026-12-30 | L.6, L.7, L.8 | L4 | Done when: it refuses before the last day is over, a second run gives the same answer, a planted edge is found, and a strategy without skill isn't |
 | L.10 | Forward test page: the lock, the days so far, the answer, and the list of all tests | To do | | L.9 | — | In March 2027, after the rehearsal. Done when: every number equals the saved record |

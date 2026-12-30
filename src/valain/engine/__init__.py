@@ -23,3 +23,10 @@ def download_days(coins: Sequence[str], first: date, last: date, folder: Path) -
     from valain.engine import freqtrade_adapter
 
     freqtrade_adapter.download_days(coins, first, last, folder)
+
+
+def ready() -> str:
+    """What the human has to do before the engine can run, or "" if it could run now (P10.26)."""
+    from valain.engine import freqtrade_adapter
+
+    return freqtrade_adapter.ready()
