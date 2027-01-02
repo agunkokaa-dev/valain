@@ -20,7 +20,7 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 
 | Page | State |
 |---|---|
-| Market briefing (the first page) | Five questions about one coin, each with a sentence, a picture and a button (below) |
+| Market briefing (the first page) | Five questions about one coin, each with a short answer, a picture and a next step (below) |
 | Live market | BTC, ETH, SOL and WIF perpetuals, as they trade (below) |
 | Ideas | Every saved idea, with the tries the record counts for it (below) |
 | Work on an idea (from the Ideas page) | The rules, the Run button, the run as it goes, and its answer (below) |
@@ -33,11 +33,14 @@ The browser opens <http://127.0.0.1:8017/>. To stop the app, close its window or
 
 Five questions about BTC, ETH, SOL or WIF, always in the same order: which way over the last weeks, calm or wild, is one side too crowded, who is pushing now, and where could it jump. It explains the market. It gives no advice and no score, and nothing on it is a result. What each sentence means exactly is in [briefing.md](../../../docs/spec/briefing.md): `briefing.mjs` works it out, `briefing.js` shows it.
 
-- **The first three have no answer before 29 January 2027.** They need 28 days, and no hour from before 2027 is used, because those days are held back (D-036, D-045). The server refuses to ask for older ones (`FRESH` in `market.py`). The last two work at once.
+- **How to read it:** the big words are the answers. Under them, the first three questions share one picture of 28 days, and the last two one picture of the last 24 hours. Violet is bought or up, white is sold or down.
+- **How to use it:** point at a picture, move a slider, or press play. "3D" shows the 24 hours as towers that you can turn.
+
+- **The first three have no answer before 29 January 2027.** They need 28 days, and no hour from before 2027 is used, because those days are held back (D-036, D-045). The server refuses to ask for older ones (`FRESH` in `market.py`). Until then the page opens with the last two, and one line says how many days are left.
 - **As of:** the first three are about the last full hour. The page asks for the new one 20 seconds after it is over, and again a minute after a failure. If one of the two sources fails, only its questions go blank, and they say why. An answer more than 65 minutes behind isn't shown.
 - **The last two are live**, with the feed of the Live market page, and are drawn anew every 5 seconds. Without a connection they show nothing, because an old number must not look like a live one.
-- **Hour:** the slider, or pointing at a picture, shows the same hour in every picture that has it. The sentences stay about now. Before the first three have an answer, the slider has only the hours of the fourth.
-- **"Make an idea from this"** opens the form of the Live market page with "What I saw" filled in and the data ticked. You write the rest, and nothing is saved until you press "Save idea" there. The button is off, with the reason under it, if there is no answer, no rule, or no test data for the coin or the question. So it is always off for the last two.
+- **Hour:** a slider, or pointing at a picture, shows the same hour in every picture that has it. The answers stay about now.
+- **"Make an idea from this"** opens the form of the Live market page with "What I saw" filled in and the data ticked. You write the rest, and nothing is saved until you press "Save idea" there. The button is off, with the reason under it, if there is no answer, no rule, or no test data for the coin or the question. The last two have a link to the Live market page instead, because there is no test data for them.
 - Both pages keep the same coin.
 
 ## Live market

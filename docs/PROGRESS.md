@@ -22,6 +22,22 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Decisions: none new. D-043, D-044 and D-045 are Proposed. D-044 stays with P10.29. If L.2 also uses that number in a branch on the PC, it takes the next free one, D-046
 - Next: the human merges this one. What the entries below say about the order of merging is over then
 
+## 2026-12-30: P10.34, the Market briefing at a glance (Claude, cloud)
+- Did: the human found the first page hard to use and dull, and asked for a page that is good to look at and easy to use. What stood in the way: the first screen had no picture, three of its five equal cards said the same "not before 29 January", all five buttons were off, and the two answers that exist today stood far down
+  - Each question has a short answer now, the largest thing on the page (`short`, worked out in `briefing.mjs`). Five cards became two groups of pictures, one over 28 days and one over 24 hours
+  - Question 4: 24 bars push against the price, from below if more was bought and from above if more was sold (`blocks`). The picture opens into the waiting orders of question 5, because that is the same price much closer
+  - Play for both groups, and the last 24 hours as towers in 3D that one can turn (`towers.mjs`, turned with `scene.mjs`). Trades of the moment fly to the price
+  - Until 29 January the page opens with questions 4 and 5. One line at its end says for the other three how many days are left
+  - In the app only `static/` changed: no new address, no package, no saved file. The days, the arithmetic and the sentences are as before; the line of question 1 with the two prices has other words
+- Proof, for each part of "Done when":
+  - Every new number a second time, from the contract alone: `test_briefing.py` (short answers, the 24 blocks, the days that are left)
+  - Every point, bar and dot where its number says, and the dots that are counted: `briefing_page_check.mjs`. The towers, and that none is painted over one in front of it, with rays from 40 sides: `towers_check.mjs`
+  - Playing goes through each of the 24 hours once, and the page is as it was afterwards: `briefing_page_check.mjs`
+- Not checked: a real browser. The page was driven in the stand-in for the browser, and looked at as pictures at 1,440, 820 and 390 wide, before and after 29 January, on made-up data. So the movements and the flying trades were never seen moving
+- Status: Done
+- Decisions: none new. A note in D-045 (Proposed) names what differs from the plan. The human allowed 3D for the last 24 hours on this page (noted in D-041 and D-045). For results it still needs one saved try for every height
+- Next: the human merges it. This entry stands below the newest one on purpose, so that it doesn't clash with the open pull request of L.2
+
 ## 2026-12-30: P10.30 and P10.31, the Market briefing (Claude Code)
 - Did: goals 2 and 3 of the human's plan "Market briefing in Valain". One page, the first of the app, answers five questions about a coin: a sentence, a picture, and a button that opens the idea form with the sentence, its rule and its data filled in
   - `docs/spec/briefing.md` says what each sentence means. `static/briefing.mjs` works it out, `briefing.html` and `briefing.js` show it. Live market moved to `/live`

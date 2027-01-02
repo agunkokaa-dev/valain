@@ -547,7 +547,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - "Not reached" still stops the loop for good (D-039, answer 5). No check, limit or cost of a verdict changes (Rule I7).
 
 ## D-041: The Backtest, Research and Ideas pages are redesigned
-- Status: Accepted (human, 2026-12-28)
+- Status: Accepted (human, 2026-12-28). On 2026-12-30 the human allowed one more place for 3D: the last 24 hours on the Market briefing (P10.34, see D-045)
 - Date: 2026-12-28
 - Task: P10.18 to P10.24
 - Context: the pages were built for a few runs. The record now holds 121 runs: the Research page is 21,569 pixels tall, and the only verdict is missing from the list of the Backtest page. A prototype with made-up data shows another way. [plan-redesign.md](plan-redesign.md) says what of it is taken over, what isn't, and why.
@@ -641,6 +641,7 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - **Question 2 is measured in another way than in the drawing "Market state".** Its exponential average of 240 hours needs 1,200 hours of warm-up in our language, and the volume of one hour against its day says mostly what time it is. Now the last 24 hours stand against the last 28 days, for all questions that have room for it.
   - **"Many sell orders wait 1% above" can't be known for BTC.** Binance tells the 1,000 nearest prices, about 0.3% for BTC. The page says how far it sees.
   - The text that a button hands over always holds what its rule says, because both are worked out from the same definition (docs/spec/briefing.md).
+- **Redesigned the same day (P10.34).** The human found the page hard to use and dull. The five questions, their arithmetic, their days and their limits stay. New: a short answer for each question, pictures in two groups, play, and the last 24 hours in 3D. Two things differ from the plan: questions 4 and 5 have a link to the Live market page in place of a button that is always off, and "buyers minus sellers" is drawn hour by hour against the price, not added up as a second line. **3D here is the human's decision (2026-12-30).** D-041 and D-042 allowed it only where every height is the saved result of one try. The human was asked and said yes for this page: every height is what was traded in five minutes, nothing is smoothed, and it is no result. For results the rule stays as it was.
 - Not built: ideas A and B were not run. Each is a try that counts (Rule I1), and the plan leaves the button to the human. Idea B needs a repair first: `funding_rate < 2 * usual` turns around when the usual rate is below 0, and then it refuses hours in which nobody is crowded. `funding_rate < max(2 * usual, 0.0001)` doesn't.
 - Consequences:
   - The app may ask Binance two more questions: 1-hour candles and settled funding rates, both only from 2027-01-01 on. Without a key, and nothing is saved (D-035).
