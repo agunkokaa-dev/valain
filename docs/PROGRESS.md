@@ -15,6 +15,30 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 
 ---
 
+## 2026-12-30: L.2 and L.6 to L.9, the forward test (Claude Code, with subagents)
+- Did: goals 1 and 2 of the human's plan "Forward test plan (L.2)". The human said yes to its five questions (D-046). Three commands for the human, and a list: lock a strategy before its days exist, download the days when they are over, replay them once
+  - L.6 `docs/spec/forward-rule.md`: the study of the pass mark. The design was committed (`568684b`) before the first result
+  - L.7 `holdout.py`: the closed year ends on 2026-12-31. Later days are for forward tests only, and the engine takes them only for one
+  - L.2 `registry/forward.py`, `docs/forward-tests.md`: lock, stop, list, and the public table of the fingerprints
+  - L.8 `data_guard/new_days.py`, and the service `new-days` in the compose file
+  - L.9 `validation/forward.py`: the replay, the answer and the report
+  - `docs/forward-steps.md`: the steps for the human. `docs/spec/forward.md`: the contract
+- Found by the study: **no mark is good enough in every case.** The plan's plain 2.5% lets a strategy with a small target and a wide stop pass by luck in up to 97 of 100 tests. The best one is 2.5%, at least 30 trades, and a result that also passes with one more full stop loss. It holds in 51 of 54 cases, and the worst is 5.8%
+- Changed in the plan, to fit the rules of this project: listed in D-046
+- Proof, for each "Done when":
+  - L.2: `test_what_a_lock_is_refused_for`, `test_at_most_two_real_tests_start_in_2027`, `test_the_last_second_before_the_first_day`
+  - L.7: `test_holdout.py`, `test_engine.py`, `test_mcp_server.py`, and `test_work.py` for the app
+  - L.8: `test_new_days.py`. The engine's service mounts only the folder of the one test
+  - L.9: `test_forward_answer.py` with a made-up engine, `tests/integration/test_forward.py` with the pinned Freqtrade: a planted edge meets every check, a strategy without skill doesn't, a second run gives the same answer, and the candles before the first day are enough
+  - All together: `test_forward_whole.py`, from the lock to the answer through the human's own commands
+  - On GitHub, for commit `0b7426d`: all 912 unit tests and all 86 integration tests pass, 2 skipped. Ruff and mypy are clean
+- Review by two fresh agents: 18 points, all fixed. The worst: a test could be stopped after its result was seen; the replay didn't look whether the data had the locked days; files that lay in the download folder before would have been frozen; a missing line end refused a lock without saying so; a lock took a market list without the coins, which would have shown only after 12 months
+- Found by the integration tests: on Linux Freqtrade couldn't open a snapshot of new days, because it kept the rights of a temporary folder. Every forward test on Linux or WSL would have failed at its replay. Fixed, and tested with the real Freqtrade
+- Not checked: **a real download.** No Docker runs on this PC now, and the days don't exist yet. The rehearsal is the first true one
+- Status: Done, all five. The human chose the mark the same day: 2.5%, at least 30 trades, and one more full stop loss (`test_the_mark_is_the_one_that_the_human_chose`)
+- Decisions: D-046
+- Next: the human follows `docs/forward-steps.md` before 2027-02-01: choose the one value of slow_breakout, run its practice backtest, lock the rehearsal and push its fingerprint. L.10 comes in March 2027. P10.8 and P10.32 no longer wait for L.7 and L.8
+
 ## 2026-12-30: P10.29, put together with P10.26 to P10.28 and the Market briefing (Claude, cloud)
 - Did: took `main` into the branch of P10.29, with #80, #81 and #83 in it. Only PROGRESS, TASKS and DECISIONS clashed, because both sides had added their newest entry at the same place. All entries of both sides are kept, the decisions and tasks in the order of their numbers. No line of code was changed by hand
 - Proof: on the result, ruff and mypy are clean and all unit tests pass: 700 passed, 1 skipped. Among them are the checks of the Backtest page of both sides
@@ -89,6 +113,14 @@ One entry per work session, **newest at the top**. Keep each entry short. It is 
 - Status: Done
 - Decisions: D-043 (Proposed): the four questions of the plan, built as the plan advises. One line of D-035 changes with it
 - Next: the human answers D-043, presses "Test the locks" on the PC and tries the chat. Goal 4 of the plan, building rules without an agent, comes later
+
+## 2026-12-28: no task: review of the agent panel plan, and a design system (Claude Code)
+- Did: reviewed the plan to put Claude Code beside the backtest, and wrote the design system "Valain" from the app's own stylesheet and the human's sketch: https://claude.ai/artifact/G9J6gAnDkX9j1SCaMZeUKA (private). No code changed
+- Proof: Claude Code 2.1.358, started with `--tools ""`, `--strict-mcp-config`, `--setting-sources ""` and only the reading tools allowed, had exactly the six reading tools of our server and nothing else. One short message, on the demo project. Not tested: a message that tries to break out, the chat inside the app, and going on with an old chat
+- Found: the plan changes more than D-035. The checks before a run sit in `create()` of `mcp_server/server.py`, so a Run button needs them in a shared place. The chat also sends text off this PC (CLAUDE.md §9), and this repo is public
+- Status: nothing decided or built
+- Decisions: none. A new one (D-043) and tasks wait for the human
+- Next: the human decides on the plan
 
 ## 2026-12-28: P10.25, movement, playing it again, and the way to 3D (Claude Code)
 - Did: the human missed four things of the prototype. The account can be played again day by day beside the chart (before, a replay went through the five steps of a backtest in half a second). Research says at its top whether the strategy has a 3D picture, and goes to one. Figures, bars, dots, scores, test windows and the 3D hills move, in the new `motion.mjs`. Backtest says whether a run goes on now, and goes to it. In the app only `static/` changed: no new address and no package

@@ -204,6 +204,12 @@ def losing_streak(trades: Sequence[Repriced], s: Strategy) -> int:
     return longest
 
 
+def full_stop(t: Trade, s: Strategy) -> float:
+    """What this trade loses in USDT if it hits its stop: the way to it and both fees."""
+    stop, _ = levels(t, s)
+    return t.amount * (abs(t.open_price - stop) + t.open_price * t.fee_open + stop * t.fee_close)
+
+
 def all_stops(trades: Sequence[Repriced], s: Strategy, config: Config) -> dict[str, Any]:
     """The most that would have been lost if every trade open at one time had hit its stop: the way
     to the stop and both fees."""
@@ -211,10 +217,7 @@ def all_stops(trades: Sequence[Repriced], s: Strategy, config: Config) -> dict[s
     changes = []
     for r in trades:
         t = r.trade
-        stop, _ = levels(t, s)
-        loss = t.amount * (
-            abs(t.open_price - stop) + t.open_price * t.fee_open + stop * t.fee_close
-        )
+        loss = full_stop(t, s)
         end = t.close_time + candle if _inside(t, s) else t.close_time
         # What ends at an open is over when the next trade starts there, so it comes first.
         changes += [(end, 0, -loss, -1), (t.open_time, 1, loss, 1)]

@@ -27,6 +27,21 @@ def test_plan_keeps_all_monthly_and_daily_zips() -> None:
     ]
 
 
+def test_no_file_from_2027_on_is_downloaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-036: those days are for forward tests only."""
+    names = ("2025-01.zip", "2026-12.zip", "2027-01.zip", "2028-03.zip")
+    days = ("2026-12-31.zip", "2027-01-01.zip")
+    there = {"monthly": [K + n for n in names], "daily": [D + d for d in days]}
+    monkeypatch.setattr(vision, "DATASETS", [("klines", "1h")])
+    monkeypatch.setattr(vision, "list_keys", lambda prefix: there[prefix.split("/")[3]])
+    asked: list[str] = []
+    monkeypatch.setattr(vision, "download_one", lambda key, _: asked.append(key) or "new")
+    assert vision.main(["--out", str(tmp_path), "--workers", "1", "BTCUSDT"]) == 0
+    assert asked == [D + "2026-12-31.zip", K + "2025-01.zip", K + "2026-12.zip"]
+
+
 def test_month_rejects_unknown_key() -> None:
     with pytest.raises(ValueError):
         vision.month("data/futures/um/monthly/klines/BTCUSDT/1h/readme.zip")

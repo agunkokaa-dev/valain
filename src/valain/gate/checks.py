@@ -67,7 +67,11 @@ def period(first: str, last: str) -> Timerange:
     except ValueError as e:
         raise Refused(f"dates look like 2024-01-31: {e}", "days") from e
     if b >= HOLDOUT_START:
-        raise Refused(f"days from {HOLDOUT_START:%Y-%m-%d} on are the holdout: off limits", "days")
+        raise Refused(
+            f"days from {HOLDOUT_START:%Y-%m-%d} on are off limits: first the holdout, then days "
+            "for forward tests only",
+            "days",
+        )
     if b < a:
         raise Refused(f"the last day {last} is before the first day {first}", "days")
     return Timerange(a, b + DAY)
@@ -106,7 +110,7 @@ def covered(
 
 
 def snapshots(home: Path) -> dict[str, dict[str, Any]]:
-    """The records of all frozen snapshots, newest first."""
+    """The records of all frozen snapshots, newest first. Never one of a forward test (L.7)."""
     files = sorted(
         (home / "data" / "snapshots").glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True
     )
@@ -117,7 +121,7 @@ def snapshots(home: Path) -> dict[str, dict[str, Any]]:
             found[f.stem]["pairs"]
         except (ValueError, TypeError, KeyError) as e:
             raise Refused(f"{f} is not the record of a snapshot: {e!r}", "data") from e
-    return found
+    return {name: record for name, record in found.items() if "forward" not in record}
 
 
 def not_ready(home: Path, coins: Mapping[str, Sequence[Period]]) -> set[str]:

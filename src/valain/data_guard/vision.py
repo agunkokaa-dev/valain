@@ -3,6 +3,7 @@
 For the user's personal, non-commercial use only: the archive is licensed CC BY-NC-SA 4.0 (Rule
 D5, D-009). Never ship, host or redistribute these files.
 
+Only files up to the end of the holdout: later days are for forward tests only (D-036).
 Files are stored exactly as published (zip + .CHECKSUM), each verified against Binance's
 SHA-256. Monthly and daily files overlap on purpose; P1.4 merges and compares them.
 Ghost candles and ghost funding are kept: judging them is the audit's job (P1.4).
@@ -20,6 +21,8 @@ import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from valain.data_guard.holdout import HOLDOUT_END
 
 LIST_URL = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 FILE_URL = "https://data.binance.vision/"
@@ -142,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "NOTICE.txt").write_text(NOTICE)
     for symbol in args.symbols:
-        keys = plan_symbol(symbol)
+        keys = [k for k in plan_symbol(symbol) if month(k) < f"{HOLDOUT_END:%Y-%m}"]
         with ThreadPoolExecutor(args.workers) as ex:
             done = Counter(ex.map(lambda k: download_one(k, out), keys))
         print(f"{symbol}: {len(keys)} files, {dict(done)}", flush=True)

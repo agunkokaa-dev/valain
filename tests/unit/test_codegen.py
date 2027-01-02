@@ -2,12 +2,13 @@
 
 import ast
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from test_dsl_parser import EXAMPLES, strategy
 
-from valain.dsl.codegen import class_name, generate, is_compiled, write
+from valain.dsl.codegen import class_name, generate, is_compiled, lead, write
 from valain.dsl.parser import MAX_DEPTH, DslError, parse
 
 
@@ -66,6 +67,21 @@ def test_after_a_second_launch_all_values_warm_up_again() -> None:
 )
 def test_warm_up_covers_the_1h_candles_and_funding(source: str, candles: int) -> None:
     assert attributes(generate(parse(source)))["startup_candle_count"] == str(candles)
+
+
+def test_how_long_before_its_first_day_a_strategy_needs_candles() -> None:
+    """For a forward test (L.2). In hours; the market impact always needs a day."""
+    for source, hours in (
+        (strategy("close > open"), 24),
+        (strategy("close > sma(close, 100)"), 100),
+        (strategy("close > sma(close, 100) and funding_rate > 0"), 108),
+        (strategy("close > sma(close, 100)", tf="5m"), 24),
+        (strategy("close > sma(close, 1200)", tf="5m"), 100),
+        # As after a second launch: 100 candles of 5m, 200 hours for the average, 2 for the delay
+        (strategy("sma(close, 120) > sma(close@1h, 200)", tf="5m"), 10 + 202),
+        (strategy("close@1h > sma(close, 300) and funding_rate > 0", tf="5m"), 25 + 8),
+    ):
+        assert lead(parse(source)) == timedelta(hours=hours)
 
 
 @pytest.mark.parametrize(

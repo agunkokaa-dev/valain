@@ -16,7 +16,7 @@ from threading import Event, Thread
 from typing import Any
 
 import pytest
-from futures_data import clean
+from futures_data import clean, forward_snapshot
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from test_verdict import DAY, STRATEGY, Scripted
@@ -724,6 +724,27 @@ def test_a_job_without_a_result_says_why(home: Path, monkeypatch: pytest.MonkeyP
     talk(create(home, Nothing()), script)
 
 
+def test_the_snapshot_of_a_forward_test_is_never_listed_or_taken(tmp_path: Path) -> None:
+    project(tmp_path, "A")
+    folder = tmp_path / "data" / "snapshots"
+    (old,) = (p.stem for p in folder.glob("*.json"))
+    new = forward_snapshot(folder, "A", 3).name
+
+    async def script(call: Call) -> None:
+        ok, text = await call("list_data")
+        assert ok and old in text and new not in text and "2027" not in text
+        for tool, more in (
+            ("start_backtest", DAYS),
+            ("start_hyperopt", DAYS),
+            ("start_verdict", {}),
+        ):
+            ok, text = await call(tool, **{**RUN, "snapshot_name": new}, **more)
+            assert not ok and f"there is no snapshot '{new}'" in text
+
+    talk(create(tmp_path, Scripted()), script)
+    assert not (tmp_path / "registry").exists() and not files.numbers(tmp_path)
+
+
 def _short_windows(period: Timerange, train: object, *_: object) -> tuple[verdict.Window, ...]:
     border = period.start + (train if isinstance(train, int) else 35) * DAY
     return (verdict.Window(Timerange(period.start, border), Timerange(border, period.end)),)
@@ -741,8 +762,11 @@ def test_mistakes_are_explained_and_are_no_trials(home: Path) -> None:
             ("compile_strategy", {"source": long_name}, "longer than 60 letters"),
             ("start_backtest", {**RUN, **DAYS, "source": "dsl 1"}, "can't be used: line 1"),
             ("start_backtest", {**RUN, **DAYS, "snapshot_name": "../raw"}, "no snapshot '../raw'"),
-            ("start_backtest", {**RUN, **DAYS, "last_day": "2026-01-01"}, "holdout: off limits"),
-            ("start_backtest", {**RUN, **DAYS, "last_day": "9999-12-31"}, "holdout: off limits"),
+            *(
+                (tool, {**RUN, **DAYS, "last_day": day}, "off limits: first the holdout, then")
+                for tool in ("start_backtest", "start_hyperopt")
+                for day in ("2026-01-01", "2026-12-31", "2027-01-01", "9999-12-31")
+            ),
             ("start_backtest", {**RUN, **DAYS, "last_day": "soon"}, "dates look like 2024-01-31"),
             ("start_backtest", {**RUN, **DAYS, "last_day": "2025-09-01"}, "before the first day"),
             ("start_backtest", {**RUN, **DAYS, "stake": 5}, "no argument ['stake'], only ["),

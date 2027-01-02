@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 import uvicorn
+from test_forward import LOCKED, by_hand, rehearsal
 
 from valain.app import server
 from valain.registry.backup import COPY, Backup, back_up
@@ -515,3 +516,21 @@ def test_the_app_starts_a_run_only_through_the_gate() -> None:
                     assert not name.startswith("valain.app"), (path, name)
     assert asked == {"home", "backtest"}
     assert made == {"app/server.py", "mcp_server/server.py"}
+
+
+def test_copying_the_forward_tests_loads_nothing_that_runs_or_judges(tmp_path: Path) -> None:
+    """D-035, L.2. Their record needs the strategy language and the closed days, no more."""
+    log = by_hand(tmp_path / "registry" / "forward.jsonl", ("lock", rehearsal(), LOCKED))
+    code = (
+        "import sys, valain.app.server; from pathlib import Path; before = {*sys.modules}; "
+        "from valain.registry.backup import back_up; "
+        "held, problems = back_up(*map(Path, sys.argv[1:])); assert not problems, problems; "
+        "assert held['forward.jsonl'][0] == 1; "
+        "print(*(m for m in {*sys.modules} - before if 'valain.' in m))"
+    )
+    args = [sys.executable, "-c", code, str(log.path.parent), str(tmp_path)]
+    ran = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    loaded = {*ran.stdout.split()}
+    assert "valain.registry.forward" in loaded, ran.stderr
+    rest = {m for m in loaded if not m.startswith(("valain.registry", "valain.dsl"))}
+    assert rest <= {f"valain.data_guard.{m}" for m in ("holdout", "universe", "dataset_hash")}

@@ -34,7 +34,7 @@ from valain.registry.trials import GENESIS, Log, Registry, busy, locked
 # In the chosen folder. With a name of its own, a copy can't land in the registry/ of a project.
 COPY = Path("valain-backup", "registry")
 # A cloud program may leave files of its own beside a copy, such as trials-MYPC.jsonl
-LOGS = ("ideas.jsonl", "*/trials.jsonl", "*/bias.jsonl")
+LOGS = ("ideas.jsonl", "forward.jsonl", "*/trials.jsonl", "*/bias.jsonl")
 # By folder of the project. Pages (.html) stay out: they are large, and the JSON has every number
 JOBS, ROUNDS = "build/jobs", "reports/rounds"
 RESULTS = {
@@ -42,6 +42,8 @@ RESULTS = {
     "reports/practice": ("*.json",),
     ROUNDS: ("*.md",),
     "reports/verdicts": ("*.json", "*.md"),
+    "reports/forward": ("*.json", "*.md"),
+    "registry/forward": ("*.json",),  # the market lists and margin tables of the locks
 }
 NAMED = 3  # files that a problem names, of all that have it
 RUNS = "a copy is still running. Try again in 10 minutes. If that doesn't help, start Valain again"
@@ -140,6 +142,11 @@ def _result(raw: bytes, target: Path, kind: str) -> bool:
 
 
 def _log(path: Path) -> Log:
+    if path.name.startswith("forward.jsonl"):
+        # Only now: its rules need the strategy language, which the app doesn't load at its start.
+        from valain.registry.forward import Forward
+
+        return Forward(path)
     return (Ideas if path.name.startswith("ideas.jsonl") else Registry)(path)
 
 

@@ -179,10 +179,17 @@ Decided by the human: D-035, and D-037 for the runs. P10.9 and P10.33 are planne
 
 ## L: Later (only after "go" in V.8)
 
+The forward test (L.2, L.6 to L.10) doesn't wait for V.8: D-046. The human runs every command of it, no agent does.
+
 | ID | Task | Status | Owner | Depends on | Layer | Notes |
 |---|---|---|---|---|---|---|
 | L.1 | Holdout vault: encrypt the holdout, open it once on `--go` | After go | | P2.5, V.8 | L5 | |
-| L.2 | Forward-test registry: register a test before it starts | After go | | P3.3, V.8 | L5 | The only thing that can make a result final (D-034) |
+| L.2 | Forward-test registry: lock a test before it starts | Done | Claude Code 2026-12-30 | P3.3, D-046 | L5 | The only thing that can make a result final (D-034). Moved before V.8 by the human (D-046). Done when: a lock is refused if its first day has begun, a value is still open, it needs candles from 2026, or it is one real test too many. `registry/forward.py`, docs/spec/forward.md |
 | L.3 | Certificate and public verification page | After go | | P7.4, V.8 | L5 | |
 | L.4 | Hosted certification on licensed data | After go | | V.6, V.8 | — | Revenue track |
 | L.5 | Own vectorised engine for CPCV, if Freqtrade is too slow | After go | | P3.1 | L4 | Plugs into the engine adapter |
+| L.6 | Study: the pass mark of a real 12-month test, and the fewest trades that count. Simulation only | Done | Claude Code 2026-12-30 | P7.10, D-046 | L4 | Done when: the design is committed before any result, the share of lucky PASSes is written down for every case, and the human has chosen the mark. docs/spec/forward-rule.md. The human chose 2.5%, 30 trades and one more full stop loss |
+| L.7 | The closed year ends on 2026-12-31 in the code too | Done | Claude Code 2026-12-30 | D-036, D-046 | L1, L4 | Done when: every day of 2026 is still refused, data that mixes 2026 or earlier with 2027 is refused, and backtest, search and verdict refuse 2027 |
+| L.8 | New days: one command that downloads the days of a locked test into a folder of its own, checks and freezes them | Done | Claude Code 2026-12-30 | L.2, L.7 | L1 | Done when: a missing day or coin stops it with a clear message, and no file from 2026 is touched. The real download was never tried: the rehearsal is the first |
+| L.9 | Replay and answer: the locked strategy trades the frozen days once, and the answer follows the locked mark | Done | Claude Code 2026-12-30 | L.6, L.7, L.8 | L4 | Done when: it refuses before the last day is over, a second run gives the same answer, a planted edge is found, and a strategy without skill isn't |
+| L.10 | Forward test page: the lock, the days so far, the answer, and the list of all tests | To do | | L.9 | — | In March 2027, after the rehearsal. Done when: every number equals the saved record |

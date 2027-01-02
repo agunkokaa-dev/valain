@@ -20,6 +20,8 @@ def count_exams(trials: Iterable[Mapping[str, Any]], checks: Iterable[Mapping[st
     Runs from before D-033 have no name. Those that reach the exam days count as one exam as long
     as they follow each other as in a walk-forward: a test starts where its training ends, and the
     next search ends where that test ended. Anything else that reaches these days is a new one.
+
+    A run of a forward test is never an exam: it has only days after the holdout (forward.md §1).
     """
     started = [e["body"] for e in trials if e["event"] == "start"]
     named = {
@@ -30,7 +32,7 @@ def count_exams(trials: Iterable[Mapping[str, Any]], checks: Iterable[Mapping[st
     older, counted = 0, False
     before: tuple[str, str, str] = ("", "", "")  # snapshot, kind and end of the run before
     for b in started:
-        if "exam" in b or "first" in b:  # "first": a later epoch of the same search
+        if {"exam", "first", "forward"} & b.keys():  # "first": a later epoch of the same search
             continue
         kind, (start, end) = b["kind"], b["timerange"]
         joint, follows = (start, "hyperopt") if kind == "backtest" else (end, "backtest")

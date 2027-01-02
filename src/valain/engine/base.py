@@ -20,7 +20,7 @@ from itertools import zip_longest
 from pathlib import Path
 from typing import Any, final
 
-from valain.data_guard.holdout import EXAM_START, HOLDOUT_START
+from valain.data_guard.holdout import EXAM_START, HOLDOUT_END, HOLDOUT_START
 from valain.data_guard.snapshot import verify_snapshot
 from valain.data_guard.universe import universe
 from valain.dsl.codegen import is_compiled
@@ -160,6 +160,7 @@ class Engine(ABC):
         registry: Path,
         exam: str | None = None,
         idea: int | None = None,
+        forward: int | None = None,
     ) -> tuple[Result, Result]:
         """Backtest one strategy file on a verified snapshot. Raises ValueError on any breach.
 
@@ -170,9 +171,11 @@ class Engine(ABC):
         exam: the name of the exam that this run belongs to. Without one, the exam days of real
         data are refused (D-033).
         idea: the number of the saved idea that it tries, if any (P10.3). Only for the record.
+        forward: the number of the forward test that this run belongs to. Only with it, days after
+        the holdout are allowed, and then only those, on a snapshot frozen for forward tests (L.7).
         """
         log, trial = _checked_input(
-            "backtest", self._name(), strategy, config, timerange, registry, exam, idea
+            "backtest", self._name(), strategy, config, timerange, registry, exam, idea, forward
         )
         number = log.start(trial)
         try:
@@ -319,20 +322,36 @@ def _checked_input(
     registry: Path,
     exam: str | None,
     idea: int | None,
+    forward: int | None = None,
 ) -> tuple[Registry, dict[str, Any]]:
     """The log for this run and its start entry, or ValueError if a rule is broken."""
-    if not timerange.start < timerange.end <= HOLDOUT_START:
-        raise ValueError(f"{timerange} is empty or reaches into the holdout ({HOLDOUT_START})")
+    if forward is None:
+        if not timerange.start < timerange.end <= HOLDOUT_START:
+            raise ValueError(
+                f"{timerange} is empty or reaches into the holdout ({HOLDOUT_START}) or beyond it"
+            )
+    elif exam is not None:
+        raise ValueError("a run can't belong to an exam and to a forward test")
+    elif not HOLDOUT_END <= timerange.start < timerange.end:
+        raise ValueError(
+            f"{timerange} is empty or starts before {HOLDOUT_END}: a forward test has only the "
+            "days after the holdout (D-036)"
+        )
     if not strategy.is_file():
         raise ValueError(f"no strategy file at {strategy}")
     verify_snapshot(config.snapshot)
     check_config(config)
-    record = config.snapshot.with_name(f"{config.snapshot.name}.json")
-    starts, end = json.loads(record.read_text("utf-8"))["pairs"], f"{timerange.end:%Y-%m-%d %H:%M}"
+    record = _record(config.snapshot.with_name(f"{config.snapshot.name}.json"))
+    if ("forward" in record) != (forward is not None):
+        raise ValueError(
+            f"snapshot {config.snapshot.name} is {'' if 'forward' in record else 'not '}one of "
+            f"forward tests, and this run has forward={forward}"
+        )
+    starts, end = record["pairs"], f"{timerange.end:%Y-%m-%d %H:%M}"
     if late := [f"{p} (starts {starts[p]})" for p in config.pairs if starts[p] >= end]:
         raise ValueError(f"{', '.join(late)} has no data in these days")  # or it would be skipped
     real = is_real(config.snapshot)
-    if real and exam is None and timerange.end > EXAM_START:
+    if real and exam is None and forward is None and timerange.end > EXAM_START:
         raise ValueError(
             f"{timerange} reaches into the exam days (from {EXAM_START:%Y-%m-%d} on), and this run "
             "belongs to no exam (D-033)"
@@ -353,6 +372,7 @@ def _checked_input(
         "timerange": [_iso(timerange.start), _iso(timerange.end)],
         **({} if exam is None else {"exam": exam}),
         **({} if idea is None else {"idea": idea}),
+        **({} if forward is None else {"forward": forward}),
     }
     folder = log_folder(registry, config.snapshot)
     checks = Registry(folder / "bias.jsonl")

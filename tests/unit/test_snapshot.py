@@ -41,6 +41,25 @@ def test_freeze_trims_splits_and_names_the_folder_by_its_hash(tmp_path: Path, ra
     assert len(list((tmp_path / "snapshots").iterdir())) == 2
 
 
+def test_the_record_is_written_letter_by_letter(tmp_path: Path, raw: Path) -> None:
+    """The forward tests share this code (L.8), and must not change what is written here."""
+    path = raw / "futures" / f"{P}-5m-futures.feather"
+    write(path, read(path).filter(pl.col("date") != FIRST + 20 * H))
+    for made_up, more in ((False, ""), (True, ',\n  "made_up": true')):
+        snap = freeze(
+            raw, ["XYZUSDT"], tmp_path / str(made_up), tmp_path / f"cut{made_up}", made_up
+        )
+        late = dataset_hash(tmp_path / f"cut{made_up}" / snap.name)
+        assert snap.with_name(f"{snap.name}.json").read_bytes().decode() == (
+            f'{{\n  "snapshot": "{snap.name}",\n  "holdout": "{late}",\n'
+            '  "holdout_start": "2026-01-01 00:00",\n  "hash_scheme": "valain-dataset-v1",\n'
+            '  "pairs": {\n    "XYZUSDT": "2025-12-30 09:00"\n  },\n'
+            '  "warnings": {\n    "XYZUSDT": [\n      {\n        "dataset": "candles 5m",\n'
+            '        "check": "gap (missing candles)",\n        "rows": 1\n      }\n    ]\n  }'
+            f"{more}\n}}\n"
+        )
+
+
 def test_an_interrupted_freeze_can_be_repeated(
     tmp_path: Path, raw: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -92,6 +111,19 @@ def test_holdout_cut_matches_the_hash_recorded_at_the_freeze(tmp_path: Path, raw
     assert dataset_hash(tmp_path / "vault" / snap.name) == doc["holdout"]
     with pytest.raises(FileExistsError):
         freeze(raw, ["XYZUSDT"], tmp_path / "snapshots", cut_holdout=tmp_path / "vault")
+
+
+def test_days_from_2027_on_in_the_download_change_nothing(tmp_path: Path, raw: Path) -> None:
+    snap = freeze(raw, ["XYZUSDT"], tmp_path / "snapshots")
+    record = snap.with_name(f"{snap.name}.json")
+    before = record.read_bytes()
+    record.unlink()  # so that it is written again
+    later = clean(tmp_path / "later", P, days=2, start=START + 365 * 24 * H)
+    for file in later.iterdir():
+        path = raw / "futures" / file.name
+        write(path, pl.concat([read(path), read(file)]))
+    assert freeze(raw, ["XYZUSDT"], tmp_path / "snapshots") == snap
+    assert record.read_bytes() == before  # with the hash of the holdout in it
 
 
 def test_raw_data_changed_after_the_freeze_is_refused(tmp_path: Path, raw: Path) -> None:

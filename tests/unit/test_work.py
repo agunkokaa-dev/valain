@@ -128,8 +128,10 @@ def test_exam_days_and_the_holdout_are_refused(
     """Made-up prices in a snapshot that says it is real: 61 practice days for A, none for C."""
     real(tmp_path / "home", monkeypatch)
     home, engine = tmp_path / "home", Scripted()
+    later = {"snapshot": "f", "pairs": {"AUSDT": "2027-02-01 00:00"}, "forward": True}
+    (home / "data" / "snapshots" / "f.json").write_text(json.dumps(later))
     with served(home, door=door(engine)) as site:
-        (snapshot,) = look(site, "/api/work")["snapshots"]
+        (snapshot,) = look(site, "/api/work")["snapshots"]  # never one of a forward test (L.7)
         a, c = snapshot["coins"]
         assert (a["first"], a["last"], a["why"]) == ("2023-11-01", "2023-12-31", "")
         assert c["why"] == "no practice days" and not snapshot["made_up"]
@@ -137,7 +139,8 @@ def test_exam_days_and_the_holdout_are_refused(
         for more, why in (
             ({"last_day": "2024-01-01"}, "2024-01-01 to 2025-12-31 are exam days: off limits"),
             ({"first_day": "2024-01-02", "last_day": "2024-01-20"}, "are exam days"),
-            ({"last_day": "2026-01-01"}, "are the holdout: off limits"),
+            ({"last_day": "2026-01-01"}, "off limits: first the holdout, then days for forward"),
+            ({"last_day": "2027-01-01"}, "off limits: first the holdout, then days for forward"),
             ({"pairs": ["CUSDT"]}, "CUSDT has data from 2024-01-10"),
             ({"first_day": "2023-10-31"}, "AUSDT has data from 2023-11-01"),
         ):

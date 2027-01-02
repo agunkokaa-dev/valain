@@ -41,7 +41,9 @@ Two sources, both read-only lookups. No data is stored in this repo, and archive
 
 ## 3. Raw download with Freqtrade (P1.2)
 
-- Command: `make ft-download`, which runs `freqtrade download-data --config /ft/config/binance-futures.json --datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901- -t 1m 5m 1h` in the `download` compose service. That service is the only one that mounts `data/raw` (writable) and mounts no snapshots or holdout.
+- Command: `make ft-download`, which runs `freqtrade download-data --config /ft/config/binance-futures.json --datadir /ft/raw/binance --include-inactive-pairs --timerange 20190901-20270101 -t 1m 5m 1h` in the `download` compose service. That service is the only one that mounts `data/raw` (writable) and mounts no snapshots or holdout.
+- The days of a forward test come in another way: the service `new-days` writes them into `data/forward/<number>/` and never sees `data/raw` ([forward.md](forward.md) §3).
+- The end date (since L.7) isn't exact: Freqtrade asks for whole blocks, so the last one can bring rows of 2027 along. The split drops them (§10).
 - Output: `data/raw/binance/futures/<PAIR>-<tf>-{futures,mark,funding_rate}.feather`. Freqtrade stores mark price and funding at 1h, its funding timeframe for Binance.
 - Run on 2026-12-13, Freqtrade 2026.11: 41 minutes, 224 MB, exit 0. Log: `reports/p1.2-download-20261213.log` (local only).
 
@@ -67,7 +69,7 @@ Two sources, both read-only lookups. No data is stored in this repo, and archive
 
 Personal, non-commercial use only (Rule D5, CC BY-NC-SA 4.0). Never ship, host or redistribute these files.
 
-- Command: `make vision-download`, which runs `python -m valain.data_guard.vision --out data/raw/binance_vision <symbols>`. Pure stdlib, no new dependency.
+- Command: `make vision-download`, which runs `python -m valain.data_guard.vision --out data/raw/binance_vision <symbols>`. No new dependency. Files from 2027 on are left out (D-036).
 - Datasets: `klines` 1m / 5m / 1h, `markPriceKlines` 1h, `fundingRate` (monthly only, the archive has no daily funding files).
 - Layout: `data/raw/binance_vision/futures/um/{monthly,daily}/<dataset>/<SYMBOL>/[<tf>/]<file>.zip`, each next to its `.CHECKSUM`, plus `NOTICE.txt` with the licence.
 - Integrity: every zip is checked against Binance's SHA-256 `.CHECKSUM` before it is kept; it is written to `.part` and renamed, so an interrupted run leaves no half file. A rerun skips files whose hash already matches, and replaces one that changed upstream.
@@ -224,27 +226,28 @@ So one changed candle, a renamed, added or removed file, or a file in another fo
 
 ## 10. Holdout split (P2.5)
 
-- **Split date: 2026-01-01 00:00 UTC** (D-011), one date for every pair. A row whose time is before it is research data; a row at or after it is holdout. The last research candle is the one that opens just before midnight, and it closes at the split. The funding event at 00:00 is holdout. Decided since: the holdout ends on 2026-12-31 (D-036). The code doesn't know that end yet and refuses every later day too.
-- Code: `src/valain/data_guard/holdout.py`. The date is a constant, so no command can move it.
-  - `split_folder(src, research, holdout)` cuts every file in two. Both target folders must be new, so a holdout is never overwritten. They get their final names only when everything is written; a crash leaves `*.part` folders.
-  - `check_no_holdout(datadir)` raises if any file has a row from the holdout period. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.
-- **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build and fixtures. `test_freqtrade_never_mounts_the_holdout_or_any_real_data` locks that list.
+- **The holdout is the year 2026:** from 2026-01-01 00:00 UTC (D-011) until 2027-01-01 00:00 UTC (D-036), the same for every pair. A row before it is research data. A row after it is neither: those days are for watching live and for forward tests only ([forward.md](forward.md) §1). The last research candle is the one that opens just before midnight, and it closes at the split. The funding event at 00:00 is holdout.
+- Code: `src/valain/data_guard/holdout.py`. Both dates are constants, so no command can move them.
+  - `split_folder(src, research, holdout)` cuts every file in two and leaves out the days after the holdout. Both target folders must be new, so a holdout is never overwritten. They get their final names only when everything is written; a crash leaves `*.part` folders.
+  - `check_no_holdout(datadir)` raises if any file has a row from the holdout period, or if the folder has days from before and from after it, also in different files. It also refuses what it can't check: files other than Feather, rows without a date, links, and the holdout folder itself. P2.6 and the engine adapter (P3.1) must call it on every `--datadir` before Freqtrade runs.
+- **Freqtrade can't reach the holdout:** the `freqtrade` service mounts only config, build and fixtures, and `new-days` only config and one folder of `data/forward`. `test_freqtrade_never_mounts_the_holdout_or_any_real_data` locks that list.
 - **The real holdout isn't cut yet.** It is cut once, from the same input as the frozen snapshot (P2.6). Rule D2 lets no code touch `data/holdout/` before the vault (L.1) exists, so the human runs that command.
 - **`data/raw` still holds the holdout period.** Freqtrade never sees it (Rule D1). Research must use snapshots only; `data/raw` is for the L1 data checks, never for looking at prices to design a strategy. Agents never open it, and only the human runs the L1 tools (Rule D2, D-029).
 
-Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all 15 files the two halves add up exactly to the original, the research half passes `check_no_holdout`, and the unsplit folder is refused. Research data left: BTC 3.3 M, SOL 2.8 M and WIF 1.0 M 1m candles.
+Checked on Freqtrade's download (2026-12-22, 3 s, in a temporary folder): in all 15 files the two halves add up exactly to the original (it had no day of 2027), the research half passes `check_no_holdout`, and the unsplit folder is refused. Research data left: BTC 3.3 M, SOL 2.8 M and WIF 1.0 M 1m candles.
 
 ## 11. Frozen snapshot (P2.6)
 
 - Command: `make snapshot`, which runs `python -m valain.data_guard.snapshot --raw data/raw/binance --snapshots data/snapshots <symbols>`. Code: `freeze()` and `verify_snapshot()` in `src/valain/data_guard/snapshot.py`.
 - Steps, all in a temporary folder until the end:
   1. **Trim** each pair to start at its first mark-price candle, because Freqtrade silently drops funding before it (§6). For BTC that is 2019-12-23 11:00.
-  2. **Split** at the holdout date (§10).
+  2. **Split** at the holdout dates (§10).
   3. **Quality checks** (§7) on the research half. Any ERROR stops the freeze, and so does a pair without data (Rule D4).
   4. **Hash** (§9) and store as `data/snapshots/<hash>/futures/*.feather`.
-- Only the engine adapter hands it to Freqtrade, mounted read-only for one run. The compose service for tests doesn't have it, and the one for downloads only runs `download-data`. So no command in this repo starts a backtest on real data that is missing from the registry (P8.2).
+- Only the engine adapter hands it to Freqtrade, mounted read-only for one run. The compose service for tests doesn't have it, and the two for downloads (`download`, `new-days`) only run `download-data`. So no command in this repo starts a backtest on real data that is missing from the registry (P8.2).
 - **The record** `data/snapshots/<hash>.json` sits next to the folder: the snapshot and holdout hashes, holdout date, hash scheme, each pair's start, and the quality warnings.
 - **Made-up data** is frozen with `freeze(..., made_up=True)`, which writes `"made_up": true` into the record. Every other snapshot counts as real, wherever it lies, so its runs go to `registry/main/` of the project folder that holds it (P7.4, D-028).
+- **The snapshot of a forward test** has only days from 2027 on, and `"forward": true` in its record ([forward.md](forward.md) §3). The engine takes it only for the run of a forward test. `python -m valain.data_guard.new_days` makes it, from `data/forward/<number>/`. `make snapshot` never makes one, `make listing` never takes one, and the MCP server neither lists nor takes one.
 - **Freezing again** from the same download gives the same hash and changes nothing. `verify_snapshot()` recomputes the hash and checks for holdout rows. The engine adapter (P3.1) must call it before every run and accept no other `--datadir`.
 - The funding-events table (§8) isn't stored; the cost overlay builds it from the snapshot's funding file.
 
@@ -316,7 +319,7 @@ Freqtrade trades only pairs that are in Binance's market list and in its own mar
 make listing
 ```
 
-It is the last step of `make data`, and takes the newest snapshot. For the snapshot of §12 it is this command:
+It is the last step of `make data`, and takes the newest snapshot that isn't one of a forward test. For the snapshot of §12 it is this command:
 
 ```bash
 uv run python -m valain.data_guard.listing --snapshot data/snapshots/e54bb92606af25c02d7115c5172adf8719054db153a54f94b01b2fb70ae51f06 --markets data/markets

@@ -14,11 +14,12 @@ for epoch in engine.hyperopt(strategy, config, timerange, registry, epochs, seed
 - `tests/fixtures/fake_engine.py`: a fake engine for tests; it returns the trades it is given.
 
 **Checked before every run, whatever the engine.** Any breach raises `ValueError`:
-- The snapshot is unchanged and has no holdout rows (`verify_snapshot`, Rules D1–D3).
+- The snapshot is unchanged and has no holdout rows, nor days from before and after the holdout together (`verify_snapshot`, Rules D1–D3).
 - Every pair is in the snapshot, and none is given twice. Freqtrade would skip a missing pair without an error.
 - There is at least one trade slot, the wallet and the stake are more than 0, and the stake is at most 99% of the wallet: Freqtrade keeps 1% back.
 - Real data (every snapshot that wasn't frozen as made up) is logged only in the registry of the project folder that holds it.
 - The time range is not empty and ends no later than the holdout date. On a real snapshot it ends no later than the practice days (2023-12-31), unless the caller names the exam that the run belongs to (`exam=`, D-033). The name goes into the registry.
+- **Days from 2027 on are for forward tests only** (L.7, `docs/spec/forward.md` §1). `run(..., forward=N)` names the test. Then the time range starts on 2027-01-01 or later, and the snapshot is one that was frozen for forward tests. Without `forward` such a snapshot is refused. An exam can't be a forward test, and `hyperopt()` and `check_bias()` can't name one. The number goes into the registry. Only the command that replays a locked test names one (`validation/forward.py`, L.9).
 - The strategy file exists.
 - The bias gates haven't blocked it. On a real snapshot it must also have passed them (next section).
 - On a real snapshot, the file is exactly what the compiler writes (Rules I3, I4). Edited and hand-written files are refused, also by `check_bias()`.
@@ -33,6 +34,12 @@ record; verdicts are computed from `trades`.
 Runs on real data go to `<registry>/main/trials.jsonl`, those on made-up data to `<registry>/dev/`. Failed and
 interrupted runs are logged too. Input refused before the engine starts isn't a trial. The log holds a hash
 of the trades, not the trades: the caller gets those in `Result`.
+
+## New days (L.8)
+
+`download_days(coins, first, last, folder)` downloads the days of a forward test into `folder/futures`. It is no run: it uses
+a compose service that can only run `download-data` and sees only that folder. Only `data_guard/new_days.py` calls it.
+Freqtrade ends without an error if a coin or a day is missing, so the caller checks the files (`docs/spec/forward.md` §3).
 
 ## Double fees (P5.2)
 

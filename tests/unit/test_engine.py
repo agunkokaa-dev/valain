@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from fake_engine import FakeEngine
-from futures_data import clean
+from futures_data import clean, forward_snapshot
 from test_dsl_parser import EXAMPLES
 
 from valain.costs.data import read
@@ -20,6 +20,7 @@ from valain.dsl.codegen import write
 from valain.dsl.parser import parse
 from valain.engine import base
 from valain.engine.base import BiasCheck, Config, Result, Timerange, Trade
+from valain.registry.exams import count_exams
 from valain.registry.trials import Registry
 
 D = datetime(2025, 12, 1, tzinfo=UTC)
@@ -308,6 +309,84 @@ def test_exam_days_of_real_data_need_an_exam(real: Config, config: Config, tmp_p
     logs = [Registry(registry / "main" / f"{n}.jsonl").verify() for n in ("bias", "trials")]
     names = [[e["body"].get("exam") for e in log if e["event"] == "start"] for log in logs]
     assert names == [[None, "first"], [None, "first", "first"]]
+
+
+LATER = datetime(2027, 1, 1, tzinfo=UTC)  # the first day after the holdout (D-036)
+
+
+@pytest.mark.parametrize("made_up", [True, False])
+def test_no_day_from_2026_on_without_a_forward_test(
+    real: Config, config: Config, tmp_path: Path, made_up: bool
+) -> None:
+    """Each border of the holdout, in every kind of run. Made-up data obeys the same rule."""
+    old = config if made_up else real
+    snapshot = forward_snapshot(old.snapshot.parent, "XYZ", 3, made_up)
+    strategy = write(parse(EXAMPLES["ema_cross"]), tmp_path)
+    engine, registry, minute = FakeEngine(TRADE), tmp_path / "registry", timedelta(minutes=1)
+    kinds = (engine.run, engine.check_bias, partial(engine.hyperopt, epochs=1, seed=1))
+
+    def refused(config: Config, days: Timerange, match: str) -> None:
+        for start_it in kinds:
+            for exam in (None, EXAM):
+                with pytest.raises(ValueError, match=match):
+                    start_it(strategy, config, days, registry, exam=exam)
+
+    for first in (datetime(2026, 1, 1, tzinfo=UTC), LATER - minute, LATER):
+        for start in (D, first):
+            for given in (old, replace(old, snapshot=snapshot)):
+                refused(given, Timerange(start, first + minute), "the holdout .* or beyond it")
+    refused(replace(old, snapshot=snapshot), RANGE, "is one of forward tests.* has forward=None")
+    assert engine.calls == [] and not registry.exists()
+    last = Timerange(D, datetime(2026, 1, 1, tzinfo=UTC))  # up to 2025-12-31 23:59
+    assert engine.check_bias(strategy, old, last, registry, EXAM) == ()
+    for start_it in (kinds[1], kinds[0]):
+        start_it(strategy, old, last, registry, exam=EXAM)
+
+
+def test_a_forward_test_has_only_its_own_days_and_snapshot(
+    config: Config, strategy: Path, tmp_path: Path
+) -> None:
+    later = replace(config, snapshot=forward_snapshot(config.snapshot.parent, "XYZ", 3))
+    engine, registry, minute = FakeEngine(), tmp_path / "registry", timedelta(minutes=1)
+    days = Timerange(LATER, LATER + DAY)
+    for given, at, number, exam, match in [
+        *(
+            (later, Timerange(start, LATER + DAY), 1, None, "starts before 2027-01-01")
+            for start in (D, datetime(2026, 1, 1, tzinfo=UTC) - minute, LATER - minute)
+        ),
+        (later, Timerange(LATER, LATER), 1, None, "is empty"),
+        (config, RANGE, 1, None, "starts before 2027-01-01"),  # research days
+        (config, days, 1, None, "is not one of forward tests.* has forward=1"),
+        (later, days, 1, EXAM, "to an exam and to a forward test"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            engine.run(strategy, given, at, registry, exam, forward=number)
+    for other in (engine.check_bias, partial(engine.hyperopt, epochs=1, seed=1)):
+        with pytest.raises(TypeError, match="forward"):  # they can't name one
+            other(strategy, later, days, registry, forward=1)
+    assert engine.calls == [] and not registry.exists()
+    engine.run(strategy, later, days, registry, forward=1)
+    engine.run(strategy, config, RANGE, registry)
+    assert [b.get("forward", "none") for b in bodies(strategy)[::2]] == [1, "none"]
+
+
+def test_a_forward_test_on_real_data_needs_the_compiler_and_the_gates(
+    real: Config, tmp_path: Path
+) -> None:
+    snapshot = forward_snapshot(real.snapshot.parent, "XYZ", 3, made_up=False)
+    strategy = write(parse(EXAMPLES["ema_cross"]), tmp_path)
+    engine, registry = FakeEngine(), tmp_path / "registry"
+    given = (strategy, replace(real, snapshot=snapshot), Timerange(LATER, LATER + DAY), registry)
+    with pytest.raises(ValueError, match="not passed the bias gates"):
+        engine.run(*given, forward=7)
+    engine.check_bias(strategy, real, RANGE, registry, EXAM)
+    engine.run(*given, forward=7)
+    log = Registry(registry / "main" / "trials.jsonl").verify()
+    assert log[0]["body"]["forward"] == 7 and "exam" not in log[0]["body"]
+    assert count_exams(log, []) == 0
+    strategy.write_text(strategy.read_text("utf-8") + "# edited", encoding="utf-8")
+    with pytest.raises(ValueError, match="not exactly what the compiler writes"):
+        engine.run(*given, forward=7)
 
 
 def test_real_snapshots_need_a_passed_check_and_are_logged_in_main(

@@ -1,4 +1,5 @@
-"""P8.2: no backtest runs without a registry entry, and the MCP server is the only way in."""
+"""P8.2: no backtest runs without a registry entry, and the MCP server is the only way in. The one
+exception is the human's command that replays a locked forward test (L.9)."""
 
 import ast
 import asyncio
@@ -190,8 +191,9 @@ def where(node: ast.AST, function: str = "<module>") -> Iterator[tuple[ast.AST, 
 
 def test_nothing_else_can_start_the_engine() -> None:
     """Only the adapter starts programs, and only the interface, which logs, calls the adapter.
-    Two other places start one: the runner, which does the jobs (P10.5), and Claude Code in the
-    app's chat, which can start nothing itself (P10.28)."""
+    Three other places start one: the runner, which does the jobs (P10.5), Claude Code in the app's
+    chat, which can start nothing itself (P10.28), and the lock of a forward test, which asks git
+    whether the code is committed (L.2)."""
     programs, adapters, inner, sdk = set(), set(), set(), set()
     for file, tree in parsed():
         for node in ast.walk(tree):
@@ -214,17 +216,20 @@ def test_nothing_else_can_start_the_engine() -> None:
                     sdk.add(file)
         for node, function in where(tree):
             if isinstance(node, ast.Attribute) and (
-                node.attr in ("_run", "_hyperopt", "_check_bias", "_started")
+                node.attr in ("_run", "_hyperopt", "_check_bias", "_started", "download_days")
                 or ast.unparse(node.value) == "subprocess"
             ):
                 inner.add((file, function, node.attr))
-    assert programs == {"engine/freqtrade_adapter.py", "jobs/start.py", "agent/claude.py"}
+    others = {"jobs/start.py", "agent/claude.py", "registry/forward.py"}
+    assert programs == {"engine/freqtrade_adapter.py", *others}
     assert PROGRAM == [sys.executable, "-m", "valain.jobs"]
     assert adapters == {"engine/__init__.py"}
     assert sdk == {"mcp_server/server.py"}
     base, adapter, runner = "engine/base.py", "engine/freqtrade_adapter.py", "jobs/start.py"
+    days = "download_days"  # it can only download (L.8), see the last test
     claude = "agent/claude.py"
     assert inner == {
+        *(("registry/forward.py", "git", name) for name in ("run", "CalledProcessError")),
         (base, "run", "_run"),
         (base, "hyperopt", "_hyperopt"),
         (base, "check_bias", "_check_bias"),
@@ -235,6 +240,9 @@ def test_nothing_else_can_start_the_engine() -> None:
         (adapter, "_started", "run"),  # removes the container
         *((adapter, "_started", constant) for constant in ("PIPE", "STDOUT", "DEVNULL")),
         (adapter, "<module>", "Popen"),  # the type of a field
+        *((adapter, days, name) for name in ("run", "DEVNULL")),
+        ("engine/__init__.py", days, days),
+        ("data_guard/new_days.py", "new_days", days),  # the command of the human, and no other
         # Asks Docker if it is there, and starts no container (P10.26)
         *((adapter, "ready", n) for n in ("run", "DEVNULL", "CREATE_NO_WINDOW", "TimeoutExpired")),
         *((runner, "start", name) for name in ("run", "DEVNULL")),
@@ -250,6 +258,24 @@ def test_nothing_else_can_start_the_engine() -> None:
     }
 
 
+def test_only_one_command_replays_a_forward_test() -> None:
+    """It takes nothing but the number of a locked test, and no tool, job or page reaches it."""
+    named, used = set(), set()
+    for file, tree in parsed():
+        for node, function in where(tree):
+            if isinstance(node, ast.Call) and ast.unparse(node.func).endswith(".run"):
+                # forward is the seventh argument of Engine.run(). ** could hide it.
+                hidden = any(k.arg in ("forward", None) for k in node.keywords)
+                if hidden or len(node.args) > 6:
+                    named.add((file, function))
+            if isinstance(node, ast.Import):
+                used |= {(file, a.name) for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                used |= {(file, f"{node.module}.{a.name}") for a in node.names}
+    assert named == {("validation/forward.py", "replay")}
+    assert not {file for file, name in used if name.startswith("valain.validation.forward")}
+
+
 def test_the_makefile_runs_backtests_on_made_up_data_only() -> None:
     text = (ROOT / "Makefile").read_text("utf-8").replace("\\\n", " ")
     runs = [ln for ln in text.splitlines() if re.search(r"\b(backtesting|hyperopt)\b", ln)]
@@ -257,6 +283,16 @@ def test_the_makefile_runs_backtests_on_made_up_data_only() -> None:
     compose = (ROOT / "freqtrade" / "docker-compose.yml").read_text("utf-8")
     lines = [ln.split(" #")[0].strip() for ln in compose.splitlines()]
     assert [ln for ln in lines if "../data" in ln and ln[0] != "#"] == ["- ../data/raw:/ft/raw"]
-    # The service that sees data/raw must do nothing else.
-    only = lines[lines.index("download:") :]
-    assert 'entrypoint: ["freqtrade", "download-data"]' in only
+    # The two services that see real prices up to today must do nothing else.
+    found: dict[str, list[str]] = {}
+    for ln in compose.split("\nservices:\n")[1].splitlines():
+        if re.fullmatch(r"  [\w-]+:", ln):
+            name = ln.strip(" :")
+        elif ln.strip() and not ln.strip().startswith("#"):
+            found.setdefault(name, []).append(ln.strip())
+    assert set(found) == {"freqtrade", "offline", "download", "new-days"}
+    only = ["image: *freqtrade-image", 'entrypoint: ["freqtrade", "download-data"]', "volumes:"]
+    only += ["- ./config:/ft/config:ro"]
+    assert found["download"] == [*only, "- ../data/raw:/ft/raw"]
+    # The adapter adds one folder of data/forward, and nothing else (test_new_days.py).
+    assert found["new-days"] == only

@@ -181,8 +181,8 @@ def create(
         ) as e:  # the coins and days are worth knowing anyway
             taken = f"can't be counted, {e!r}"
         lines = [
-            f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are a holdout, off "
-            "limits):"
+            f"Snapshots (times are UTC; days from {HOLDOUT_START:%Y-%m-%d} on are off limits: "
+            "first the holdout, then days for forward tests only):"
         ]
         for name, record in found.items():
             made_up = " (made-up data, never gives a PASS)" if record.get("made_up") else ""

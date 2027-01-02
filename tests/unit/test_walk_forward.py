@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from valain.data_guard.holdout import HOLDOUT_START
+from valain.data_guard.holdout import HOLDOUT_END, HOLDOUT_START
 from valain.engine.base import Timerange
 from valain.validation.walk_forward import DAY, Window, windows
 
@@ -50,6 +50,7 @@ def test_windows_cover_the_period_without_leakage() -> None:
         (day(1, 1), day(1, 31), 30 * DAY, DAY, "not longer than the 30 days"),
         (day(1, 31), day(1, 1), DAY, DAY, "not longer"),
         (day(1, 1), HOLDOUT_START + DAY, DAY, DAY, "holdout"),
+        (HOLDOUT_END, HOLDOUT_END + 9 * DAY, DAY, DAY, "holdout .* or beyond it"),
     ],
 )
 def test_refused(

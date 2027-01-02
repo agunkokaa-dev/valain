@@ -647,3 +647,33 @@ Agents may write `Proposed` entries. Only the human marks an entry `Accepted`.
   - The app may ask Binance two more questions: 1-hour candles and settled funding rates, both only from 2027-01-01 on. Without a key, and nothing is saved (D-035).
   - Whoever wants the first three answers before 2027-01-29 has to open held-back days to watching. That is a new decision (D-011, D-036), and one date in the code (`FRESH`, in `market.py` and in `briefing.mjs`), with the sentence that names it.
   - No check, limit or cost of a verdict changes (Rule I7), and no run is started.
+
+## D-046: The forward test is built now, and what a real one needs to pass
+- Status: Accepted (human, 2026-12-30)
+- Date: 2026-12-30
+- Task: L.2, L.6 to L.10
+- Context: D-034 says that only days nobody has seen can make a result final. D-039, answer 4, lets the forward test begin once an idea has earned money in a practice verdict, and slow_breakout has. The human's plan "Forward test plan (L.2)" (2026-12-30) asks five questions. The human said yes to all five.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Build L.2 now, before the review in March (V.8)? | Yes. Days that pass without a lock are lost for a test |
+| 2 | Replay the days afterwards, with no bot running? | Yes. It uses the engine and the costs that are there |
+| 3 | slow_breakout for a rehearsal of 30 days that can't PASS? | Yes. It tests the machine and keeps both real places free |
+| 4 | At most two real tests that start in 2027, 12 months each, with 2.5% luck allowed for each? | Yes. Two keep the chance of any lucky PASS at 5% or less. The study (L.6) may still change the mark, and then the human decides again |
+| 5 | Put the fingerprint of each lock on GitHub? | Yes. The human does it. It proves the date and shows nothing of the rules |
+
+- Added when the plan was checked against the rules of this project:
+  - A PASS also needs money earned after real costs and at most 5% of the trades flagged (D-021, Rule I6), and the run at double fees is written down (P5.2). The plan named only the chance of luck and the number of trades.
+  - The strategy passes the bias gates and one practice backtest **before** the lock (Rule I3). Afterwards it can't: the look-ahead check needs more than 10 trades, and 30 days have about 5.
+  - The replay is built before the first lock, or the locked version of Valain couldn't judge its own test.
+  - The fingerprint has a random part. Without it, anybody could find the one tuned value of slow_breakout by trying 301 numbers.
+  - No real test can be locked until the human has chosen the mark from the study.
+- **The mark** (human, 2026-12-30, from the study of L.6): a chance of luck of at most 2.5%, at least 30 trades, and the result must also pass if one more trade had lost its full stop.
+  - The plain 2.5% of answer 4 was too weak: a small target with a wide stop passes by luck in up to 97 of 100 tests.
+  - No mark is good enough in every case. This one holds in 51 of 54, and the worst lets 5.8% pass. It was chosen over the stricter "1%, 30 trades, one more stop": worst 3.2%, but a true yearly Sharpe ratio of 2 passes in 30% of the tests instead of 44%.
+- Consequences:
+  - There is a second way to a PASS besides the verdict (CLAUDE.md §2, aim 1). The rule of the verdict doesn't change (Rule I7).
+  - The end of the holdout (D-036) comes into the code. Every day of 2026 stays closed, and every tool that improves ideas still refuses 2027.
+  - `data/forward/` holds prices of days that a test waits for, so Rule D2 covers it as well.
+  - The exact yearly Sharpe ratio of slow_breakout in practice is 0.62. If all of that were skill, it would pass a real test in about 9% of the cases.
+  - Only BTC and SOL can be in a test that starts in 2027: SXP and AERGO are delisted, and WIF has no practice days. Two coins that survived until today are no fair sample, and every report says so.

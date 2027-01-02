@@ -349,7 +349,8 @@ def test_a_restored_copy_shows_the_same_runs_and_results(home: Path, tmp_path: P
     state = backup.state()
     assert not state["problems"]
     counts = {log["name"]: log["entries"] for log in state["logs"] if not log["head"]}
-    assert counts == dict(zip(RESULTS, (2, 2, 1, 2), strict=True))
+    kinds = [kind for kind in RESULTS if "forward" not in kind]  # no forward test here (L.2)
+    assert counts == dict(zip(kinds, (2, 2, 1, 2), strict=True))
     shutil.copytree(stick / COPY.parent, new)
     told = research.everything(new)
     assert told == research.everything(home) and [r["state"] for r in told["runs"]] == ["done"] * 2

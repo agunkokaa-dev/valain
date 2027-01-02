@@ -15,10 +15,10 @@ import sys
 import tempfile
 import time
 import zipfile
-from collections.abc import Generator, Iterator
+from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from itertools import zip_longest
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,9 @@ COMPOSE = Path(__file__).resolve().parents[3] / "freqtrade" / "docker-compose.ym
 # Freqtrade's margin table: a data file, so ours may be laid over it (Rule F1)
 TIERS = "/freqtrade/freqtrade/exchange/binance_leverage_tiers.json"
 NEVER = 4_102_444_800_000  # the year 2100, in ms
+NO_DOCKER = (
+    "Docker isn't installed, or this program can't find it: install Docker, start it and try again"
+)
 ANSWERS = 20.0  # seconds that Docker gets to say that it is there
 
 
@@ -117,6 +120,39 @@ def _drift(text: str) -> dict[str, float] | None:
         return None
     values = {row[0]: row[own.index(True)] for row in rows[1:]}
     return {name: float(v.rstrip("%")) / 100 for name, v in values.items() if v != "-"}
+
+
+def download_days(coins: Sequence[str], first: date, last: date, folder: Path) -> None:
+    """See engine/__init__.py. The container sees only this folder, and can only download.
+
+    Freqtrade goes on after the last row that is in the folder already. It also ends without an
+    error if a coin or a part of the days is missing.
+    """
+    folder = folder.resolve()
+    (folder / "futures").mkdir(parents=True, exist_ok=True)
+    for path in (folder, folder / "futures"):
+        path.chmod(0o777)  # the container runs as another user
+    cmd = ["docker", "compose", "-f", str(COMPOSE), "run", "--rm", "-T"]
+    cmd += [
+        "-v",
+        f"{folder}:/ft/forward",
+        "new-days",
+        "--config",
+        "/ft/config/binance-futures.json",
+    ]
+    cmd += ["--datadir", "/ft/forward", "--include-inactive-pairs", "-t", "1m", "5m", "1h"]
+    # Freqtrade ends at 00:00 of the second day.
+    cmd += ["--timerange", f"{first:%Y%m%d}-{last + timedelta(days=1):%Y%m%d}"]
+    cmd += ["--pairs", *map(_pair, coins)]
+    try:
+        done = subprocess.run(cmd, stdin=subprocess.DEVNULL)  # the human sees what it says
+    except FileNotFoundError:
+        raise RuntimeError(NO_DOCKER) from None
+    if done.returncode != 0:
+        raise RuntimeError(
+            "the download failed, see the messages above. Check that Docker is running and that "
+            "Binance can be reached, and run the same command again"
+        )
 
 
 @dataclass(frozen=True)
@@ -315,10 +351,7 @@ class Freqtrade(Engine):
                         cmd, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT
                     )
                 except FileNotFoundError:
-                    raise RuntimeError(
-                        "Docker isn't installed, or this program can't find it: install Docker, "
-                        "start it and try again"
-                    ) from None
+                    raise RuntimeError(NO_DOCKER) from None
                 try:
                     yield _Run(process, folder, Path(output.name))
                 finally:
